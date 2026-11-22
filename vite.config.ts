@@ -1,0 +1,229 @@
+import { defineConfig } from "vite-plus";
+
+const web = "apps/web/src";
+
+// FSD layers, top to bottom. A layer imports only from layers below it and
+// never from a sibling slice. `no-restricted-imports` matches the literal
+// specifier, so cross-layer imports must use the `@/` alias (intra-slice
+// imports stay relative).
+type Pattern = { group: string[]; message: string };
+
+const layerRule = (
+  patterns: Pattern[]
+): { "no-restricted-imports": ["error", { patterns: Pattern[] }] } => ({
+  "no-restricted-imports": ["error", { patterns }],
+});
+
+export default defineConfig({
+  staged: {
+    "*": "vp lint",
+  },
+  fmt: {
+    semi: true,
+    singleAttributePerLine: true,
+    trailingComma: "es5",
+    endOfLine: "lf",
+    insertFinalNewline: true,
+    ignorePatterns: [
+      "**/dist",
+      "**/build",
+      "**/.react-router",
+      "pnpm-lock.yaml",
+      ".scratch",
+      "docs",
+      "*.md",
+      `${web}/shared/i18n/paraglide`,
+      "packages/api-client/src/generated",
+      "apps/api/drizzle",
+      "apps/api/openapi.json",
+    ],
+  },
+  lint: {
+    plugins: ["oxc", "typescript", "unicorn", "react"],
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      perf: "error",
+    },
+    env: {
+      builtin: true,
+      node: true,
+    },
+    ignorePatterns: [
+      "**/dist",
+      "**/build",
+      "**/.react-router",
+      `${web}/shared/i18n/paraglide`,
+      "packages/api-client/src/generated",
+      "apps/api/drizzle",
+      ".scratch",
+    ],
+    rules: {
+      "react/react-in-jsx-scope": "off",
+    },
+    overrides: [
+      {
+        files: ["**/*.{ts,tsx}"],
+        rules: {
+          "typescript/no-explicit-any": "error",
+          "typescript/ban-ts-comment": "error",
+          "typescript/no-non-null-assertion": "error",
+          "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+          "typescript/no-floating-promises": "error",
+          "typescript/no-misused-promises": "error",
+          "typescript/await-thenable": "error",
+          "typescript/require-await": "error",
+          "typescript/only-throw-error": "error",
+          "typescript/prefer-promise-reject-errors": "error",
+          "typescript/no-unsafe-argument": "error",
+          "typescript/no-unsafe-assignment": "error",
+          "typescript/no-unsafe-call": "error",
+          "typescript/no-unsafe-member-access": "error",
+          "typescript/no-unsafe-return": "error",
+          "typescript/no-unsafe-type-assertion": "error",
+          "typescript/no-unnecessary-type-assertion": "error",
+          "typescript/no-unnecessary-boolean-literal-compare": "error",
+          "typescript/no-base-to-string": "error",
+          "typescript/restrict-plus-operands": "error",
+          "typescript/restrict-template-expressions": "error",
+          "typescript/switch-exhaustiveness-check": [
+            "error",
+            { considerDefaultExhaustiveForUnions: true },
+          ],
+          "typescript/use-unknown-in-catch-callback-variable": "error",
+          "typescript/prefer-nullish-coalescing": "error",
+          "typescript/prefer-optional-chain": "error",
+          "typescript/consistent-type-imports": "error",
+          "typescript/consistent-type-definitions": ["error", "type"],
+          "typescript/array-type": "error",
+          "typescript/no-import-type-side-effects": "error",
+          "typescript/no-inferrable-types": "error",
+          "typescript/prefer-function-type": "error",
+          "typescript/consistent-indexed-object-style": "error",
+          eqeqeq: "error",
+          curly: "error",
+          "no-var": "error",
+          "prefer-const": "error",
+          "prefer-template": "error",
+          "object-shorthand": "error",
+          "no-console": "error",
+          "no-else-return": "error",
+          "no-lonely-if": "error",
+          "no-param-reassign": "error",
+          "no-shadow": "error",
+          "no-eval": "error",
+          "no-throw-literal": "error",
+          "default-case-last": "error",
+          "no-unneeded-ternary": "error",
+          "no-useless-rename": "error",
+          "no-useless-return": "error",
+          "no-unused-expressions": "error",
+          "no-unused-vars": "error",
+          "unicorn/prefer-node-protocol": "error",
+          "unicorn/no-array-for-each": "error",
+          "unicorn/prefer-array-flat-map": "error",
+          "unicorn/no-null": "off",
+        },
+        env: { es2020: true },
+      },
+      {
+        files: [`${web}/**/*.{ts,tsx}`],
+        env: { browser: true },
+        rules: {
+          "react/rules-of-hooks": "error",
+          "react/exhaustive-deps": "error",
+          "react/only-export-components": ["error", { allowConstantExport: true }],
+          "no-restricted-globals": [
+            "error",
+            {
+              name: "localStorage",
+              message: "Use the typed client-state module in @/shared/storage.",
+            },
+            {
+              name: "sessionStorage",
+              message: "Use the typed client-state module in @/shared/storage.",
+            },
+          ],
+        },
+      },
+      {
+        files: [`${web}/shared/storage/**`],
+        rules: { "no-restricted-globals": "off" },
+      },
+      // The Nest API wires dependencies by type, so `import type` would
+      // erase the metadata the container needs.
+      {
+        files: ["apps/api/src/**/*.ts"],
+        rules: {
+          "typescript/consistent-type-imports": "off",
+          "typescript/no-extraneous-class": "off",
+        },
+      },
+      {
+        files: [`${web}/pages/**`],
+        rules: layerRule([
+          {
+            group: ["@/pages/**"],
+            message:
+              "FSD: a page must not import another page. Move the shared piece down to widgets/ or shared/.",
+          },
+        ]),
+      },
+      {
+        files: [`${web}/widgets/**`],
+        rules: layerRule([
+          {
+            group: ["@/widgets/**"],
+            message:
+              "FSD: a widget must not import another widget. Compose them in pages/, or move the shared piece to shared/.",
+          },
+          {
+            group: ["@/pages/**", "@/app/**"],
+            message: "FSD: widgets sit below pages, so they must not import upwards.",
+          },
+        ]),
+      },
+      {
+        files: [`${web}/features/**`],
+        rules: layerRule([
+          {
+            group: ["@/features/**"],
+            message:
+              "FSD: a feature must not import another feature. Move the shared piece down to entities/ or shared/.",
+          },
+          {
+            group: ["@/widgets/**", "@/pages/**", "@/app/**"],
+            message: "FSD: features sit below widgets, so they must not import upwards.",
+          },
+        ]),
+      },
+      {
+        files: [`${web}/entities/**`],
+        rules: layerRule([
+          {
+            group: ["@/entities/**"],
+            message:
+              "FSD: an entity must not import another entity. Declare the structural shape it needs locally, or move it to shared/.",
+          },
+          {
+            group: ["@/features/**", "@/widgets/**", "@/pages/**", "@/app/**"],
+            message: "FSD: entities sit below features, so they must not import upwards.",
+          },
+        ]),
+      },
+      {
+        files: [`${web}/shared/**`],
+        rules: layerRule([
+          {
+            group: ["@/entities/**", "@/features/**", "@/widgets/**", "@/pages/**", "@/app/**"],
+            message: "FSD: shared is the bottom layer, so it must not import upwards.",
+          },
+        ]),
+      },
+    ],
+    options: {
+      typeAware: true,
+      typeCheck: true,
+    },
+  },
+});

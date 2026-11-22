@@ -1,1 +1,20 @@
 .scratch/
+
+node_modules
+dist
+build
+.react-router
+coverage
+.vitest/
+*.local
+*.log
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+.env
+!.env.example
+
+# paraglide: cached inlang plugin modules
+project.inlang/cache

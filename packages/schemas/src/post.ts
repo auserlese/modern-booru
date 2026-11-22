@@ -1,0 +1,59 @@
+import { z } from "zod";
+
+import { postIdSchema } from "./post-id";
+import { sourceIdSchema } from "./source";
+import { tagSchema } from "./tag";
+
+export const ratingSchema = z.enum(["g", "s", "q", "e"]);
+export type Rating = z.infer<typeof ratingSchema>;
+
+/** Ratings that Safe mode lets through. */
+export const safeRatings: readonly Rating[] = ["g", "s"];
+
+export const mediaKindSchema = z.enum(["image", "gif", "video"]);
+export type MediaKind = z.infer<typeof mediaKindSchema>;
+
+/** One resized image under a signed URL (a Rendition). `srcset` is built from a list of these. */
+export const renditionSchema = z.object({
+  url: z.string(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+export type Rendition = z.infer<typeof renditionSchema>;
+
+export const postSchema = z.object({
+  id: postIdSchema,
+  source: sourceIdSchema,
+  /** The id on the Source itself. */
+  sourceId: z.string(),
+  rating: ratingSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  score: z.number().int(),
+  favCount: z.number().int().nonnegative().nullable(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  kind: mediaKindSchema,
+  tags: z.array(tagSchema),
+  /** Where the artwork came from (pixiv, twitter...), when the Source says. */
+  originUrl: z.string().nullable(),
+  /** The post's own page on the Source. */
+  pageUrl: z.string(),
+  renditions: z.object({
+    /** Small, aspect-preserving; for the grid. Ascending width. */
+    thumb: z.array(renditionSchema).min(1),
+    /** Large; for the detail view. Ascending width. */
+    display: z.array(renditionSchema).min(1),
+  }),
+});
+export type Post = z.infer<typeof postSchema>;
+
+export function pageSchema<TItem extends z.ZodType>(item: TItem) {
+  return z.object({
+    items: z.array(item),
+    /** Opaque; pass it back as `cursor`. Null on the last page. */
+    nextCursor: z.string().nullable(),
+  });
+}
+
+export const postPageSchema = pageSchema(postSchema);
+export type PostPage = z.infer<typeof postPageSchema>;

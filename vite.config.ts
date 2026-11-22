@@ -150,14 +150,14 @@ export default defineConfig({
         files: [`${web}/shared/storage/**`],
         rules: { "no-restricted-globals": "off" },
       },
-      // The Nest API wires dependencies by type, so `import type` would
-      // erase the metadata the container needs.
       {
         files: ["apps/api/src/**/*.ts"],
-        rules: {
-          "typescript/consistent-type-imports": "off",
-          "typescript/no-extraneous-class": "off",
-        },
+        rules: { "typescript/no-extraneous-class": ["error", { allowWithDecorator: true }] },
+      },
+      // Drizzle needs the module to exist before the first table does.
+      {
+        files: ["apps/api/src/db/schema.ts"],
+        rules: { "unicorn/no-empty-file": "off" },
       },
       {
         files: [`${web}/pages/**`],

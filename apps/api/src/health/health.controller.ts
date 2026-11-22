@@ -1,0 +1,19 @@
+import { Controller, Get, Inject } from "@nestjs/common";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { ZodResponse } from "nestjs-zod";
+
+import { HealthResponseDto } from "./health.dto";
+import { HealthService } from "./health.service";
+
+@ApiTags("health")
+@Controller("health")
+export class HealthController {
+  constructor(@Inject(HealthService) private readonly health: HealthService) {}
+
+  @Get()
+  @ApiOperation({ operationId: "getHealth", summary: "Liveness and backing service status" })
+  @ZodResponse({ status: 200, type: HealthResponseDto })
+  getHealth() {
+    return this.health.check();
+  }
+}

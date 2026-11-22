@@ -1,0 +1,37 @@
+import "reflect-metadata";
+
+import { writeFile } from "node:fs/promises";
+
+import { NestFactory } from "@nestjs/core";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+
+import { AppModule } from "../src/app.module";
+import { OPENAPI_PATH, configureApp } from "../src/configure-app";
+
+// The connections are lazy, so the spec can be read without Postgres or Redis running.
+process.env.DATABASE_URL ??= "postgres://unused";
+process.env.REDIS_URL ??= "redis://unused";
+
+const target = new URL("../openapi.json", import.meta.url);
+
+async function dump() {
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
+    logger: false,
+  });
+
+  try {
+    configureApp(app, { CORS_ORIGINS: [] });
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+
+    // Read the spec through the route, so the file is exactly what the server serves.
+    const response = await app.inject({ method: "GET", url: `/${OPENAPI_PATH}` });
+    const document: unknown = response.json();
+
+    await writeFile(target, `${JSON.stringify(document, null, 2)}\n`);
+  } finally {
+    await app.close();
+  }
+}
+
+await dump();

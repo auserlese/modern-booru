@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "module": "ESNext",
+    "experimentalDecorators": true
+  },
+  "include": ["src", "scripts", "vite.config.ts", "drizzle.config.ts"]
+}

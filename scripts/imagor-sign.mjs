@@ -3,9 +3,9 @@
 import { createHmac } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
-// Matches imagor with IMAGOR_SIGNER_TYPE=sha256 and no truncation: url-safe base64 of HMAC-SHA256 over the path.
+// Matches imagor with IMAGOR_SIGNER_TYPE=sha256 and no truncation: HMAC-SHA256 over the path, url-safe base64 WITH padding (`=`), which imagor rejects without.
 export function signImagorPath(path, secret) {
-  const hash = createHmac("sha256", secret).update(path).digest("base64url");
+  const hash = createHmac("sha256", secret).update(path).digest("base64").replaceAll("+", "-").replaceAll("/", "_");
   return `${hash}/${path}`;
 }
 

@@ -36,6 +36,8 @@ pnpm dev                 # compose up (waits for healthy), then the API and the 
 
 Host ports are shifted off the defaults (5433, 6380) so a local Postgres or Redis does not clash; change them in `.env`.
 
+Sign an imagor path with `node --env-file=.env scripts/imagor-sign.mjs "fit-in/200x200/<image url>"` and append the output to `http://localhost:8095/`. imagor wants url-safe base64 with the trailing `=`. To try it on a local image, add the server to `IMAGOR_ALLOWED_SOURCES` as `host.docker.internal:<port>`.
+
 Apply the (currently empty) database migrations with `pnpm --filter @nocturne/api build && pnpm --filter @nocturne/api db:migrate`.
 
 ## Scripts (repo root)

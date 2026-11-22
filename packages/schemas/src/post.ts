@@ -27,7 +27,8 @@ export const postSchema = z.object({
   /** The id on the Source itself. */
   sourceId: z.string(),
   rating: ratingSchema,
-  createdAt: z.iso.datetime({ offset: true }),
+  /** UTC. Sources report local offsets; the API normalizes so every client parses one shape. */
+  createdAt: z.iso.datetime(),
   score: z.number().int(),
   favCount: z.number().int().nonnegative().nullable(),
   width: z.number().int().positive(),

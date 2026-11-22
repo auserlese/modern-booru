@@ -81,6 +81,7 @@ describe("Danbooru adapter", () => {
       id: "danbooru:12607104",
       kind: "image",
       rating: "g",
+      createdAt: "2026-11-22T22:13:05.488Z",
       width: 2480,
       height: 2480,
       originUrl: "https://www.pixiv.net/artworks/152100655",

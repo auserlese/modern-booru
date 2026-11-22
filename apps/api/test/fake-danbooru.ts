@@ -26,7 +26,7 @@ const rawTagSchema = z.looseObject({ name: z.string() });
 const CDN = "https://cdn.donmai.us";
 
 /** The recorded posts plus two synthetic unsafe ones, so Safe mode has something to hide. Newest id first, like Danbooru. */
-function buildDataset(): RawPost[] {
+function buildDataset(extraPosts: number): RawPost[] {
   const recorded = [
     ...z.array(rawPostSchema).parse(fixture("posts-page-1.json")),
     ...z.array(rawPostSchema).parse(fixture("posts-page-2.json")),
@@ -43,7 +43,17 @@ function buildDataset(): RawPost[] {
     { ...template, id: 12607001, rating: "q", score: 80 },
   ];
 
-  return [...recorded, ...unsafe].toSorted((a, b) => b.id - a.id);
+  // Clones with their own md5 (so their image URLs differ) give a long feed to scroll and page through.
+  const lowest = Math.min(...recorded.map((post) => post.id));
+  const clones = Array.from({ length: extraPosts }, (_, index) => {
+    const source = recorded[index % recorded.length] ?? template;
+    const md5 = (index + 1).toString(16).padStart(32, "0");
+    const text = JSON.stringify({ ...source, id: lowest - index - 1 }).replaceAll(source.md5, md5);
+
+    return rawPostSchema.parse(JSON.parse(text));
+  });
+
+  return [...recorded, ...unsafe, ...clones].toSorted((a, b) => b.id - a.id);
 }
 
 function chunk(type: string, data: Buffer) {
@@ -102,10 +112,12 @@ export type FakeDanbooruOptions = {
   port?: number;
   /** Rewrites the CDN host in every file URL, so a browser pipeline can load images from here instead of the real CDN. */
   cdnOrigin?: string;
+  /** How many extra synthetic posts to append, for scrolling and paging. */
+  extraPosts?: number;
 };
 
 export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Promise<FakeDanbooru> {
-  const dataset = buildDataset();
+  const dataset = buildDataset(options.extraPosts ?? 0);
   const tagTable = [
     ...z.array(rawTagSchema).parse(fixture("tags-post.json")),
     ...z.array(rawTagSchema).parse(fixture("tags-search.json")),

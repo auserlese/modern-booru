@@ -157,7 +157,7 @@ export function normalizePost(post: DanbooruPost): SourcePost | null {
     source: "danbooru",
     sourceId: String(post.id),
     rating: post.rating,
-    createdAt: post.created_at,
+    createdAt: new Date(post.created_at).toISOString(),
     score: post.score,
     favCount: post.fav_count,
     width: post.image_width,

@@ -167,7 +167,7 @@ export default defineConfig({
       },
       // Tests and fixtures await in order on purpose (paging, rate limiting).
       {
-        files: ["**/*.test.ts", "apps/api/test/**"],
+        files: ["**/*.test.ts", "apps/api/test/**", "apps/web/e2e/**"],
         rules: { "no-await-in-loop": "off" },
       },
       // Drizzle needs the module to exist before the first table does.

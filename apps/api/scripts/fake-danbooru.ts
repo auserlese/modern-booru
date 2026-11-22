@@ -5,6 +5,7 @@ import { startFakeDanbooru } from "../test/fake-danbooru";
 const port = Number(process.env.FAKE_DANBOORU_PORT ?? 8897);
 const fake = await startFakeDanbooru({
   port,
+  extraPosts: Number(process.env.FAKE_EXTRA_POSTS ?? 0),
   ...(process.env.FAKE_CDN_ORIGIN ? { cdnOrigin: process.env.FAKE_CDN_ORIGIN } : {}),
 });
 

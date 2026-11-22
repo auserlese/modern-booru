@@ -1,0 +1,17 @@
+import type {
+  zGetPostResponse,
+  zGetTagResponse,
+  zListPostsResponse,
+  zListSourcesResponse,
+} from "@nocturne/api-client";
+import type { z } from "zod";
+
+// The wire models, named once. They are inferred from the generated schemas, never written by hand.
+export type Post = z.infer<typeof zGetPostResponse>;
+export type PostPage = z.infer<typeof zListPostsResponse>;
+export type Tag = z.infer<typeof zGetTagResponse>;
+export type TagCategory = Tag["category"];
+export type Rendition = Post["renditions"]["thumb"][number];
+export type SourceInfo = z.infer<typeof zListSourcesResponse>["items"][number];
+export type SourceId = SourceInfo["id"];
+export type Capability = SourceInfo["capabilities"][number];

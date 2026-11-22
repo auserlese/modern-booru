@@ -34,6 +34,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path: string) => path.replace(/^\/api/, ""),
         },
+        // Renditions are signed imagor paths; the browser fetches them from our origin too (ADR 0007).
+        "/img": {
+          target: env.IMAGOR_PROXY_TARGET ?? "http://localhost:8095",
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/img/, ""),
+        },
       },
     },
   };

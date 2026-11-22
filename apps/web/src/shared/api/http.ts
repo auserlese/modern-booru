@@ -4,7 +4,7 @@ import QueryStringAddon from "wretch/addons/queryString";
 import { z } from "zod";
 
 import { env } from "../config/env";
-import { ApiError, NetworkError, ResponseParseError } from "./errors";
+import { ApiError, NetworkError, ResponseParseError, parseApiErrorBody } from "./errors";
 
 /** The app's only HTTP client. Every call goes through `request`. */
 export const http = wretch(env.API_BASE_URL)
@@ -37,7 +37,7 @@ export async function request<TSchema extends z.ZodType>(
     response = await call.res();
   } catch (error: unknown) {
     if (error instanceof wretch.WretchError) {
-      throw new ApiError(error.status, error.response.statusText);
+      throw new ApiError(error.status, error.response.statusText, parseApiErrorBody(error.message));
     }
 
     if (isAbort(error)) {

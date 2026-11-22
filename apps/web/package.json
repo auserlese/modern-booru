@@ -12,7 +12,8 @@
     "test": "pnpm generate && vp test run && vp test run --config vitest.browser.config.ts",
     "test:unit": "pnpm generate && vp test run",
     "test:browser": "pnpm generate && vp test run --config vitest.browser.config.ts",
-    "preview": "vp preview"
+    "preview": "vp preview",
+    "e2e": "node e2e/browse.e2e.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -23,6 +24,7 @@
     "@react-router/node": "8.5.2",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.108.2",
+    "@tanstack/react-virtual": "3.14.26",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "isbot": "5.2.3",

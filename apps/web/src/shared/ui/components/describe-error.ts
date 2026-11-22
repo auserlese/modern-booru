@@ -1,0 +1,35 @@
+import { ApiError, NetworkError } from "@/shared/api";
+import { m } from "@/shared/i18n";
+
+/** The sentence the user reads for a failed request. Typed API errors each get their own. */
+export function describeError(error: unknown, sourceName: string): string {
+  if (error instanceof NetworkError) {
+    return m.error_network();
+  }
+
+  if (error instanceof ApiError && error.body) {
+    switch (error.body.code) {
+      case "upstream_rate_limited":
+        return error.body.retryAfterSeconds
+          ? m.error_upstream_rate_limited_after({
+              source: sourceName,
+              seconds: error.body.retryAfterSeconds,
+            })
+          : m.error_upstream_rate_limited({ source: sourceName });
+      case "upstream_unavailable":
+        return m.error_upstream_unavailable({ source: sourceName });
+      case "upstream_timeout":
+        return m.error_upstream_timeout({ source: sourceName });
+      case "tag_limit_exceeded":
+        return m.error_tag_limit_exceeded({ source: sourceName });
+      case "not_found":
+        return m.error_not_found();
+      case "invalid_cursor":
+        return m.error_invalid_cursor();
+      case "unknown_source":
+        return m.error_unknown_source();
+    }
+  }
+
+  return m.error_generic();
+}

@@ -1,2 +1,2 @@
 export { m } from "./paraglide/messages.js";
-export { baseLocale } from "./paraglide/runtime.js";
+export { baseLocale, getLocale } from "./paraglide/runtime.js";

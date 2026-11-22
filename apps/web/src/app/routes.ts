@@ -1,3 +1,6 @@
-import { type RouteConfig, index } from "@react-router/dev/routes";
+import { type RouteConfig, route } from "@react-router/dev/routes";
 
-export default [index("../pages/home/index.ts")] satisfies RouteConfig;
+export default [
+  // The browse page is the layout: its grid stays mounted while the post route renders over it.
+  route("/", "../pages/browse/index.ts", [route("posts/:postId", "../pages/post/index.ts")]),
+] satisfies RouteConfig;

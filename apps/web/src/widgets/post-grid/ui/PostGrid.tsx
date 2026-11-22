@@ -1,0 +1,166 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { PostThumb, postsQuery } from "@/entities/post";
+import type { BrowseParams } from "@/shared/lib/routes";
+import { m } from "@/shared/i18n";
+import { EmptyState } from "@/shared/ui/components/EmptyState";
+import { ErrorState } from "@/shared/ui/components/ErrorState";
+import { Spinner } from "@/shared/ui/components/Spinner";
+import { Button } from "@/shared/ui/primitives/button";
+
+import { GRID_GAP, gridLayout, toRows } from "../model/layout";
+
+/** Rows of tiles ahead of the viewport that trigger the next page. */
+const PREFETCH_ROWS = 3;
+
+/** Read synchronously so the first render already has the final height; Back restores scroll against that height. */
+function initialWidth(): number {
+  return Math.max(320, window.innerWidth - 32);
+}
+
+export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceName: string }) {
+  const query = useInfiniteQuery(postsQuery(search));
+  const listRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(initialWidth);
+  const [offsetTop, setOffsetTop] = useState(0);
+
+  useLayoutEffect(() => {
+    const element = listRef.current;
+
+    if (!element) {
+      return undefined;
+    }
+
+    const measure = () => {
+      setWidth(element.clientWidth);
+      setOffsetTop(element.getBoundingClientRect().top + window.scrollY);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  const layout = gridLayout(width);
+  const posts = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = toRows(posts, layout.columns);
+  // The virtualizer hands out unmemoizable functions; React Compiler skips this component, which is intended.
+  // oxlint-disable-next-line react/incompatible-library
+  const virtualizer = useWindowVirtualizer({
+    count: rows.length,
+    estimateSize: () => layout.rowHeight,
+    overscan: 4,
+    scrollMargin: offsetTop,
+  });
+  const items = virtualizer.getVirtualItems();
+  const lastVisible = items.at(-1)?.index ?? -1;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+
+  useEffect(() => {
+    if (
+      hasNextPage &&
+      !isFetchingNextPage &&
+      !isFetchNextPageError &&
+      lastVisible >= rows.length - PREFETCH_ROWS
+    ) {
+      void fetchNextPage();
+    }
+  }, [
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    lastVisible,
+    rows.length,
+    fetchNextPage,
+  ]);
+
+  // The row height changes with the width; the virtualizer caches measurements, so tell it.
+  useEffect(() => {
+    virtualizer.measure();
+  }, [layout.rowHeight, virtualizer]);
+
+  if (query.isPending) {
+    return <Spinner label={m.grid_loading()} />;
+  }
+
+  if (query.isError) {
+    return (
+      <ErrorState
+        error={query.error}
+        sourceName={sourceName}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+
+  if (posts.length === 0) {
+    return (
+      <EmptyState
+        title={m.grid_empty_title()}
+        body={m.grid_empty_body()}
+      />
+    );
+  }
+
+  return (
+    <div>
+      <div
+        ref={listRef}
+        role="list"
+        aria-label={m.browse_heading()}
+        className="relative w-full"
+        style={{ height: virtualizer.getTotalSize() }}
+      >
+        {items.map((virtualRow) => (
+          <div
+            key={virtualRow.key}
+            role="presentation"
+            className="absolute top-0 left-0 grid w-full"
+            style={{
+              height: layout.tileHeight,
+              gap: GRID_GAP,
+              gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+              gridTemplateRows: "minmax(0, 1fr)",
+              transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
+            }}
+          >
+            {rows[virtualRow.index]?.map((post) => (
+              <div
+                key={post.id}
+                role="listitem"
+                className="h-full min-h-0 min-w-0"
+              >
+                <PostThumb
+                  post={post}
+                  search={search}
+                  tileWidth={layout.tileWidth}
+                />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="py-8 text-center text-muted-foreground">
+        {isFetchNextPageError ? (
+          <Button
+            variant="outline"
+            onClick={() => void fetchNextPage()}
+          >
+            {m.grid_retry_more()}
+          </Button>
+        ) : hasNextPage ? (
+          <Spinner label={m.grid_loading_more()} />
+        ) : (
+          m.grid_end()
+        )}
+      </div>
+    </div>
+  );
+}

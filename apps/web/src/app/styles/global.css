@@ -1,0 +1,22 @@
+/* Tailwind entry and the only stylesheet the app imports. Design tokens live in theme.css;
+   this file holds the base layer. No component classes here. */
+
+@import "tailwindcss";
+@import "./theme.css";
+@import "tw-animate-css";
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}

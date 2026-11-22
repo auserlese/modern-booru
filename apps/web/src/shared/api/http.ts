@@ -1,0 +1,72 @@
+import wretch from "wretch";
+import AbortAddon from "wretch/addons/abort";
+import QueryStringAddon from "wretch/addons/queryString";
+import { z } from "zod";
+
+import { env } from "../config/env";
+import { ApiError, NetworkError, ResponseParseError } from "./errors";
+
+/** The app's only HTTP client. Every call goes through `request`. */
+export const http = wretch(env.API_BASE_URL)
+  .addon(AbortAddon())
+  .addon(QueryStringAddon)
+  .accept("application/json");
+
+type Sendable = { res: () => Promise<Response> };
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+/**
+ * Sends a wretch call and validates the JSON body with a generated zod schema.
+ * Failures surface as `ApiError` (non-2xx), `NetworkError` (no response) or
+ * `ResponseParseError` (bad body). Aborts are rethrown untouched so react-query ignores them.
+ *
+ * ```ts
+ * request(zGetHealthResponse, http.get("/health"));
+ * ```
+ */
+export async function request<TSchema extends z.ZodType>(
+  schema: TSchema,
+  call: Sendable
+): Promise<z.output<TSchema>> {
+  let response: Response;
+
+  try {
+    response = await call.res();
+  } catch (error: unknown) {
+    if (error instanceof wretch.WretchError) {
+      throw new ApiError(error.status, error.response.statusText);
+    }
+
+    if (isAbort(error)) {
+      throw error;
+    }
+
+    throw new NetworkError(error);
+  }
+
+  let body: unknown;
+
+  try {
+    body = await response.json();
+  } catch (error: unknown) {
+    if (isAbort(error)) {
+      throw error;
+    }
+
+    throw new ResponseParseError("The response body is not valid JSON.");
+  }
+
+  const parsed = schema.safeParse(body);
+
+  if (!parsed.success) {
+    throw new ResponseParseError(
+      `The response does not match the expected shape: ${z.prettifyError(parsed.error)}`,
+      parsed.error.issues
+    );
+  }
+
+  return parsed.data;
+}

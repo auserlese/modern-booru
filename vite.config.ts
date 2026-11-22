@@ -132,16 +132,21 @@ export default defineConfig({
         rules: {
           "react/rules-of-hooks": "error",
           "react/exhaustive-deps": "error",
-          "react/only-export-components": ["error", { allowConstantExport: true }],
+          "react/only-export-components": [
+            "error",
+            { allowConstantExport: true, allowExportNames: ["buttonVariants"] },
+          ],
           "no-restricted-globals": [
             "error",
             {
               name: "localStorage",
-              message: "Use the typed client-state module in @/shared/storage.",
+              message:
+                "Browser storage goes through a typed module in shared/storage (zod-validated reads), not the raw global.",
             },
             {
               name: "sessionStorage",
-              message: "Use the typed client-state module in @/shared/storage.",
+              message:
+                "Browser storage goes through a typed module in shared/storage (zod-validated reads), not the raw global.",
             },
           ],
         },

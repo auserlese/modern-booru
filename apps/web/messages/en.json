@@ -1,0 +1,18 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Nocturne",
+  "home_title": "A booru browser, from one place",
+  "home_lead": "Search, collect and follow across Sources. This page is the foundation skeleton.",
+  "health_heading": "Backend status",
+  "health_loading": "Checking the API...",
+  "health_error": "The API did not answer.",
+  "health_retry": "Retry",
+  "health_overall": "Overall: {status}",
+  "health_service": "{service}: {status}",
+  "health_status_ok": "ok",
+  "health_status_degraded": "degraded",
+  "health_service_up": "up",
+  "health_service_down": "down",
+  "health_service_postgres": "Postgres",
+  "health_service_redis": "Redis"
+}

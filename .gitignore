@@ -18,3 +18,6 @@ coverage
 
 # paraglide: cached inlang plugin modules
 project.inlang/cache
+
+# paraglide compiled messages
+apps/web/src/shared/i18n/paraglide

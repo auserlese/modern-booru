@@ -2,8 +2,8 @@
   "name": "@nocturne/api-client",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "description": "Types and zod schemas generated from apps/api/openapi.json. Regenerate with `pnpm gen:api` from the repo root.",
+  "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -17,8 +17,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@nocturne/schemas": "workspace:*",
     "@hey-api/openapi-ts": "0.99.0",
+    "@nocturne/schemas": "workspace:*",
     "typescript": "5.9.3",
     "vite-plus": "catalog:",
     "vitest": "catalog:"

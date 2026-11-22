@@ -1,0 +1,249 @@
+import { readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { deflateSync, crc32 } from "node:zlib";
+
+import { z } from "zod";
+
+const fixtureDir = new URL("./fixtures/danbooru/", import.meta.url);
+
+function fixture(name: string): unknown {
+  return JSON.parse(readFileSync(new URL(name, fixtureDir), "utf8"));
+}
+
+const rawPostSchema = z.looseObject({
+  id: z.number(),
+  rating: z.string(),
+  score: z.number(),
+  image_width: z.number(),
+  image_height: z.number(),
+  md5: z.string(),
+  tag_string: z.string(),
+});
+type RawPost = z.infer<typeof rawPostSchema>;
+
+const rawTagSchema = z.looseObject({ name: z.string() });
+
+const CDN = "https://cdn.donmai.us";
+
+/** The recorded posts plus two synthetic unsafe ones, so Safe mode has something to hide. Newest id first, like Danbooru. */
+function buildDataset(): RawPost[] {
+  const recorded = [
+    ...z.array(rawPostSchema).parse(fixture("posts-page-1.json")),
+    ...z.array(rawPostSchema).parse(fixture("posts-page-2.json")),
+    ...z.array(rawPostSchema).parse(fixture("post-video.json")),
+  ];
+  const [template] = recorded;
+
+  if (!template) {
+    throw new Error("fixtures are empty");
+  }
+
+  const unsafe = [
+    { ...template, id: 12607002, rating: "e", score: 90 },
+    { ...template, id: 12607001, rating: "q", score: 80 },
+  ];
+
+  return [...recorded, ...unsafe].toSorted((a, b) => b.id - a.id);
+}
+
+function chunk(type: string, data: Buffer) {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE(crc32(body), 8 + data.length);
+  return out;
+}
+
+function png(width: number, height: number, hue: number): Buffer {
+  const rows: Buffer[] = [];
+
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 3);
+
+    for (let x = 0; x < width; x++) {
+      const t = (x + y) / (width + height);
+      row[1 + x * 3] = Math.round(40 + 160 * t * Math.abs(Math.sin(hue)));
+      row[2 + x * 3] = Math.round(40 + 160 * (1 - t) * Math.abs(Math.cos(hue)));
+      row[3 + x * 3] = Math.round(90 + 120 * t);
+    }
+
+    rows.push(row);
+  }
+
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  header.writeUInt8(2, 9);
+
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+export type Failure = { status: number; headers?: Record<string, string>; body?: string };
+
+export type FakeDanbooru = {
+  /** Origin to hand to the adapter as DANBOORU_BASE_URL. */
+  url: string;
+  /** Every request received, as `path?query`. */
+  requests: string[];
+  /** The next `times` API requests fail with this answer. */
+  fail(failure: Failure, times?: number): void;
+  reset(): void;
+  close(): Promise<void>;
+};
+
+export type FakeDanbooruOptions = {
+  port?: number;
+  /** Rewrites the CDN host in every file URL, so a browser pipeline can load images from here instead of the real CDN. */
+  cdnOrigin?: string;
+};
+
+export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Promise<FakeDanbooru> {
+  const dataset = buildDataset();
+  const tagTable = [
+    ...z.array(rawTagSchema).parse(fixture("tags-post.json")),
+    ...z.array(rawTagSchema).parse(fixture("tags-search.json")),
+  ];
+  const autocomplete = z
+    .array(z.looseObject({ value: z.string() }))
+    .parse(fixture("autocomplete.json"));
+  const tagLimitError = fixture("error-tag-limit.json");
+  const requests: string[] = [];
+  let failures: { failure: Failure; remaining: number } | null = null;
+
+  const json = (res: ServerResponse, status: number, body: unknown) => {
+    const text = JSON.stringify(body);
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(options.cdnOrigin ? text.replaceAll(CDN, options.cdnOrigin) : text);
+  };
+
+  const handleApi = (url: URL, res: ServerResponse) => {
+    if (failures && failures.remaining > 0) {
+      failures.remaining -= 1;
+      res.writeHead(failures.failure.status, failures.failure.headers);
+      res.end(failures.failure.body ?? "");
+      return;
+    }
+
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+
+    if (url.pathname === "/posts.json") {
+      const terms = (url.searchParams.get("tags") ?? "").split(/\s+/).filter(Boolean);
+      const ratings = terms
+        .find((term) => term.startsWith("rating:"))
+        ?.slice("rating:".length)
+        .split(",");
+      const tagTerms = terms.filter((term) => !term.startsWith("rating:") && !term.startsWith("-"));
+
+      if (tagTerms.length > 2) {
+        json(res, 422, tagLimitError);
+        return;
+      }
+
+      let matches = dataset.filter((post) => !ratings || ratings.includes(post.rating));
+
+      for (const wanted of tagTerms.filter((term) => !term.includes(":"))) {
+        matches = matches.filter((post) => post.tag_string.split(" ").includes(wanted));
+      }
+
+      if (tagTerms.includes("order:score")) {
+        matches = matches.toSorted((a, b) => b.score - a.score || b.id - a.id);
+      }
+
+      const page = url.searchParams.get("page") ?? "1";
+
+      if (page.startsWith("b")) {
+        matches = matches.filter((post) => post.id < Number(page.slice(1)));
+      } else {
+        matches = matches.slice((Number(page) - 1) * limit);
+      }
+
+      json(res, 200, matches.slice(0, limit));
+      return;
+    }
+
+    const single = /^\/posts\/(\d+)\.json$/.exec(url.pathname);
+
+    if (single) {
+      const post = dataset.find((candidate) => String(candidate.id) === single[1]);
+
+      if (post) {
+        json(res, 200, post);
+      } else {
+        json(res, 404, { success: false, error: "ActiveRecord::RecordNotFound" });
+      }
+      return;
+    }
+
+    if (url.pathname === "/tags.json") {
+      const names = (url.searchParams.get("search[name_comma]") ?? "").split(",");
+      json(
+        res,
+        200,
+        tagTable.filter((tag) => names.includes(tag.name))
+      );
+      return;
+    }
+
+    if (url.pathname === "/autocomplete.json") {
+      const query = url.searchParams.get("search[query]") ?? "";
+      json(res, 200, autocomplete.filter((entry) => entry.value.includes(query)).slice(0, limit));
+      return;
+    }
+
+    json(res, 404, { success: false });
+  };
+
+  const handleImage = (url: URL, res: ServerResponse) => {
+    const md5 = /[0-9a-f]{32}/.exec(url.pathname)?.[0];
+    const post = dataset.find((candidate) => candidate.md5 === md5);
+    const box = Number(
+      /\/(\d+)x\1\//.exec(url.pathname)?.[1] ?? (url.pathname.includes("/sample/") ? 850 : 1280)
+    );
+    const scale = Math.min(1, box / Math.max(post?.image_width ?? 1, post?.image_height ?? 1));
+    const width = Math.max(1, Math.round((post?.image_width ?? box) * scale));
+    const height = Math.max(1, Math.round((post?.image_height ?? box) * scale));
+
+    res.writeHead(200, { "content-type": "image/png" });
+    res.end(png(width, height, Number.parseInt((md5 ?? "0").slice(0, 4), 16)));
+  };
+
+  const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    const url = new URL(req.url ?? "/", "http://fake");
+
+    if (url.pathname.endsWith(".json")) {
+      requests.push(`${url.pathname}${url.search}`);
+      handleApi(url, res);
+    } else {
+      handleImage(url, res);
+    }
+  });
+
+  await new Promise<void>((resolve) => server.listen(options.port ?? 0, "0.0.0.0", resolve));
+  const address = server.address();
+
+  if (typeof address !== "object" || address === null) {
+    throw new Error("fake upstream is not listening on a port");
+  }
+
+  const { port } = address;
+
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    fail(failure, times = 1) {
+      failures = { failure, remaining: times };
+    },
+    reset() {
+      failures = null;
+      requests.length = 0;
+    },
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}

@@ -3,7 +3,8 @@
   "compilerOptions": {
     "types": ["node"],
     "module": "ESNext",
-    "experimentalDecorators": true
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
   },
-  "include": ["src", "scripts", "vite.config.ts", "drizzle.config.ts"]
+  "include": ["src", "test", "scripts", "vite.config.ts", "drizzle.config.ts"]
 }

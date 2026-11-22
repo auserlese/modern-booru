@@ -13,6 +13,102 @@ export type HealthResponseDtoOutput = {
     time: string;
 };
 
+export type SourceListDtoOutput = {
+    items: Array<{
+        id: 'danbooru';
+        name: string;
+        siteUrl: string;
+        capabilities: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
+    }>;
+};
+
+export type PostPageDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+        };
+    }>;
+    nextCursor: string | null;
+};
+
+export type ApiErrorDto = {
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'not_found' | 'invalid_cursor' | 'unknown_source';
+    message: string;
+    retryAfterSeconds?: number;
+};
+
+export type PostDtoOutput = {
+    id: string;
+    source: 'danbooru';
+    sourceId: string;
+    rating: 'g' | 's' | 'q' | 'e';
+    createdAt: string;
+    score: number;
+    favCount: number | null;
+    width: number;
+    height: number;
+    kind: 'image' | 'gif' | 'video';
+    tags: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        postCount: number | null;
+    }>;
+    originUrl: string | null;
+    pageUrl: string;
+    renditions: {
+        thumb: Array<{
+            url: string;
+            width: number;
+            height: number;
+        }>;
+        display: Array<{
+            url: string;
+            width: number;
+            height: number;
+        }>;
+    };
+};
+
+export type TagListDtoOutput = {
+    items: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        postCount: number | null;
+    }>;
+};
+
+export type TagDtoOutput = {
+    name: string;
+    category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+    postCount: number | null;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -25,3 +121,167 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type ListSourcesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/sources';
+};
+
+export type ListSourcesResponses = {
+    200: SourceListDtoOutput;
+};
+
+export type ListSourcesResponse = ListSourcesResponses[keyof ListSourcesResponses];
+
+export type ListPostsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        source?: 'danbooru';
+        q?: string;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/posts';
+};
+
+export type ListPostsErrors = {
+    /**
+     * invalid_cursor
+     */
+    400: ApiErrorDto;
+    /**
+     * tag_limit_exceeded
+     */
+    422: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListPostsError = ListPostsErrors[keyof ListPostsErrors];
+
+export type ListPostsResponses = {
+    200: PostPageDtoOutput;
+};
+
+export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
+
+export type GetPostData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type GetPostErrors = {
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type GetPostError = GetPostErrors[keyof GetPostErrors];
+
+export type GetPostResponses = {
+    200: PostDtoOutput;
+};
+
+export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
+
+export type AutocompleteTagsData = {
+    body?: never;
+    path?: never;
+    query: {
+        source?: 'danbooru';
+        q: string;
+        limit?: number;
+    };
+    url: '/tags/autocomplete';
+};
+
+export type AutocompleteTagsErrors = {
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type AutocompleteTagsError = AutocompleteTagsErrors[keyof AutocompleteTagsErrors];
+
+export type AutocompleteTagsResponses = {
+    200: TagListDtoOutput;
+};
+
+export type AutocompleteTagsResponse = AutocompleteTagsResponses[keyof AutocompleteTagsResponses];
+
+export type GetTagData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: {
+        source?: 'danbooru';
+    };
+    url: '/tags/{name}';
+};
+
+export type GetTagErrors = {
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type GetTagError = GetTagErrors[keyof GetTagErrors];
+
+export type GetTagResponses = {
+    200: TagDtoOutput;
+};
+
+export type GetTagResponse = GetTagResponses[keyof GetTagResponses];

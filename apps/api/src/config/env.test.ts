@@ -5,6 +5,7 @@ import { parseEnv } from "./env";
 const valid = {
   DATABASE_URL: "postgres://u:p@localhost:5432/db",
   REDIS_URL: "redis://localhost:6379",
+  IMAGOR_SECRET: "0123456789abcdef0123",
 };
 
 describe("parseEnv", () => {
@@ -13,9 +14,22 @@ describe("parseEnv", () => {
 
     expect(env.API_PORT).toBe(3000);
     expect(env.CORS_ORIGINS).toEqual(["http://a.test", "http://b.test"]);
+    expect(env.SAFE_MODE_ENFORCED).toBe(true);
+    expect(env.MEDIA_ORIGIN_SOURCES).toEqual([]);
+  });
+
+  it("reads the safe mode switch and the origin-route Sources", () => {
+    const env = parseEnv({
+      ...valid,
+      SAFE_MODE_ENFORCED: "false",
+      MEDIA_ORIGIN_SOURCES: "danbooru, gelbooru",
+    });
+
+    expect(env.SAFE_MODE_ENFORCED).toBe(false);
+    expect(env.MEDIA_ORIGIN_SOURCES).toEqual(["danbooru", "gelbooru"]);
   });
 
   it("names every missing variable", () => {
-    expect(() => parseEnv({})).toThrow(/DATABASE_URL[\s\S]*REDIS_URL/);
+    expect(() => parseEnv({})).toThrow(/DATABASE_URL[\s\S]*REDIS_URL[\s\S]*IMAGOR_SECRET/);
   });
 });

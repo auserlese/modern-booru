@@ -159,6 +159,17 @@ export default defineConfig({
         files: ["apps/api/src/**/*.ts"],
         rules: { "typescript/no-extraneous-class": ["error", { allowWithDecorator: true }] },
       },
+      // Nest reads constructor and handler parameter classes from emitted metadata, so a DTO imported only to
+      // type a @Query/@Param/@Body parameter must stay a value import.
+      {
+        files: ["apps/api/src/**/*.controller.ts"],
+        rules: { "typescript/consistent-type-imports": "off" },
+      },
+      // Tests and fixtures await in order on purpose (paging, rate limiting).
+      {
+        files: ["**/*.test.ts", "apps/api/test/**"],
+        rules: { "no-await-in-loop": "off" },
+      },
       // Drizzle needs the module to exist before the first table does.
       {
         files: ["apps/api/src/db/schema.ts"],

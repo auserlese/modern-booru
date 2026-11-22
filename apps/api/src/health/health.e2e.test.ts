@@ -10,14 +10,9 @@ import { configureApp } from "../configure-app";
 import { ENV } from "../config/tokens";
 import { PG_POOL } from "../db/tokens";
 import { REDIS } from "../redis/tokens";
+import { testEnv } from "../../test/test-env";
 
-const env = {
-  API_HOST: "127.0.0.1",
-  API_PORT: 0,
-  DATABASE_URL: "postgres://unused",
-  REDIS_URL: "redis://unused",
-  CORS_ORIGINS: [],
-};
+const env = testEnv();
 
 async function createApp(deps: { postgresUp: boolean; redisUp: boolean }) {
   const pool = {

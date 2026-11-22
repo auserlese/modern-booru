@@ -1,0 +1,55 @@
+import type { Post, PostPage, SourceId, SourceInfo, Tag } from "@nocturne/schemas";
+import { postSchema, tagSchema } from "@nocturne/schemas";
+import { z } from "zod";
+
+/** An image as the Source's CDN serves it. Never sent to the browser: the URL builder turns it into a signed Rendition. */
+export const upstreamImageSchema = z.object({
+  url: z.url(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+export type UpstreamImage = z.infer<typeof upstreamImageSchema>;
+
+/** A Post as an adapter normalizes it: everything except the delivery URLs, which are our business, not the Source's. */
+export const sourcePostSchema = postSchema.omit({ renditions: true }).extend({
+  media: z.object({
+    thumb: z.array(upstreamImageSchema).min(1),
+    display: z.array(upstreamImageSchema).min(1),
+  }),
+});
+export type SourcePost = z.infer<typeof sourcePostSchema>;
+
+export const sourcePageSchema = z.object({
+  items: z.array(sourcePostSchema),
+  nextCursor: z.string().nullable(),
+});
+export type SourcePage = z.infer<typeof sourcePageSchema>;
+
+export const sourceTagListSchema = z.array(tagSchema);
+
+export type ListPostsParams = {
+  /** What the user typed. Parsing and compiling it is the Query engine's job (ticket 03); for now it passes through. */
+  query: string;
+  /** An adapter-encoded cursor from a previous page, or null for the first page. */
+  cursor: string | null;
+  limit: number;
+  /** Safe mode: the adapter must return only safe ratings. */
+  safe: boolean;
+};
+
+/**
+ * One adapter per Source (ADR 0008). It owns the Source's HTTP details and cursor encoding and returns
+ * normalized models. It throws `SourceError` for anything the UI should render. Every adapter must pass
+ * `runAdapterContract` (test/adapter-contract.ts).
+ */
+export type SourceAdapter = {
+  readonly info: SourceInfo;
+  listPosts(params: ListPostsParams): Promise<SourcePage>;
+  /** Throws `not_found` for a missing Post. */
+  getPost(sourceId: string): Promise<SourcePost>;
+  /** Throws `not_found` for a missing Tag. */
+  getTag(name: string): Promise<Tag>;
+  autocompleteTags(prefix: string, limit: number): Promise<Tag[]>;
+};
+
+export type { Post, PostPage, SourceId };

@@ -1,0 +1,165 @@
+import { safeRatings } from "@nocturne/schemas";
+import { describe, expect, it } from "vitest";
+
+import { type SourceAdapter, sourcePostSchema } from "../src/sources/adapter";
+import { SourceError } from "../src/sources/errors";
+
+export type ContractHarness = {
+  adapter: SourceAdapter;
+  /** A Post that exists, and one that does not. */
+  knownPostId: string;
+  unknownPostId: string;
+  knownTag: string;
+  unknownTag: string;
+  /** Text that autocompletes to at least one tag. */
+  autocompletePrefix: string;
+  /** A query that matches several pages of Posts for this Source. */
+  pagedQuery: string;
+  /** Whether the data behind the harness holds posts outside Safe mode, so the safe flag has something to filter. */
+  holdsUnsafePosts: boolean;
+};
+
+async function expectSourceError(promise: Promise<unknown>, code: string) {
+  await expect(promise).rejects.toSatisfy(
+    (error: unknown) => error instanceof SourceError && error.code === code
+  );
+}
+
+/**
+ * What every adapter must satisfy, whatever the Source. A new adapter runs this against recorded
+ * fixtures served by a fake upstream and adds Source-specific tests next to it.
+ */
+export function runAdapterContract(
+  name: string,
+  create: () => Promise<ContractHarness> | ContractHarness
+) {
+  describe(`${name} satisfies the SourceAdapter contract`, () => {
+    it("describes itself with a known capability list", async () => {
+      const { adapter } = await create();
+
+      expect(adapter.info.name.length).toBeGreaterThan(0);
+      expect(new Set(adapter.info.capabilities).size).toBe(adapter.info.capabilities.length);
+    });
+
+    it("returns normalized Posts, within the limit, with ascending renditions", async () => {
+      const { adapter, pagedQuery } = await create();
+      const page = await adapter.listPosts({
+        query: pagedQuery,
+        cursor: null,
+        limit: 4,
+        safe: true,
+      });
+
+      expect(page.items.length).toBeGreaterThan(0);
+      expect(page.items.length).toBeLessThanOrEqual(4);
+
+      for (const post of page.items) {
+        expect(sourcePostSchema.safeParse(post).success).toBe(true);
+        expect(post.id).toBe(`${adapter.info.id}:${post.sourceId}`);
+        expect(post.media.thumb.map((image) => image.width)).toEqual(
+          post.media.thumb.map((image) => image.width).toSorted((a, b) => a - b)
+        );
+      }
+    });
+
+    it("pages with opaque cursors that never repeat a Post", async () => {
+      const { adapter, pagedQuery } = await create();
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+
+      for (let i = 0; i < 3; i++) {
+        const page = await adapter.listPosts({ query: pagedQuery, cursor, limit: 3, safe: true });
+
+        for (const post of page.items) {
+          expect(seen.has(post.id)).toBe(false);
+          seen.add(post.id);
+        }
+
+        if (!page.nextCursor) {
+          break;
+        }
+
+        cursor = page.nextCursor;
+      }
+
+      expect(seen.size).toBeGreaterThan(3);
+    });
+
+    it("ends with a null cursor", async () => {
+      const { adapter, pagedQuery } = await create();
+      let cursor: string | null = null;
+      let pages = 0;
+
+      do {
+        const page = await adapter.listPosts({ query: pagedQuery, cursor, limit: 100, safe: true });
+
+        cursor = page.nextCursor;
+        pages += 1;
+      } while (cursor && pages < 5);
+
+      expect(cursor).toBeNull();
+    });
+
+    it("rejects a cursor it did not issue", async () => {
+      const { adapter, pagedQuery } = await create();
+
+      await expectSourceError(
+        adapter.listPosts({ query: pagedQuery, cursor: "not-a-cursor", limit: 3, safe: true }),
+        "invalid_cursor"
+      );
+    });
+
+    it("returns only safe ratings when asked for Safe mode", async () => {
+      const { adapter, pagedQuery } = await create();
+      const page = await adapter.listPosts({
+        query: pagedQuery,
+        cursor: null,
+        limit: 100,
+        safe: true,
+      });
+
+      expect(page.items.every((post) => safeRatings.includes(post.rating))).toBe(true);
+    });
+
+    it("can return unsafe ratings when Safe mode is off", async () => {
+      const harness = await create();
+      const page = await harness.adapter.listPosts({
+        query: harness.pagedQuery,
+        cursor: null,
+        limit: 100,
+        safe: false,
+      });
+
+      expect(page.items.some((post) => !safeRatings.includes(post.rating))).toBe(
+        harness.holdsUnsafePosts
+      );
+    });
+
+    it("gets one Post with Tag counts, and reports a missing one as not_found", async () => {
+      const { adapter, knownPostId, unknownPostId } = await create();
+      const post = await adapter.getPost(knownPostId);
+
+      expect(post.sourceId).toBe(knownPostId);
+      expect(post.tags.length).toBeGreaterThan(0);
+      expect(post.tags.some((tag) => tag.postCount !== null)).toBe(true);
+      await expectSourceError(adapter.getPost(unknownPostId), "not_found");
+    });
+
+    it("gets one Tag, and reports a missing one as not_found", async () => {
+      const { adapter, knownTag, unknownTag } = await create();
+      const tag = await adapter.getTag(knownTag);
+
+      expect(tag.name).toBe(knownTag);
+      expect(tag.postCount).toBeGreaterThan(0);
+      await expectSourceError(adapter.getTag(unknownTag), "not_found");
+    });
+
+    it("autocompletes tags within the limit", async () => {
+      const { adapter, autocompletePrefix } = await create();
+      const tags = await adapter.autocompleteTags(autocompletePrefix, 5);
+
+      expect(tags.length).toBeGreaterThan(0);
+      expect(tags.length).toBeLessThanOrEqual(5);
+    });
+  });
+}

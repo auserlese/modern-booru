@@ -9,7 +9,7 @@
     "start": "node dist/main.cjs",
     "typecheck": "tsc --noEmit",
     "test": "vp test run",
-    "openapi:dump": "tsx scripts/dump-openapi.ts",
+    "openapi:dump": "vp pack && node dist/dump-openapi.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env dist/migrate.cjs"
   },

@@ -11,4 +11,193 @@ export const zHealthResponseDtoOutput = z.object({
     time: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
 });
 
+export const zSourceListDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.enum(['danbooru']),
+        name: z.string(),
+        siteUrl: z.url(),
+        capabilities: z.array(z.enum([
+            'favorite',
+            'vote',
+            'comment',
+            'notes',
+            'pools',
+            'similar',
+            'reverse_search'
+        ]))
+    }))
+});
+
+export const zPostPageDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        source: z.enum(['danbooru']),
+        sourceId: z.string(),
+        rating: z.enum([
+            'g',
+            's',
+            'q',
+            'e'
+        ]),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991),
+        favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        width: z.int().gt(0).lte(9007199254740991),
+        height: z.int().gt(0).lte(9007199254740991),
+        kind: z.enum([
+            'image',
+            'gif',
+            'video'
+        ]),
+        tags: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            postCount: z.int().gte(0).lte(9007199254740991).nullable()
+        })),
+        originUrl: z.string().nullable(),
+        pageUrl: z.string(),
+        renditions: z.object({
+            thumb: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            display: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1)
+        })
+    })),
+    nextCursor: z.string().nullable()
+});
+
+export const zApiErrorDto = z.object({
+    code: z.enum([
+        'upstream_rate_limited',
+        'upstream_unavailable',
+        'upstream_timeout',
+        'tag_limit_exceeded',
+        'not_found',
+        'invalid_cursor',
+        'unknown_source'
+    ]),
+    message: z.string(),
+    retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional()
+});
+
+export const zPostDtoOutput = z.object({
+    id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+    source: z.enum(['danbooru']),
+    sourceId: z.string(),
+    rating: z.enum([
+        'g',
+        's',
+        'q',
+        'e'
+    ]),
+    createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/),
+    score: z.int().gte(-9007199254740991).lte(9007199254740991),
+    favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+    width: z.int().gt(0).lte(9007199254740991),
+    height: z.int().gt(0).lte(9007199254740991),
+    kind: z.enum([
+        'image',
+        'gif',
+        'video'
+    ]),
+    tags: z.array(z.object({
+        name: z.string(),
+        category: z.enum([
+            'artist',
+            'character',
+            'copyright',
+            'meta',
+            'general'
+        ]),
+        postCount: z.int().gte(0).lte(9007199254740991).nullable()
+    })),
+    originUrl: z.string().nullable(),
+    pageUrl: z.string(),
+    renditions: z.object({
+        thumb: z.array(z.object({
+            url: z.string(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        })).min(1),
+        display: z.array(z.object({
+            url: z.string(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        })).min(1)
+    })
+});
+
+export const zTagListDtoOutput = z.object({
+    items: z.array(z.object({
+        name: z.string(),
+        category: z.enum([
+            'artist',
+            'character',
+            'copyright',
+            'meta',
+            'general'
+        ]),
+        postCount: z.int().gte(0).lte(9007199254740991).nullable()
+    }))
+});
+
+export const zTagDtoOutput = z.object({
+    name: z.string(),
+    category: z.enum([
+        'artist',
+        'character',
+        'copyright',
+        'meta',
+        'general'
+    ]),
+    postCount: z.int().gte(0).lte(9007199254740991).nullable()
+});
+
 export const zGetHealthResponse = zHealthResponseDtoOutput;
+
+export const zListSourcesResponse = zSourceListDtoOutput;
+
+export const zListPostsQuery = z.object({
+    source: z.enum(['danbooru']).optional().default('danbooru'),
+    q: z.string().max(500).optional().default(''),
+    cursor: z.string().max(200).optional(),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+export const zListPostsResponse = zPostPageDtoOutput;
+
+export const zGetPostPath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zGetPostResponse = zPostDtoOutput;
+
+export const zAutocompleteTagsQuery = z.object({
+    source: z.enum(['danbooru']).optional().default('danbooru'),
+    q: z.string().min(1).max(100),
+    limit: z.int().gte(1).lte(20).optional().default(10)
+});
+
+export const zAutocompleteTagsResponse = zTagListDtoOutput;
+
+export const zGetTagPath = z.object({
+    name: z.string().min(1).max(200)
+});
+
+export const zGetTagQuery = z.object({
+    source: z.enum(['danbooru']).optional().default('danbooru')
+});
+
+export const zGetTagResponse = zTagDtoOutput;

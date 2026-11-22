@@ -1,0 +1,105 @@
+import type { SourceId } from "@nocturne/schemas";
+
+import { SourceError } from "./errors";
+import type { RateLimiter } from "./limits/rate-limiter";
+import type { BucketConfig } from "./limits/token-bucket";
+
+/** A non-2xx answer the shared client does not classify; the adapter knows its Source's meaning for it. */
+export class UpstreamStatusError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: string
+  ) {
+    super(`Upstream answered ${status}`);
+    this.name = "UpstreamStatusError";
+  }
+}
+
+export type UpstreamClientOptions = {
+  source: SourceId;
+  baseUrl: string;
+  userAgent: string;
+  bucket: BucketConfig;
+  limiter: RateLimiter;
+  timeoutMs?: number;
+  fetch?: typeof fetch;
+};
+
+/**
+ * The only way an adapter reaches its Source: rate limited, identified by User-Agent, time boxed.
+ * 429 and 5xx and transport failures become typed `SourceError`s here, so no adapter repeats that mapping.
+ */
+export class UpstreamClient {
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(private readonly options: UpstreamClientOptions) {
+    this.fetchImpl = options.fetch ?? fetch;
+    this.timeoutMs = options.timeoutMs ?? 10_000;
+  }
+
+  async getJson(
+    path: string,
+    params: Record<string, string | number | undefined>
+  ): Promise<unknown> {
+    const url = new URL(path, this.options.baseUrl);
+
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) {
+        url.searchParams.set(key, String(value));
+      }
+    }
+
+    await this.options.limiter.acquire(this.options.source, this.options.bucket);
+
+    let response: Response;
+
+    try {
+      response = await this.fetchImpl(url, {
+        headers: { "user-agent": this.options.userAgent, accept: "application/json" },
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        throw new SourceError("upstream_timeout", "The Source took too long to answer.", {
+          cause: error,
+        });
+      }
+
+      throw new SourceError("upstream_unavailable", "The Source could not be reached.", {
+        cause: error,
+      });
+    }
+
+    if (response.ok) {
+      try {
+        return await response.json();
+      } catch (error) {
+        throw new SourceError("upstream_unavailable", "The Source sent a body that is not JSON.", {
+          cause: error,
+        });
+      }
+    }
+
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get("retry-after"));
+
+      throw new SourceError(
+        "upstream_rate_limited",
+        "The Source is rate limiting us; try again shortly.",
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? { retryAfterSeconds: Math.ceil(retryAfter) }
+          : {}
+      );
+    }
+
+    if (response.status >= 500) {
+      throw new SourceError(
+        "upstream_unavailable",
+        `The Source is having trouble (${response.status}).`
+      );
+    }
+
+    throw new UpstreamStatusError(response.status, await response.text());
+  }
+}

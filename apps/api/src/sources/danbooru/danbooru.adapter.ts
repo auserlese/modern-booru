@@ -1,0 +1,330 @@
+import {
+  makePostId,
+  type MediaKind,
+  type SourceInfo,
+  type Tag,
+  type TagCategory,
+} from "@nocturne/schemas";
+import { z } from "zod";
+
+import type {
+  ListPostsParams,
+  SourceAdapter,
+  SourcePage,
+  SourcePost,
+  UpstreamImage,
+} from "../adapter";
+import { decodeCursor, encodeCursor } from "../cursor";
+import { SourceError } from "../errors";
+import type { BucketConfig } from "../limits/token-bucket";
+import { type UpstreamClient, UpstreamStatusError } from "../upstream-client";
+import {
+  type DanbooruPost,
+  danbooruAutocompleteSchema,
+  danbooruErrorSchema,
+  danbooruPostListSchema,
+  danbooruPostSchema,
+  danbooruTagListSchema,
+} from "./danbooru.schemas";
+
+export const DANBOORU_INFO: SourceInfo = {
+  id: "danbooru",
+  name: "Danbooru",
+  siteUrl: "https://danbooru.donmai.us",
+  // Read only until Accounts and Credentials exist; writes arrive with the favorites slice.
+  capabilities: [],
+};
+
+/** Danbooru allows bursts of 10 reads per second and asks for about 1 per second over a long session. */
+export const DANBOORU_BUCKET: BucketConfig = { capacity: 10, refillPerSecond: 1 };
+
+const TAG_FIELDS = "name,category,post_count";
+
+// `before` pages by id (stable, no depth limit) and only works for the default newest-first order.
+// Any other order has no id to pivot on, so it pages by number.
+const cursorSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("before"), id: z.number().int().positive() }),
+  z.object({ kind: z.literal("page"), page: z.number().int().min(2).max(1000) }),
+]);
+type DanbooruCursor = z.infer<typeof cursorSchema>;
+
+const SORTED_BY_ID = new Set(["id", "id_desc"]);
+
+function ordersByID(query: string): boolean {
+  return query
+    .split(/\s+/)
+    .filter((term) => term.startsWith("order:"))
+    .every((term) => SORTED_BY_ID.has(term.slice("order:".length)));
+}
+
+function kindOf(extension: string): MediaKind {
+  if (extension === "mp4" || extension === "webm") {
+    return "video";
+  }
+
+  return extension === "gif" ? "gif" : "image";
+}
+
+function tagsOf(post: DanbooruPost): Tag[] {
+  const groups: [TagCategory, string][] = [
+    ["artist", post.tag_string_artist],
+    ["copyright", post.tag_string_copyright],
+    ["character", post.tag_string_character],
+    ["general", post.tag_string_general],
+    ["meta", post.tag_string_meta],
+  ];
+
+  return groups.flatMap(([category, names]) =>
+    names
+      .split(" ")
+      .filter(Boolean)
+      .map((name) => ({ name, category, postCount: null }))
+  );
+}
+
+function thumbsOf(post: DanbooruPost): UpstreamImage[] {
+  const variants = post.media_asset?.variants ?? [];
+  const thumbs = variants
+    .filter((variant) => /^\d+x\d+$/.test(variant.type))
+    .map(({ url, width, height }) => ({ url, width, height }));
+
+  if (thumbs.length > 0) {
+    return thumbs.toSorted((a, b) => a.width - b.width);
+  }
+
+  return post.preview_file_url ? [{ url: post.preview_file_url, ...fitWithin(post, 180) }] : [];
+}
+
+function fitWithin(post: DanbooruPost, box: number) {
+  const scale = box / Math.max(post.image_width, post.image_height);
+
+  return {
+    width: Math.max(1, Math.round(post.image_width * scale)),
+    height: Math.max(1, Math.round(post.image_height * scale)),
+  };
+}
+
+function displayOf(post: DanbooruPost, kind: MediaKind): UpstreamImage[] {
+  const variants = post.media_asset?.variants ?? [];
+  const named = (type: string) => variants.find((variant) => variant.type === type);
+
+  // A video has no image to show full size; its largest still is the poster until the streaming slice.
+  if (kind === "video") {
+    return thumbsOf(post).slice(-1);
+  }
+
+  const sample = named("sample");
+  const original = named("original");
+  const images: UpstreamImage[] = [];
+
+  if (sample) {
+    images.push({ url: sample.url, width: sample.width, height: sample.height });
+  }
+
+  const originalUrl = original?.url ?? post.file_url;
+
+  if (originalUrl) {
+    images.push({
+      url: originalUrl,
+      width: original?.width ?? post.image_width,
+      height: original?.height ?? post.image_height,
+    });
+  }
+
+  return images;
+}
+
+function originOf(post: DanbooruPost): string | null {
+  if (post.pixiv_id) {
+    return `https://www.pixiv.net/artworks/${post.pixiv_id}`;
+  }
+
+  return post.source && /^https?:\/\//.test(post.source) ? post.source : null;
+}
+
+/** Null for posts that carry no files for an anonymous reader (banned, gold-only). They are skipped, not errors. */
+export function normalizePost(post: DanbooruPost): SourcePost | null {
+  const kind = kindOf(post.file_ext);
+  const thumb = thumbsOf(post);
+  const display = displayOf(post, kind);
+
+  if (thumb.length === 0 || display.length === 0) {
+    return null;
+  }
+
+  return {
+    id: makePostId("danbooru", post.id),
+    source: "danbooru",
+    sourceId: String(post.id),
+    rating: post.rating,
+    createdAt: post.created_at,
+    score: post.score,
+    favCount: post.fav_count,
+    width: post.image_width,
+    height: post.image_height,
+    kind,
+    tags: tagsOf(post),
+    originUrl: originOf(post),
+    pageUrl: `${DANBOORU_INFO.siteUrl}/posts/${post.id}`,
+    media: { thumb, display },
+  };
+}
+
+export class DanbooruAdapter implements SourceAdapter {
+  readonly info = DANBOORU_INFO;
+
+  constructor(private readonly client: UpstreamClient) {}
+
+  async listPosts(params: ListPostsParams): Promise<SourcePage> {
+    const cursor = params.cursor ? decodeCursor(params.cursor, cursorSchema) : null;
+    const byID = ordersByID(params.query);
+
+    if (cursor && (cursor.kind === "before") !== byID) {
+      throw new SourceError("invalid_cursor", "The cursor does not belong to this search.");
+    }
+
+    // rating metatags do not count against the anonymous two-tag limit, so Safe mode costs the user nothing.
+    const tags = [params.safe ? "rating:g,s" : "", params.query.trim()].filter(Boolean).join(" ");
+    const raw = await this.request("/posts.json", {
+      tags,
+      limit: params.limit,
+      page: cursor ? (cursor.kind === "before" ? `b${cursor.id}` : cursor.page) : undefined,
+    });
+    const posts = danbooruPostListSchema.parse(raw);
+    const items = posts.flatMap((post) => normalizePost(post) ?? []);
+
+    return { items, nextCursor: this.nextCursor(posts, cursor, params.limit, byID) };
+  }
+
+  async getPost(sourceId: string): Promise<SourcePost> {
+    if (!/^\d+$/.test(sourceId)) {
+      throw new SourceError("not_found", "No such post.");
+    }
+
+    const post = danbooruPostSchema.parse(await this.request(`/posts/${sourceId}.json`, {}));
+    const normalized = normalizePost(post);
+
+    if (!normalized) {
+      throw new SourceError("not_found", "This post is not available.");
+    }
+
+    return { ...normalized, tags: await this.withCounts(normalized.tags) };
+  }
+
+  async getTag(name: string): Promise<Tag> {
+    const [tag] = await this.tagsByName([name]);
+
+    if (!tag) {
+      throw new SourceError("not_found", "No such tag.");
+    }
+
+    return tag;
+  }
+
+  async autocompleteTags(prefix: string, limit: number): Promise<Tag[]> {
+    const raw = await this.request("/autocomplete.json", {
+      "search[query]": prefix,
+      "search[type]": "tag_query",
+      limit,
+    });
+
+    return danbooruAutocompleteSchema
+      .parse(raw)
+      .flatMap((entry) =>
+        entry.category
+          ? [{ name: entry.value, category: entry.category, postCount: entry.post_count ?? null }]
+          : []
+      );
+  }
+
+  private nextCursor(
+    posts: DanbooruPost[],
+    cursor: DanbooruCursor | null,
+    limit: number,
+    byID: boolean
+  ): string | null {
+    const last = posts.at(-1);
+
+    // A short page is the end. The cursor comes from the raw page, so skipped posts cannot stall paging.
+    if (!last || posts.length < limit) {
+      return null;
+    }
+
+    if (byID) {
+      return encodeCursor({ kind: "before", id: last.id });
+    }
+
+    const page = cursor?.kind === "page" ? cursor.page + 1 : 2;
+
+    return page > 1000 ? null : encodeCursor({ kind: "page", page });
+  }
+
+  private async withCounts(tags: Tag[]): Promise<Tag[]> {
+    if (tags.length === 0) {
+      return tags;
+    }
+
+    const counts = new Map(
+      (await this.tagsByName(tags.map((tag) => tag.name))).map((tag) => [tag.name, tag.postCount])
+    );
+
+    return tags.map((tag) => ({ ...tag, postCount: counts.get(tag.name) ?? null }));
+  }
+
+  private async tagsByName(names: string[]): Promise<Tag[]> {
+    const raw = await this.request("/tags.json", {
+      "search[name_comma]": names.join(","),
+      only: TAG_FIELDS,
+      limit: Math.min(1000, names.length),
+    });
+
+    return danbooruTagListSchema
+      .parse(raw)
+      .map((tag) => ({ name: tag.name, category: tag.category, postCount: tag.post_count }));
+  }
+
+  /** Adds Danbooru's meaning for the statuses the shared client leaves to us. */
+  private async request(path: string, params: Record<string, string | number | undefined>) {
+    try {
+      return await this.client.getJson(path, params);
+    } catch (error) {
+      if (!(error instanceof UpstreamStatusError)) {
+        throw error;
+      }
+
+      const parsed = danbooruErrorSchema.safeParse(safeJson(error.body));
+
+      if (error.status === 404) {
+        throw new SourceError("not_found", "Danbooru has no such resource.", { cause: error });
+      }
+
+      if (
+        error.status === 422 &&
+        parsed.success &&
+        parsed.data.error === "PostQuery::TagLimitError"
+      ) {
+        throw new SourceError(
+          "tag_limit_exceeded",
+          "Danbooru only lets anonymous readers search two tags at a time.",
+          {
+            cause: error,
+          }
+        );
+      }
+
+      throw new SourceError(
+        "upstream_unavailable",
+        `Danbooru refused the request (${error.status}).`,
+        { cause: error }
+      );
+    }
+  }
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}

@@ -34,8 +34,20 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # imagor runs as nobody (65534) but a fresh named volume is root-owned.
+  imagor-init:
+    image: shumc/imagor:1.10.5
+    user: root
+    entrypoint: ["chown", "65534:65534", "/data/result"]
+    volumes:
+      - imagor-result:/data/result
+    restart: "no"
+
   imagor:
     image: shumc/imagor:1.10.5
+    depends_on:
+      imagor-init:
+        condition: service_completed_successfully
     environment:
       PORT: 8000
       IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET in .env}

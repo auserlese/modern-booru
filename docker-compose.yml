@@ -1,0 +1,73 @@
+# Third-party services for development (ADR 0003, ADR 0007). The apps run on the host.
+# Config comes from .env (`cp .env.example .env`); POSTGRES_PASSWORD and IMAGOR_SECRET have no default on purpose.
+name: nocturne
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nocturne}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-nocturne}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  imagor:
+    image: shumc/imagor:1.10.5
+    environment:
+      PORT: 8000
+      IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET in .env}
+      # Unsigned URLs would let anyone resize anything through us.
+      IMAGOR_UNSAFE: 0
+      IMAGOR_SIGNER_TYPE: sha256
+      HTTP_LOADER_ALLOWED_SOURCES: ${IMAGOR_ALLOWED_SOURCES:-*}
+      FILE_RESULT_STORAGE_BASE_DIR: /data/result
+    ports:
+      - "${IMAGOR_PORT:-8095}:8000"
+    volumes:
+      - imagor-result:/data/result
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  imagor-result:

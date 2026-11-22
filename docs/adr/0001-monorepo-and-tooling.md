@@ -1,0 +1,3 @@
+# pnpm monorepo with vite-plus
+
+One repo: `apps/web`, `apps/api`, `packages/schemas` (shared zod), `packages/query` (Query parser/compiler), `packages/api-client` (generated). pnpm workspaces plus vite-plus for build, test and lint tasks; no Turborepo or Nx until build times hurt. Conventional commits via commitlint.

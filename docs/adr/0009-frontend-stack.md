@@ -1,0 +1,3 @@
+# Frontend stack
+
+React 19 with the React Compiler, TypeScript, React Router, TanStack Query, wretch, zod, Tailwind v4 with `@theme` as the only style source, shadcn-style primitives in `shared/ui/primitives` plus ergonomic wrappers in `shared/ui/components`, strict tsconfig, oxlint with Feature-Sliced Design boundaries, Vitest browser tests, commitlint. Derived from `scaffold-spa` and the finance-go web decisions. Visuals follow the Nocturne design (palette, tag category colors, Inter and JetBrains Mono); interactions are redone properly: virtualized infinite grid, accessible dialogs, scroll restoration. The detail view is a route rendered over the grid with a morph transition.

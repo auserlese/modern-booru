@@ -8,7 +8,7 @@ A booru browser: one interface over several image-board Sources, through one bac
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | `apps/web`             | React 19 SPA (React Router, Tailwind v4, TanStack Query, wretch), Feature-Sliced Design |
 | `apps/api`             | NestJS on Fastify, nestjs-zod, OpenAPI, Drizzle (Postgres), Redis                   |
-| `packages/schemas`     | Shared zod schemas (the `/health` response is the first)                            |
+| `packages/schemas`     | Shared zod schemas: Post, Tag, Capability, Page, composite `PostId`, typed API errors |
 | `packages/query`       | Query language parser and compiler (placeholder)                                    |
 | `packages/api-client`  | Types and zod schemas generated from the API's OpenAPI document                     |
 
@@ -39,6 +39,23 @@ Host ports are shifted off the defaults (5433, 6380) so a local Postgres or Redi
 Sign an imagor path with `node --env-file=.env scripts/imagor-sign.mjs "fit-in/200x200/<image url>"` and append the output to `http://localhost:8095/`. imagor wants url-safe base64 with the trailing `=`. To try it on a local image, add the server to `IMAGOR_ALLOWED_SOURCES` as `host.docker.internal:<port>`.
 
 Apply the (currently empty) database migrations with `pnpm --filter @nocturne/api build && pnpm --filter @nocturne/api db:migrate`.
+
+## Browsing
+
+`GET /sources`, `GET /posts?source=&q=&cursor=&limit=`, `GET /posts/:id` (`danbooru:123`), `GET /tags/:name` and `GET /tags/autocomplete` are described in `/openapi.json`. Every image URL in a Post is an imagor path signed by the API and served from our own origin (`/img`, proxied to imagor by the web dev server); nothing in the browser talks to a Source. Safe mode (`SAFE_MODE_ENFORCED`, default on) limits everything to ratings g and s until Accounts can turn it off. Requests to Danbooru go through a Redis token bucket (burst 10, 1 per second sustained, per Danbooru's API help) and a Redis cache (60 s for pages, 5 min for a post, 1 h for tags).
+
+### Developing without Danbooru
+
+`apps/api/scripts/fake-danbooru.ts` serves the recorded fixtures (`apps/api/test/fixtures/danbooru`) and synthetic images. To drive the web app against it, including imagor:
+
+```sh
+cd apps/api
+FAKE_EXTRA_POSTS=90 FAKE_CDN_ORIGIN=http://host.docker.internal:8897 pnpm exec tsx scripts/fake-danbooru.ts &
+cd ../.. && IMAGOR_ALLOWED_SOURCES="*.donmai.us,host.docker.internal:8897" docker compose up -d imagor
+DANBOORU_BASE_URL=http://127.0.0.1:8897 pnpm dev        # then: pnpm --filter @nocturne/web e2e
+```
+
+`pnpm --filter @nocturne/web e2e` is a Playwright run against the running stack (grid paging, detail, Back restoring scroll, hover card, search, and that every browser request stays on our origin). Set `E2E_SHOTS=<dir>` to keep screenshots.
 
 ## Scripts (repo root)
 

@@ -23,6 +23,7 @@ export const zAccountErrorDto = z.object({
         'invalid_cursor',
         'unknown_source',
         'credentials_required',
+        'credentials_unsupported',
         'forbidden',
         'unauthorized',
         'adult_confirmation_required',
@@ -94,6 +95,7 @@ export const zPersonalErrorDto = z.object({
         'invalid_cursor',
         'unknown_source',
         'credentials_required',
+        'credentials_unsupported',
         'forbidden',
         'unauthorized',
         'adult_confirmation_required',
@@ -195,7 +197,8 @@ export const zSourceListDtoOutput = z.object({
             'pools',
             'similar',
             'reverse_search'
-        ]))
+        ])),
+        serverKey: z.boolean()
     }))
 });
 
@@ -295,6 +298,7 @@ export const zApiErrorDto = z.object({
         'invalid_cursor',
         'unknown_source',
         'credentials_required',
+        'credentials_unsupported',
         'forbidden',
         'unauthorized',
         'adult_confirmation_required',
@@ -405,6 +409,41 @@ export const zTagDtoOutput = z.object({
         'general'
     ]),
     postCount: z.int().gte(0).lte(9007199254740991).nullable()
+});
+
+export const zCredentialListDtoOutput = z.object({
+    items: z.array(z.object({
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        user: z.string(),
+        verifiedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+    }))
+});
+
+export const zCredentialInputDto = z.object({
+    user: z.string().min(1).max(200),
+    key: z.string().min(1).max(500)
+});
+
+export const zCredentialStatusDtoOutput = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]),
+    user: z.string(),
+    verifiedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+    expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
 });
 
 export const zCollectionListDtoOutput = z.object({
@@ -765,6 +804,36 @@ export const zGetTagQuery = z.object({
 });
 
 export const zGetTagResponse = zTagDtoOutput;
+
+export const zListCredentialsResponse = zCredentialListDtoOutput;
+
+export const zDisconnectCredentialPath = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ])
+});
+
+export const zDisconnectCredentialResponse = z.void();
+
+export const zConnectCredentialBody = zCredentialInputDto;
+
+export const zConnectCredentialPath = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ])
+});
+
+export const zConnectCredentialResponse = zCredentialStatusDtoOutput;
 
 export const zStreamVideoPath = z.object({
     id: z.string()

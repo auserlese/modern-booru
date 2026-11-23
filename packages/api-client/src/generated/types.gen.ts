@@ -14,7 +14,7 @@ export type MeDtoOutput = {
 };
 
 export type AccountErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -48,7 +48,7 @@ export type ConfirmAdultDto = {
 };
 
 export type PersonalErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -96,6 +96,7 @@ export type SourceListDtoOutput = {
         perk: string;
         capabilities: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
         supports: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
+        serverKey: boolean;
     }>;
 };
 
@@ -162,7 +163,7 @@ export type PostPageDtoOutput = {
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -232,6 +233,27 @@ export type TagDtoOutput = {
     name: string;
     category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
     postCount: number | null;
+};
+
+export type CredentialListDtoOutput = {
+    items: Array<{
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        user: string;
+        verifiedAt: string;
+        expiresAt: string;
+    }>;
+};
+
+export type CredentialInputDto = {
+    user: string;
+    key: string;
+};
+
+export type CredentialStatusDtoOutput = {
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    user: string;
+    verifiedAt: string;
+    expiresAt: string;
 };
 
 export type CollectionListDtoOutput = {
@@ -652,9 +674,17 @@ export type ListPostsErrors = {
      */
     400: ApiErrorDto;
     /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
      * tag_limit_exceeded
      */
     422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
     /**
      * upstream_rate_limited
      */
@@ -688,9 +718,17 @@ export type GetPostData = {
 
 export type GetPostErrors = {
     /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
      * not_found
      */
     404: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
     /**
      * upstream_rate_limited
      */
@@ -726,6 +764,14 @@ export type AutocompleteTagsData = {
 
 export type AutocompleteTagsErrors = {
     /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
      * upstream_rate_limited
      */
     429: ApiErrorDto;
@@ -760,9 +806,17 @@ export type GetTagData = {
 
 export type GetTagErrors = {
     /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
      * not_found
      */
     404: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
     /**
      * upstream_rate_limited
      */
@@ -784,6 +838,62 @@ export type GetTagResponses = {
 };
 
 export type GetTagResponse = GetTagResponses[keyof GetTagResponses];
+
+export type ListCredentialsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/credentials';
+};
+
+export type ListCredentialsResponses = {
+    200: CredentialListDtoOutput;
+};
+
+export type ListCredentialsResponse = ListCredentialsResponses[keyof ListCredentialsResponses];
+
+export type DisconnectCredentialData = {
+    body?: never;
+    path: {
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    query?: never;
+    url: '/credentials/{source}';
+};
+
+export type DisconnectCredentialResponses = {
+    204: void;
+};
+
+export type DisconnectCredentialResponse = DisconnectCredentialResponses[keyof DisconnectCredentialResponses];
+
+export type ConnectCredentialData = {
+    body: CredentialInputDto;
+    path: {
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    query?: never;
+    url: '/credentials/{source}';
+};
+
+export type ConnectCredentialErrors = {
+    /**
+     * forbidden: the Source refused the key
+     */
+    403: ApiErrorDto;
+    /**
+     * credentials_unsupported
+     */
+    422: ApiErrorDto;
+};
+
+export type ConnectCredentialError = ConnectCredentialErrors[keyof ConnectCredentialErrors];
+
+export type ConnectCredentialResponses = {
+    200: CredentialStatusDtoOutput;
+};
+
+export type ConnectCredentialResponse = ConnectCredentialResponses[keyof ConnectCredentialResponses];
 
 export type StreamVideoData = {
     body?: never;

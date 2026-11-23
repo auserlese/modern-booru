@@ -9,6 +9,8 @@ import type { Env } from "../src/config/env";
 import { ENV } from "../src/config/tokens";
 import { configureApp, createAdapter } from "../src/configure-app";
 import { PG_POOL } from "../src/db/tokens";
+import { MemoryCredentialStore } from "../src/credentials/credential-store";
+import { CREDENTIAL_STORE } from "../src/credentials/tokens";
 import { REDIS } from "../src/redis/tokens";
 import { MemoryCacheStore, UpstreamCache } from "../src/sources/cache";
 import { MemoryBucketStore } from "../src/sources/limits/bucket-store";
@@ -23,7 +25,7 @@ import { testEnv } from "./test-env";
  */
 export async function createTestApp(
   overrides: Partial<Env> = {},
-  { databaseUrl }: { databaseUrl?: string } = {}
+  { databaseUrl, credentialNow }: { databaseUrl?: string; credentialNow?: () => number } = {}
 ): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox }> {
   const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
   const mail = new MailBox();
@@ -41,6 +43,8 @@ export async function createTestApp(
   )
     .overrideProvider(REDIS)
     .useValue({ ping: () => Promise.resolve("PONG"), disconnect: () => undefined })
+    .overrideProvider(CREDENTIAL_STORE)
+    .useValue(new MemoryCredentialStore(credentialNow))
     .overrideProvider(UPSTREAM_CACHE)
     .useValue(new UpstreamCache(new MemoryCacheStore()))
     .overrideProvider(RATE_LIMITER)

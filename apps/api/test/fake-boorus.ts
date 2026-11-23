@@ -218,7 +218,24 @@ const tagString = (post: FakePost) => post.tags.map((tag) => tag.name).join(" ")
 
 const code = (tagKind: TagKind) => ({ general: 0, artist: 1, copyright: 3, character: 4, meta: 5, species: 5, lore: 0 }[tagKind]);
 
-export type FakeBooruOptions = { port?: number };
+export type FakeKey = { user: string; secret: string; passwordHash?: string };
+
+export type FakeBooruOptions = {
+  port?: number;
+  /**
+   * A key this fake knows. With it set, a request that signs in with anything else is refused (401, or 403 on
+   * Moebooru), Gelbooru refuses unsigned requests too, and a request signed in with it also sees one extra post
+   * (`KEYED_POST_ID`), so a test can tell a keyed answer from an anonymous one.
+   */
+  key?: FakeKey | FakeKey[];
+  /** Origin the file URLs point at, for a browser or imagor that cannot reach 127.0.0.1. */
+  cdnOrigin?: string;
+};
+
+/** The post only a reader signed in with the fake's key sees. */
+export const KEYED_POST_ID = 6000;
+
+type Signing = "valid" | "absent" | "invalid";
 
 export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions = {}): Promise<FakeBooru> {
   const dataset = buildDataset();
@@ -228,14 +245,69 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
   let failures: { failure: Failure; remaining: number } | null = null;
   let origin = "";
   const moebooru = kind === "yandere" || kind === "konachan";
+  const [template] = dataset;
 
+  if (!template) {
+    throw new Error("the fake dataset is empty");
+  }
+
+  const keyedPost: FakePost = {
+    ...template,
+    id: KEYED_POST_ID,
+    md5: createHash("md5").update(String(KEYED_POST_ID)).digest("hex"),
+    rating: "g",
+    ext: "jpg",
+    size: 100_000,
+    duration: null,
+    tags: [...template.tags, { name: "keyed_only", kind: "general" }],
+  };
+  const withKeyed = [keyedPost, ...dataset];
+
+  const signing = (url: URL, req: IncomingMessage): Signing => {
+    const expected = options.key === undefined ? [] : [options.key].flat();
+
+    if (expected.length === 0) {
+      return "absent";
+    }
+
+    const q = url.searchParams;
+    let given: { user: string; secret: string } | null = null;
+
+    if (kind === "gelbooru") {
+      given = q.has("api_key") ? { user: q.get("user_id") ?? "", secret: q.get("api_key") ?? "" } : null;
+    } else if (kind === "e621") {
+      const [scheme, encoded] = (req.headers.authorization ?? "").split(" ");
+      const [user = "", ...rest] = Buffer.from(encoded ?? "", "base64").toString().split(":");
+
+      given = scheme === "Basic" ? { user, secret: rest.join(":") } : null;
+    } else if (moebooru) {
+      given = q.has("password_hash")
+        ? { user: q.get("login") ?? "", secret: q.get("password_hash") ?? "" }
+        : null;
+    }
+
+    if (!given) {
+      return "absent";
+    }
+
+    const { user, secret } = given;
+
+    return expected.some(
+      (known) => known.user === user && (moebooru ? known.passwordHash : known.secret) === secret
+    )
+      ? "valid"
+      : "invalid";
+  };
+
+
+  const base = () => options.cdnOrigin ?? origin;
 
   const file = (post: FakePost, folder: "images" | "samples" | "thumbnails") => {
     const stem = folder === "images" ? post.md5 : `${folder === "samples" ? "sample" : "thumbnail"}_${post.md5}`;
     const ext = folder === "images" ? post.ext : "jpg";
     const dir = `${post.md5.slice(0, 2)}/${post.md5.slice(2, 4)}`;
 
-    return `${origin}/${folder}/${dir}/${stem}.${ext}`;
+    return `${base()}/${folder}/${dir}/${stem}.${ext}`;
   };
 
 
@@ -278,9 +350,9 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     const directory = Number.parseInt(post.md5.slice(0, 4), 16) % 9000;
 
     return {
-      preview_url: `${origin}/thumbnails/${directory}/thumbnail_${image}.jpg`,
-      sample_url: `${origin}/samples/${directory}/sample_${image}.jpg`,
-      file_url: `${origin}/images/${directory}/${image}.${post.ext}`,
+      preview_url: `${base()}/thumbnails/${directory}/thumbnail_${image}.jpg`,
+      sample_url: `${base()}/samples/${directory}/sample_${image}.jpg`,
+      file_url: `${base()}/images/${directory}/${image}.${post.ext}`,
       directory,
       hash: post.md5,
       height: post.height,
@@ -344,7 +416,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
   const moebooruPost = (post: FakePost) => {
     const thumb = thumbSize(post);
     const sample = sampleSize(post);
-    const base = kind === "yandere" ? "yande.re" : "konachan.net";
+    const site = kind === "yandere" ? "yande.re" : "konachan.net";
 
     return {
       id: post.id,
@@ -360,7 +432,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       md5: post.md5,
       file_size: post.size,
       file_ext: post.ext,
-      file_url: `${origin}/image/${post.md5}/${base}%20${post.id}.${post.ext}`,
+      file_url: `${origin}/image/${post.md5}/${site}%20${post.id}.${post.ext}`,
       is_shown_in_index: true,
       preview_url: file(post, "thumbnails"),
       preview_width: thumb.width / 2,
@@ -371,7 +443,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       sample_width: post.ext === "jpg" ? sample.width : post.width,
       sample_height: post.ext === "jpg" ? sample.height : post.height,
       sample_file_size: 0,
-      jpeg_url: `${origin}/jpeg/${post.md5}/${base}%20${post.id}.jpg`,
+      jpeg_url: `${origin}/jpeg/${post.md5}/${site}%20${post.id}.jpg`,
       jpeg_width: post.width,
       jpeg_height: post.height,
       jpeg_file_size: 0,
@@ -411,6 +483,14 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
 
   const handleApi = (url: URL, req: IncomingMessage, res: ServerResponse) => {
     const q = url.searchParams;
+    const who = signing(url, req);
+
+    if (options.key && (who === "invalid" || (who === "absent" && kind === "gelbooru"))) {
+      send(res, moebooru ? 403 : 401, { success: false, reason: "Access Denied" });
+      return;
+    }
+
+    const visible = who === "valid" ? withKeyed : dataset;
 
     if (failures && failures.remaining > 0) {
       failures.remaining -= 1;
@@ -437,7 +517,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       if (wanted === "post") {
         const id = q.get("id");
         const tagsText = q.get("tags") ?? "";
-        let found = search(kind, dataset, tagsText).posts;
+        let found = search(kind, visible, tagsText).posts;
 
         if (id) {found = found.filter((post) => String(post.id) === id);}
 
@@ -482,7 +562,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       const single = /^\/posts\/(\d+)\.json$/.exec(url.pathname);
 
       if (url.pathname === "/posts.json") {
-        const { posts, tooManyTags } = search(kind, dataset, q.get("tags") ?? "");
+        const { posts, tooManyTags } = search(kind, visible, q.get("tags") ?? "");
 
         if (tooManyTags) {
           send(res, 422, { success: false, message: "You cannot search for more than 40 tags at a time" });
@@ -501,7 +581,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       }
 
       if (single) {
-        const post = dataset.find((candidate) => String(candidate.id) === single[1]);
+        const post = visible.find((candidate) => String(candidate.id) === single[1]);
 
         if (post) {send(res, 200, { post: render(post) });}
         else {send(res, 404, { success: false, reason: "not found" });}
@@ -536,7 +616,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
 
     // Moebooru
     if (url.pathname === "/post.json") {
-      const { posts } = search(kind, dataset, q.get("tags") ?? "");
+      const { posts } = search(kind, visible, q.get("tags") ?? "");
       const page = Math.max(1, Number(q.get("page") ?? 1));
 
       send(res, 200, posts.slice((page - 1) * limit, page * limit).map(render));

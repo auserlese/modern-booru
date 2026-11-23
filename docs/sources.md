@@ -7,7 +7,7 @@ What each Source's adapter reads, how it signs in, what it limits, and what is n
 ## Common rules
 
 - Every upstream request goes through one client: a per-Source token bucket (Redis, shared across instances), a `User-Agent` (`UPSTREAM_USER_AGENT`), a 10 second timeout. 429, 5xx and transport failures become typed errors (`upstream_rate_limited` with `Retry-After` when given, `upstream_unavailable`, `upstream_timeout`).
-- A Source that needs a key and has none answers `428 credentials_required` and sends nothing upstream. Keys come from the request (the credential flow, a later ticket) or from the server environment, listed per Source below. Keys are never logged, never cached and never returned.
+- A Source that needs a key and has none answers `428 credentials_required` and sends nothing upstream. Keys come from the visitor's own Credential (see [Credentials](#credentials)) or from the server environment, listed per Source below. Keys are never logged, never cached and never returned.
 - Safe mode: the adapter adds the Source's own safe filter, and the service drops anything that is not `g` or `s` again, so an unrecognised rating word counts as explicit.
 - The Query is compiled per Source (`packages/query`). What a Source cannot evaluate is applied to the fetched Posts; what neither can do is a typed `unsupported_query`. A search that uses more tags than a Source takes keeps the rarest upstream and filters the rest here.
 - Tag categories map into five values: artist, copyright, character, general, meta.
@@ -69,6 +69,17 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Media: `safebooru.org`, `*.safebooru.org`.
 - Supports: comment (read).
 
+## Credentials
+
+A visitor can give a Source their own key, for this session only (saved, encrypted keys are a later ticket).
+
+- `POST /credentials/:source` with `{ user, key }` ("Save & test") makes one authenticated read through the adapter, uncached. A key the Source refuses is `403 forbidden` and nothing is kept; a Source without keys (Danbooru, Safebooru) answers `422 credentials_unsupported`. For yande.re and Konachan the password is hashed on arrival and only the hash is kept.
+- An accepted Credential goes to Redis (`credentials:<session id>`, one hash per session with a field per Source) with a sliding TTL, `CREDENTIAL_TTL_SECONDS` (default 3600). Every request that uses it pushes the expiry back; `GET /credentials` does not.
+- The browser holds one cookie, `nocturne_cred`: a random 256 bit id, `HttpOnly`, `SameSite=Strict`, `Path` the API's public path (`/api`), `Secure` when `AUTH_PUBLIC_URL` is https, no `Max-Age`. The API is only ever called from our own pages on the same site, so Strict costs nothing; Lax would be needed only to call the API from another site, which is not supported.
+- `GET /credentials` lists `{ source, user, verifiedAt, expiresAt }`. The key is never in any response and `DELETE /credentials/:source` forgets it. Writes need an `Origin` in the trusted list (the public URL's origin and `CORS_ORIGINS`), the same list Better Auth checks.
+- Cache entries and rate limit buckets of a request that carries the visitor's Credential are filed under a hash of it, so what a key unlocks never reaches an anonymous reader, and two keys never share a bucket. Anonymous requests and requests using the server's key share one scope. The "Save & test" call itself uses the shared bucket, since the key is not trusted yet.
+- The logger masks `api_key=`, `password_hash=`, `Authorization` values, JSON key fields and our cookie (`apps/api/src/logging`).
+
 ## Rate limits and User-Agent
 
 Only e621 publishes numbers. Every other bucket is a deliberately slow guess and lives next to its adapter (`*_BUCKET`); `UPSTREAM_RATE_SCALE` multiplies all of them for a local fake upstream only. The `User-Agent` is the same for every Source except e621 (`E621_USER_AGENT`).
@@ -86,4 +97,5 @@ Each has the safe behaviour in place and should be checked when a key or a free 
 - Moebooru: the real tag limit and throttle; meaning of type codes 5 and 6 per site; poster quality for video posts (only the small preview is used); whether `tag/summary.json` is worth its size on yande.re (it is read once per six hours and only non-general tags are kept).
 - Safebooru: rating spellings in search, `pid` being zero based (assumed from Gelbooru), autocomplete, whether videos exist at all (the HEAD sizing path is shared with Gelbooru).
 - A key refused by a Source is `forbidden`; whether each site answers 401, 403 or a 200 with an error body for a bad key is not documented.
-- Part B (credential flow): `RequestContext.credential` on every adapter call is the injection point. Cache keys in `SourcesService` do not include a Credential today; they must before per-user keys exist, because a keyed reader can see more than an anonymous one.
+- Per-credential rate buckets multiply the request rate one server IP sends to a Source by the number of connected keys; a global ceiling per Source on top of them is a follow-up.
+- Media streamed through the API (`/media/origin`, video) is read with the viewer's own Credential only when the browser sends the cookie; imagor's server-side fetches have none.

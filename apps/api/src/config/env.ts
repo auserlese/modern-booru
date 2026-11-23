@@ -45,6 +45,8 @@ const envSchema = z.object({
   /** Outgoing mail (verification, recovery). Mailpit in development; any SMTP server in production. */
   SMTP_URL: z.string().min(1).default("smtp://localhost:1025"),
   MAIL_FROM: z.string().min(3).default("Nocturne <no-reply@nocturne.local>"),
+  /** How long an ephemeral Credential (the key a visitor types in and chooses not to save) lives without being used. Every use starts the clock again. */
+  CREDENTIAL_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),

@@ -7,9 +7,12 @@ import { AppModule } from "./app.module";
 import { ENV } from "./config/tokens";
 import type { Env } from "./config/env";
 import { configureApp, createAdapter } from "./configure-app";
+import { RedactingLogger } from "./logging/redacting-logger";
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createAdapter());
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createAdapter(), {
+    logger: new RedactingLogger(),
+  });
   const env = app.get<Env>(ENV);
 
   configureApp(app, env);

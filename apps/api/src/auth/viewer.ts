@@ -2,10 +2,13 @@ import { createParamDecorator, type ExecutionContext, SetMetadata } from "@nestj
 import type { Account } from "@nocturne/schemas";
 import type { FastifyRequest } from "fastify";
 
-/** Who is asking. `account` is null for anonymous requests, which Safe mode treats as the strictest case. */
-export type Viewer = { account: Account | null };
+/**
+ * Who is asking. `account` is null for anonymous requests, which Safe mode treats as the strictest case.
+ * `credentialSession` is the id from the ephemeral Credential cookie, which an anonymous visitor may hold too.
+ */
+export type Viewer = { account: Account | null; credentialSession: string | null };
 
-export const ANONYMOUS: Viewer = { account: null };
+export const ANONYMOUS: Viewer = { account: null, credentialSession: null };
 
 export const REQUIRE_SESSION = "nocturne:require-session";
 

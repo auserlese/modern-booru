@@ -48,6 +48,10 @@ export class UpstreamClient {
     this.timeoutMs = options.timeoutMs ?? 10_000;
   }
 
+  private bucketKey(auth: RequestAuth | undefined): string {
+    return auth?.scope ? `${this.options.source}:${auth.scope}` : this.options.source;
+  }
+
   async getJson(
     path: string,
     params: Record<string, string | number | undefined>,
@@ -90,7 +94,7 @@ export class UpstreamClient {
       }
     }
 
-    await this.options.limiter.acquire(this.options.source, this.options.bucket);
+    await this.options.limiter.acquire(this.bucketKey(options.auth), this.options.bucket);
 
     let response: Response;
 

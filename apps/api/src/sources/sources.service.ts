@@ -11,7 +11,8 @@ import {
   safeRatings,
 } from "@nocturne/schemas";
 
-import type { Viewer } from "../auth/viewer";
+import { ANONYMOUS, type Viewer } from "../auth/viewer";
+import { type CredentialScope, CredentialVault } from "../credentials/credential-vault";
 import { BlacklistService } from "../personal/blacklist.service";
 import { SafeModePolicy } from "../preferences/safe-mode";
 import {
@@ -23,6 +24,7 @@ import {
   type TagKnowledge,
 } from "./adapter";
 import type { UpstreamCache } from "./cache";
+import type { SourceCredential } from "./credentials";
 import { SourceError } from "./errors";
 import { DISPLAY_WIDTHS, POSTER_WIDTHS, type RenditionUrlBuilder, THUMB_WIDTHS } from "./imagor";
 import type { SourceRegistry } from "./registry";
@@ -56,11 +58,32 @@ export class SourcesService {
     @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache,
     @Inject(RENDITION_URLS) private readonly urls: RenditionUrlBuilder,
     @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy,
-    @Inject(BlacklistService) private readonly blacklist: BlacklistService
+    @Inject(BlacklistService) private readonly blacklist: BlacklistService,
+    @Inject(CredentialVault) private readonly vault: CredentialVault
   ) {}
 
   listSources(): SourceList {
-    return { items: this.registry.all().map((adapter) => adapter.info) };
+    return {
+      items: this.registry
+        .all()
+        .map((adapter) =>
+          Object.assign({ serverKey: this.registry.hasServerKey(adapter.info.id) }, adapter.info)
+        ),
+    };
+  }
+
+  /**
+   * "Save & test": one cheap authenticated read through the adapter, uncached. A key the Source refuses throws
+   * `forbidden`. It spends the Source's shared rate budget, because nothing yet says the key is real.
+   */
+  async verifyCredential(source: SourceId, credential: SourceCredential): Promise<void> {
+    await this.registry.get(source).listPosts({
+      query: "",
+      cursor: null,
+      limit: 1,
+      safe: true,
+      context: { credential, untrusted: true },
+    });
   }
 
   /**
@@ -71,13 +94,14 @@ export class SourcesService {
    */
   async listPosts({ source, q, raw, cursor, limit }: PostQuery, viewer: Viewer): Promise<PostPage> {
     const adapter = this.registry.get(source);
+    const credential = await this.vault.scopeFor(viewer, source);
     const safe = await this.safeMode.isSafe(viewer);
     const plan = await planQuery({
       q,
       raw,
       safe,
       capabilities: adapter.query,
-      knowledge: (names) => this.tagKnowledge(source, names),
+      knowledge: (names) => this.tagKnowledge(source, names, credential),
     });
     const blacklist = await this.blacklist.forViewer(viewer);
     const applied = {
@@ -100,10 +124,17 @@ export class SourcesService {
       // Each read depends on the cursor of the one before.
       // oxlint-disable-next-line no-await-in-loop
       const page = await this.cache.remember(
-        `posts:${source}:${keyOf([plan.upstream, at, limit, safe])}`,
+        `posts:${source}:${credential.scope}:${keyOf([plan.upstream, at, limit, safe])}`,
         TTL.page,
         sourcePageSchema,
-        () => adapter.listPosts({ query: plan.upstream, cursor: at, limit, safe })
+        () =>
+          adapter.listPosts({
+            query: plan.upstream,
+            cursor: at,
+            limit,
+            safe,
+            ...(credential.context ? { context: credential.context } : {}),
+          })
       );
       // Safe mode is also checked here, whatever the Source did with the text: raw mode can carry its own rating.
       const kept = page.items.filter(
@@ -142,8 +173,10 @@ export class SourcesService {
   }
 
   /** The Post straight from its Source, bypassing the cache: what a snapshot refresh needs. Throws `not_found` for a deleted Post. */
-  fetchSourcePost(source: SourceId, nativeId: string): Promise<SourcePost> {
-    return this.registry.get(source).getPost(nativeId);
+  async fetchSourcePost(source: SourceId, nativeId: string, viewer: Viewer = ANONYMOUS): Promise<SourcePost> {
+    const { context } = await this.vault.scopeFor(viewer, source);
+
+    return this.registry.get(source).getPost(nativeId, context);
   }
 
   /** The Post as the adapter normalized it, upstream URLs included, from the cache when it can. Server side only. */
@@ -155,11 +188,12 @@ export class SourcesService {
     }
 
     const adapter = this.registry.get(parsed.source);
+    const { context, scope } = await this.vault.scopeFor(viewer, parsed.source);
     const post = await this.cache.remember(
-      `post:${parsed.source}:${parsed.nativeId}`,
+      `post:${parsed.source}:${scope}:${parsed.nativeId}`,
       TTL.post,
       sourcePostSchema,
-      () => adapter.getPost(parsed.nativeId)
+      () => adapter.getPost(parsed.nativeId, context)
     );
 
     // Safe mode hides, it does not reveal that an unsafe post exists.
@@ -170,33 +204,44 @@ export class SourcesService {
     return post;
   }
 
-  private tagKnowledge(source: SourceId, names: string[]): Promise<TagKnowledge> {
+  private tagKnowledge(
+    source: SourceId,
+    names: string[],
+    { context, scope }: CredentialScope
+  ): Promise<TagKnowledge> {
     const adapter = this.registry.get(source);
 
     return this.cache.remember(
-      `knowledge:${source}:${keyOf(names.toSorted())}`,
+      `knowledge:${source}:${scope}:${keyOf(names.toSorted())}`,
       TTL.tag,
       tagKnowledgeSchema,
-      () => adapter.tagKnowledge(names)
+      () => adapter.tagKnowledge(names, context)
     );
   }
 
-  getTag(source: SourceId, name: string): Promise<Tag> {
+  async getTag(source: SourceId, name: string, viewer: Viewer): Promise<Tag> {
     const adapter = this.registry.get(source);
+    const { context, scope } = await this.vault.scopeFor(viewer, source);
 
-    return this.cache.remember(`tag:${source}:${name}`, TTL.tag, tagSchema, () =>
-      adapter.getTag(name)
+    return this.cache.remember(`tag:${source}:${scope}:${name}`, TTL.tag, tagSchema, () =>
+      adapter.getTag(name, context)
     );
   }
 
-  async autocompleteTags(source: SourceId, prefix: string, limit: number): Promise<Tag[]> {
+  async autocompleteTags(
+    source: SourceId,
+    prefix: string,
+    limit: number,
+    viewer: Viewer
+  ): Promise<Tag[]> {
     const adapter = this.registry.get(source);
+    const { context, scope } = await this.vault.scopeFor(viewer, source);
 
     return this.cache.remember(
-      `autocomplete:${source}:${keyOf([prefix, limit])}`,
+      `autocomplete:${source}:${scope}:${keyOf([prefix, limit])}`,
       TTL.autocomplete,
       sourceTagListSchema,
-      () => adapter.autocompleteTags(prefix, limit)
+      () => adapter.autocompleteTags(prefix, limit, context)
     );
   }
 

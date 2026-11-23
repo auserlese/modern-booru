@@ -30,6 +30,8 @@ export type RegistryOptions = {
 export type SourceRegistry = {
   get(id: SourceId): SourceAdapter;
   all(): SourceAdapter[];
+  /** The operator put a key for this Source in the environment, so readers need none of their own. */
+  hasServerKey(id: SourceId): boolean;
 };
 
 export function createRegistry(options: RegistryOptions): SourceRegistry {
@@ -85,5 +87,6 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
       return adapter;
     },
     all: () => Object.values(adapters),
+    hasServerKey: (id) => options.credentials?.[id] !== undefined,
   };
 }

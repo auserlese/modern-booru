@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import type { Redis } from "ioredis";
 
+import { CredentialVaultModule } from "../credentials/credential-vault.module";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { REDIS } from "../redis/tokens";
@@ -18,6 +19,7 @@ import { SourcesService } from "./sources.service";
 import { RATE_LIMITER, RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 
 @Module({
+  imports: [CredentialVaultModule],
   controllers: [SourcesController, PostsController, TagsController],
   providers: [
     { provide: APP_FILTER, useClass: SourceErrorFilter },

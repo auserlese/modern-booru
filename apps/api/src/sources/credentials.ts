@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { SourceAuth } from "@nocturne/schemas";
+import { z } from "zod";
 
 import { SourceError } from "./errors";
 
@@ -13,16 +14,38 @@ export type SourceCredential =
   | { kind: "e621"; login: string; apiKey: string }
   | { kind: "moebooru"; login: string; passwordHash: string };
 
+/** Parsed again wherever a stored Credential comes back in: the store is a boundary. */
+export const sourceCredentialSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("gelbooru"), userId: z.string(), apiKey: z.string() }),
+  z.object({ kind: z.literal("e621"), login: z.string(), apiKey: z.string() }),
+  z.object({ kind: z.literal("moebooru"), login: z.string(), passwordHash: z.string() }),
+]);
+
 /** What a Credential adds to one upstream request. Never logged, never cached. */
 export type RequestAuth = {
   headers?: Record<string, string>;
   params?: Record<string, string>;
+  /** Present for a visitor's own Credential: the rate limit bucket is filed under it. Absent for anonymous and server-key requests, which share one. */
+  scope?: string;
 };
 
 export type CredentialKind = SourceCredential["kind"];
 
 /** What a request may carry beyond its parameters. The service fills `credential` from the Account's or the ephemeral Credential. */
-export type RequestContext = { credential?: SourceCredential | null };
+export type RequestContext = {
+  credential?: SourceCredential | null;
+  /** A key that is not trusted yet (the "Save & test" call) spends the Source's shared rate budget, never a budget of its own. */
+  untrusted?: boolean;
+};
+
+/**
+ * A short, stable name for whose Credential a request carries. Cache entries and rate limit buckets of a keyed
+ * reader are filed under it, so what a key unlocks is never served to someone without it. Not reversible in
+ * practice: it is a truncated SHA-256 of a high-entropy key.
+ */
+export function credentialScope(credential: SourceCredential): string {
+  return `k${createHash("sha256").update(JSON.stringify(credential)).digest("hex").slice(0, 24)}`;
+}
 
 /** The one place a Credential becomes headers or query parameters. */
 export function injectCredential(credential: SourceCredential): RequestAuth {
@@ -74,6 +97,11 @@ export function authResolver(
       throw new Error(`A ${credential.kind} Credential was given to ${sourceName}.`);
     }
 
-    return injectCredential(credential);
+    const injected = injectCredential(credential);
+
+    // The server's own key and anonymous requests share one bucket; a visitor's key gets its own.
+    return context?.credential && !context.untrusted
+      ? { ...injected, scope: credentialScope(context.credential) }
+      : injected;
   };
 }

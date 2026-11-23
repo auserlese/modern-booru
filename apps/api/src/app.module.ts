@@ -4,6 +4,7 @@ import { ZodSerializerInterceptor, ZodValidationPipe } from "nestjs-zod";
 
 import { AuthModule } from "./auth/auth.module";
 import { ConfigModule } from "./config/config.module";
+import { CredentialsModule } from "./credentials/credentials.module";
 import { DbModule } from "./db/db.module";
 import { HealthModule } from "./health/health.module";
 import { MediaModule } from "./media/media.module";
@@ -23,6 +24,7 @@ import { SourcesModule } from "./sources/sources.module";
     BlacklistModule,
     HealthModule,
     SourcesModule,
+    CredentialsModule,
     MediaModule,
     PersonalModule,
   ],

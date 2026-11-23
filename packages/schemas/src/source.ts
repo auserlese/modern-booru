@@ -42,5 +42,32 @@ export const sourceInfoSchema = z.object({
 });
 export type SourceInfo = z.infer<typeof sourceInfoSchema>;
 
-export const sourceListSchema = z.object({ items: z.array(sourceInfoSchema) });
+/** What `GET /sources` lists: the adapter's declaration plus whether the operator's own key already unlocks it. */
+export const sourceSummarySchema = sourceInfoSchema.extend({
+  /** The server has a key for this Source in its environment, so a reader needs none of their own. */
+  serverKey: z.boolean(),
+});
+export type SourceSummary = z.infer<typeof sourceSummarySchema>;
+
+export const sourceListSchema = z.object({ items: z.array(sourceSummarySchema) });
 export type SourceList = z.infer<typeof sourceListSchema>;
+
+/** What the API says about a Credential the visitor connected. It never carries the key. */
+export const credentialStatusSchema = z.object({
+  source: sourceIdSchema,
+  /** The user id, login or username the visitor typed; shown as "Connected as ...". */
+  user: z.string(),
+  verifiedAt: z.iso.datetime(),
+  /** When the Credential lapses if nothing uses it; every request that needs it pushes this back. */
+  expiresAt: z.iso.datetime(),
+});
+export type CredentialStatus = z.infer<typeof credentialStatusSchema>;
+
+export const credentialListSchema = z.object({ items: z.array(credentialStatusSchema) });
+export type CredentialList = z.infer<typeof credentialListSchema>;
+
+export const credentialInputSchema = z.object({
+  user: z.string().trim().min(1).max(200),
+  key: z.string().trim().min(1).max(500),
+});
+export type CredentialInput = z.infer<typeof credentialInputSchema>;

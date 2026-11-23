@@ -26,7 +26,8 @@
   --ring: oklch(0.74 0.15 45);
   --success: #7fcf9a;
   --warning: #e0b050;
-  --radius: 0.5rem;
+  --radius: 2px;
+  --radius-large: 4px;
 
   --tag-artist: oklch(0.74 0.15 45);
   --tag-character: oklch(0.72 0.12 155);
@@ -100,7 +101,7 @@
   --card-foreground: rgb(255 255 255 / 0.87);
   --muted: #252525;
   --muted-foreground: rgb(255 255 255 / 0.74);
-  --subtle: rgb(255 255 255 / 0.60);
+  --subtle: rgb(255 255 255 / 0.6);
   --primary: #bb86fc;
   --primary-foreground: #1b0a33;
   --secondary: #2c2c2c;
@@ -111,7 +112,7 @@
   --ring: #bb86fc;
   --success: #03dac6;
   --warning: #ffcc80;
-  --radius: 0.25rem;
+  --radius: 4px;
 
   --tag-artist: #ffcc80;
   --tag-character: #03dac6;
@@ -172,9 +173,9 @@
   --color-tag-meta: var(--tag-meta);
   --color-tag-general: var(--tag-general);
 
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-large);
+  --radius-xl: calc(var(--radius-large) + 4px);
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;

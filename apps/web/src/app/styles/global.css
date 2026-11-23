@@ -21,6 +21,29 @@
   }
 }
 
+/* Scrollbars: 10px with a bg-3 thumb (Chromium and Safari), the same colours through the standard property elsewhere. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--secondary);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 5px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--secondary) transparent;
+  }
+}
+
 /* The tile and the detail image morph into each other (see shared/lib/morph.ts). */
 ::view-transition-group(post-morph) {
   animation-duration: 280ms;

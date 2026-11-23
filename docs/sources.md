@@ -1,0 +1,89 @@
+# Sources
+
+What each Source's adapter reads, how it signs in, what it limits, and what is not done. Facts are marked **documented** (the site's own API help or open source), **observed** (one live answer during the smoke test of this work, up to five requests, never from tests) or **assumed** (nothing published; the safe reading is used and listed in [Open questions](#open-questions)). Adapters live in `apps/api/src/sources`, the search spelling per Source in `packages/query/src/targets`.
+
+`GET /sources` lists all six with `auth` (`none`, `optional`, `required`), `userLabel`, `hint`, `perk`, `capabilities` (what we do through the API today: none yet) and `supports` (what the Source's own API can do; a Capability moves into `capabilities` when its write path ships). Every endpoint that takes `source` accepts `danbooru`, `gelbooru`, `e621`, `yandere`, `safebooru` and `konachan`.
+
+## Common rules
+
+- Every upstream request goes through one client: a per-Source token bucket (Redis, shared across instances), a `User-Agent` (`UPSTREAM_USER_AGENT`), a 10 second timeout. 429, 5xx and transport failures become typed errors (`upstream_rate_limited` with `Retry-After` when given, `upstream_unavailable`, `upstream_timeout`).
+- A Source that needs a key and has none answers `428 credentials_required` and sends nothing upstream. Keys come from the request (the credential flow, a later ticket) or from the server environment, listed per Source below. Keys are never logged, never cached and never returned.
+- Safe mode: the adapter adds the Source's own safe filter, and the service drops anything that is not `g` or `s` again, so an unrecognised rating word counts as explicit.
+- The Query is compiled per Source (`packages/query`). What a Source cannot evaluate is applied to the fetched Posts; what neither can do is a typed `unsupported_query`. A search that uses more tags than a Source takes keeps the rarest upstream and filters the rest here.
+- Tag categories map into five values: artist, copyright, character, general, meta.
+
+| Source | Base URL (env) | Key | Rate limit we apply | Tag limit we assume | Paging |
+| --- | --- | --- | --- | --- | --- |
+| Danbooru | `danbooru.donmai.us` (`DANBOORU_BASE_URL`) | none | burst 10, 1/s | 2 anonymous (observed) | `b<id>` or page |
+| Gelbooru | `gelbooru.com` (`GELBOORU_BASE_URL`) | **required** | burst 3, 1/s (assumed) | 6 (assumed) | `pid`, 20 000 posts deep |
+| e621 | `e621.net` (`E621_BASE_URL`) | optional | burst 2, 1/s | 40 (documented) | `b<id>` or page up to 750 |
+| yande.re | `yande.re` (`YANDERE_BASE_URL`) | optional | burst 2, 1/s (assumed) | 6 (assumed) | page |
+| Safebooru | `safebooru.org` (`SAFEBOORU_BASE_URL`) | none | burst 5, 2/s (assumed) | 6 (assumed) | `pid` |
+| Konachan | `konachan.net` (`KONACHAN_BASE_URL`) | optional | burst 2, 1/s (assumed) | 6 (assumed) | page |
+
+The tag limit in the query target is the limit minus the slots Safe mode and `order:` spend upstream (4 for six, 38 for e621), so an assumed limit that is too high costs only a little local filtering.
+
+## Gelbooru
+
+- API: DAPI, `index.php?page=dapi&s=post|tag|comment&q=index&json=1` (documented). Posts: `limit` (we send at most 100; the API errors past 20 000 posts deep, which the cursor respects), `pid` page number, `tags` (anything the site searches), `id`. Tags: `names` (space separated), `name_pattern` (`%` and `_`), `orderby`, `order`. Pools are not in the documented API.
+- Auth: **required**, `user_id` and `api_key` query parameters (documented: "required only occasionally, to throttle access"; we treat it as required and answer `credentials_required` without one). Env: `GELBOORU_USER_ID`, `GELBOORU_API_KEY`.
+- Answer shape: `{"@attributes":{limit,offset,count},"post":[...]}`, `post` missing when empty (from client libraries and the open DAPI, **not** an official example). `created_at` is `Mon Feb 01 12:00:00 -0600 2021`, parsed by hand. Tag names are HTML-escaped and are decoded.
+- Ratings: `general`, `sensitive`, `questionable`, `explicit` map to g, s, q, e. Search spelling is the full word. A set such as `rating:g,s` is sent as `-rating:questionable -rating:explicit` since there is no list syntax. Safe mode adds exactly those two exclusions.
+- Categories: type 0 general, 1 artist, 3 copyright, 4 character, 5 metadata map to ours; 2 and 6 (deprecated) read as general. A post lists tag names only, so opening one looks its tags up in one `names` request per 100 tags (at most 200), and the adapter remembers what it learned for later lists.
+- Search syntax: `-`, `*`, `rating:`, `score:`, `width:`, `height:`, `sort:<field>:<asc|desc>` (documented). `~` "does not work" per the help, so OR is decided here. `favs`, `comments`, `pool`, `type` and `id` are decided here or refused; there is no favorites count in a post.
+- Media: `file_url`, `preview_url`, `sample_url` from the post. Hosts `gelbooru.com`, `*.gelbooru.com` (assumed from the API answers; the real CDN names such as `img3.gelbooru.com` were not checked). The API gives no video size, so a video's size comes from one `HEAD` to the CDN and the post is left out if that fails.
+- Supports: comment (read). Favorites and votes exist only on the site.
+
+## e621
+
+- API: `posts.json`, `posts/ID.json`, `tags.json`, `tags/autocomplete.json` (documented at e621.wiki). We send `v1=true`, the legacy shape the OpenAPI document still describes in full and one live answer matched (**observed**). The default shape (`files`, `stats`, `has`) is a follow-up.
+- Auth: optional. HTTP Basic `login:api_key` (documented preferred form), accepted only on `.json` calls. Env: `E621_LOGIN`, `E621_API_KEY`. Anonymous readers get `null` file URLs for posts that need a login; those posts are skipped.
+- `User-Agent` is mandatory and must be descriptive (a missing one is a 403). The default is `UPSTREAM_USER_AGENT`; set `E621_USER_AGENT` to one that names a contact, as the docs suggest (`Nocturne/0.1 (by yourname on e621)`).
+- Rate limit: "a hard limit of 2 requests per second", answered with 503 (documented); writes and some endpoints have 429. Our bucket is burst 2, sustained 1 per second, and 503 and 429 both become `upstream_rate_limited`.
+- Search: 40 tags, metatags count (documented). `~`, `-`, `*` (a `~` wildcard is taken literally, so it is decided here), `rating:s|q|e`, `score:`, `id:`, `favcount:`, `width:`, `height:`, `filetype:`, `pool:`, `order:` over id, score, favcount, comment_count, random with `_asc` to reverse. `page=b<id>` pages by id for the default order; `page` is capped at 750 (a 410 beyond it). `limit` max 320. A 422 means a search too complex and is `tag_limit_exceeded`.
+- Ratings: s, q, e. There is no general rating: `rating:g` matches nothing.
+- Categories (documented codes): 0 general, 1 artist, 2 contributor, 3 copyright, 4 character, 5 species, 6 invalid, 7 meta, 8 lore. Mapping: species and lore read as **general** (they describe what is shown), contributor and invalid as **meta** (they are bookkeeping). The UI therefore cannot tell a species tag from any other general tag.
+- Posts carry `fav_count`, score, sources (first http one is `originUrl`), `duration`, `file.size`. Tag counts come from `tags.json?search[name]=a,b` (comma list: **assumed**).
+- Media: `static1.e621.net` is the only CDN host the docs name; `e621.net` and `*.e621.net` are allowed. A video's sample image is its poster.
+- Supports: favorite, vote, comment, notes, pools, reverse_search (IQDB).
+
+## yande.re and Konachan (Moebooru)
+
+- API: `post.json`, `tag.json`, `tag/summary.json` (documented in the Moebooru source, `Post::ApiMethods` and `Tag::ApiMethods`; both sites' help pages only describe the XML names and the suffix rule). `limit` max 100, `page` from 1. A single post is `post.json?tags=id:N`.
+- Auth: optional. `login` and `password_hash` query parameters, the hash being SHA1 of the site's salt with the password in it: yande.re `choujin-steiner--PASSWORD--`, Konachan `So-I-Heard-You-Like-Mupkids-?--PASSWORD--` (documented). We keep only the hash. Env: `YANDERE_LOGIN`, `YANDERE_PASSWORD`, `KONACHAN_LOGIN`, `KONACHAN_PASSWORD`. 421 "User throttled" is `upstream_rate_limited`; no number is documented, so the bucket is a guess.
+- Konachan: `konachan.net` is the safe site and the default. `KONACHAN_BASE_URL=https://konachan.com` reads the explicit one with the same adapter; both are on the media allowlist.
+- Answer shape: a bare array of posts with `created_at` as unix seconds, `file_url`, `sample_url`, `preview_url` (`actual_preview_*` are the real preview size), `rating` s|q|e (**observed** on konachan.net). A deleted post has no file URLs and is skipped. Posts have no favorites count and no duration.
+- Ratings: `safe`, `questionable`, `explicit` in search (documented), s, q, e in posts. No general rating.
+- Categories: a post lists tag names only, and `tag.json?name=` is a LIKE match on a single name. Categories therefore come from `tag/summary.json` (every tag as `<type>`<name>``, aliases after), read once per six hours when a post is opened, kept only for non-general tags. If it fails the post still opens with general tags and the adapter tries again after ten minutes. Types 0, 1, 3, 4 are documented; 5 and 6 (circle, style, faults, depending on the site) are not, and read as general. `getTag` asks for the name ordered by count and takes the exact match among the substring matches.
+- Tag counts on a post are not available (no bulk lookup), so they are null; `GET /tags/:name` has them.
+- Search (documented in the cheat sheets): `-`, `*`, `id:`, `score:`, `width:`, `height:` with `>`, `>=`, `<`, `<=` and `a..b`, `rating:`, `order:` over `id`, `id_desc`, `score`, `score_asc`. `~` "does not work well with other tags", so it is decided here. Repeating a metatag "will not work".
+- Media: `yande.re`, `*.yande.re` (files and previews come from `files.yande.re` and `assets.yande.re`, not checked); `konachan.net`, `*.konachan.net`, `konachan.com`, `*.konachan.com` (**observed**: files at `konachan.net/image`, previews at `konachan.net/data/preview`).
+- Supports: favorite, vote, comment, notes, pools, similar.
+
+## Safebooru
+
+- Gelbooru 0.2. Same DAPI parameters as Gelbooru (documented), no key. `limit` hard max 1000 (we send 100).
+- Answer shape (**observed**): a bare array of posts, `directory` a number, `hash` the md5, files named by a longer hash, `score` possibly null, `rating` the word `general`, `change` unix seconds instead of `created_at`, `preview_url`, `sample_url` and `file_url` present. Zero results may be an empty body. When a build omits the URLs they are built as `/images|samples|thumbnails/<directory>/[sample_|thumbnail_]<image name>`.
+- Tags answer **XML only** (`<tag type count name ambiguous id/>`, observed) and `names` is ignored (observed), while `name=` is an exact filter (observed). So a lookup is one request per tag name. Opening a post looks up at most four tags (those with a qualifier such as `_(series)` first); the rest stay general with no count. Autocomplete uses `name_pattern`, which is **not documented for Safebooru** and may be ignored; the adapter keeps only names that start with the prefix, so the worst case is no suggestions.
+- Ratings in posts: general, sensitive, questionable, explicit as on Gelbooru. Safe mode adds `-rating:questionable -rating:explicit`. OR is `( a ~ b )` in the help and is decided here.
+- Media: `safebooru.org`, `*.safebooru.org`.
+- Supports: comment (read).
+
+## Rate limits and User-Agent
+
+Only e621 publishes numbers. Every other bucket is a deliberately slow guess and lives next to its adapter (`*_BUCKET`); `UPSTREAM_RATE_SCALE` multiplies all of them for a local fake upstream only. The `User-Agent` is the same for every Source except e621 (`E621_USER_AGENT`).
+
+## Local fakes
+
+`apps/api/test/fake-boorus.ts` serves one synthetic dataset in each family's answer shape, with each site's own search spelling, for the adapter, contract and API tests (`apps/api/src/sources/multi-source.e2e.test.ts`). The Gelbooru, e621 and Moebooru shapes follow the documents and open source above; the Safebooru shape follows one observed answer. Nothing in the fakes was recorded wholesale, and no test reaches a real site.
+
+## Open questions
+
+Each has the safe behaviour in place and should be checked when a key or a free hour allows.
+
+- Gelbooru: real tag limit for a keyed reader, whether `id:` works as a search term, `rating:general|sensitive` spellings in search, the CDN host names, rate limits, and whether JSON tag answers need the `names` lookup as documented.
+- e621: move from `v1=true` to the default shape (`files`, `stats`) before the legacy one is removed; `search[name]` taking a comma list; alias and implication lookup (`tag_aliases.json`) for `tagKnowledge`.
+- Moebooru: the real tag limit and throttle; meaning of type codes 5 and 6 per site; poster quality for video posts (only the small preview is used); whether `tag/summary.json` is worth its size on yande.re (it is read once per six hours and only non-general tags are kept).
+- Safebooru: rating spellings in search, `pid` being zero based (assumed from Gelbooru), autocomplete, whether videos exist at all (the HEAD sizing path is shared with Gelbooru).
+- A key refused by a Source is `forbidden`; whether each site answers 401, 403 or a 200 with an error body for a bad key is not documented.
+- Part B (credential flow): `RequestContext.credential` on every adapter call is the injection point. Cache keys in `SourcesService` do not include a Credential today; they must before per-user keys exist, because a keyed reader can see more than an anonymous one.

@@ -54,7 +54,7 @@ services:
       # Unsigned URLs would let anyone resize anything through us.
       IMAGOR_UNSAFE: 0
       IMAGOR_SIGNER_TYPE: sha256
-      HTTP_LOADER_ALLOWED_SOURCES: ${IMAGOR_ALLOWED_SOURCES:-*.donmai.us,*.gelbooru.com,*.e621.net,*.yande.re,*.konachan.com,*.konachan.net,host.docker.internal:3000}
+      HTTP_LOADER_ALLOWED_SOURCES: ${IMAGOR_ALLOWED_SOURCES:-*.donmai.us,gelbooru.com,*.gelbooru.com,e621.net,*.e621.net,yande.re,*.yande.re,safebooru.org,*.safebooru.org,konachan.net,*.konachan.net,konachan.com,*.konachan.com,host.docker.internal:3000}
       # Animated gifs keep animating in a Rendition (imagor loads a single frame by default). Caps memory per image.
       VIPS_MAX_ANIMATION_FRAMES: ${IMAGOR_MAX_ANIMATION_FRAMES:-300}
       FILE_RESULT_STORAGE_BASE_DIR: /data/result

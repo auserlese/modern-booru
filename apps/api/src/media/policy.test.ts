@@ -1,3 +1,4 @@
+import type { SourceId } from "@nocturne/schemas";
 import { describe, expect, it } from "vitest";
 
 import { isAllowedMediaUrl } from "./policy";
@@ -29,5 +30,34 @@ describe("isAllowedMediaUrl", () => {
     expect(allowed("http://127.0.0.1:8897/x.webm")).toBe(false);
     expect(allowed("http://127.0.0.1:8897/x.webm", ["127.0.0.1:8897"])).toBe(true);
     expect(allowed("http://127.0.0.1:9999/x.webm", ["127.0.0.1:8897"])).toBe(false);
+  });
+});
+
+describe("every Source's media allowlist", () => {
+  const cdns: [SourceId, string][] = [
+    ["danbooru", "https://cdn.donmai.us/original/ab/cd/x.jpg"],
+    ["gelbooru", "https://img3.gelbooru.com/images/ab/cd/x.jpg"],
+    ["e621", "https://static1.e621.net/data/ab/cd/x.jpg"],
+    ["yandere", "https://files.yande.re/image/x/y.jpg"],
+    ["safebooru", "https://safebooru.org/images/4187/x.jpg"],
+    ["konachan", "https://konachan.net/image/x/y.jpg"],
+  ];
+
+  it.each(cdns)("lets %s fetch from its own CDN, over https only", (source, url) => {
+    expect(isAllowedMediaUrl(source, new URL(url))).toBe(true);
+    expect(isAllowedMediaUrl(source, new URL(url.replace("https:", "http:")))).toBe(false);
+  });
+
+  it.each(cdns)("keeps %s away from the other Sources' CDNs and from look-alikes", (source, url) => {
+    const host = new URL(url).host;
+
+    for (const [other, otherUrl] of cdns) {
+      if (other !== source) {
+        expect(isAllowedMediaUrl(source, new URL(otherUrl))).toBe(false);
+      }
+    }
+
+    expect(isAllowedMediaUrl(source, new URL(`https://${host}.evil.test/x.jpg`))).toBe(false);
+    expect(isAllowedMediaUrl(source, new URL(`https://cdn.evil${host.split(".").slice(-2).join(".")}/x.jpg`))).toBe(false);
   });
 });

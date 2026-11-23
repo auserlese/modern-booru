@@ -113,10 +113,11 @@ export function shortcutFor(event: KeyInfo, ids: readonly ShortcutId[]): Shortcu
   );
 }
 
-/** A text field, where printable keys are typing and must not trigger a shortcut. */
+/** A text field, or a media player whose controls own the arrow keys: its keys are not shortcuts. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT", "VIDEO", "AUDIO"].includes(target.tagName))
   );
 }

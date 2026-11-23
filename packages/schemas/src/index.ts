@@ -7,3 +7,4 @@ export * from "./tag";
 export * from "./preferences";
 export * from "./personal";
 export * from "./actions";
+export * from "./follows";

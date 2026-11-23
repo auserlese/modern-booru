@@ -18,3 +18,4 @@ export { gelbooruQuery } from "./targets/gelbooru";
 export { safebooruQuery } from "./targets/safebooru";
 export { moebooruQuery } from "./targets/moebooru";
 export { addTerm, cycleMode, isEmpty, removeTermAt, replaceTermAt, tagTerm } from "./terms";
+export { followKey } from "./follow-key";

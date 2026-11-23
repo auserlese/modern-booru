@@ -71,6 +71,20 @@ const envSchema = z.object({
   WRITEBACK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
   /** First retry delay; each retry doubles it. */
   WRITEBACK_BACKOFF_MS: z.coerce.number().int().min(1).default(5000),
+  /** Run the Follow poller (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @nocturne/api worker` runs separately. */
+  FOLLOW_WORKER: flag("true"),
+  /** How often each followed search is read from its Source, give or take a tenth. */
+  FOLLOW_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).default(900),
+  /** How often the scheduler looks for searches that are due. */
+  FOLLOW_TICK_SECONDS: z.coerce.number().int().min(1).default(60),
+  /** First retry delay after a failed poll; each retry doubles it, up to the poll interval. */
+  FOLLOW_BACKOFF_SECONDS: z.coerce.number().int().min(1).default(60),
+  /** Failed polls in a row before the search shows as failed. It keeps being retried. */
+  FOLLOW_FAILED_AFTER: z.coerce.number().int().min(1).default(3),
+  /** Posts kept per followed search. Older ones drop out of the Following tab. */
+  FOLLOW_FEED_KEEP: z.coerce.number().int().min(20).max(2000).default(200),
+  /** Turns on `POST /test/follows/poll`, which polls everything now. Refused when NODE_ENV is production. */
+  FOLLOW_TEST_ENDPOINT: flag("false"),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),
@@ -107,6 +121,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
 
   if (result.success) {
+    if (result.data.FOLLOW_TEST_ENDPOINT && source.NODE_ENV === "production") {
+      throw new Error("Invalid environment variables:\n  - FOLLOW_TEST_ENDPOINT: must be off in production");
+    }
+
     return result.data;
   }
 

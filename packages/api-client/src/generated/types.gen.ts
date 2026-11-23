@@ -532,6 +532,107 @@ export type ImportResultDtoOutput = {
     blacklistSkipped: number;
 };
 
+export type FollowListDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        kind: 'tag' | 'search';
+        q: string;
+        raw: boolean;
+        key: string;
+        state: 'pending' | 'ok' | 'failed' | 'needs_credentials';
+        polledAt: string | null;
+        createdAt: string;
+    }>;
+};
+
+export type CreateFollowDto = {
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    kind: 'tag' | 'search';
+    q: string;
+    raw?: boolean;
+};
+
+export type FollowDtoOutput = {
+    id: string;
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    kind: 'tag' | 'search';
+    q: string;
+    raw: boolean;
+    key: string;
+    state: 'pending' | 'ok' | 'failed' | 'needs_credentials';
+    polledAt: string | null;
+    createdAt: string;
+};
+
+export type FeedPageDtoOutput = {
+    items: Array<{
+        post: {
+            id: string;
+            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+            sourceId: string;
+            rating: 'g' | 's' | 'q' | 'e';
+            createdAt: string;
+            score: number;
+            favCount: number | null;
+            width: number;
+            height: number;
+            kind: 'image' | 'gif' | 'video';
+            tags: Array<{
+                name: string;
+                category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+                postCount: number | null;
+            }>;
+            originUrl: string | null;
+            pageUrl: string;
+            duration: number | null;
+            video: {
+                mimeType: 'video/mp4' | 'video/webm';
+            } | null;
+            blacklistedBy: string | null;
+            renditions: {
+                thumb: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                display: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                displayAvif: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                poster: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                placeholder: {
+                    url: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        };
+        new: boolean;
+    }>;
+    nextCursor: string | null;
+    hidden: number;
+};
+
+export type FeedSummaryDtoOutput = {
+    newCount: number;
+    followCount: number;
+};
+
+export type MarkSeenDto = {
+    postIds: Array<string>;
+};
+
 export type GetMeData = {
     body?: never;
     path?: never;
@@ -1512,3 +1613,172 @@ export type ImportLocalDataResponses = {
 };
 
 export type ImportLocalDataResponse = ImportLocalDataResponses[keyof ImportLocalDataResponses];
+
+export type ListFollowsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/follows';
+};
+
+export type ListFollowsErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type ListFollowsError = ListFollowsErrors[keyof ListFollowsErrors];
+
+export type ListFollowsResponses = {
+    200: FollowListDtoOutput;
+};
+
+export type ListFollowsResponse = ListFollowsResponses[keyof ListFollowsResponses];
+
+export type CreateFollowData = {
+    body: CreateFollowDto;
+    path?: never;
+    query?: never;
+    url: '/follows';
+};
+
+export type CreateFollowErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * conflict
+     */
+    409: PersonalErrorDto;
+    /**
+     * limit_reached, unsupported_query or tag_limit_exceeded
+     */
+    422: PersonalErrorDto;
+};
+
+export type CreateFollowError = CreateFollowErrors[keyof CreateFollowErrors];
+
+export type CreateFollowResponses = {
+    201: FollowDtoOutput;
+};
+
+export type CreateFollowResponse = CreateFollowResponses[keyof CreateFollowResponses];
+
+export type DeleteFollowData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/follows/{id}';
+};
+
+export type DeleteFollowErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+};
+
+export type DeleteFollowError = DeleteFollowErrors[keyof DeleteFollowErrors];
+
+export type GetFeedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/feed';
+};
+
+export type GetFeedErrors = {
+    /**
+     * invalid_cursor
+     */
+    400: PersonalErrorDto;
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type GetFeedError = GetFeedErrors[keyof GetFeedErrors];
+
+export type GetFeedResponses = {
+    200: FeedPageDtoOutput;
+};
+
+export type GetFeedResponse = GetFeedResponses[keyof GetFeedResponses];
+
+export type GetFeedSummaryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/feed/summary';
+};
+
+export type GetFeedSummaryErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type GetFeedSummaryError = GetFeedSummaryErrors[keyof GetFeedSummaryErrors];
+
+export type GetFeedSummaryResponses = {
+    200: FeedSummaryDtoOutput;
+};
+
+export type GetFeedSummaryResponse = GetFeedSummaryResponses[keyof GetFeedSummaryResponses];
+
+export type MarkFeedSeenData = {
+    body: MarkSeenDto;
+    path?: never;
+    query?: never;
+    url: '/feed/seen';
+};
+
+export type MarkFeedSeenErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type MarkFeedSeenError = MarkFeedSeenErrors[keyof MarkFeedSeenErrors];
+
+export type MarkFeedSeenResponses = {
+    204: void;
+};
+
+export type MarkFeedSeenResponse = MarkFeedSeenResponses[keyof MarkFeedSeenResponses];
+
+export type MarkFeedSeenAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/feed/seen-all';
+};
+
+export type MarkFeedSeenAllErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type MarkFeedSeenAllError = MarkFeedSeenAllErrors[keyof MarkFeedSeenAllErrors];
+
+export type MarkFeedSeenAllResponses = {
+    204: void;
+};
+
+export type MarkFeedSeenAllResponse = MarkFeedSeenAllResponses[keyof MarkFeedSeenAllResponses];

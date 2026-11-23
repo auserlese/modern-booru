@@ -98,6 +98,12 @@ Favorites and Votes are saved locally first and pushed by a queued job; comments
 
 A refused key (401, or 403 on Moebooru and e621) is `forbidden` and fails the job at once. Any other refusal is `upstream_rejected` and fails at once, with the Source's own rules as the reason. A throttle (429, or e621's 503, or Moebooru's 421) and 5xx are retried with exponential backoff up to `WRITEBACK_MAX_ATTEMPTS`. None of these write endpoints was called on a live site; the shapes come from the sites' API help and open source, and the tests assert the exact method, path, parameters, auth and `User-Agent` against a local fake.
 
+## Follows
+
+A background job polls each followed search once per `FOLLOW_POLL_INTERVAL_SECONDS` (default 900, jittered by a tenth), however many Accounts follow it: a target is `(Source, normalized Query)`, and two Accounts typing the same search in a different order or case share one. A poll reads the newest page (up to three while catching up after a gap) through the adapter and so through that Source's rate limit. Polling uses no Account's Credential, so what it finds is the same for everyone: anonymous, or the operator's server key where one is set. A Source that wants a key and has none on the server marks the target `needs_credentials`; its Follows say so, and a Follow never spends someone's key.
+
+Posts are polled with Safe mode off and filtered per Account when the feed is read, since the same stored Post serves Accounts that differ in Safe mode and Blacklist. The first finished poll is the baseline: the Posts it finds are in the feed but not new. A Follow made after the baseline is new only for Posts above the high-water mark of that moment. A failed poll backs off (`FOLLOW_BACKOFF_SECONDS`, doubling, capped at the interval) and reads `failed` after `FOLLOW_FAILED_AFTER` in a row, while still being retried. A Query the Source cannot take is refused when the Follow is made. A followed search with an `order:` other than newest is polled for what the Source returns first; "new" there means a higher Post id than the baseline, not a higher rank.
+
 ## Rate limits and User-Agent
 
 Only e621 publishes numbers. Every other bucket is a deliberately slow guess and lives next to its adapter (`*_BUCKET`); `UPSTREAM_RATE_SCALE` multiplies all of them for a local fake upstream only. The `User-Agent` is the same for every Source except e621 (`E621_USER_AGENT`).

@@ -965,6 +965,160 @@ export const zImportResultDtoOutput = z.object({
     blacklistSkipped: z.int().gte(0).lte(9007199254740991)
 });
 
+export const zFollowListDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string(),
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        kind: z.enum(['tag', 'search']),
+        q: z.string(),
+        raw: z.boolean(),
+        key: z.string(),
+        state: z.enum([
+            'pending',
+            'ok',
+            'failed',
+            'needs_credentials'
+        ]),
+        polledAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+    }))
+});
+
+export const zCreateFollowDto = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]),
+    kind: z.enum(['tag', 'search']),
+    q: z.string().min(1).max(500),
+    raw: z.boolean().optional().default(false)
+});
+
+export const zFollowDtoOutput = z.object({
+    id: z.string(),
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]),
+    kind: z.enum(['tag', 'search']),
+    q: z.string(),
+    raw: z.boolean(),
+    key: z.string(),
+    state: z.enum([
+        'pending',
+        'ok',
+        'failed',
+        'needs_credentials'
+    ]),
+    polledAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+    createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+});
+
+export const zFeedPageDtoOutput = z.object({
+    items: z.array(z.object({
+        post: z.object({
+            id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+            source: z.enum([
+                'danbooru',
+                'gelbooru',
+                'e621',
+                'yandere',
+                'safebooru',
+                'konachan'
+            ]),
+            sourceId: z.string(),
+            rating: z.enum([
+                'g',
+                's',
+                'q',
+                'e'
+            ]),
+            createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+            score: z.int().gte(-9007199254740991).lte(9007199254740991),
+            favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991),
+            kind: z.enum([
+                'image',
+                'gif',
+                'video'
+            ]),
+            tags: z.array(z.object({
+                name: z.string(),
+                category: z.enum([
+                    'artist',
+                    'character',
+                    'copyright',
+                    'meta',
+                    'general'
+                ]),
+                postCount: z.int().gte(0).lte(9007199254740991).nullable()
+            })),
+            originUrl: z.string().nullable(),
+            pageUrl: z.string(),
+            duration: z.number().gte(0).nullable(),
+            video: z.object({
+                mimeType: z.enum(['video/mp4', 'video/webm'])
+            }).nullable(),
+            blacklistedBy: z.string().nullable(),
+            renditions: z.object({
+                thumb: z.array(z.object({
+                    url: z.string(),
+                    width: z.int().gt(0).lte(9007199254740991),
+                    height: z.int().gt(0).lte(9007199254740991)
+                })).min(1),
+                display: z.array(z.object({
+                    url: z.string(),
+                    width: z.int().gt(0).lte(9007199254740991),
+                    height: z.int().gt(0).lte(9007199254740991)
+                })).min(1),
+                displayAvif: z.array(z.object({
+                    url: z.string(),
+                    width: z.int().gt(0).lte(9007199254740991),
+                    height: z.int().gt(0).lte(9007199254740991)
+                })).min(1).nullable(),
+                poster: z.array(z.object({
+                    url: z.string(),
+                    width: z.int().gt(0).lte(9007199254740991),
+                    height: z.int().gt(0).lte(9007199254740991)
+                })).min(1).nullable(),
+                placeholder: z.object({
+                    url: z.string(),
+                    width: z.int().gt(0).lte(9007199254740991),
+                    height: z.int().gt(0).lte(9007199254740991)
+                })
+            })
+        }),
+        new: z.boolean()
+    })),
+    nextCursor: z.string().nullable(),
+    hidden: z.int().gte(0).lte(9007199254740991)
+});
+
+export const zFeedSummaryDtoOutput = z.object({
+    newCount: z.int().gte(0).lte(9007199254740991),
+    followCount: z.int().gte(0).lte(9007199254740991)
+});
+
+export const zMarkSeenDto = z.object({
+    postIds: z.array(z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/)).min(1).max(100)
+});
+
 export const zGetMeResponse = zMeDtoOutput;
 
 export const zGetPreferencesResponse = zPreferencesStateDtoOutput;
@@ -1220,3 +1374,28 @@ export const zRenameSavedSearchResponse = zSavedSearchDtoOutput;
 export const zImportLocalDataBody = zImportLocalDto;
 
 export const zImportLocalDataResponse = zImportResultDtoOutput;
+
+export const zListFollowsResponse = zFollowListDtoOutput;
+
+export const zCreateFollowBody = zCreateFollowDto;
+
+export const zCreateFollowResponse = zFollowDtoOutput;
+
+export const zDeleteFollowPath = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+});
+
+export const zGetFeedQuery = z.object({
+    cursor: z.string().max(300).optional(),
+    limit: z.int().gte(1).lte(100).optional().default(30)
+});
+
+export const zGetFeedResponse = zFeedPageDtoOutput;
+
+export const zGetFeedSummaryResponse = zFeedSummaryDtoOutput;
+
+export const zMarkFeedSeenBody = zMarkSeenDto;
+
+export const zMarkFeedSeenResponse = z.void();
+
+export const zMarkFeedSeenAllResponse = z.void();

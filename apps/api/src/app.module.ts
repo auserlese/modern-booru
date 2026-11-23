@@ -6,6 +6,7 @@ import { AuthModule } from "./auth/auth.module";
 import { ConfigModule } from "./config/config.module";
 import { CredentialsModule } from "./credentials/credentials.module";
 import { DbModule } from "./db/db.module";
+import { FollowsModule } from "./follows/follows.module";
 import { HealthModule } from "./health/health.module";
 import { MediaModule } from "./media/media.module";
 import { BlacklistModule } from "./personal/blacklist.module";
@@ -29,6 +30,7 @@ import { WritebackModule } from "./writeback/writeback.module";
     MediaModule,
     PersonalModule,
     WritebackModule,
+    FollowsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

@@ -16,6 +16,9 @@ import { MemoryCacheStore, UpstreamCache } from "../src/sources/cache";
 import { MemoryBucketStore } from "../src/sources/limits/bucket-store";
 import { RateLimiter } from "../src/sources/limits/rate-limiter";
 import { RATE_LIMITER, UPSTREAM_CACHE } from "../src/sources/tokens";
+import { FollowPoller } from "../src/follows/follow-poller";
+import { MemoryFollowScheduler } from "../src/follows/follow-scheduler";
+import { FOLLOW_SCHEDULER } from "../src/follows/tokens";
 import { WRITEBACK_QUEUE } from "../src/writeback/jobs";
 import { MemoryWritebackQueue } from "../src/writeback/writeback-queue";
 import { WritebackRunner } from "../src/writeback/writeback-runner";
@@ -29,10 +32,11 @@ import { testEnv } from "./test-env";
 export async function createTestApp(
   overrides: Partial<Env> = {},
   { databaseUrl, credentialNow }: { databaseUrl?: string; credentialNow?: () => number } = {}
-): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox; queue: MemoryWritebackQueue }> {
+): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox; queue: MemoryWritebackQueue; follows: MemoryFollowScheduler }> {
   const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
   const mail = new MailBox();
   const queue = new MemoryWritebackQueue(env.WRITEBACK_MAX_ATTEMPTS);
+  const follows = new MemoryFollowScheduler();
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
     .useValue(env)
@@ -49,6 +53,8 @@ export async function createTestApp(
     .useValue({ ping: () => Promise.resolve("PONG"), disconnect: () => undefined })
     .overrideProvider(WRITEBACK_QUEUE)
     .useValue(queue)
+    .overrideProvider(FOLLOW_SCHEDULER)
+    .useValue(follows)
     .overrideProvider(CREDENTIAL_STORE)
     .useValue(new MemoryCredentialStore(credentialNow))
     .overrideProvider(UPSTREAM_CACHE)
@@ -66,7 +72,8 @@ export async function createTestApp(
   configureApp(app, env);
   await app.init();
   queue.attach(app.get(WritebackRunner));
+  follows.attach(app.get(FollowPoller));
   await app.getHttpAdapter().getInstance().ready();
 
-  return { app, env, mail, queue };
+  return { app, env, mail, queue, follows };
 }

@@ -3,12 +3,15 @@ import type {
   ApiErrorCode,
   CollectionItemStatus,
   CollectionKind,
+  FollowKind,
+  FollowState,
   Preferences,
   SyncState,
 } from "@nocturne/schemas";
 import type { SourcePost } from "../sources/adapter";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   customType,
   index,
@@ -255,4 +258,89 @@ export const postActions = pgTable(
     primaryKey({ columns: [table.accountId, table.postId, table.kind] }),
     index("post_actions_sync_idx").on(table.accountId, table.source, table.syncState),
   ]
+);
+
+/**
+ * One watched search on one Source, however many Accounts follow it: the poller reads it once per interval.
+ * `highWater` is the newest native id the poller has seen; null means no poll has finished yet, 0 means the
+ * baseline was taken and the Source had nothing. `nextPollAt` also carries the backoff and the lease a worker
+ * takes while it polls.
+ */
+export const followTargets = pgTable(
+  "follow_targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull(),
+    key: text("key").notNull(),
+    q: text("q").notNull(),
+    raw: boolean("raw").notNull().default(false),
+    state: text("state").$type<FollowState>().notNull().default("pending"),
+    highWater: bigint("high_water", { mode: "number" }),
+    failures: integer("failures").notNull().default(0),
+    lastError: text("last_error").$type<ApiErrorCode>(),
+    polledAt: timestamp("polled_at", { withTimezone: true }),
+    nextPollAt: timestamp("next_poll_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("follow_targets_key_idx").on(table.source, table.key),
+    index("follow_targets_due_idx").on(table.nextPollAt),
+  ]
+);
+
+/**
+ * An Account's Follow of a target. `sinceId` is the target's high-water mark when the Account followed: only
+ * Posts above it count as new. Null while the target's baseline poll is still to come.
+ */
+export const follows = pgTable(
+  "follows",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => followTargets.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<FollowKind>().notNull(),
+    q: text("q").notNull(),
+    sinceId: bigint("since_id", { mode: "number" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("follows_user_target_idx").on(table.userId, table.targetId),
+    index("follows_target_idx").on(table.targetId),
+  ]
+);
+
+/** What a target's polls found, newest kept, trimmed to a fixed size. Shared by every Account that follows the target. */
+export const feedItems = pgTable(
+  "feed_items",
+  {
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => followTargets.id, { onDelete: "cascade" }),
+    postId: text("post_id").notNull(),
+    nativeId: bigint("native_id", { mode: "number" }).notNull(),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+    snapshot: jsonb("snapshot").$type<SourcePost>().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.targetId, table.postId] }),
+    index("feed_items_recent_idx").on(table.targetId, table.nativeId),
+    index("feed_items_post_idx").on(table.postId),
+  ]
+);
+
+/** Posts an Account opened or marked seen in its feed. Old rows are trimmed by the poller. */
+export const feedSeen = pgTable(
+  "feed_seen",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    postId: text("post_id").notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.postId] }), index("feed_seen_at_idx").on(table.seenAt)]
 );

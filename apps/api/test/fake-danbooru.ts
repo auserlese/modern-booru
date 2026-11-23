@@ -262,6 +262,8 @@ export type FakeDanbooru = {
   fail(failure: Failure, times?: number): void;
   /** The Post disappears from every endpoint, as when a Source deletes it. */
   deletePost(id: number): void;
+  /** A new Post, newer than everything the fake has, tagged as given (space separated). Returns its id. */
+  addPost(post: { tags: string; rating?: string; score?: number }): number;
   reset(): void;
   close(): Promise<void>;
 };
@@ -287,6 +289,7 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     .parse(fixture("autocomplete.json"));
   const tagLimitError = fixture("error-tag-limit.json");
   const requests: string[] = [];
+  const added: number[] = [];
   // "self" points file URLs back at this server, whose port is only known once it listens.
   let cdnOrigin = options.cdnOrigin === "self" ? undefined : options.cdnOrigin;
   const media: MediaRequest[] = [];
@@ -416,6 +419,26 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     }
 
     json(res, 404, { success: false });
+  };
+
+  const addPost: FakeDanbooru["addPost"] = ({ tags, rating = "g", score = 5 }) => {
+    const template = dataset.find((post) => !post.tag_string.includes(GIF_TAG) && post.rating === "g");
+
+    if (!template) {
+      throw new Error("fixtures are empty");
+    }
+
+    const id = Math.max(...dataset.map((post) => post.id)) + 1;
+    const md5 = id.toString(16).padStart(32, "a");
+    const text = JSON.stringify({ ...template, id, rating, score, created_at: new Date().toISOString(), tag_string: tags, tag_string_general: tags, tag_string_artist: "", tag_string_character: "", tag_string_copyright: "", tag_string_meta: "" }).replaceAll(
+      template.md5,
+      md5
+    );
+
+    dataset.unshift(rawPostSchema.parse(JSON.parse(text)));
+    added.push(id);
+
+    return id;
   };
 
   const handleApi = (url: URL, res: ServerResponse) => {
@@ -595,7 +618,14 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://fake");
 
-    if (url.pathname === "/__fake/state") {
+    if (url.pathname === "/__fake/add-post") {
+      const id = addPost({
+        tags: url.searchParams.get("tags") ?? "",
+        ...(url.searchParams.has("rating") ? { rating: url.searchParams.get("rating") ?? "g" } : {}),
+      });
+
+      json(res, 200, { id });
+    } else if (url.pathname === "/__fake/state") {
       json(res, 200, { ...state(), writes });
     } else if (url.pathname === "/__fake/fail-writes") {
       writeFailures = {
@@ -661,6 +691,7 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     fail(failure, times = 1) {
       failures = { failure, remaining: times };
     },
+    addPost,
     deletePost(id) {
       const index = dataset.findIndex((post) => post.id === id);
 
@@ -677,6 +708,10 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
       comments.splice(1);
       requests.length = 0;
       media.length = 0;
+
+      for (const id of added.splice(0)) {
+        dataset.splice(dataset.findIndex((post) => post.id === id), 1);
+      }
     },
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

@@ -3,6 +3,7 @@ import type { SourceId } from "@nocturne/schemas";
 import type { SourceAdapter } from "./adapter";
 import type { SourceCredential } from "./credentials";
 import { DanbooruAdapter, DANBOORU_BUCKET } from "./danbooru/danbooru.adapter";
+import { createE621Adapter, E621_BUCKET, E621_RATE_LIMITED } from "./e621/e621.adapter";
 import { SourceError } from "./errors";
 import { createGelbooruAdapter, GELBOORU_BUCKET } from "./gelbooru/gelbooru.adapter";
 import type { RateLimiter } from "./limits/rate-limiter";
@@ -52,6 +53,10 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
     gelbooru: createGelbooruAdapter(
       client("gelbooru", GELBOORU_BUCKET),
       options.credentials?.gelbooru ?? null
+    ),
+    e621: createE621Adapter(
+      client("e621", E621_BUCKET, { rateLimitedStatuses: E621_RATE_LIMITED }),
+      options.credentials?.e621 ?? null
     ),
   };
 

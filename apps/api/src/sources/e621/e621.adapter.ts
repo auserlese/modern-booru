@@ -1,0 +1,325 @@
+import { e621Query } from "@nocturne/query";
+import {
+  makePostId,
+  type MediaKind,
+  type SourceInfo,
+  type Tag,
+  type TagCategory,
+} from "@nocturne/schemas";
+import { z } from "zod";
+
+import type {
+  ListPostsParams,
+  SourceAdapter,
+  SourcePage,
+  SourcePost,
+  TagKnowledge,
+  UpstreamImage,
+  UpstreamVideo,
+} from "../adapter";
+import { authResolver, type AuthResolver, type RequestContext, type SourceCredential } from "../credentials";
+import { decodeCursor, encodeCursor } from "../cursor";
+import { SourceError } from "../errors";
+import type { BucketConfig } from "../limits/token-bucket";
+import { VIDEO_MIME, chunk, extensionOf, kindOfExtension, notFound, safeJson } from "../shared/helpers";
+import { type UpstreamClient, UpstreamStatusError } from "../upstream-client";
+import {
+  type E621Post,
+  e621AutocompleteSchema,
+  e621ErrorSchema,
+  e621PostListSchema,
+  e621SinglePostSchema,
+  e621TagListSchema,
+} from "./e621.schemas";
+
+export const E621_INFO: SourceInfo = {
+  id: "e621",
+  name: "e621",
+  siteUrl: "https://e621.net",
+  host: "e621.net",
+  auth: "optional",
+  userLabel: "Username",
+  hint: "Create an API key under Account, My profile, Manage API Keys on e621.",
+  perk: "Posts that e621 only shows to logged-in readers.",
+  capabilities: [],
+  supports: ["favorite", "vote", "comment", "notes", "pools", "reverse_search"],
+};
+
+/** e621: "a hard limit of 2 requests per second", with 503 as the answer past it. Sustained use at 1 per second is the polite reading of its docs. */
+export const E621_BUCKET: BucketConfig = { capacity: 2, refillPerSecond: 1 };
+
+/** The statuses e621 uses for "slow down": 429 for endpoint limits and 503 for the 2 requests per second cap. */
+export const E621_RATE_LIMITED = [503];
+
+// `b<id>` pages by id (stable, no depth limit) and only for the default newest-first order; `page` is capped at 750.
+const cursorSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("before"), id: z.number().int().positive() }),
+  z.object({ kind: z.literal("page"), page: z.number().int().min(2).max(750) }),
+]);
+type E621Cursor = z.infer<typeof cursorSchema>;
+
+const MAX_LIMIT = 320;
+const TAG_LOOKUP_CHUNK = 100;
+
+function ordersByID(query: string): boolean {
+  return query
+    .split(/\s+/)
+    .filter((term) => term.startsWith("order:"))
+    .every((term) => term === "order:id_desc");
+}
+
+const CATEGORY_GROUPS: [keyof E621Post["tags"], TagCategory][] = [
+  ["artist", "artist"],
+  ["copyright", "copyright"],
+  ["character", "character"],
+  ["general", "general"],
+  ["species", "general"],
+  ["lore", "general"],
+  ["meta", "meta"],
+  ["contributor", "meta"],
+  ["invalid", "meta"],
+];
+
+function tagsOf(post: E621Post): Tag[] {
+  return CATEGORY_GROUPS.flatMap(([group, category]) =>
+    post.tags[group].map((name) => ({ name, category, postCount: null }))
+  );
+}
+
+function originOf(post: E621Post): string | null {
+  return post.sources.find((source) => /^https?:\/\//.test(source)) ?? null;
+}
+
+/** Null for posts this reader cannot see the file of (deleted, or behind a login). They are skipped, not errors. */
+export function normalizePost(post: E621Post): SourcePost | null {
+  const { file, preview, sample } = post;
+
+  if (!file.url || !preview.url || post.flags?.deleted) {
+    return null;
+  }
+
+  const kind: MediaKind = kindOfExtension(file.ext);
+  const thumb: UpstreamImage = { url: preview.url, width: preview.width, height: preview.height };
+  // A video's sample is the still used as its poster; a sample that is itself a video file is no still.
+  const still: UpstreamImage | null =
+    sample.has && sample.url && sample.width && sample.height && kindOfExtension(extensionOf(sample.url)) === "image"
+      ? { url: sample.url, width: sample.width, height: sample.height }
+      : null;
+  const original: UpstreamImage = { url: file.url, width: file.width, height: file.height };
+  const mimeType = VIDEO_MIME[file.ext];
+  const video: UpstreamVideo | null =
+    kind === "video" && mimeType && file.size > 0 ? { url: file.url, mimeType, size: file.size } : null;
+
+  if (kind === "video" && !video) {
+    return null;
+  }
+
+  return {
+    id: makePostId("e621", post.id),
+    source: "e621",
+    sourceId: String(post.id),
+    rating: post.rating,
+    createdAt: new Date(post.created_at).toISOString(),
+    score: post.score.total,
+    favCount: post.fav_count,
+    width: file.width,
+    height: file.height,
+    kind,
+    tags: tagsOf(post),
+    originUrl: originOf(post),
+    pageUrl: `${E621_INFO.siteUrl}/posts/${post.id}`,
+    duration: kind === "video" ? (post.duration ?? null) : null,
+    media: {
+      thumb: [thumb],
+      display: kind === "video" ? [still ?? thumb] : kind === "gif" ? [original] : [...(still ? [still] : []), original],
+      poster: kind === "image" ? [] : [still ?? thumb],
+      video,
+    },
+  };
+}
+
+export class E621Adapter implements SourceAdapter {
+  readonly info = E621_INFO;
+  readonly query = e621Query;
+
+  constructor(
+    private readonly client: UpstreamClient,
+    private readonly authOf: AuthResolver
+  ) {}
+
+  async listPosts(params: ListPostsParams): Promise<SourcePage> {
+    const cursor = params.cursor ? decodeCursor(params.cursor, cursorSchema) : null;
+    const byID = ordersByID(params.query);
+
+    if (cursor && (cursor.kind === "before") !== byID) {
+      throw new SourceError("invalid_cursor", "The cursor does not belong to this search.");
+    }
+
+    const limit = Math.min(params.limit, MAX_LIMIT);
+    // A rating in the text is not doubled: Safe mode is also checked on every fetched post.
+    const hasRating = /(^|\s)-?rating:/i.test(params.query);
+    const tags = [params.safe && !hasRating ? "rating:s" : "", params.query.trim()]
+      .filter(Boolean)
+      .join(" ");
+    const { posts } = e621PostListSchema.parse(
+      await this.request(
+        "/posts.json",
+        {
+          v1: "true",
+          tags: tags || undefined,
+          limit,
+          page: cursor ? (cursor.kind === "before" ? `b${cursor.id}` : cursor.page) : undefined,
+        },
+        params.context
+      )
+    );
+
+    return {
+      items: posts.flatMap((post) => normalizePost(post) ?? []),
+      nextCursor: this.nextCursor(posts, cursor, limit, byID),
+    };
+  }
+
+  async getPost(sourceId: string, context?: RequestContext): Promise<SourcePost> {
+    if (!/^\d+$/.test(sourceId)) {
+      throw notFound("No such post.");
+    }
+
+    const { post } = e621SinglePostSchema.parse(
+      await this.request(`/posts/${sourceId}.json`, { v1: "true" }, context)
+    );
+    const normalized = normalizePost(post);
+
+    if (!normalized) {
+      throw notFound("This post is not available.");
+    }
+
+    return { ...normalized, tags: await this.withCounts(normalized.tags, context) };
+  }
+
+  async getTag(name: string, context?: RequestContext): Promise<Tag> {
+    const [tag] = await this.tagsByName([name], context);
+
+    if (!tag) {
+      throw notFound("No such tag.");
+    }
+
+    return tag;
+  }
+
+  async autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]> {
+    const rows = e621AutocompleteSchema.parse(
+      await this.request("/tags/autocomplete.json", { "search[name_matches]": prefix }, context)
+    );
+
+    return rows
+      .slice(0, limit)
+      .map((row) => ({ name: row.name, category: row.category, postCount: row.post_count }));
+  }
+
+  async tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge> {
+    // Alias and implication lookups are listed as a follow-up: counts alone already rank which tags go upstream.
+    const tags = await this.tagsByName([...new Set(names)].slice(0, TAG_LOOKUP_CHUNK), context);
+
+    return {
+      aliases: {},
+      implications: {},
+      counts: Object.fromEntries(tags.map((tag) => [tag.name, tag.postCount ?? 0])),
+    };
+  }
+
+  private nextCursor(
+    posts: E621Post[],
+    cursor: E621Cursor | null,
+    limit: number,
+    byID: boolean
+  ): string | null {
+    const last = posts.at(-1);
+
+    // A short page is the end. The cursor comes from the raw page, so skipped posts cannot stall paging.
+    if (!last || posts.length < limit) {
+      return null;
+    }
+
+    if (byID) {
+      return encodeCursor({ kind: "before", id: last.id });
+    }
+
+    const page = cursor?.kind === "page" ? cursor.page + 1 : 2;
+
+    return page > 750 ? null : encodeCursor({ kind: "page", page });
+  }
+
+  private async withCounts(tags: Tag[], context: RequestContext | undefined): Promise<Tag[]> {
+    const counts = new Map(
+      (await this.tagsByName(tags.map((tag) => tag.name), context)).map((tag) => [tag.name, tag.postCount])
+    );
+
+    return tags.map((tag) => ({ ...tag, postCount: counts.get(tag.name) ?? null }));
+  }
+
+  private async tagsByName(names: string[], context: RequestContext | undefined): Promise<Tag[]> {
+    const found = await Promise.all(
+      chunk(names, TAG_LOOKUP_CHUNK).map(async (group) =>
+        e621TagListSchema.parse(
+          await this.request(
+            "/tags.json",
+            { "search[name]": group.join(","), limit: group.length },
+            context
+          )
+        )
+      )
+    );
+
+    return found
+      .flat()
+      .map((tag) => ({ name: tag.name, category: tag.category, postCount: tag.post_count }));
+  }
+
+  /** Signs the request, then gives the statuses the shared client leaves to us e621's meaning. */
+  private async request(
+    path: string,
+    params: Record<string, string | number | undefined>,
+    context: RequestContext | undefined
+  ): Promise<unknown> {
+    const auth = this.authOf(context);
+
+    try {
+      return await this.client.getJson(path, params, { auth });
+    } catch (error) {
+      if (!(error instanceof UpstreamStatusError)) {
+        throw error;
+      }
+
+      const reason = e621ErrorSchema.safeParse(safeJson(error.body));
+      const said = reason.success ? (reason.data.reason ?? reason.data.message ?? "") : "";
+
+      if (error.status === 404) {
+        throw notFound("e621 has no such resource.", error);
+      }
+
+      if (error.status === 422) {
+        throw new SourceError("tag_limit_exceeded", "e621 found the search too complex or with too many tags.", {
+          cause: error,
+        });
+      }
+
+      if (error.status === 410) {
+        throw new SourceError("invalid_cursor", "e621 does not page that deep.", { cause: error });
+      }
+
+      if (error.status === 401 || (error.status === 403 && auth.headers)) {
+        throw new SourceError("forbidden", "e621 refused the API key.", { cause: error });
+      }
+
+      // A 403 without a key is e621 refusing the User-Agent, which is ours to fix, not the user's.
+      throw new SourceError("upstream_unavailable", `e621 refused the request (${error.status}${said ? `, ${said}` : ""}).`, {
+        cause: error,
+      });
+    }
+  }
+}
+
+export function createE621Adapter(client: UpstreamClient, server: SourceCredential | null) {
+  return new E621Adapter(client, authResolver("e621", E621_INFO.auth, "e621", server));
+}

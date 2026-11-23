@@ -18,6 +18,8 @@ type Case = {
   burst: number;
   knownPostId: string;
   knownTag: string;
+  /** Overrides the Source's own User-Agent, when it has a variable for it. */
+  userAgent?: { env: Partial<Env>; expected: string };
 };
 
 const CASES: Case[] = [
@@ -30,6 +32,17 @@ const CASES: Case[] = [
     burst: 3,
     knownPostId: "4998",
     knownTag: "scenery",
+  },
+  {
+    id: "e621",
+    kind: "e621",
+    baseUrlVar: "E621_BASE_URL",
+    credentialEnv: { E621_LOGIN: "someone", E621_API_KEY: "k3y" },
+    auth: "optional",
+    burst: 2,
+    knownPostId: "4998",
+    knownTag: "scenery",
+    userAgent: { env: { E621_USER_AGENT: "Nocturne/0.1 (by tester on e621)" }, expected: "Nocturne/0.1 (by tester on e621)" },
   },
 ];
 
@@ -89,6 +102,11 @@ describe("GET /sources", () => {
         capabilities: [],
       });
     }
+
+    const e621 = items.find((item) => item.id === "e621");
+
+    expect(e621).toMatchObject({ host: "e621.net", userLabel: "Username" });
+    expect(e621?.supports).toEqual(expect.arrayContaining(["favorite", "vote", "pools"]));
 
     const gelbooru = items.find((item) => item.id === "gelbooru");
 
@@ -190,6 +208,34 @@ for (const entry of CASES) {
     });
   });
 }
+
+describe("optional keys", () => {
+  for (const entry of CASES.filter((candidate) => candidate.auth === "optional")) {
+    it(`${entry.id} reads without a key, and signs when the server has one`, async () => {
+      const anonymous = await start();
+
+      expect((await anonymous.inject({ method: "GET", url: `/posts?source=${entry.id}&q=scenery&limit=2` })).statusCode).toBe(200);
+      expect(fakeOf(entry).headers[0]?.authorization).toBeUndefined();
+      await anonymous.close();
+      fakeOf(entry).reset();
+
+      const signed = await start(entry.credentialEnv);
+
+      expect((await signed.inject({ method: "GET", url: `/posts?source=${entry.id}&q=scenery&limit=3` })).statusCode).toBe(200);
+      expect(fakeOf(entry).headers[0]?.authorization).toMatch(/^Basic /);
+    });
+  }
+
+  for (const entry of CASES.filter((candidate) => candidate.userAgent)) {
+    it(`${entry.id} sends its own User-Agent when one is configured`, async () => {
+      const server = await start(entry.userAgent?.env);
+
+      await server.inject({ method: "GET", url: `/posts?source=${entry.id}&q=scenery&limit=2` });
+
+      expect(fakeOf(entry).headers[0]?.["user-agent"]).toBe(entry.userAgent?.expected);
+    });
+  }
+});
 
 describe("credentials_required", () => {
   for (const entry of CASES.filter((candidate) => candidate.auth === "required")) {

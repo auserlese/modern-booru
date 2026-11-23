@@ -5,6 +5,7 @@ import { compile, normalize } from "./compile";
 import { type MatchablePost, canDecideLocally, matches } from "./match";
 import { parse } from "./parse";
 import { serialize } from "./serialize";
+import { e621Query } from "./targets/e621";
 import { gelbooruQuery } from "./targets/gelbooru";
 
 const q = (text: string) => parse(text).query;
@@ -62,7 +63,10 @@ const QUERIES = [
   "cat favs:>5",
 ];
 
-const SOURCES: { name: string; caps: QueryCapabilities }[] = [{ name: "Gelbooru", caps: gelbooruQuery }];
+const SOURCES: { name: string; caps: QueryCapabilities }[] = [
+  { name: "Gelbooru", caps: gelbooruQuery },
+  { name: "e621", caps: e621Query },
+];
 
 for (const { name, caps } of SOURCES) {
   const ratings = (["g", "s", "q", "e"] as const).filter((letter) => caps.rating?.values[letter] !== undefined);
@@ -152,3 +156,41 @@ describe("Gelbooru spelling", () => {
   });
 });
 
+
+const e621Text = (text: string) => {
+  const result = compile(q(text), e621Query);
+
+  return result.ok ? result.plan.upstreamText : "error";
+};
+
+describe("e621 spelling", () => {
+  it("keeps ~, wildcards and metatags in e621's words, and orders with _asc", () => {
+    expect(e621Text("~cat ~dog favs:>10 type:png order:favs")).toBe("~cat ~dog favcount:>10 filetype:png order:favcount");
+    expect(e621Text("cat order:id")).toBe("cat order:id");
+    expect(e621Text("cat order:score_asc")).toBe("cat order:score_asc");
+    expect(e621Text("rating:s,q cat")).toBe("-rating:e cat");
+    expect(e621Text("-rating:e cat")).toBe("-rating:e cat");
+  });
+
+  it("decides a ~ wildcard here, since e621 would read it as a literal tag", () => {
+    const result = compile(q("~blue_* ~cat dog"), e621Query);
+
+    expect(result.ok && result.plan.upstreamText).toBe("dog");
+    expect(result.ok && serialize({ terms: result.plan.local })).toBe("~blue_* ~cat");
+  });
+
+  it("allows 38 searched tags and moves the rest here, leaving room for Safe mode and an order", () => {
+    const tags = Array.from({ length: 40 }, (_, index) => `tag${index}`).join(" ");
+    const result = compile(q(tags), e621Query);
+
+    expect(result.ok && result.plan.upstream.length).toBe(38);
+    expect(result.ok && result.plan.local.length).toBe(2);
+  });
+
+  it("has no general rating, so asking for it can only be answered here and matches nothing", () => {
+    const result = compile(q("cat rating:g"), e621Query);
+
+    expect(result.ok && result.plan.upstreamText).toBe("cat");
+    expect(result.ok && serialize({ terms: result.plan.local })).toBe("rating:g");
+  });
+});

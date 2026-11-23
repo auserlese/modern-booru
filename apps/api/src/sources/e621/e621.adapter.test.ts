@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { runAdapterContract } from "../../../test/adapter-contract";
+import { baseUrls } from "../../../test/base-urls";
+import { type FakeBooru, startFakeBooru } from "../../../test/fake-boorus";
+import type { SourceAdapter } from "../adapter";
+import type { SourceCredential } from "../credentials";
+import { MemoryBucketStore } from "../limits/bucket-store";
+import { RateLimiter } from "../limits/rate-limiter";
+import { createRegistry } from "../registry";
+import { normalizePost } from "./e621.adapter";
+import { e621PostListSchema } from "./e621.schemas";
+
+let upstream: FakeBooru;
+
+beforeAll(async () => {
+  upstream = await startFakeBooru("e621");
+});
+
+afterAll(async () => {
+  await upstream.close();
+});
+
+beforeEach(() => {
+  upstream.reset();
+});
+
+function adapter(options: { credential?: SourceCredential; userAgent?: string } = {}): SourceAdapter {
+  return createRegistry({
+    limiter: new RateLimiter(new MemoryBucketStore(), {
+      now: () => Date.now(),
+      sleep: () => Promise.resolve(),
+    }),
+    userAgent: options.userAgent ?? "Nocturne-test",
+    baseUrls: baseUrls({ e621: upstream.url }),
+    credentials: options.credential ? { e621: options.credential } : {},
+  }).get("e621");
+}
+
+runAdapterContract("e621", () => ({
+  adapter: adapter(),
+  knownPostId: "4990",
+  unknownPostId: "1",
+  knownTag: "scenery",
+  unknownTag: "definitely_not_a_tag",
+  autocompletePrefix: "scen",
+  pagedQuery: "scenery",
+  holdsUnsafePosts: true,
+}));
+
+describe("e621 adapter", () => {
+  it("works without a key, and says who it is on every request", async () => {
+    await adapter().listPosts({ query: "scenery", cursor: null, limit: 3, safe: false });
+    await adapter().getPost("4990");
+
+    expect(upstream.headers.length).toBeGreaterThan(1);
+    expect(upstream.headers.every((headers) => headers["user-agent"] === "Nocturne-test")).toBe(true);
+    expect(upstream.headers.every((headers) => headers.authorization === undefined)).toBe(true);
+  });
+
+  it("signs with HTTP Basic, never with a query parameter", async () => {
+    const signed = adapter({ credential: { kind: "e621", login: "someone", apiKey: "k3y" } });
+
+    await signed.listPosts({ query: "", cursor: null, limit: 2, safe: false });
+
+    expect(upstream.headers[0]?.authorization).toBe(`Basic ${Buffer.from("someone:k3y").toString("base64")}`);
+    expect(upstream.requests[0]).not.toContain("k3y");
+  });
+
+  it("does not turn a refused User-Agent into the user's problem", async () => {
+    await expect(adapter({ userAgent: " " }).getPost("4990")).rejects.toMatchObject({
+      code: "upstream_unavailable",
+    });
+  });
+
+  it("reads 503 as the 2 requests per second cap and a bad key as forbidden", async () => {
+    upstream.fail({ status: 503 });
+    await expect(adapter().getPost("4990")).rejects.toMatchObject({ code: "upstream_rate_limited" });
+
+    upstream.fail({ status: 401, body: JSON.stringify({ success: false, reason: "bad key" }) });
+    await expect(adapter().getPost("4990")).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("reads 422 as a search that was too complex", async () => {
+    upstream.fail({ status: 422, body: "{}" });
+
+    await expect(adapter().listPosts({ query: "a", cursor: null, limit: 3, safe: false })).rejects.toMatchObject({
+      code: "tag_limit_exceeded",
+    });
+  });
+
+  it("asks for the legacy shape, one rating for Safe mode, and keeps a rating of its own", async () => {
+    const a = adapter();
+
+    await a.listPosts({ query: "scenery", cursor: null, limit: 3, safe: true });
+    await a.listPosts({ query: "scenery -rating:e", cursor: null, limit: 3, safe: true });
+
+    const sent = upstream.requests.map((path) => new URL(path, "http://x").searchParams);
+
+    expect(sent.map((query) => query.get("v1"))).toEqual(["true", "true"]);
+    expect(sent.map((query) => query.get("tags"))).toEqual(["rating:s scenery", "scenery -rating:e"]);
+  });
+
+  it("pages by id for the newest-first order and by number for any other", async () => {
+    const a = adapter();
+    const byId = await a.listPosts({ query: "scenery", cursor: null, limit: 10, safe: false });
+    const sorted = await a.listPosts({ query: "scenery order:score", cursor: null, limit: 10, safe: false });
+
+    await a.listPosts({ query: "scenery", cursor: byId.nextCursor, limit: 10, safe: false });
+    await a.listPosts({ query: "scenery order:score", cursor: sorted.nextCursor, limit: 10, safe: false });
+
+    const pages = upstream.requests.map((path) => new URL(path, "http://x").searchParams.get("page"));
+
+    expect(pages).toEqual([null, null, "b4991", "2"]);
+    await expect(
+      a.listPosts({ query: "scenery order:score", cursor: byId.nextCursor, limit: 10, safe: false })
+    ).rejects.toMatchObject({ code: "invalid_cursor" });
+  });
+
+  it("maps e621's categories into ours: species and lore are general, contributor is meta", async () => {
+    const post = await adapter().getPost("4990");
+    const felid = (await adapter().getPost("4999")).tags.find((tag) => tag.name === "felid");
+    const lore = (await adapter().getPost("4998")).tags.find((tag) => tag.name === "lore_note");
+
+    expect(post.tags.find((tag) => tag.name === "artist_one")).toMatchObject({ category: "artist", postCount: 8 });
+    expect(post.tags.find((tag) => tag.name === "highres")).toMatchObject({ category: "meta" });
+    expect(felid).toMatchObject({ category: "general", postCount: 4 });
+    expect(lore).toMatchObject({ category: "general" });
+    expect(await adapter().getTag("felid")).toMatchObject({ category: "general" });
+  });
+
+  it("has no general rating: the Source's safe is ours s, and a post carries sizes, score and favorites", async () => {
+    const [post] = (await adapter().listPosts({ query: "id:5000", cursor: null, limit: 1, safe: false })).items;
+
+    expect(post).toMatchObject({
+      id: "e621:5000",
+      rating: "s",
+      score: 0,
+      favCount: 1,
+      width: 1200,
+      height: 900,
+      pageUrl: "https://e621.net/posts/5000",
+      originUrl: "https://www.pixiv.net/artworks/1000",
+    });
+    expect(post?.createdAt).toBe("2026-09-21T19:13:20.000Z");
+    expect(post?.media.display.map((image) => image.width)).toEqual([850, 1200]);
+  });
+
+  it("reads a video's size and duration straight from the post", async () => {
+    const [video] = (await adapter().listPosts({ query: "id:4985", cursor: null, limit: 1, safe: false })).items;
+
+    expect(video).toMatchObject({ kind: "video", duration: 4 });
+    expect(video?.media.video).toMatchObject({ mimeType: "video/webm", size: 2048 });
+    expect(video?.media.poster).toHaveLength(1);
+  });
+
+  it("skips a post whose file the reader may not see, instead of failing the page", () => {
+    const [raw] = e621PostListSchema.parse({
+      posts: [
+        {
+          id: 9,
+          created_at: "2026-01-01T00:00:00.000-05:00",
+          file: { width: 10, height: 10, ext: "jpg", size: 1, md5: "a".repeat(32), url: null },
+          preview: { width: 5, height: 5, url: null },
+          sample: { has: false, width: null, height: null, url: null },
+          score: { total: 1 },
+          tags: {},
+          rating: "s",
+          fav_count: 0,
+        },
+      ],
+    }).posts;
+
+    expect(raw && normalizePost(raw)).toBeNull();
+  });
+});

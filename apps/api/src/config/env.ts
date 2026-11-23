@@ -51,6 +51,12 @@ const envSchema = z.object({
   /** Server-level Gelbooru key (the account options page shows both). Used when a request brings no Credential of its own. */
   GELBOORU_USER_ID: z.string().min(1).optional(),
   GELBOORU_API_KEY: z.string().min(1).optional(),
+  E621_BASE_URL: z.url().default("https://e621.net"),
+  /** e621 asks every client for a User-Agent that names the project and a contact, like `Nocturne/0.1 (by yourname on e621)`. Defaults to UPSTREAM_USER_AGENT. */
+  E621_USER_AGENT: z.string().min(1).optional(),
+  /** Server-level e621 login and API key (HTTP Basic). Used when a request brings no Credential of its own. */
+  E621_LOGIN: z.string().min(1).optional(),
+  E621_API_KEY: z.string().min(1).optional(),
   /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */
   UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   /** How long a Collection item's snapshot is trusted before a listing re-reads the Post from its Source (and marks it gone on a 404). */

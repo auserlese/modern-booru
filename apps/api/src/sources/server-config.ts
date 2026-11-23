@@ -8,6 +8,7 @@ export function baseUrlsOf(env: Env): Record<SourceId, string> {
   return {
     danbooru: env.DANBOORU_BASE_URL,
     gelbooru: env.GELBOORU_BASE_URL,
+    e621: env.E621_BASE_URL,
   };
 }
 
@@ -19,9 +20,13 @@ export function credentialsOf(env: Env): Partial<Record<SourceId, SourceCredenti
     credentials.gelbooru = { kind: "gelbooru", userId: env.GELBOORU_USER_ID, apiKey: env.GELBOORU_API_KEY };
   }
 
+  if (env.E621_LOGIN && env.E621_API_KEY) {
+    credentials.e621 = { kind: "e621", login: env.E621_LOGIN, apiKey: env.E621_API_KEY };
+  }
+
   return credentials;
 }
 
-export function userAgentsOf(_env: Env): Partial<Record<SourceId, string>> {
-  return {};
+export function userAgentsOf(env: Env): Partial<Record<SourceId, string>> {
+  return env.E621_USER_AGENT ? { e621: env.E621_USER_AGENT } : {};
 }

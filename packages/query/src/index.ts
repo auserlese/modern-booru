@@ -13,5 +13,6 @@ export { applyRelations, noRelations, relationNames, restrictRatings } from "./r
 export type { TagRelations } from "./relations";
 export { serialize, serializeNumberTest, serializeOrder, serializeTerm } from "./serialize";
 export { danbooruQuery } from "./targets/danbooru";
+export { e621Query } from "./targets/e621";
 export { gelbooruQuery } from "./targets/gelbooru";
 export { addTerm, cycleMode, isEmpty, removeTermAt, replaceTermAt, tagTerm } from "./terms";

@@ -217,6 +217,15 @@ describe("GET /media/origin/:source/:sig/:target", () => {
     expect(upstream.requests).toEqual([]);
   });
 
+  it("accepts the long URLs real CDNs have (the target is one path segment)", async () => {
+    const long = `${imageUrl()}?${"a".repeat(400)}`;
+    const response = await (
+      await start()
+    ).inject({ method: "GET", url: `/media/origin/${originPath(SECRET, "danbooru", long)}` });
+
+    expect(response.statusCode).toBe(200);
+  });
+
   it("refuses an unsigned request, a wrong signature and a swapped target, fetching nothing", async () => {
     const instance = await start();
     const [source, sig, target] = originPath(SECRET, "danbooru", imageUrl()).split("/");

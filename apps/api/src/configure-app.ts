@@ -1,8 +1,11 @@
-import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { cleanupOpenApiDoc } from "nestjs-zod";
 
 import type { Env } from "./config/env";
+
+/** The origin route carries a whole upstream URL, base64 encoded, as one path segment; Fastify's default 100 characters answers 414 to real CDN URLs. */
+export const createAdapter = () => new FastifyAdapter({ routerOptions: { maxParamLength: 2048 } });
 
 export const OPENAPI_PATH = "openapi.json";
 

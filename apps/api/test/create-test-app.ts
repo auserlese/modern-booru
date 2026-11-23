@@ -1,12 +1,12 @@
 import "reflect-metadata";
 
-import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 
 import { AppModule } from "../src/app.module";
 import type { Env } from "../src/config/env";
 import { ENV } from "../src/config/tokens";
-import { configureApp } from "../src/configure-app";
+import { configureApp, createAdapter } from "../src/configure-app";
 import { PG_POOL } from "../src/db/tokens";
 import { REDIS } from "../src/redis/tokens";
 import { MemoryCacheStore, UpstreamCache } from "../src/sources/cache";
@@ -37,7 +37,7 @@ export async function createTestApp(
       })
     )
     .compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter());
 
   configureApp(app, env);
   await app.init();

@@ -63,6 +63,9 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "${IMAGOR_PORT:-8095}:8000"
+    # imagor spools bodies it cannot hold in memory (large originals, animated gifs) to /tmp.
+    tmpfs:
+      - /tmp
     volumes:
       - imagor-result:/data/result
     healthcheck:

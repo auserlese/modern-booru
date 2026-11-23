@@ -185,10 +185,10 @@ try {
   await shot(page, "personal-collection");
   await collectionTile.click();
   await page.waitForURL(/\/collections\/[^/]+\/posts\//);
-  await page.getByRole("dialog").waitFor();
+  await page.locator("[data-post-detail]").waitFor();
   assert.equal(await page.getByTestId("position-pill").count(), 0, "the browse grid is not rendered under it");
   await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.locator("[data-post-detail]").waitFor({ state: "detached" });
   await page.waitForURL(/\/collections\/[^/]+$/);
   step(
     "the Collections page lists Favorites and the new Collection with counts; the Collection page shows its post"

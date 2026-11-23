@@ -66,6 +66,7 @@ const envSchema = z.object({
   /** Server-level Konachan login and password. Only the salted SHA1 the API wants is kept and sent. */
   KONACHAN_LOGIN: z.string().min(1).optional(),
   KONACHAN_PASSWORD: z.string().min(1).optional(),
+  SAFEBOORU_BASE_URL: z.url().default("https://safebooru.org"),
   /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */
   UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   /** How long a Collection item's snapshot is trusted before a listing re-reads the Post from its Source (and marks it gone on a 404). */

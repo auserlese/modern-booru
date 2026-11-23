@@ -5,6 +5,7 @@ import type { SourceCredential } from "./credentials";
 import { DanbooruAdapter, DANBOORU_BUCKET } from "./danbooru/danbooru.adapter";
 import { createE621Adapter, E621_BUCKET, E621_RATE_LIMITED } from "./e621/e621.adapter";
 import { createKonachanAdapter } from "./konachan/konachan.adapter";
+import { createSafebooruAdapter, SAFEBOORU_BUCKET } from "./safebooru/safebooru.adapter";
 import { SourceError } from "./errors";
 import { createGelbooruAdapter, GELBOORU_BUCKET } from "./gelbooru/gelbooru.adapter";
 import type { RateLimiter } from "./limits/rate-limiter";
@@ -65,6 +66,7 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
       options.credentials?.yandere ?? null,
       options.baseUrls.yandere
     ),
+    safebooru: createSafebooruAdapter(client("safebooru", SAFEBOORU_BUCKET), options.baseUrls.safebooru),
     konachan: createKonachanAdapter(
       client("konachan", YANDERE_BUCKET, { rateLimitedStatuses: MOEBOORU_RATE_LIMITED }),
       options.credentials?.konachan ?? null,

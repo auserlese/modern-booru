@@ -115,6 +115,7 @@ export const zBlacklistDtoOutput = z.object({
             'gelbooru',
             'e621',
             'yandere',
+            'safebooru',
             'konachan'
         ]).nullable(),
         createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
@@ -128,6 +129,7 @@ export const zCreateBlacklistEntryDto = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]).nullish().default(null)
 });
@@ -140,6 +142,7 @@ export const zBlacklistEntryDtoOutput = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]).nullable(),
     createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
@@ -161,6 +164,7 @@ export const zSourceListDtoOutput = z.object({
             'gelbooru',
             'e621',
             'yandere',
+            'safebooru',
             'konachan'
         ]),
         name: z.string(),
@@ -203,6 +207,7 @@ export const zPostPageDtoOutput = z.object({
             'gelbooru',
             'e621',
             'yandere',
+            'safebooru',
             'konachan'
         ]),
         sourceId: z.string(),
@@ -309,6 +314,7 @@ export const zPostDtoOutput = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]),
     sourceId: z.string(),
@@ -454,6 +460,7 @@ export const zCollectionItemPageDtoOutput = z.object({
                 'gelbooru',
                 'e621',
                 'yandere',
+                'safebooru',
                 'konachan'
             ]),
             sourceId: z.string(),
@@ -536,6 +543,7 @@ export const zCollectionItemDtoOutput = z.object({
             'gelbooru',
             'e621',
             'yandere',
+            'safebooru',
             'konachan'
         ]),
         sourceId: z.string(),
@@ -611,6 +619,7 @@ export const zSavedSearchListDtoOutput = z.object({
             'gelbooru',
             'e621',
             'yandere',
+            'safebooru',
             'konachan'
         ]),
         name: z.string(),
@@ -626,6 +635,7 @@ export const zCreateSavedSearchDto = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]),
     name: z.string().min(1).max(60),
@@ -640,6 +650,7 @@ export const zSavedSearchDtoOutput = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]),
     name: z.string(),
@@ -661,6 +672,7 @@ export const zImportLocalDto = z.object({
             'gelbooru',
             'e621',
             'yandere',
+            'safebooru',
             'konachan'
         ]).nullish().default(null)
     })).max(100).optional().default([])
@@ -705,6 +717,7 @@ export const zListPostsQuery = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]).optional().default('danbooru'),
     q: z.string().max(500).optional().default(''),
@@ -727,6 +740,7 @@ export const zAutocompleteTagsQuery = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]).optional().default('danbooru'),
     q: z.string().min(1).max(100),
@@ -745,6 +759,7 @@ export const zGetTagQuery = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]).optional().default('danbooru')
 });
@@ -829,6 +844,7 @@ export const zListSavedSearchesQuery = z.object({
         'gelbooru',
         'e621',
         'yandere',
+        'safebooru',
         'konachan'
     ]).optional()
 });

@@ -19,7 +19,7 @@ type Case = {
   knownPostId: string;
   knownTag: string;
   /** How a signed request shows: the Authorization header, or a query parameter. */
-  signed: { header: string } | { param: string };
+  signed?: { header: string } | { param: string };
   /** Overrides the Source's own User-Agent, when it has a variable for it. */
   userAgent?: { env: Partial<Env>; expected: string };
 };
@@ -56,6 +56,15 @@ const CASES: Case[] = [
     auth: "optional",
     signed: { param: "password_hash" },
     burst: 2,
+    knownPostId: "4998",
+    knownTag: "scenery",
+  },
+  {
+    id: "safebooru",
+    kind: "safebooru",
+    baseUrlVar: "SAFEBOORU_BASE_URL",
+    auth: "none",
+    burst: 3,
     knownPostId: "4998",
     knownTag: "scenery",
   },
@@ -107,6 +116,10 @@ async function start(overrides: Partial<Env> = {}) {
 
 function signedBy(entry: Case, request: number): boolean {
   const fake = fakeOf(entry);
+
+  if (!entry.signed) {
+    return false;
+  }
 
   return "header" in entry.signed
     ? fake.headers[request]?.[entry.signed.header] !== undefined

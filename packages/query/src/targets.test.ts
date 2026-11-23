@@ -8,6 +8,7 @@ import { serialize } from "./serialize";
 import { e621Query } from "./targets/e621";
 import { gelbooruQuery } from "./targets/gelbooru";
 import { moebooruQuery } from "./targets/moebooru";
+import { safebooruQuery } from "./targets/safebooru";
 
 const q = (text: string) => parse(text).query;
 
@@ -68,6 +69,7 @@ const SOURCES: { name: string; caps: QueryCapabilities }[] = [
   { name: "Gelbooru", caps: gelbooruQuery },
   { name: "e621", caps: e621Query },
   { name: "Moebooru", caps: moebooruQuery },
+  { name: "Safebooru", caps: safebooruQuery },
 ];
 
 for (const { name, caps } of SOURCES) {
@@ -224,5 +226,28 @@ describe("Moebooru spelling", () => {
     const result = compile(q("a b c d e f"), moebooruQuery);
 
     expect(result.ok && result.plan.upstreamText).toBe("a b c d");
+  });
+});
+
+const safebooruText = (text: string) => {
+  const result = compile(q(text), safebooruQuery);
+
+  return result.ok ? result.plan.upstreamText : "error";
+};
+
+describe("Safebooru spelling", () => {
+  const upstream = safebooruText;
+
+  it("is Gelbooru's syntax with the ratings its help lists", () => {
+    expect(upstream("cat rating:q order:score width:>1000")).toBe("cat rating:questionable sort:score:desc width:>1000");
+    expect(upstream("rating:s,q")).toBe("-rating:explicit");
+    expect(upstream("~cat ~dog scenery")).toBe("scenery");
+  });
+
+  it("has no general rating, so asking for it is decided here", () => {
+    const result = compile(q("cat rating:g"), safebooruQuery);
+
+    expect(result.ok && result.plan.upstreamText).toBe("cat");
+    expect(result.ok && serialize({ terms: result.plan.local })).toBe("rating:g");
   });
 });

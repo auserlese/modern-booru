@@ -18,6 +18,8 @@ export const MEDIA_POLICIES: Record<SourceId, MediaPolicy> = {
   e621: { hosts: ["e621.net", "*.e621.net"], referer: "https://e621.net/" },
   // Files come from files.yande.re and previews from assets.yande.re, as seen in the site's own post pages. No hotlink rule is published.
   yandere: { hosts: ["yande.re", "*.yande.re"], referer: "https://yande.re/" },
+  // Safebooru serves files from safebooru.org/images, /samples and /thumbnails (the paths its own pages use).
+  safebooru: { hosts: ["safebooru.org", "*.safebooru.org"], referer: "https://safebooru.org/" },
   // konachan.net serves its images from the site itself (konachan.net/image, /sample); konachan.com is the explicit twin.
   konachan: {
     hosts: ["konachan.net", "*.konachan.net", "konachan.com", "*.konachan.com"],

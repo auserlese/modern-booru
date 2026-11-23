@@ -13,6 +13,7 @@ export function baseUrlsOf(env: Env): Record<SourceId, string> {
     e621: env.E621_BASE_URL,
     yandere: env.YANDERE_BASE_URL,
     konachan: env.KONACHAN_BASE_URL,
+    safebooru: env.SAFEBOORU_BASE_URL,
   };
 }
 

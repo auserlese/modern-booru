@@ -362,6 +362,7 @@
                 "gelbooru",
                 "e621",
                 "yandere",
+                "safebooru",
                 "konachan"
               ]
             }
@@ -562,6 +563,7 @@
                 "gelbooru",
                 "e621",
                 "yandere",
+                "safebooru",
                 "konachan"
               ]
             }
@@ -662,6 +664,7 @@
                 "gelbooru",
                 "e621",
                 "yandere",
+                "safebooru",
                 "konachan"
               ]
             }
@@ -1339,6 +1342,7 @@
                 "gelbooru",
                 "e621",
                 "yandere",
+                "safebooru",
                 "konachan"
               ]
             }
@@ -1875,6 +1879,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "safebooru",
                     "konachan",
                     null
                   ],
@@ -1916,6 +1921,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "safebooru",
               "konachan",
               null
             ],
@@ -1943,6 +1949,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "safebooru",
               "konachan",
               null
             ],
@@ -2024,6 +2031,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "safebooru",
                     "konachan"
                   ]
                 },
@@ -2126,6 +2134,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "safebooru",
                     "konachan"
                   ]
                 },
@@ -2531,6 +2540,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "safebooru",
               "konachan"
             ]
           },
@@ -3136,6 +3146,7 @@
                         "gelbooru",
                         "e621",
                         "yandere",
+                        "safebooru",
                         "konachan"
                       ]
                     },
@@ -3502,6 +3513,7 @@
                   "gelbooru",
                   "e621",
                   "yandere",
+                  "safebooru",
                   "konachan"
                 ]
               },
@@ -3830,6 +3842,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "safebooru",
                     "konachan"
                   ]
                 },
@@ -3875,6 +3888,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "safebooru",
               "konachan"
             ]
           },
@@ -3911,6 +3925,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "safebooru",
               "konachan"
             ]
           },
@@ -3983,6 +3998,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "safebooru",
                     "konachan",
                     null
                   ],

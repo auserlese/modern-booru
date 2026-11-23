@@ -16,7 +16,7 @@ import type {
   UpstreamImage,
   UpstreamVideo,
 } from "../adapter";
-import type { AuthResolver, RequestContext } from "../credentials";
+import type { AuthResolver, RequestAuth, RequestContext } from "../credentials";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
 import {
@@ -39,6 +39,7 @@ import {
   dapiCategory,
   dapiPostPageSchema,
   dapiTagPageSchema,
+  parseTagXml,
 } from "./dapi.schemas";
 
 /** What distinguishes one site of the family: who it is, what its search accepts, where its files live. */
@@ -309,15 +310,21 @@ export class DapiAdapter implements SourceAdapter {
       )
     );
 
-    return found.flat();
+    // A site that ignores the filter answers its first tags; only the names asked for are kept.
+    const wanted = new Set(names);
+
+    return found.flat().filter((tag) => wanted.has(tag.name));
   }
 
   private async tagRows(
     params: Record<string, string | number>,
     context: RequestContext | undefined
   ): Promise<Tag[]> {
-    const raw = await this.request("/index.php", { page: "dapi", s: "tag", q: "index", json: 1, ...params }, context);
-    const rows: DapiTag[] = dapiTagPageSchema.parse(raw);
+    const base = { page: "dapi", s: "tag", q: "index", ...params };
+    const rows: DapiTag[] =
+      this.site.tags === "xml"
+        ? parseTagXml(await this.requestText("/index.php", base, context))
+        : dapiTagPageSchema.parse(await this.request("/index.php", { ...base, json: 1 }, context));
     const tags = rows.map((row) => ({
       name: decodeEntities(row.name),
       category: dapiCategory(row.type),
@@ -329,16 +336,31 @@ export class DapiAdapter implements SourceAdapter {
     return tags;
   }
 
+  private requestText(
+    path: string,
+    params: Record<string, string | number | undefined>,
+    context: RequestContext | undefined
+  ): Promise<string> {
+    return this.guarded(context, (auth) => this.client.getText(path, params, { auth }));
+  }
+
   /** Signs the request, then gives the statuses the shared client leaves to us this Source's meaning. */
   private async request(
     path: string,
     params: Record<string, string | number | undefined>,
     context: RequestContext | undefined
   ): Promise<unknown> {
+    return this.guarded(context, (auth) => this.client.getJson(path, params, { auth }));
+  }
+
+  private async guarded<T>(
+    context: RequestContext | undefined,
+    send: (auth: RequestAuth) => Promise<T>
+  ): Promise<T> {
     const auth = this.authOf(context);
 
     try {
-      return await this.client.getJson(path, params, { auth });
+      return await send(auth);
     } catch (error) {
       if (!(error instanceof UpstreamStatusError)) {
         throw error;

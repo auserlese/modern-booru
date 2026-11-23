@@ -58,20 +58,20 @@ export type BlacklistDtoOutput = {
     items: Array<{
         id: string;
         term: string;
-        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan' | null;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan' | null;
         createdAt: string;
     }>;
 };
 
 export type CreateBlacklistEntryDto = {
     term: string;
-    source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan' | null;
+    source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan' | null;
 };
 
 export type BlacklistEntryDtoOutput = {
     id: string;
     term: string;
-    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan' | null;
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan' | null;
     createdAt: string;
 };
 
@@ -86,7 +86,7 @@ export type HealthResponseDtoOutput = {
 
 export type SourceListDtoOutput = {
     items: Array<{
-        id: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        id: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         name: string;
         siteUrl: string;
         host: string;
@@ -102,7 +102,7 @@ export type SourceListDtoOutput = {
 export type PostPageDtoOutput = {
     items: Array<{
         id: string;
-        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         sourceId: string;
         rating: 'g' | 's' | 'q' | 'e';
         createdAt: string;
@@ -170,7 +170,7 @@ export type ApiErrorDto = {
 
 export type PostDtoOutput = {
     id: string;
-    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     sourceId: string;
     rating: 'g' | 's' | 'q' | 'e';
     createdAt: string;
@@ -284,7 +284,7 @@ export type CollectionItemPageDtoOutput = {
         snapshotAt: string;
         post: {
             id: string;
-            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
             sourceId: string;
             rating: 'g' | 's' | 'q' | 'e';
             createdAt: string;
@@ -345,7 +345,7 @@ export type CollectionItemDtoOutput = {
     snapshotAt: string;
     post: {
         id: string;
-        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         sourceId: string;
         rating: 'g' | 's' | 'q' | 'e';
         createdAt: string;
@@ -399,7 +399,7 @@ export type CollectionItemDtoOutput = {
 export type SavedSearchListDtoOutput = {
     items: Array<{
         id: string;
-        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         name: string;
         q: string;
         raw: boolean;
@@ -408,7 +408,7 @@ export type SavedSearchListDtoOutput = {
 };
 
 export type CreateSavedSearchDto = {
-    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     name: string;
     q: string;
     raw?: boolean;
@@ -416,7 +416,7 @@ export type CreateSavedSearchDto = {
 
 export type SavedSearchDtoOutput = {
     id: string;
-    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     name: string;
     q: string;
     raw: boolean;
@@ -431,7 +431,7 @@ export type ImportLocalDto = {
     favorites?: Array<string>;
     blacklist?: Array<{
         term: string;
-        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan' | null;
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan' | null;
     }>;
 };
 
@@ -637,7 +637,7 @@ export type ListPostsData = {
     body?: never;
     path?: never;
     query?: {
-        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         q?: string;
         raw?: string;
         cursor?: string;
@@ -717,7 +717,7 @@ export type AutocompleteTagsData = {
     body?: never;
     path?: never;
     query: {
-        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         q: string;
         limit?: number;
     };
@@ -753,7 +753,7 @@ export type GetTagData = {
         name: string;
     };
     query?: {
-        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     };
     url: '/tags/{name}';
 };
@@ -1073,7 +1073,7 @@ export type ListSavedSearchesData = {
     body?: never;
     path?: never;
     query?: {
-        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'konachan';
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     };
     url: '/saved-searches';
 };

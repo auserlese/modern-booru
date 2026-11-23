@@ -82,3 +82,28 @@ export const dapiTagPageSchema = z.union([
   z.null().transform((): DapiTag[] => []),
   z.literal("").transform((): DapiTag[] => []),
 ]);
+
+/**
+ * Gelbooru 0.2 answers tags in XML only: `<tag type="0" count="12" name="scenery" ambiguous="false" id="5"/>`.
+ * The attributes are read by name, so their order does not matter, and entities in the name are left for the caller.
+ */
+export function parseTagXml(xml: string): DapiTag[] {
+  const rows: DapiTag[] = [];
+
+  for (const element of xml.matchAll(/<tag\b([^>]*?)\/?>/g)) {
+    const attributes = new Map(
+      [...(element[1] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)].map((match) => [match[1] ?? "", match[2] ?? ""])
+    );
+    const row = dapiTagSchema.safeParse({
+      name: attributes.get("name"),
+      count: attributes.get("count"),
+      type: attributes.get("type"),
+    });
+
+    if (row.success) {
+      rows.push(row.data);
+    }
+  }
+
+  return rows;
+}

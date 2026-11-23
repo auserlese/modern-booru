@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { fallbackOf, postQuery, srcSetOf } from "@/entities/post";
+import { PostMedia, postQuery } from "@/entities/post";
 import { sourcesQuery } from "@/entities/source";
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
@@ -25,23 +25,12 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 function Stage({ post }: { post: Post }) {
-  const fallback = fallbackOf(post.renditions.display);
-
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 p-4">
-      <img
-        src={fallback.url}
-        srcSet={srcSetOf(post.renditions.display)}
-        sizes="(min-width: 1024px) calc(100vw - 408px), 100vw"
-        width={fallback.width}
-        height={fallback.height}
-        alt={m.post_alt({ id: post.sourceId })}
-        decoding="async"
-        className="max-h-full max-w-full min-h-0 rounded-lg object-contain"
+      <PostMedia
+        post={post}
+        variant="detail"
       />
-      {post.kind === "video" ? (
-        <p className="text-xs text-muted-foreground">{m.detail_video_note()}</p>
-      ) : null}
     </div>
   );
 }

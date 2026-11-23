@@ -21,3 +21,15 @@ export function formatDate(iso: string): string {
 export function tagLabel(name: string): string {
   return name.replaceAll("_", " ");
 }
+
+/** A clip length as people read it on a player: `0:07`, `3:25`, `1:02:09`. Fractions round down. */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, "0");
+
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
+    : `${minutes}:${rest}`;
+}

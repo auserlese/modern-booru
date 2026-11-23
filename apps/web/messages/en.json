@@ -65,7 +65,6 @@
   "post_favorites": "{count} favorites",
   "detail_close": "Close",
   "detail_loading": "Loading post...",
-  "detail_video_note": "Video playback is not available yet. Showing the poster.",
   "detail_info_heading": "Details",
   "detail_info_source": "Source",
   "detail_info_rating": "Rating",
@@ -112,5 +111,10 @@
   "error_not_found": "This post is not available.",
   "error_invalid_cursor": "This page of results expired. Reload the search.",
   "error_unknown_source": "That Source does not exist.",
-  "error_forbidden": "Nocturne cannot show this file."
+  "error_forbidden": "Nocturne cannot show this file.",
+  "post_duration": "Duration {time}",
+  "detail_video_label": "Video of post {id}",
+  "detail_video_unsupported": "This browser cannot play the video.",
+  "detail_gif_play": "Play animation",
+  "detail_gif_pause": "Pause animation"
 }

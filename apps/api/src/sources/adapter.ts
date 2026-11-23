@@ -1,6 +1,6 @@
 import type { QueryCapabilities } from "@nocturne/query";
 import type { Capability, Comment, Post, PostPage, SourceId, SourceInfo, Tag, VoteValue } from "@nocturne/schemas";
-import { postSchema, tagSchema, videoMimeTypeSchema } from "@nocturne/schemas";
+import { poolSchema, postSchema, tagSchema, videoMimeTypeSchema } from "@nocturne/schemas";
 import { z } from "zod";
 
 import type { RequestContext, SourceCredential } from "./credentials";
@@ -43,6 +43,34 @@ export type SourcePage = z.infer<typeof sourcePageSchema>;
 
 export const sourceTagListSchema = z.array(tagSchema);
 
+/** A Pool as an adapter normalizes it: the cover is still a SourcePost, signed into Renditions by the service. */
+export const sourcePoolSchema = poolSchema.extend({ cover: sourcePostSchema.nullable() });
+export type SourcePool = z.infer<typeof sourcePoolSchema>;
+
+export const sourcePoolPageSchema = z.object({
+  items: z.array(sourcePoolSchema),
+  nextCursor: z.string().nullable(),
+});
+export type SourcePoolPage = z.infer<typeof sourcePoolPageSchema>;
+
+/** One page of a Pool's Posts in Pool order, and where in the Pool it starts. */
+export const sourcePoolPostsSchema = sourcePageSchema.extend({ offset: z.number().int().nonnegative() });
+export type SourcePoolPosts = z.infer<typeof sourcePoolPostsSchema>;
+
+/** A note as the Source stores it: pixels of the Post's original image and its own markup. The service converts both. */
+export const upstreamNoteSchema = z.object({
+  id: z.string(),
+  x: z.number().nonnegative(),
+  y: z.number().nonnegative(),
+  width: z.number().nonnegative(),
+  height: z.number().nonnegative(),
+  body: z.string(),
+  version: z.number().int().nonnegative().nullable(),
+  updatedAt: z.string().nullable(),
+});
+export type UpstreamNote = z.infer<typeof upstreamNoteSchema>;
+export const upstreamNoteListSchema = z.array(upstreamNoteSchema);
+
 /** What a Source knows about some tag names: renames, implied tags (the whole closure) and post counts. */
 export const tagKnowledgeSchema = z.object({
   aliases: z.record(z.string(), z.string()),
@@ -73,9 +101,38 @@ export type SourceWrites = {
   comment?(nativeId: string, body: string, credential: SourceCredential): Promise<void>;
 };
 
-/** What we do through the API today, derived from what the adapter implements, so the list cannot overstate. */
-export function capabilitiesOf(writes: SourceWrites, readsComments: boolean): Capability[] {
+/** Read endpoints a Source offers beyond Posts and Tags. A member is present only when it is implemented and tested. */
+export type SourceReads = {
+  pools?: {
+    listPools(params: { q: string; cursor: string | null; limit: number; context?: RequestContext }): Promise<SourcePoolPage>;
+    /** Throws `not_found` for a missing Pool. */
+    getPool(nativeId: string, context?: RequestContext): Promise<SourcePool>;
+    /** A page in the Pool's own order. Throws `not_found` for a missing Pool. */
+    listPoolPosts(
+      nativeId: string,
+      params: { cursor: string | null; limit: number; context?: RequestContext }
+    ): Promise<SourcePoolPosts>;
+  };
+  notes?: {
+    /** Active notes of the Post, in the Source's pixels. */
+    listNotes(nativeId: string, context?: RequestContext): Promise<UpstreamNote[]>;
+  };
+  /** The Source's own image search by Post id (Danbooru IQDB). Never signed with a Credential. */
+  imageSearch?: {
+    findSimilarImages(nativeId: string): Promise<{ post: SourcePost; similarity: number }[]>;
+  };
+};
+
+/**
+ * What we do through the API today, derived from what the adapter implements, so the list cannot overstate.
+ * `similar` is ours for every Source: tag overlap over its own search, so it needs no member.
+ */
+export function capabilitiesOf(writes: SourceWrites, readsComments: boolean, reads: SourceReads = {}): Capability[] {
   return [
+    ...(reads.pools ? (["pools"] as const) : []),
+    ...(reads.notes ? (["notes"] as const) : []),
+    "similar" as const,
+    ...(reads.imageSearch ? (["reverse_search"] as const) : []),
     ...(writes.favorite ? (["favorite"] as const) : []),
     ...(writes.vote ? (["vote"] as const) : []),
     ...(writes.comment ? (["comment"] as const) : []),
@@ -92,6 +149,7 @@ export function capabilitiesOf(writes: SourceWrites, readsComments: boolean): Ca
 export type SourceAdapter = {
   readonly info: SourceInfo;
   readonly writes: SourceWrites;
+  readonly reads: SourceReads;
   /** What this Source's search can do; the Query compiler reads it (ADR 0006). */
   readonly query: QueryCapabilities;
   listPosts(params: ListPostsParams): Promise<SourcePage>;

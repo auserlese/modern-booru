@@ -91,7 +91,7 @@ describe("GET /sources", () => {
       expect.objectContaining({
         id: "danbooru",
         name: "Danbooru",
-        capabilities: ["favorite", "vote", "comment", "comment_read"],
+        capabilities: ["pools", "notes", "similar", "reverse_search", "favorite", "vote", "comment", "comment_read"],
         auth: "optional",
       })
     );

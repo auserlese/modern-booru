@@ -17,7 +17,7 @@ export const GELBOORU_INFO: SourceInfo = {
   perk: "Gelbooru asks for a key so it can throttle abuse; without one its API is not usable.",
   capabilities: [],
   // DAPI reads posts, tags, users and comments. Favorites and votes exist only on the site, not in the API.
-  supports: ["comment_read"],
+  supports: ["comment_read", "similar"],
 };
 
 /** Gelbooru publishes no rate limit. One request per second sustained with a small burst is the conservative reading of "throttle abusive use". */

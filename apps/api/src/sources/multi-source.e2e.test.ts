@@ -145,11 +145,11 @@ describe("GET /sources", () => {
 
     // What we do through the API is exactly what each adapter implements and tests (write-back, ADR 0008).
     const capabilities: Record<string, string[]> = {
-      gelbooru: ["comment_read"],
-      safebooru: ["comment_read"],
-      e621: ["favorite", "vote", "comment", "comment_read"],
-      yandere: ["favorite", "comment", "comment_read"],
-      konachan: ["favorite", "comment", "comment_read"],
+      gelbooru: ["similar", "comment_read"],
+      safebooru: ["similar", "comment_read"],
+      e621: ["pools", "notes", "similar", "favorite", "vote", "comment", "comment_read"],
+      yandere: ["pools", "notes", "similar", "favorite", "comment", "comment_read"],
+      konachan: ["pools", "notes", "similar", "favorite", "comment", "comment_read"],
     };
 
     for (const entry of CASES) {
@@ -172,7 +172,7 @@ describe("GET /sources", () => {
 
     const gelbooru = items.find((item) => item.id === "gelbooru");
 
-    expect(gelbooru).toMatchObject({ host: "gelbooru.com", userLabel: "User ID", supports: ["comment_read"] });
+    expect(gelbooru).toMatchObject({ host: "gelbooru.com", userLabel: "User ID", supports: ["comment_read", "similar"] });
     expect(gelbooru?.hint).not.toBe("");
   });
 });

@@ -8,3 +8,4 @@ export * from "./preferences";
 export * from "./personal";
 export * from "./actions";
 export * from "./follows";
+export * from "./extras";

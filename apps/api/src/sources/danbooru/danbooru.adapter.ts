@@ -12,6 +12,7 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceReads,
   SourceWrites,
   SourcePage,
   SourcePost,
@@ -23,6 +24,8 @@ import { capabilitiesOf } from "../adapter";
 import { type RequestContext, type SourceCredential, authResolver, writeAuth, type AuthResolver } from "../credentials";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { commentsOf } from "../shared/comments";
+import { upstreamNotesOf } from "../notes";
+import { idListPools } from "../shared/pools";
 import { attemptWrite } from "../shared/helpers";
 import { SourceError } from "../errors";
 import type { BucketConfig } from "../limits/token-bucket";
@@ -48,7 +51,7 @@ export const DANBOORU_INFO: SourceInfo = {
   hint: "Create an API key on your Danbooru profile page, under API Keys.",
   perk: "Favorite, vote and comment from here, and the search limits of your account level.",
   capabilities: [],
-  supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "reverse_search"],
+  supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "similar", "reverse_search"],
 };
 
 /** Danbooru allows bursts of 10 reads per second and asks for about 1 per second over a long session. */
@@ -211,6 +214,7 @@ export class DanbooruAdapter implements SourceAdapter {
   readonly info: SourceInfo;
   readonly query = danbooruQuery;
   readonly writes: SourceWrites;
+  readonly reads: SourceReads;
   private readonly authOf: AuthResolver;
 
   constructor(private readonly client: UpstreamClient, server: SourceCredential | null = null) {
@@ -250,7 +254,56 @@ export class DanbooruAdapter implements SourceAdapter {
           })
         ),
     };
-    this.info = { ...DANBOORU_INFO, capabilities: capabilitiesOf(this.writes, true) };
+    // Documented at /wiki_pages/api:pools (index search `name_contains`, `post_ids` in Pool order), the `notes.json`
+    // route in help:api, and the `iqdb_queries` routes. IQDB is read without a key: it spends no account state.
+    this.reads = {
+      pools: idListPools({
+        source: "danbooru",
+        request: (path, params, context) => this.request(path, params, context),
+        postsByIds: async (ids, context) =>
+          (
+            await this.listPosts({
+              query: `id:${ids.join(",")}`,
+              cursor: null,
+              limit: ids.length,
+              safe: false,
+              ...(context ? { context } : {}),
+            })
+          ).items,
+        searchParams: (q) => ({ "search[is_deleted]": "false", ...(q ? { "search[name_contains]": q } : {}) }),
+        idsPerFetch: 100,
+      }),
+      notes: {
+        listNotes: async (nativeId, context) => {
+          if (!/^\d+$/.test(nativeId)) {
+            throw new SourceError("not_found", "No such post.");
+          }
+
+          return upstreamNotesOf(
+            await this.request("/notes.json", { "search[post_id]": nativeId, limit: 200 }, context)
+          );
+        },
+      },
+      imageSearch: {
+        findSimilarImages: async (nativeId) => {
+          if (!/^\d+$/.test(nativeId)) {
+            throw new SourceError("not_found", "No such post.");
+          }
+
+          const rows = z
+            .array(z.object({ score: z.number(), post: z.unknown() }))
+            .parse(await this.request("/iqdb_queries.json", { "search[post_id]": nativeId, "search[limit]": 10 }, undefined));
+
+          return rows.flatMap(({ score, post }) => {
+            const parsed = danbooruPostSchema.safeParse(post);
+            const normalized = parsed.success ? normalizePost(parsed.data) : null;
+
+            return normalized ? [{ post: normalized, similarity: Math.min(100, Math.max(0, score)) }] : [];
+          });
+        },
+      },
+    };
+    this.info = { ...DANBOORU_INFO, capabilities: capabilitiesOf(this.writes, true, this.reads) };
   }
 
   async listComments(nativeId: string, context?: RequestContext) {

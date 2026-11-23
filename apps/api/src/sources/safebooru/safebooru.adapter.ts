@@ -20,7 +20,7 @@ export function safebooruInfo(origin: string): SourceInfo {
     perk: "",
     capabilities: [],
     // DAPI reads posts, tags and comments. Writes exist only on the site.
-    supports: ["comment_read"],
+    supports: ["comment_read", "similar"],
   };
 }
 

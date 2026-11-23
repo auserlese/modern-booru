@@ -11,6 +11,7 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceReads,
   SourceWrites,
   SourcePage,
   SourcePost,
@@ -21,6 +22,8 @@ import type {
 import { capabilitiesOf } from "../adapter";
 import { authResolver, type AuthResolver, type RequestContext, type SourceCredential, writeAuth } from "../credentials";
 import { commentsOf } from "../shared/comments";
+import { upstreamNotesOf } from "../notes";
+import { idListPools } from "../shared/pools";
 import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
@@ -46,7 +49,7 @@ export const E621_INFO: SourceInfo = {
   hint: "Create an API key under Account, My profile, Manage API Keys on e621.",
   perk: "Posts that e621 only shows to logged-in readers.",
   capabilities: [],
-  supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "reverse_search"],
+  supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "similar", "reverse_search"],
 };
 
 /** e621: "a hard limit of 2 requests per second", with 503 as the answer past it. Sustained use at 1 per second is the polite reading of its docs. */
@@ -145,6 +148,7 @@ export function normalizePost(post: E621Post): SourcePost | null {
 export class E621Adapter implements SourceAdapter {
   readonly info: SourceInfo;
   readonly query = e621Query;
+  readonly reads: SourceReads;
   readonly writes: SourceWrites;
 
   constructor(
@@ -182,7 +186,38 @@ export class E621Adapter implements SourceAdapter {
           })
         ),
     };
-    this.info = { ...E621_INFO, capabilities: capabilitiesOf(this.writes, true) };
+    // e621ng's `pools.json` (`search[name_matches]`, `post_ids` in Pool order) and `notes.json` (`search[post_id]`).
+    this.reads = {
+      pools: idListPools({
+        source: "e621",
+        request: (path, params, context) => this.request(path, params, context),
+        postsByIds: async (ids, context) =>
+          (
+            await this.listPosts({
+              query: `id:${ids.join(",")}`,
+              cursor: null,
+              limit: ids.length,
+              safe: false,
+              ...(context ? { context } : {}),
+            })
+          ).items,
+        searchParams: (q) => ({ "search[order]": "updated_at", ...(q ? { "search[name_matches]": `*${q}*` } : {}) }),
+        // The search takes 40 tags and a metatag counts as one, so a list of ids is one tag.
+        idsPerFetch: 100,
+      }),
+      notes: {
+        listNotes: async (nativeId, context) => {
+          if (!/^\d+$/.test(nativeId)) {
+            throw notFound("No such post.");
+          }
+
+          const raw = await this.request("/notes.json", { "search[post_id]": nativeId, limit: 200 }, context);
+
+          return upstreamNotesOf(raw && typeof raw === "object" && "notes" in raw ? raw.notes : raw);
+        },
+      },
+    };
+    this.info = { ...E621_INFO, capabilities: capabilitiesOf(this.writes, true, this.reads) };
   }
 
   async listComments(nativeId: string, context?: RequestContext) {

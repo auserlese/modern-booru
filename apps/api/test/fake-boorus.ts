@@ -68,6 +68,15 @@ function buildDataset(): FakePost[] {
   });
 }
 
+/** The one Pool each fake serves, in Pool order, and the notes of one Post (post 4990 is 1300 by 950 pixels). */
+export const FAKE_POOL = { id: 31, name: "cat_adventures", postIds: [4996, 4990, 4998, 4991, 4999, 4777] };
+export const FAKE_NOTES_POST_ID = 4990;
+const fakeNotes = [
+  { id: 71, post_id: 4990, x: 130, y: 95, width: 260, height: 190, version: 3, is_active: true, body: "First <b>note</b><br>second line" },
+  { id: 72, post_id: 4990, x: 650, y: 475, width: 130, height: 95, version: 1, is_active: true, body: "<script>alert(1)</script>safe" },
+  { id: 73, post_id: 4990, x: 0, y: 0, width: 10, height: 10, version: 1, is_active: false, body: "removed" },
+];
+
 type Order = { field: "id" | "score" | "favs" | "width" | "height"; desc: boolean };
 
 const ORDERS: Record<string, Order> = {
@@ -114,6 +123,15 @@ function condition(kind: FakeKind, token: string): ((post: FakePost) => boolean)
   const rating = /^rating:(.+)$/.exec(token);
 
   if (rating) {return (post) => ratingMatches(kind, post, rating[1] ?? "");}
+
+  // `id:1,2,3`, how a Pool page asks for its Posts.
+  const idList = /^id:(\d+(?:,\d+)+)$/.exec(token);
+
+  if (idList) {
+    const ids = new Set((idList[1] ?? "").split(",").map(Number));
+
+    return (post) => ids.has(post.id);
+  }
 
   const test = NUMERIC.exec(token);
 
@@ -592,6 +610,57 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
         return;
       }
 
+      if (url.pathname === "/pools.json") {
+        const contains = (q.get("search[name_matches]") ?? "").replaceAll("*", "");
+        const rows = [
+          {
+            id: FAKE_POOL.id,
+            name: FAKE_POOL.name,
+            description: "Cats, [i]mostly[/i]",
+            category: "series",
+            post_ids: FAKE_POOL.postIds,
+            post_count: FAKE_POOL.postIds.length,
+            creator_name: "pool_curator",
+            is_active: true,
+            created_at: "2025-01-01T00:00:00.000-05:00",
+            updated_at: "2026-01-01T00:00:00.000-05:00",
+          },
+        ].filter((row) => row.name.includes(contains.replaceAll(" ", "_")));
+
+        send(res, 200, Number(q.get("page") ?? 1) === 1 ? rows : []);
+        return;
+      }
+
+      const poolRoute = /^\/pools\/(\d+)\.json$/.exec(url.pathname);
+
+      if (poolRoute) {
+        if (Number(poolRoute[1]) === FAKE_POOL.id) {
+          send(res, 200, {
+            id: FAKE_POOL.id,
+            name: FAKE_POOL.name,
+            description: "Cats, [i]mostly[/i]",
+            category: "series",
+            post_ids: FAKE_POOL.postIds,
+            post_count: FAKE_POOL.postIds.length,
+            creator_name: "pool_curator",
+            is_active: true,
+            updated_at: "2026-01-01T00:00:00.000-05:00",
+          });
+        } else {
+          send(res, 404, { success: false, reason: "not found" });
+        }
+
+        return;
+      }
+
+      if (url.pathname === "/notes.json") {
+        const rows = fakeNotes.filter((note) => String(note.post_id) === q.get("search[post_id]"));
+
+        // e621 answers an empty search with an object, a non-empty one with the list.
+        send(res, 200, rows.length > 0 ? rows : { notes: [] });
+        return;
+      }
+
       if (single) {
         const post = visible.find((candidate) => String(candidate.id) === single[1]);
 
@@ -627,6 +696,45 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     }
 
     // Moebooru
+    if (url.pathname === "/pool.json") {
+      const query = (q.get("query") ?? "").replaceAll(" ", "_");
+      const rows = FAKE_POOL.name.includes(query)
+        ? [{ id: FAKE_POOL.id, name: FAKE_POOL.name, created_at: "2025-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z", user_id: 5, is_public: true, post_count: FAKE_POOL.postIds.length, description: "Cats, mostly" }]
+        : [];
+
+      send(res, 200, Number(q.get("page") ?? 1) === 1 ? rows : []);
+      return;
+    }
+
+    if (url.pathname === "/pool/show.json") {
+      if (Number(q.get("id")) !== FAKE_POOL.id) {
+        send(res, 404, { success: false });
+        return;
+      }
+
+      // The site pages three Posts at a time and hides the ones the reader cannot see.
+      const page = Math.max(1, Number(q.get("page") ?? 1));
+      const inPool = FAKE_POOL.postIds.flatMap((id) => visible.find((post) => post.id === id) ?? []);
+
+      send(res, 200, {
+        id: FAKE_POOL.id,
+        name: FAKE_POOL.name,
+        created_at: "2025-01-01T00:00:00.000Z",
+        updated_at: 1_767_225_600,
+        user_id: 5,
+        is_public: true,
+        post_count: inPool.length,
+        description: "Cats, mostly",
+        posts: inPool.slice((page - 1) * 3, page * 3).map(render),
+      });
+      return;
+    }
+
+    if (url.pathname === "/note.json") {
+      send(res, 200, fakeNotes.filter((note) => String(note.post_id) === q.get("post_id")).map((note) => Object.assign({}, note, { created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" })));
+      return;
+    }
+
     if (url.pathname === "/post.json") {
       const { posts } = search(kind, visible, q.get("tags") ?? "");
       const page = Math.max(1, Number(q.get("page") ?? 1));

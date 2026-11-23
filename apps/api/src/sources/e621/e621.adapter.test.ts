@@ -32,6 +32,7 @@ function adapter(options: { credential?: SourceCredential; userAgent?: string } 
       sleep: () => Promise.resolve(),
     }),
     userAgent: options.userAgent ?? "Nocturne-test",
+    rateScale: 100,
     baseUrls: baseUrls({ e621: upstream.url }),
     credentials: options.credential ? { e621: options.credential } : {},
   }).get("e621");
@@ -46,6 +47,8 @@ runAdapterContract("e621", () => ({
   autocompletePrefix: "scen",
   pagedQuery: "scenery",
   holdsUnsafePosts: true,
+  pool: { id: "31", unknownId: "9999", orderedPostIds: ["4996", "4990", "4998", "4991", "4999"] },
+  notesPostId: "4990",
 }));
 
 describe("e621 adapter", () => {

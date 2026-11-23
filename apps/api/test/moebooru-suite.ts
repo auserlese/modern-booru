@@ -61,6 +61,8 @@ export function runMoebooruSuite(site: Site) {
     pagedQuery: "scenery",
     holdsUnsafePosts: true,
     countsOnPost: false,
+    pool: { id: "31", unknownId: "9999", orderedPostIds: ["4996", "4990", "4998", "4991", "4999"] },
+    notesPostId: "4990",
   }));
 
   describe(`${site.name} adapter`, () => {

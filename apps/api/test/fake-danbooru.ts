@@ -156,6 +156,55 @@ function png(width: number, height: number, hue: number): Buffer {
 const aliases: [string, string][] = [["landscape", "scenery"]];
 const implications: [string, string][] = [["tree", "nature"]];
 
+const poolDate = "2026-02-03T04:05:06.000-05:00";
+
+/** Pools as `pools.json` answers them: the whole ordered id list rides along. 12999999 is a Post the reader cannot see. */
+const pools = [
+  {
+    id: 7001,
+    name: "scenery_cats",
+    description: "Cats on [b]cliffs[/b]. <script>alert(1)</script>",
+    category: "series",
+    post_ids: [12606674, 12999999, 12606686, 12606671, 12607104],
+    post_count: 5,
+    is_deleted: false,
+    is_active: true,
+    created_at: poolDate,
+    updated_at: poolDate,
+  },
+  {
+    id: 7002,
+    name: "ichika_set",
+    description: "",
+    category: "collection",
+    post_ids: [12604124, 12604088, 12604036],
+    post_count: 3,
+    is_deleted: false,
+    is_active: true,
+    created_at: poolDate,
+    updated_at: poolDate,
+  },
+  {
+    id: 7003,
+    name: "gone_pool",
+    description: "",
+    category: "series",
+    post_ids: [],
+    post_count: 0,
+    is_deleted: true,
+    is_active: false,
+    created_at: poolDate,
+    updated_at: poolDate,
+  },
+];
+
+/** Notes in the original image's pixels (post 12607104 is 2480 by 2480). One is inactive, one carries markup. */
+const notes = [
+  { id: 501, post_id: 12607104, x: 248, y: 496, width: 620, height: 310, version: 2, is_active: true, body: "Hello<br>there", created_at: poolDate, updated_at: poolDate },
+  { id: 502, post_id: 12607104, x: 1240, y: 1240, width: 248, height: 124, version: 1, is_active: true, body: "<b>Bold</b> <img src=x onerror=alert(1)>&lt;script&gt;alert(2)&lt;/script&gt;", created_at: poolDate, updated_at: poolDate },
+  { id: 503, post_id: 12607104, x: 0, y: 0, width: 100, height: 100, version: 3, is_active: false, body: "deleted note", created_at: poolDate, updated_at: poolDate },
+];
+
 const COMPARE = /^(>=|<=|>|<|=)?(-?\d+)$/;
 const RANGE = /^(-?\d+)?\.\.(-?\d+)?$/;
 
@@ -172,6 +221,14 @@ function conditionOf(term: string): (post: RawPost) => boolean {
   }
 
   const [, key = "", expression = ""] = numeric;
+
+  // A comma list of ids, the form Pool pages use to fetch Posts: `id:1,2,3`.
+  if (key === "id" && expression.includes(",")) {
+    const ids = new Set(expression.split(",").map(Number));
+
+    return (post) => ids.has(post.id);
+  }
+
   const value = (post: RawPost) =>
     ({
       score: post.score,
@@ -508,6 +565,55 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
       }
 
       json(res, 200, matches.slice(0, limit));
+      return;
+    }
+
+    if (url.pathname === "/pools.json") {
+      const contains = (url.searchParams.get("search[name_contains]") ?? "").toLowerCase();
+      const rows = pools.filter(
+        (pool) =>
+          !(url.searchParams.get("search[is_deleted]") === "false" && pool.is_deleted) &&
+          pool.name.includes(contains.replaceAll(" ", "_"))
+      );
+      const page = Number(url.searchParams.get("page") ?? 1);
+
+      json(res, 200, rows.slice((page - 1) * limit, page * limit));
+      return;
+    }
+
+    const pool = /^\/pools\/(\d+)\.json$/.exec(url.pathname);
+
+    if (pool) {
+      const found = pools.find((candidate) => String(candidate.id) === pool[1]);
+
+      if (found) {
+        json(res, 200, found);
+      } else {
+        json(res, 404, { success: false, error: "ActiveRecord::RecordNotFound" });
+      }
+      return;
+    }
+
+    if (url.pathname === "/notes.json") {
+      json(res, 200, notes.filter((note) => String(note.post_id) === url.searchParams.get("search[post_id]")));
+      return;
+    }
+
+    if (url.pathname === "/iqdb_queries.json") {
+      const wanted = url.searchParams.get("search[post_id]");
+
+      json(
+        res,
+        200,
+        wanted === "12607104"
+          ? [
+              { post_id: 12607104, score: 100, post: dataset.find((post) => post.id === 12607104) },
+              { post_id: 12606686, score: 91.5, post: dataset.find((post) => post.id === 12606686) },
+              { post_id: 12606674, score: 73.2, post: dataset.find((post) => post.id === 12606674) },
+              { post_id: 1, score: 50, post: { id: 1, broken: true } },
+            ]
+          : []
+      );
       return;
     }
 

@@ -59,3 +59,18 @@ export const moebooruErrorSchema = z.object({
   success: z.boolean().optional(),
   reason: z.string().optional(),
 });
+
+/** A pool row of `pool.json`, and of `pool/show.json` where `posts` carries one page of the Pool in order. */
+export const moebooruPoolSchema = z.looseObject({
+  id: z.number().int().positive(),
+  name: z.string(),
+  description: z.string().nullish(),
+  post_count: z.number().int().nonnegative().nullish(),
+  updated_at: z.union([z.string(), z.number()]).nullish(),
+  is_public: z.boolean().nullish(),
+});
+export type MoebooruPool = z.infer<typeof moebooruPoolSchema>;
+
+export const moebooruPoolListSchema = z.array(moebooruPoolSchema);
+
+export const moebooruPoolShowSchema = moebooruPoolSchema.extend({ posts: z.array(z.unknown()).default([]) });

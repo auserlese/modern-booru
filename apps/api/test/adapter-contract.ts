@@ -19,6 +19,10 @@ export type ContractHarness = {
   holdsUnsafePosts: boolean;
   /** False for a Source whose API cannot count tags in bulk, so a Post's Tags come without counts. Default true. */
   countsOnPost?: boolean;
+  /** Required when the adapter reads pools: a Pool that exists, one that does not, and the visible Post ids of the first in Pool order. */
+  pool?: { id: string; unknownId: string; orderedPostIds: string[] };
+  /** Required when the adapter reads notes: a Post that has at least one active note. */
+  notesPostId?: string;
 };
 
 async function expectSourceError(promise: Promise<unknown>, code: string) {
@@ -165,6 +169,86 @@ export function runAdapterContract(
 
       expect(tags.length).toBeGreaterThan(0);
       expect(tags.length).toBeLessThanOrEqual(5);
+    });
+
+    it("never reports a Capability its Source's API does not offer, and derives pools and notes from what it implements", async () => {
+      const { adapter } = await create();
+
+      for (const capability of adapter.info.capabilities) {
+        expect(adapter.info.supports).toContain(capability);
+      }
+
+      expect(adapter.info.capabilities.includes("pools")).toBe(adapter.reads.pools !== undefined);
+      expect(adapter.info.capabilities.includes("notes")).toBe(adapter.reads.notes !== undefined);
+      expect(adapter.info.capabilities.includes("reverse_search")).toBe(adapter.reads.imageSearch !== undefined);
+      expect(adapter.info.capabilities).toContain("similar");
+    });
+
+    it("reads Pools in Pool order, pages them without repeats, and reports a missing Pool as not_found", async () => {
+      const { adapter, pool } = await create();
+      const { pools } = adapter.reads;
+
+      if (!pools) {
+        return;
+      }
+
+      expect(pool).toBeDefined();
+
+      if (!pool) {
+        return;
+      }
+
+      const listed = await pools.listPools({ q: "", cursor: null, limit: 20 });
+
+      expect(listed.items.length).toBeGreaterThan(0);
+      expect(listed.items.some((row) => row.sourceId === pool.id)).toBe(true);
+
+      const nativeId = pool.id;
+      const one = await pools.getPool(nativeId);
+
+      expect(one.sourceId).toBe(nativeId);
+      expect(one.name.length).toBeGreaterThan(0);
+      expect(one.description).not.toMatch(/[<>]/);
+
+      const ordered: string[] = [];
+      let cursor: string | null = null;
+
+      for (let i = 0; i < 10; i++) {
+        // oxlint-disable-next-line no-await-in-loop
+        const page: Awaited<ReturnType<typeof pools.listPoolPosts>> = await pools.listPoolPosts(nativeId, { cursor, limit: 2 });
+
+        expect(page.offset).toBeGreaterThanOrEqual(0);
+        ordered.push(...page.items.map((post) => post.sourceId));
+        cursor = page.nextCursor;
+
+        if (!cursor) {
+          break;
+        }
+      }
+
+      expect(ordered).toEqual(pool.orderedPostIds);
+      await expectSourceError(pools.getPool(pool.unknownId), "not_found");
+      await expectSourceError(pools.listPoolPosts(pool.unknownId, { cursor: null, limit: 2 }), "not_found");
+    });
+
+    it("reads a Post's notes in the Source's pixels", async () => {
+      const { adapter, notesPostId } = await create();
+      const { notes } = adapter.reads;
+
+      if (!notes) {
+        return;
+      }
+
+      expect(notesPostId).toBeDefined();
+
+      const list = await notes.listNotes(notesPostId ?? "");
+
+      expect(list.length).toBeGreaterThan(0);
+
+      for (const note of list) {
+        expect(note.width).toBeGreaterThan(0);
+        expect(note.height).toBeGreaterThan(0);
+      }
     });
   });
 }

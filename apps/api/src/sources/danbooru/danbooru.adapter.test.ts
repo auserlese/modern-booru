@@ -52,6 +52,9 @@ runAdapterContract("Danbooru", () => ({
   autocompletePrefix: "scen",
   pagedQuery: "scenery",
   holdsUnsafePosts: true,
+  // 12999999 is a Post the fake hides, so the Pool's order is what remains.
+  pool: { id: "7001", unknownId: "9999", orderedPostIds: ["12606674", "12606686", "12606671", "12607104"] },
+  notesPostId: "12607104",
 }));
 
 describe("Danbooru adapter", () => {

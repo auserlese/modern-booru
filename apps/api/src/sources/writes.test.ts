@@ -97,12 +97,12 @@ describe("capabilities", () => {
     );
 
     expect(reported).toEqual({
-      danbooru: ["favorite", "vote", "comment", "comment_read"],
-      e621: ["favorite", "vote", "comment", "comment_read"],
-      yandere: ["favorite", "comment", "comment_read"],
-      konachan: ["favorite", "comment", "comment_read"],
-      gelbooru: ["comment_read"],
-      safebooru: ["comment_read"],
+      danbooru: ["pools", "notes", "similar", "reverse_search", "favorite", "vote", "comment", "comment_read"],
+      e621: ["pools", "notes", "similar", "favorite", "vote", "comment", "comment_read"],
+      yandere: ["pools", "notes", "similar", "favorite", "comment", "comment_read"],
+      konachan: ["pools", "notes", "similar", "favorite", "comment", "comment_read"],
+      gelbooru: ["similar", "comment_read"],
+      safebooru: ["similar", "comment_read"],
     });
   });
 

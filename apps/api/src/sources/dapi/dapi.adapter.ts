@@ -10,6 +10,7 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceReads,
   SourceWrites,
   SourcePage,
   SourcePost,
@@ -124,6 +125,8 @@ function originOf(post: DapiPost): string | null {
 export class DapiAdapter implements SourceAdapter {
   readonly info: SourceInfo;
   readonly writes: SourceWrites = {};
+  /** DAPI documents posts, tags, users and comments only: no pools, notes or image search. */
+  readonly reads: SourceReads = {};
   readonly query: QueryCapabilities;
   private readonly memo = new TagMemo();
   private readonly videoSizes = new Map<string, number>();

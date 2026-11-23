@@ -22,6 +22,7 @@ export const apiErrorCodeSchema = z.enum([
   "unsupported_capability",
   "saving_unavailable",
   "upstream_rejected",
+  "reverse_search_unavailable",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
@@ -56,4 +57,5 @@ export const apiErrorStatus: Record<ApiErrorCode, number> = {
   unsupported_capability: 422,
   saving_unavailable: 422,
   upstream_rejected: 422,
+  reverse_search_unavailable: 422,
 };

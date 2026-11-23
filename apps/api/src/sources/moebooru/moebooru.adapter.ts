@@ -12,6 +12,8 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourcePool,
+  SourceReads,
   SourceWrites,
   SourcePage,
   SourcePost,
@@ -22,8 +24,11 @@ import type {
 import { capabilitiesOf } from "../adapter";
 import { type AuthResolver, type RequestContext, writeAuth } from "../credentials";
 import { commentsOf } from "../shared/comments";
+import { upstreamNotesOf } from "../notes";
+import { plainDescription } from "../shared/pools";
 import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
+import { makePoolId } from "@nocturne/schemas";
 import { SourceError } from "../errors";
 import {
   TagMemo,
@@ -31,13 +36,18 @@ import {
   extensionOf,
   fitWithin,
   isoOf,
+  loosely,
   kindOfExtension,
   notFound,
 } from "../shared/helpers";
 import { type UpstreamClient, UpstreamStatusError } from "../upstream-client";
 import {
+  type MoebooruPool,
   type MoebooruPost,
   moebooruCategory,
+  moebooruPoolListSchema,
+  moebooruPoolShowSchema,
+  moebooruPostSchema,
   moebooruPostListSchema,
   moebooruSummarySchema,
   moebooruTagListSchema,
@@ -52,6 +62,7 @@ export type MoebooruSite = {
 
 const MAX_LIMIT = 100;
 const cursorSchema = z.object({ page: z.number().int().min(2).max(100_000) });
+const poolCursorSchema = z.object({ page: z.number().int().min(2).max(100_000), offset: z.number().int().positive() });
 
 /** The tag summary lists every tag the site has; it is read once and trusted this long. */
 const SUMMARY_TTL_MS = 6 * 60 * 60 * 1000;
@@ -68,6 +79,7 @@ const FAVORITE_SCORE = 3;
 export class MoebooruAdapter implements SourceAdapter {
   readonly info: SourceInfo;
   readonly writes: SourceWrites;
+  readonly reads: SourceReads;
   readonly query: QueryCapabilities = moebooruQuery;
   private readonly memo = new TagMemo();
   /** Categories other than general, from the summary. A name absent here is general. */
@@ -104,7 +116,85 @@ export class MoebooruAdapter implements SourceAdapter {
           })
         ),
     };
-    this.info = { ...site.info, capabilities: capabilitiesOf(this.writes, true) };
+    // Documented at /help/api: `pool.xml` (query, page), `pool/show.xml` (id, page) and `note.xml` (post_id), all served as .json too.
+    this.reads = {
+      pools: {
+        listPools: async ({ q, cursor, context }) => {
+          const page = cursor ? decodeCursor(cursor, cursorSchema).page : 1;
+          const rows = moebooruPoolListSchema.parse(
+            await this.request("/pool.json", { query: q.trim() || undefined, page }, context)
+          );
+
+          // The site picks the page size and has no limit parameter; an empty page is the end.
+          return {
+            items: rows.map((row) => this.toPool(row, null)),
+            nextCursor: rows.length > 0 && page < 100_000 ? encodeCursor({ page: page + 1 }) : null,
+          };
+        },
+        getPool: async (nativeId, context) => {
+          const { posts: _posts, ...row } = await this.showPool(nativeId, 1, context);
+
+          // A list row has no cover on this family: it costs one request per Pool, so only the reader asks.
+          return this.toPool(row, null);
+        },
+        listPoolPosts: async (nativeId, { cursor, context }) => {
+          const at = cursor ? decodeCursor(cursor, poolCursorSchema) : { page: 1, offset: 0 };
+          const show = await this.showPool(nativeId, at.page, context);
+          const posts = show.posts.flatMap((raw) => {
+            const parsed = moebooruPostSchema.safeParse(raw);
+
+            return parsed.success ? [parsed.data] : [];
+          });
+          const end = at.offset + show.posts.length;
+
+          return {
+            items: posts.flatMap((post) => this.normalize(post) ?? []),
+            nextCursor:
+              show.posts.length > 0 && end < (show.post_count ?? 0)
+                ? encodeCursor({ page: at.page + 1, offset: end })
+                : null,
+            offset: at.offset,
+          };
+        },
+      },
+      notes: {
+        listNotes: async (nativeId, context) => {
+          if (!/^\d+$/.test(nativeId)) {
+            throw notFound("No such post.");
+          }
+
+          return upstreamNotesOf(await this.request("/note.json", { post_id: nativeId }, context));
+        },
+      },
+    };
+    this.info = { ...site.info, capabilities: capabilitiesOf(this.writes, true, this.reads) };
+  }
+
+  private showPool(nativeId: string, page: number, context: RequestContext | undefined) {
+    if (!/^\d+$/.test(nativeId)) {
+      throw notFound("No such pool.");
+    }
+
+    return this.request("/pool/show.json", { id: nativeId, page }, context).then((raw) =>
+      moebooruPoolShowSchema.parse(raw)
+    );
+  }
+
+  private toPool(row: MoebooruPool, cover: SourcePost | null): SourcePool {
+    const date = row.updated_at === null || row.updated_at === undefined ? null : loosely(row.updated_at);
+
+    return {
+      id: makePoolId(this.info.id, row.id),
+      source: this.info.id,
+      sourceId: String(row.id),
+      name: row.name.replaceAll("_", " "),
+      description: plainDescription(row.description),
+      postCount: row.post_count ?? 0,
+      creator: null,
+      updatedAt: date,
+      category: null,
+      cover,
+    };
   }
 
   async listComments(nativeId: string, context?: RequestContext) {

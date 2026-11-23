@@ -206,6 +206,24 @@ describe("GET /posts/:id/reverse-search", () => {
     expect(upstream.requests.filter((line) => line.startsWith("/iqdb_queries.json"))).toHaveLength(1);
   });
 
+  it("limits one viewer to twelve searches a minute and answers the rest with 429 and Retry-After", async () => {
+    const instance = await start();
+    const statuses: number[] = [];
+
+    for (let call = 0; call < 14; call++) {
+      // eslint-disable-next-line no-await-in-loop -- counted in order
+      statuses.push((await instance.inject({ method: "GET", url: "/posts/danbooru:12607104/reverse-search" })).statusCode);
+    }
+
+    expect(statuses.slice(0, 12).every((status) => status === 200)).toBe(true);
+    expect(statuses.slice(12)).toEqual([429, 429]);
+
+    const refused = await instance.inject({ method: "GET", url: "/posts/danbooru:12607104/reverse-search" });
+
+    expect(refused.headers["retry-after"]).toBeDefined();
+    expect(refused.json()).toMatchObject({ code: "too_many_requests" });
+  });
+
   it("adds SauceNAO when the server has a key, searching by the original URL it resolved itself", async () => {
     const instance = await start({ ...withSauce, SAUCENAO_BASE_URL: sauce.url });
     const response = await instance.inject({ method: "GET", url: "/posts/danbooru:12607104/reverse-search?url=http://evil.example/x.jpg" });

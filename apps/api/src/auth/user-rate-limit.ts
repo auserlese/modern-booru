@@ -17,8 +17,11 @@ export type RateRule = {
   name: string;
   max: number;
   windowSeconds: number;
-  /** Who a hit is counted against. Default `account` (signed-in only); `client` is the caller's address, for routes anonymous visitors may use. */
-  by?: "account" | "client";
+  /**
+   * Who a hit is counted against. Default `account` (signed-in only); `client` is the caller's address, for routes
+   * anonymous visitors may use; `viewer` is the Account when signed in and the address otherwise.
+   */
+  by?: "account" | "client" | "viewer";
 };
 
 /** Counts hits per (rule, Account). A Redis-backed store can replace the in-memory one without touching callers. */
@@ -72,10 +75,9 @@ export class UserRateLimitGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const rule = this.reflector.get<RateRule | undefined>(RATE_RULE, context.getHandler());
     const request = context.switchToHttp().getRequest<ViewerRequest>();
-    const who =
-      rule?.by === "client"
-        ? clientAddress(request, this.env.AUTH_IP_HEADER)
-        : request.viewer?.account?.id;
+    const address = () => clientAddress(request, this.env.AUTH_IP_HEADER);
+    const account = request.viewer?.account?.id;
+    const who = rule?.by === "client" ? address() : rule?.by === "viewer" ? (account ? `account:${account}` : `client:${address()}`) : account;
 
     if (!rule || !who) {
       return true;

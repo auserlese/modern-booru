@@ -1385,7 +1385,7 @@ export type ReverseSearchPostErrors = {
      */
     428: ApiErrorDto;
     /**
-     * upstream_rate_limited
+     * upstream_rate_limited, too_many_requests
      */
     429: ApiErrorDto;
     /**

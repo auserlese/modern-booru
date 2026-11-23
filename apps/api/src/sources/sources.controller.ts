@@ -3,6 +3,7 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { type ApiErrorCode, apiErrorStatus } from "@nocturne/schemas";
 import { ZodResponse } from "nestjs-zod";
 
+import { UserRateLimit } from "../auth/user-rate-limit";
 import { CurrentViewer, type Viewer } from "../auth/viewer";
 
 import {
@@ -52,6 +53,9 @@ const UPSTREAM_ERRORS: ApiErrorCode[] = [
   "upstream_unavailable",
   "upstream_timeout",
 ];
+
+/** A search costs the Source (and SauceNAO) a request each; a viewer gets a dozen a minute, the answer being cached for a day. */
+const REVERSE_SEARCH_LIMIT = { name: "reverse-search", max: 12, windowSeconds: 60, by: "viewer" } as const;
 
 @ApiTags("sources")
 @Controller("sources")
@@ -106,12 +110,13 @@ export class PostExtrasController {
   }
 
   @Get(":id/reverse-search")
+  @UserRateLimit(REVERSE_SEARCH_LIMIT)
   @ApiOperation({
     operationId: "reverseSearchPost",
     summary: "Where else this Post's image appears, by IQDB and SauceNAO where configured",
   })
   @ZodResponse({ status: 200, type: ReverseSearchDto })
-  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "reverse_search_unavailable", "upstream_rejected", "credentials_required", "forbidden")
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "reverse_search_unavailable", "upstream_rejected", "credentials_required", "forbidden", "too_many_requests")
   reverseSearch(@Param() params: PostParamsDto, @CurrentViewer() viewer: Viewer) {
     return this.extras.reverseSearch(params.id, viewer);
   }

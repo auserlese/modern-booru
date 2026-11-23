@@ -724,7 +724,7 @@
             }
           },
           "429": {
-            "description": "upstream_rate_limited",
+            "description": "upstream_rate_limited, too_many_requests",
             "content": {
               "application/json": {
                 "schema": {

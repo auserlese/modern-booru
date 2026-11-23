@@ -137,6 +137,15 @@ try {
   );
   step("the quick heart on a grid tile favorites it at once");
 
+  await page.route("**/api/collections/*/items/*", (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 500, body: "{}" }) : route.continue()
+  );
+  await page.getByRole("button", { name: "Add to favorites" }).first().click();
+  await page.getByText("Could not update your favorites.").waitFor();
+  assert.equal(await hearts(page, "true").count(), 2, "a failed favorite leaves the hearts as they were");
+  await page.unroute("**/api/collections/*/items/*");
+  step("a failed favorite shows a toast");
+
   // A Collection made and filled from the detail view -----------------------------------------------------
   const noCover = page.locator(
     '[role="listitem"]:not(:has([data-testid="blur-cover"])) a[href^="/posts/"]'

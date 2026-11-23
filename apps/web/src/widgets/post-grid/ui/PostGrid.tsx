@@ -212,7 +212,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                           favorites.isFavorite(post.id) ? m.favorite_remove() : m.favorite_add()
                         }
                         pressed={favorites.isFavorite(post.id)}
-                        onClick={() => void favorites.toggle(post.id).catch(() => undefined)}
+                        onClick={() => void favorites.toggle(post.id)}
                       >
                         <HeartIcon filled={favorites.isFavorite(post.id)} />
                       </TileButton>

@@ -10,11 +10,13 @@ import {
   useSetMembership,
 } from "@/entities/collection";
 import { postActionsKey } from "@/entities/post-action";
+import { m } from "@/shared/i18n";
 import { localFavorites } from "@/shared/storage";
+import { useToast } from "@/shared/ui/components/use-toast";
 
 export type Favorites = {
   isFavorite: (postId: string) => boolean;
-  /** Hearts or un-hearts a Post. Resolves when the server agrees (instantly for a visitor). */
+  /** Hearts or un-hearts a Post. Resolves when the server answers (instantly for a visitor); a failure shows a toast. */
   toggle: (postId: string) => Promise<void>;
 };
 
@@ -28,6 +30,7 @@ export function useFavorites(postIds: readonly string[]): Favorites {
   const memberships = useMemberships(postIds, account !== null);
   const setMembership = useSetMembership();
   const client = useQueryClient();
+  const toast = useToast();
   const local = useSyncExternalStore(
     localFavorites.subscribe,
     localFavorites.read,
@@ -58,12 +61,14 @@ export function useFavorites(postIds: readonly string[]): Favorites {
       // Without the list yet, the answer is not known; the id "favorites" works for the write but not for the state.
       try {
         await setMembership(postId, favoritesId ?? FAVORITES, !isFavorite(postId));
+      } catch {
+        toast(m.favorite_failed());
       } finally {
         // Where the push to the Source stands changed with it.
         void client.invalidateQueries({ queryKey: postActionsKey });
       }
     },
-    [account, client, favoritesId, isFavorite, setMembership]
+    [account, client, favoritesId, isFavorite, setMembership, toast]
   );
 
   return { isFavorite, toggle };

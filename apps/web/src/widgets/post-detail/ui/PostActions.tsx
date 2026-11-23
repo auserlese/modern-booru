@@ -123,7 +123,7 @@ export function PostActions({
           size="sm"
           aria-pressed={favorited}
           className="gap-1.5 aria-pressed:border-primary aria-pressed:text-primary"
-          onClick={() => void favorites.toggle(post.id).catch(() => undefined)}
+          onClick={() => void favorites.toggle(post.id)}
         >
           <HeartIcon filled={favorited} />
           {favorited ? m.favorite_remove() : m.favorite_add()}

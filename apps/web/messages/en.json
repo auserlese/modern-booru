@@ -574,5 +574,6 @@
   "reverse_similarity": "{value}%",
   "reverse_post_id": "#{id}",
   "grid_position": "{shown} of {loaded}",
-  "zoom_fit_short": "Fit"
+  "zoom_fit_short": "Fit",
+  "toast_dismiss": "Dismiss"
 }

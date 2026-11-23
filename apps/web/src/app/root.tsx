@@ -10,6 +10,7 @@ import { usePreferencesSync } from "@/entities/account";
 import { ImportLocalDialog } from "@/features/import-local";
 import { ShortcutsHost } from "@/features/shortcuts";
 import { baseLocale, m } from "@/shared/i18n";
+import { ToastProvider } from "@/shared/ui/components/Toaster";
 import { themeBootstrapScript } from "@/shared/storage";
 
 import "@/app/styles/global.css";
@@ -64,10 +65,12 @@ export default function Root() {
   return (
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <PreferencesSync />
-        <ImportLocalDialog />
-        <ShortcutsHost />
-        <Outlet />
+        <ToastProvider>
+          <PreferencesSync />
+          <ImportLocalDialog />
+          <ShortcutsHost />
+          <Outlet />
+        </ToastProvider>
       </QueryClientProvider>
     </StrictMode>
   );

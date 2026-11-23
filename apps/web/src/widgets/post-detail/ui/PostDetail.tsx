@@ -82,7 +82,7 @@ export function PostDetail({
     },
     favorite: () => {
       if (post) {
-        void favorites.toggle(post.id).catch(() => undefined);
+        void favorites.toggle(post.id);
       }
     },
   });

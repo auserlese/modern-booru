@@ -65,7 +65,12 @@ export class BullFollowScheduler implements FollowScheduler, OnApplicationBootst
       return;
     }
 
-    await this.jobs.upsertJobScheduler("tick", { every: this.options.tickSeconds * 1000 }, { name: "tick", data: {} });
+    // A finished tick is not worth keeping: left alone, BullMQ holds each one as `repeat:tick:<time>`, one key a minute.
+    await this.jobs.upsertJobScheduler(
+      "tick",
+      { every: this.options.tickSeconds * 1000 },
+      { name: "tick", data: {}, opts: { removeOnComplete: true, removeOnFail: true } }
+    );
 
     // One job at a time: polls are sequential by design, and the tick leases what it takes.
     this.worker = new Worker<FollowJob>(QUEUE, (job) => this.process(job), {

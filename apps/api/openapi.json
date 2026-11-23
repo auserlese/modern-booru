@@ -3332,6 +3332,10 @@
               "hoverPeek": {
                 "default": true,
                 "type": "boolean"
+              },
+              "animateGifsOnHover": {
+                "default": false,
+                "type": "boolean"
               }
             },
             "required": [
@@ -3341,7 +3345,8 @@
               "blacklistMode",
               "translationNotes",
               "visitedMarks",
-              "hoverPeek"
+              "hoverPeek",
+              "animateGifsOnHover"
             ],
             "additionalProperties": false
           },
@@ -3398,6 +3403,10 @@
           },
           "hoverPeek": {
             "default": true,
+            "type": "boolean"
+          },
+          "animateGifsOnHover": {
+            "default": false,
             "type": "boolean"
           }
         }

@@ -6,12 +6,19 @@ import type {
   zGetFeedResponse,
   zGetFeedSummaryResponse,
   zGetPostActionsResponse,
+  zGetPoolResponse,
   zGetPostResponse,
   zGetTagResponse,
   zListCollectionItemsResponse,
   zListCollectionsResponse,
   zListCommentsResponse,
+  zListMoreFromArtistResponse,
+  zListNotesResponse,
+  zListPoolPostsResponse,
+  zListPoolsResponse,
   zListPostsResponse,
+  zListSimilarPostsResponse,
+  zReverseSearchPostResponse,
   zListCredentialsResponse,
   zListSourcesResponse,
 } from "@nocturne/api-client";
@@ -42,3 +49,11 @@ export type FollowKind = Follow["kind"];
 export type FeedPage = z.infer<typeof zGetFeedResponse>;
 export type FeedItem = FeedPage["items"][number];
 export type FeedSummary = z.infer<typeof zGetFeedSummaryResponse>;
+export type Pool = z.infer<typeof zGetPoolResponse>;
+export type PoolPage = z.infer<typeof zListPoolsResponse>;
+export type PoolPosts = z.infer<typeof zListPoolPostsResponse>;
+export type Note = z.infer<typeof zListNotesResponse>["items"][number];
+export type SimilarPosts = z.infer<typeof zListSimilarPostsResponse>;
+export type MoreFromArtist = z.infer<typeof zListMoreFromArtistResponse>;
+export type ReverseSearch = z.infer<typeof zReverseSearchPostResponse>;
+export type ReverseMatch = ReverseSearch["items"][number];

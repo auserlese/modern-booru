@@ -262,6 +262,14 @@ function GeneralTab() {
           update({ hoverPeek });
         }}
       />
+      <ToggleRow
+        label={m.settings_gif_hover_label()}
+        hint={m.settings_gif_hover_hint()}
+        checked={preferences.animateGifsOnHover}
+        onChange={(animateGifsOnHover) => {
+          update({ animateGifsOnHover });
+        }}
+      />
     </div>
   );
 }

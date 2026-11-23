@@ -16,6 +16,12 @@ describe("preferencesSchema", () => {
     });
   });
 
+  it("parses a stored object from before animateGifsOnHover to off", () => {
+    expect(preferencesSchema.parse({ theme: "light", hoverPeek: false }).animateGifsOnHover).toBe(
+      false
+    );
+  });
+
   it("rejects a density outside 1 to 10 and an unknown theme", () => {
     expect(preferencesSchema.safeParse({ density: 11 }).success).toBe(false);
     expect(preferencesSchema.safeParse({ density: 0 }).success).toBe(false);

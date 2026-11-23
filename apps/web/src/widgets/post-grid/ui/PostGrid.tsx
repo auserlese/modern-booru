@@ -198,6 +198,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                   post={post}
                   search={search}
                   tileWidth={layout.tileWidth}
+                  animateGifs={preferences.animateGifsOnHover}
                   visited={preferences.visitedMarks && visited.includes(post.id)}
                   corner={
                     <TileButton

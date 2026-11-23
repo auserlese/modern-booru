@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 
 import type { Post } from "@/shared/api";
@@ -17,6 +18,7 @@ export function PostThumb({
   isNew = false,
   onOpen,
   corner,
+  animateGifs = false,
 }: {
   post: Post;
   search: BrowseParams;
@@ -29,7 +31,11 @@ export function PostThumb({
   onOpen?: () => void;
   /** A button over the tile's top-right corner (the quick heart, or Remove). Use `TileButton`. */
   corner?: React.ReactNode;
+  /** The Preference that lets a gif tile move under a mouse pointer. */
+  animateGifs?: boolean;
 }) {
+  const [hovered, setHovered] = useState(false);
+
   return (
     <div className="group relative size-full">
       <Link
@@ -38,6 +44,8 @@ export function PostThumb({
         preventScrollReset
         onClick={onOpen}
         data-visited={visited ? "true" : undefined}
+        onPointerEnter={(event) => setHovered(animateGifs && event.pointerType === "mouse")}
+        onPointerLeave={() => setHovered(false)}
         className="relative block size-full overflow-hidden rounded-lg border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-45 data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
       >
         <BlurCover
@@ -48,6 +56,7 @@ export function PostThumb({
             post={post}
             variant="grid"
             sizes={`${Math.round(tileWidth)}px`}
+            animate={hovered}
           />
         </BlurCover>
         {post.kind === "image" && !isNew ? null : (

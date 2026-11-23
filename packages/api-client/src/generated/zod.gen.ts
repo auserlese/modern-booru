@@ -58,7 +58,8 @@ export const zPreferencesStateDtoOutput = z.object({
         ]).default('blur'),
         translationNotes: z.boolean().default(true),
         visitedMarks: z.boolean().default(true),
-        hoverPeek: z.boolean().default(true)
+        hoverPeek: z.boolean().default(true),
+        animateGifsOnHover: z.boolean().default(false)
     }),
     initialized: z.boolean()
 });
@@ -80,7 +81,8 @@ export const zPreferencesDto = z.object({
     ]).optional().default('blur'),
     translationNotes: z.boolean().optional().default(true),
     visitedMarks: z.boolean().optional().default(true),
-    hoverPeek: z.boolean().optional().default(true)
+    hoverPeek: z.boolean().optional().default(true),
+    animateGifsOnHover: z.boolean().optional().default(false)
 });
 
 export const zConfirmAdultDto = z.object({

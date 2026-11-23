@@ -79,11 +79,14 @@ export function PostMedia({
   post,
   variant,
   sizes,
+  animate = false,
 }: {
   post: Post;
   variant: "grid" | "detail";
   /** The `sizes` attribute for the grid tile. The detail view knows its own. */
   sizes?: string;
+  /** Grid only: a gif tile shows its moving rendition while this is true. */
+  animate?: boolean;
 }) {
   const { thumb, display, displayAvif, placeholder } = post.renditions;
 
@@ -91,7 +94,7 @@ export function PostMedia({
     return (
       <PostImage
         alt={m.post_alt({ id: post.sourceId })}
-        renditions={thumb}
+        renditions={animate && post.kind === "gif" ? display : thumb}
         placeholder={placeholder}
         sizes={sizes ?? "200px"}
         className="size-full"

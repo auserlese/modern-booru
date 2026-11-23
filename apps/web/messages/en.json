@@ -223,6 +223,8 @@
   "settings_visited_label": "Visited marks",
   "settings_visited_hint": "Dim posts you already opened.",
   "settings_peek_label": "Hover peek",
+  "settings_gif_hover_label": "Animate gifs on hover",
+  "settings_gif_hover_hint": "Gif tiles move while the pointer is over them. Off keeps the grid still.",
   "settings_peek_hint": "Preview a post when you rest the pointer on it.",
   "error_conflict": "That name is already taken.",
   "error_limit_reached": "You have reached the limit for this.",

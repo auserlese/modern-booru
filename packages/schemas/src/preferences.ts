@@ -25,6 +25,8 @@ export const preferencesSchema = z.object({
   translationNotes: z.boolean().default(true),
   visitedMarks: z.boolean().default(true),
   hoverPeek: z.boolean().default(true),
+  /** A gif tile moves while the pointer is over it. Off by default; a stored object without it parses to off. */
+  animateGifsOnHover: z.boolean().default(false),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 

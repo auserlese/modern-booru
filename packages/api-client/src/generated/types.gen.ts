@@ -29,6 +29,7 @@ export type PreferencesStateDtoOutput = {
         translationNotes: boolean;
         visitedMarks: boolean;
         hoverPeek: boolean;
+        animateGifsOnHover: boolean;
     };
     initialized: boolean;
 };
@@ -41,6 +42,7 @@ export type PreferencesDto = {
     translationNotes?: boolean;
     visitedMarks?: boolean;
     hoverPeek?: boolean;
+    animateGifsOnHover?: boolean;
 };
 
 export type ConfirmAdultDto = {

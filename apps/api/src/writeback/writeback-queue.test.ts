@@ -1,19 +1,20 @@
-import { randomBytes } from "node:crypto";
-
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createTestRedis, type TestRedis } from "../../test/test-redis";
 import { PushFailed, type WritebackJob } from "./jobs";
 import { BullWritebackQueue } from "./writeback-queue";
 import type { WritebackRunner } from "./writeback-runner";
 
-const REDIS = process.env.TEST_REDIS_URL ?? "redis://localhost:6380";
 const job: WritebackJob = { accountId: "a", postId: "danbooru:1", kind: "favorite", credentialSession: null };
 
 let queue: BullWritebackQueue | undefined;
+let redis: TestRedis | undefined;
 
 afterEach(async () => {
   await queue?.onApplicationShutdown();
   queue = undefined;
+  await redis?.clear();
+  redis = undefined;
 });
 
 async function until(condition: () => boolean | Promise<boolean>, ms = 8000) {
@@ -30,8 +31,9 @@ async function until(condition: () => boolean | Promise<boolean>, ms = 8000) {
 }
 
 function start(run: WritebackRunner["run"], maxAttempts = 3) {
+  redis ??= createTestRedis();
   queue = new BullWritebackQueue(
-    { redisUrl: REDIS, worker: true, maxAttempts, backoffMs: 20, prefix: `test-${randomBytes(4).toString("hex")}` },
+    { redisUrl: redis.url, worker: true, maxAttempts, backoffMs: 20, prefix: redis.prefix },
     { run }
   );
   queue.onApplicationBootstrap();

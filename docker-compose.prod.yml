@@ -1,0 +1,207 @@
+# Self-hosted production stack (ADR 0001, ADR 0007). One command, from a checkout with .env.production filled in:
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --wait
+#
+# Only the web container publishes a port (bound to 127.0.0.1 unless WEB_BIND says otherwise); put a TLS reverse
+# proxy in front of it (README, Self-hosting). Everything else sits on private networks:
+#   edge   web, api, imagor (they need to reach the Sources and each other)
+#   data   api, migrate, worker, postgres, redis (internal: no route out and none in)
+# Secrets are required: compose refuses to start with any of them missing, and the API refuses development values.
+name: ${COMPOSE_PROJECT_NAME:-nocturne-prod}
+
+x-api-env: &api-env
+  NODE_ENV: production
+  API_HOST: 0.0.0.0
+  API_PORT: 3000
+  DATABASE_URL: postgres://${POSTGRES_USER:-nocturne}:${POSTGRES_PASSWORD:?run node scripts/gen-secrets.mjs and set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nocturne}
+  REDIS_URL: redis://redis:6379
+  AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (node scripts/gen-secrets.mjs)}
+  CREDENTIAL_MASTER_KEY: ${CREDENTIAL_MASTER_KEY:?set CREDENTIAL_MASTER_KEY (node scripts/gen-secrets.mjs); losing it loses every saved key}
+  IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET (node scripts/gen-secrets.mjs)}
+  AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL to the https address people open, plus /api}
+  SMTP_URL: ${SMTP_URL:?set SMTP_URL, e.g. smtps://user:pass@smtp.example.com:465}
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM, e.g. Nocturne <no-reply@example.com>}
+  # The browser reaches imagor and the API on our own origin (nginx in the web container).
+  IMAGOR_PUBLIC_BASE_URL: /img
+  MEDIA_ORIGIN_BASE_URL: http://api:3000/media/origin
+  AUTH_IP_HEADER: x-forwarded-for
+
+x-api: &api
+  image: nocturne-api:${NOCTURNE_VERSION:-local}
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  # Optional settings (server-level Source keys, SAUCENAO_API_KEY, limits) come from the same file; the values
+  # above win. A blank `NAME=` counts as unset.
+  env_file:
+    - path: ${NOCTURNE_ENV_FILE:-.env.production}
+      required: false
+  environment: *api-env
+  networks: [edge, data]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nocturne}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-nocturne}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 1g
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    # noeviction: the write-back queue and sessions live here, so a full Redis must refuse writes, not drop them.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 384m
+    restart: unless-stopped
+
+  # imagor runs as nobody (65534) but a fresh named volume is root-owned.
+  imagor-init:
+    image: shumc/imagor:1.10.5
+    user: root
+    entrypoint: ["chown", "65534:65534", "/data/result"]
+    volumes:
+      - imagor-result:/data/result
+    networks: [edge]
+    restart: "no"
+
+  imagor:
+    image: shumc/imagor:1.10.5
+    depends_on:
+      imagor-init:
+        condition: service_completed_successfully
+    environment:
+      PORT: 8000
+      IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET (node scripts/gen-secrets.mjs)}
+      # Unsigned URLs would let anyone resize anything through us.
+      IMAGOR_UNSAFE: 0
+      IMAGOR_SIGNER_TYPE: sha256
+      # The six Source CDNs, plus the API's origin route (signed, internal) for Sources listed in MEDIA_ORIGIN_SOURCES.
+      HTTP_LOADER_ALLOWED_SOURCES: ${IMAGOR_ALLOWED_SOURCES:-*.donmai.us,gelbooru.com,*.gelbooru.com,e621.net,*.e621.net,yande.re,*.yande.re,safebooru.org,*.safebooru.org,konachan.net,*.konachan.net,konachan.com,*.konachan.com,api:3000}
+      VIPS_MAX_ANIMATION_FRAMES: ${IMAGOR_MAX_ANIMATION_FRAMES:-300}
+      FILE_RESULT_STORAGE_BASE_DIR: /data/result
+      # A result older than this is rendered again instead of served; imagor-prune below frees the disk.
+      FILE_RESULT_STORAGE_EXPIRATION: ${IMAGOR_RESULT_MAX_AGE_HOURS:-720}h
+    # imagor spools bodies it cannot hold in memory (large originals, animated gifs) to /tmp.
+    tmpfs:
+      - /tmp
+    volumes:
+      - imagor-result:/data/result
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # imagor expires results on read but never deletes them; this removes what has aged out, once a day.
+  imagor-prune:
+    image: alpine:3.22
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          find /data/result -type f -mmin +$$((${IMAGOR_RESULT_MAX_AGE_HOURS:-720} * 60)) -delete
+          find /data/result -mindepth 1 -type d -empty -delete
+          sleep 86400
+        done
+    volumes:
+      - imagor-result:/data/result
+    networks: [edge]
+    depends_on:
+      imagor-init:
+        condition: service_completed_successfully
+    mem_limit: 32m
+    restart: unless-stopped
+
+  # One-shot: applies the SQL migrations bundled in the image, then exits. The API waits for it.
+  migrate:
+    <<: *api
+    command: ["node", "dist/migrate.cjs"]
+    networks: [data]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      imagor:
+        condition: service_healthy
+    mem_limit: 768m
+
+  # Optional: the queue workers on their own (profile `worker`). Set WRITEBACK_WORKER=false and FOLLOW_WORKER=false
+  # in .env.production so the API does not also run them, then `--profile worker`.
+  worker:
+    <<: *api
+    profiles: [worker]
+    command: ["node", "dist/worker.cjs"]
+    networks: [edge, data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    mem_limit: 512m
+
+  web:
+    image: nocturne-web:${NOCTURNE_VERSION:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      # The address of a reverse proxy in front of this container, whose X-Forwarded-For is trusted for the client address.
+      TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-172.16.0.0/12}
+    depends_on:
+      api:
+        condition: service_healthy
+      imagor:
+        condition: service_healthy
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    mem_limit: 128m
+    restart: unless-stopped
+
+networks:
+  edge:
+  data:
+    internal: true
+
+volumes:
+  postgres-data:
+  redis-data:
+  imagor-result:

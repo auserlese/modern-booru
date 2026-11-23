@@ -15,6 +15,7 @@
   --card-foreground: #e8e6e0;
   --muted: #17171a;
   --muted-foreground: #a6a49e;
+  --subtle: #8a8983;
   --primary: oklch(0.74 0.15 45);
   --primary-foreground: oklch(0.2 0.04 45);
   --secondary: #1f1f22;
@@ -43,6 +44,7 @@
   --card-foreground: oklch(0.93 0.008 85);
   --muted: oklch(0.285 0.014 265);
   --muted-foreground: oklch(0.82 0.01 85);
+  --subtle: oklch(0.72 0.012 85);
   --primary: oklch(0.78 0.12 55);
   --primary-foreground: oklch(0.2 0.04 55);
   --secondary: oklch(0.33 0.015 265);
@@ -70,6 +72,7 @@
   --card-foreground: #cdd6f4;
   --muted: #313244;
   --muted-foreground: #bac2de;
+  --subtle: #a6adc8;
   --primary: #cba6f7;
   --primary-foreground: #1e1e2e;
   --secondary: #45475a;
@@ -97,11 +100,12 @@
   --card-foreground: rgb(255 255 255 / 0.87);
   --muted: #252525;
   --muted-foreground: rgb(255 255 255 / 0.74);
+  --subtle: rgb(255 255 255 / 0.60);
   --primary: #bb86fc;
   --primary-foreground: #1b0a33;
   --secondary: #2c2c2c;
   --secondary-foreground: rgb(255 255 255 / 0.87);
-  --destructive: #cf6679;
+  --destructive: #d9788a;
   --border: rgb(255 255 255 / 0.12);
   --border-strong: rgb(255 255 255 / 0.24);
   --ring: #bb86fc;
@@ -125,14 +129,15 @@
   --card-foreground: #1a1916;
   --muted: #e2ded4;
   --muted-foreground: #4a4944;
-  --primary: oklch(0.52 0.14 45);
+  --subtle: #5b5a56;
+  --primary: oklch(0.5 0.14 45);
   --primary-foreground: #fffaf2;
   --secondary: #d4cfc0;
   --secondary-foreground: #1a1916;
   --destructive: #b3262b;
   --border: #d4cfc0;
   --border-strong: #a29e92;
-  --ring: oklch(0.52 0.14 45);
+  --ring: oklch(0.5 0.14 45);
   --success: #2f7d4a;
   --warning: #8a5a00;
 
@@ -143,35 +148,6 @@
   --tag-general: #4a4944;
 }
 
-@theme inline block below. */
-
-:root,
-.theme-dark {
-  --background: #0e0f14;
-  --foreground: #e8e9ef;
-  --card: #151720;
-  --card-foreground: #e8e9ef;
-  --muted: #1c1f2b;
-  --muted-foreground: #9aa0b4;
-  --primary: #a78bfa;
-  --primary-foreground: #14102b;
-  --secondary: #232738;
-  --secondary-foreground: #e8e9ef;
-  --destructive: #f87171;
-  --border: #272b3b;
-  --ring: #a78bfa;
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --radius: 0.5rem;
-
-  /* Tag categories (CONTEXT.md: TagCategory), tuned for the dark surface. */
-  --tag-artist: #ff8a8b;
-  --tag-character: #4ade80;
-  --tag-copyright: #c797ff;
-  --tag-meta: #e5c07b;
-  --tag-general: #7cc0ff;
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -179,6 +155,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);

@@ -95,6 +95,62 @@ function png(width: number, height: number, hue: number): Buffer {
   ]);
 }
 
+/** Tag relations the fake knows: `landscape` is an alias of `scenery`, and `tree` implies `nature`. */
+const aliases: [string, string][] = [["landscape", "scenery"]];
+const implications: [string, string][] = [["tree", "nature"]];
+
+const COMPARE = /^(>=|<=|>|<|=)?(-?\d+)$/;
+const RANGE = /^(-?\d+)?\.\.(-?\d+)?$/;
+
+/** One Danbooru search term as a predicate over a raw post. Independent of the Query package on purpose. */
+function conditionOf(term: string): (post: RawPost) => boolean {
+  const numeric = /^(score|favcount|width|height|id):(.+)$/.exec(term);
+
+  if (!numeric) {
+    const pattern = new RegExp(
+      `^${term.replace(/[.+?^${}()|[\]\\]/g, String.raw`\$&`).replaceAll("*", ".*")}$`
+    );
+
+    return (post) => post.tag_string.split(" ").some((tag) => pattern.test(tag));
+  }
+
+  const [, key = "", expression = ""] = numeric;
+  const value = (post: RawPost) =>
+    ({
+      score: post.score,
+      favcount: Number(post.fav_count ?? 0),
+      width: post.image_width,
+      height: post.image_height,
+      id: post.id,
+    })[key] ?? 0;
+  const range = RANGE.exec(expression);
+
+  if (range) {
+    const min = range[1] === undefined ? -Infinity : Number(range[1]);
+    const max = range[2] === undefined ? Infinity : Number(range[2]);
+
+    return (post) => value(post) >= min && value(post) <= max;
+  }
+
+  const compare = COMPARE.exec(expression);
+  const operand = Number(compare?.[2]);
+
+  return (post) => {
+    switch (compare?.[1] ?? "=") {
+      case ">":
+        return value(post) > operand;
+      case ">=":
+        return value(post) >= operand;
+      case "<":
+        return value(post) < operand;
+      case "<=":
+        return value(post) <= operand;
+      default:
+        return value(post) === operand;
+    }
+  };
+}
+
 export type Failure = { status: number; headers?: Record<string, string>; body?: string };
 
 export type FakeDanbooru = {
@@ -151,20 +207,33 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
         .find((term) => term.startsWith("rating:"))
         ?.slice("rating:".length)
         .split(",");
-      const tagTerms = terms.filter((term) => !term.startsWith("rating:") && !term.startsWith("-"));
+      // Like Danbooru for an anonymous reader: rating, order and filetype are free, everything else counts.
+      const counted = terms.filter((term) => !/^(rating|order|filetype):/.test(term));
 
-      if (tagTerms.length > 2) {
+      if (counted.length > 2) {
         json(res, 422, tagLimitError);
         return;
       }
 
       let matches = dataset.filter((post) => !ratings || ratings.includes(post.rating));
+      const conditions = counted.map((term) => {
+        const mode = term.startsWith("-") ? "not" : term.startsWith("~") ? "or" : "and";
 
-      for (const wanted of tagTerms.filter((term) => !term.includes(":"))) {
-        matches = matches.filter((post) => post.tag_string.split(" ").includes(wanted));
-      }
+        return { mode, test: conditionOf(mode === "and" ? term : term.slice(1)) };
+      });
 
-      if (tagTerms.includes("order:score")) {
+      matches = matches.filter((post) => {
+        const ors = conditions.filter((condition) => condition.mode === "or");
+
+        return (
+          conditions.every(
+            ({ mode, test }) => mode === "or" || (mode === "and" ? test(post) : !test(post))
+          ) &&
+          (ors.length === 0 || ors.some((condition) => condition.test(post)))
+        );
+      });
+
+      if (terms.includes("order:score")) {
         matches = matches.toSorted((a, b) => b.score - a.score || b.id - a.id);
       }
 
@@ -177,6 +246,26 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
       }
 
       json(res, 200, matches.slice(0, limit));
+      return;
+    }
+
+    const relation = /^\/tag_(aliases|implications)\.json$/.exec(url.pathname);
+
+    if (relation) {
+      const names = (url.searchParams.get("search[antecedent_name]") ?? "").split(",");
+      const table = relation[1] === "aliases" ? aliases : implications;
+
+      json(
+        res,
+        200,
+        table
+          .filter(([antecedent]) => names.includes(antecedent))
+          .map(([antecedent, consequent]) => ({
+            antecedent_name: antecedent,
+            consequent_name: consequent,
+            status: "active",
+          }))
+      );
       return;
     }
 

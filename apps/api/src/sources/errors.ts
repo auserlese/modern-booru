@@ -4,11 +4,12 @@ import { type ApiErrorBody, type ApiErrorCode, apiErrorStatus } from "@nocturne/
 export class SourceError extends Error {
   readonly code: ApiErrorCode;
   readonly retryAfterSeconds?: number;
+  readonly terms?: readonly string[];
 
   constructor(
     code: ApiErrorCode,
     message: string,
-    options?: { retryAfterSeconds?: number; cause?: unknown }
+    options?: { retryAfterSeconds?: number; terms?: readonly string[]; cause?: unknown }
   ) {
     super(message, { cause: options?.cause });
     this.name = "SourceError";
@@ -16,6 +17,10 @@ export class SourceError extends Error {
 
     if (options?.retryAfterSeconds !== undefined) {
       this.retryAfterSeconds = options.retryAfterSeconds;
+    }
+
+    if (options?.terms !== undefined) {
+      this.terms = options.terms;
     }
   }
 
@@ -30,6 +35,7 @@ export class SourceError extends Error {
       ...(this.retryAfterSeconds === undefined
         ? {}
         : { retryAfterSeconds: this.retryAfterSeconds }),
+      ...(this.terms === undefined ? {} : { terms: [...this.terms] }),
     };
   }
 }

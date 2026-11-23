@@ -71,3 +71,7 @@ export const danbooruErrorSchema = z.object({
   error: z.string().optional(),
   message: z.string().optional(),
 });
+
+export const danbooruRelationListSchema = z.array(
+  z.object({ antecedent_name: z.string(), consequent_name: z.string(), status: z.string() })
+);

@@ -56,5 +56,22 @@ export function pageSchema<TItem extends z.ZodType>(item: TItem) {
   });
 }
 
-export const postPageSchema = pageSchema(postSchema);
+/** What the API did with the Query, so the UI can show it: what the Source was asked and what was decided here. */
+export const appliedQuerySchema = z.object({
+  /** True when the text went to the Source untouched. */
+  raw: z.boolean(),
+  /** The Query as the Source received it, without the Safe mode rating the backend adds. */
+  upstream: z.string(),
+  /** Terms applied here to the Posts the Source returned. Empty in raw mode. */
+  local: z.array(z.string()),
+  /** Safe mode was enforced for this request. */
+  safe: z.boolean(),
+});
+export type AppliedQuery = z.infer<typeof appliedQuerySchema>;
+
+/**
+ * A page can hold fewer Posts than asked, even none, while `nextCursor` is set: local filtering dropped the
+ * rest of what the Source returned. Keep loading until the cursor is null.
+ */
+export const postPageSchema = pageSchema(postSchema).extend({ applied: appliedQuerySchema });
 export type PostPage = z.infer<typeof postPageSchema>;

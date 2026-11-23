@@ -5,6 +5,7 @@ import {
   type Tag,
   type TagCategory,
 } from "@nocturne/schemas";
+import { danbooruQuery } from "@nocturne/query";
 import { z } from "zod";
 
 import type {
@@ -12,6 +13,7 @@ import type {
   SourceAdapter,
   SourcePage,
   SourcePost,
+  TagKnowledge,
   UpstreamImage,
 } from "../adapter";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -24,6 +26,7 @@ import {
   danbooruErrorSchema,
   danbooruPostListSchema,
   danbooruPostSchema,
+  danbooruRelationListSchema,
   danbooruTagListSchema,
 } from "./danbooru.schemas";
 
@@ -172,6 +175,7 @@ export function normalizePost(post: DanbooruPost): SourcePost | null {
 
 export class DanbooruAdapter implements SourceAdapter {
   readonly info = DANBOORU_INFO;
+  readonly query = danbooruQuery;
 
   constructor(private readonly client: UpstreamClient) {}
 
@@ -184,7 +188,11 @@ export class DanbooruAdapter implements SourceAdapter {
     }
 
     // rating metatags do not count against the anonymous two-tag limit, so Safe mode costs the user nothing.
-    const tags = [params.safe ? "rating:g,s" : "", params.query.trim()].filter(Boolean).join(" ");
+    // A required rating already in the text is not doubled: two rating metatags are ambiguous upstream.
+    const hasRating = /(^|\s)rating:/i.test(params.query);
+    const tags = [params.safe && !hasRating ? "rating:g,s" : "", params.query.trim()]
+      .filter(Boolean)
+      .join(" ");
     const raw = await this.request("/posts.json", {
       tags,
       limit: params.limit,
@@ -235,6 +243,84 @@ export class DanbooruAdapter implements SourceAdapter {
           ? [{ name: entry.value, category: entry.category, postCount: entry.post_count ?? null }]
           : []
       );
+  }
+
+  async tagKnowledge(names: readonly string[]): Promise<TagKnowledge> {
+    const unique = [...new Set(names)].slice(0, 50);
+
+    if (unique.length === 0) {
+      return { aliases: {}, implications: {}, counts: {} };
+    }
+
+    const aliasRows = danbooruRelationListSchema.parse(
+      await this.request("/tag_aliases.json", {
+        "search[antecedent_name]": unique.join(","),
+        "search[status]": "active",
+        limit: 100,
+      })
+    );
+    const aliases = Object.fromEntries(
+      aliasRows.map((row) => [row.antecedent_name, row.consequent_name])
+    );
+    const canonical = [...new Set(unique.map((name) => aliases[name] ?? name))];
+    const counts = Object.fromEntries(
+      (await this.tagsByName(canonical)).flatMap((tag) =>
+        tag.postCount === null ? [] : [[tag.name, tag.postCount]]
+      )
+    );
+
+    return { aliases, implications: await this.implicationClosure(canonical), counts };
+  }
+
+  /** Follows implications a few levels deep, one request per level; posts carry the whole closure. */
+  private async implicationClosure(names: string[]): Promise<Record<string, string[]>> {
+    const direct = new Map<string, string[]>();
+    let frontier = names;
+
+    for (let depth = 0; depth < 3 && frontier.length > 0; depth++) {
+      // Each level asks about the tags the previous level found.
+      const rows = danbooruRelationListSchema.parse(
+        // oxlint-disable-next-line no-await-in-loop
+        await this.request("/tag_implications.json", {
+          "search[antecedent_name]": frontier.join(","),
+          "search[status]": "active",
+          limit: 200,
+        })
+      );
+      const next = new Set<string>();
+
+      for (const row of rows) {
+        direct.set(row.antecedent_name, [
+          ...(direct.get(row.antecedent_name) ?? []),
+          row.consequent_name,
+        ]);
+
+        if (!direct.has(row.consequent_name)) {
+          next.add(row.consequent_name);
+        }
+      }
+
+      frontier = [...next];
+    }
+
+    const closure = (name: string, seen = new Set<string>()): Set<string> => {
+      for (const target of direct.get(name) ?? []) {
+        if (!seen.has(target)) {
+          seen.add(target);
+          closure(target, seen);
+        }
+      }
+
+      return seen;
+    };
+
+    return Object.fromEntries(
+      names.flatMap((name) => {
+        const implied = [...closure(name)];
+
+        return implied.length > 0 ? [[name, implied]] : [];
+      })
+    );
   }
 
   private nextCursor(

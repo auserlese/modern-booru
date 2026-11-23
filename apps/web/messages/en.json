@@ -78,6 +78,9 @@
   "error_upstream_unavailable": "{source} is not answering right now. Try again in a moment.",
   "error_upstream_timeout": "{source} took too long to answer. Try again in a moment.",
   "error_tag_limit_exceeded": "{source} lets anonymous readers search two tags at a time. Remove a tag and search again.",
+  "error_tag_limit_terms": "{source} lets anonymous readers search two tags at a time, and only {source} can decide {terms}. Remove one of them and search again.",
+  "error_invalid_query": "These terms are not valid: {terms}. Fix or remove them, or turn on raw mode to send the text as is.",
+  "error_unsupported_query": "{source} cannot do part of this search: {terms}.",
   "error_not_found": "This post is not available.",
   "error_invalid_cursor": "This page of results expired. Reload the search.",
   "error_unknown_source": "That Source does not exist."

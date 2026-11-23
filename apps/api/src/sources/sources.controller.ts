@@ -65,6 +65,7 @@ export class PostsController {
     return this.sources.listPosts({
       source: query.source,
       q: query.q,
+      raw: query.raw,
       cursor: query.cursor ?? null,
       limit: query.limit,
     });

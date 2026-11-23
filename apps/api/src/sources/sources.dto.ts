@@ -24,6 +24,8 @@ export class ListPostsQueryDto extends createZodDto(
   z.object({
     source: sourceIdSchema.default("danbooru"),
     q: z.string().max(500).default(""),
+    /** Send `q` to the Source untouched, in its own syntax. */
+    raw: z.stringbool().default(false),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
   })

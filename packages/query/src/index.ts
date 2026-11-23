@@ -7,7 +7,7 @@ export type { MatchablePost } from "./match";
 export { metaKeyAliases, orderAliases, ratingAliases } from "./meta";
 export { parse } from "./parse";
 export type { ParseIssue, ParseResult } from "./parse";
-export { applyRelations, noRelations, relationNames } from "./relations";
+export { applyRelations, noRelations, relationNames, restrictRatings } from "./relations";
 export type { TagRelations } from "./relations";
 export { serialize, serializeNumberTest, serializeOrder, serializeTerm } from "./serialize";
 export { danbooruQuery } from "./targets/danbooru";

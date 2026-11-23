@@ -60,3 +60,28 @@ export function applyRelations(query: Query, relations: TagRelations): Query {
     }),
   };
 }
+
+/**
+ * Narrows every required `rating:` term to the allowed ratings (Safe mode). Null when a required rating term
+ * has nothing left, so no Post can match. Excluded and `~` rating terms are left alone, and the caller still
+ * filters fetched Posts, so a term this misses cannot let an unsafe Post through.
+ */
+export function restrictRatings(query: Query, allowed: readonly string[]): Query | null {
+  const terms: Term[] = [];
+
+  for (const term of query.terms) {
+    if (term.kind === "set" && term.key === "rating" && term.mode === "and") {
+      const values = term.values.filter((value) => allowed.includes(value));
+
+      if (values.length === 0) {
+        return null;
+      }
+
+      terms.push({ ...term, values });
+    } else {
+      terms.push(term);
+    }
+  }
+
+  return { terms };
+}

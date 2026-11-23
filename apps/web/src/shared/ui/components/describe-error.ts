@@ -21,7 +21,16 @@ export function describeError(error: unknown, sourceName: string): string {
       case "upstream_timeout":
         return m.error_upstream_timeout({ source: sourceName });
       case "tag_limit_exceeded":
-        return m.error_tag_limit_exceeded({ source: sourceName });
+        return error.body.terms?.length
+          ? m.error_tag_limit_terms({ source: sourceName, terms: error.body.terms.join(", ") })
+          : m.error_tag_limit_exceeded({ source: sourceName });
+      case "invalid_query":
+        return m.error_invalid_query({ terms: (error.body.terms ?? []).join(", ") });
+      case "unsupported_query":
+        return m.error_unsupported_query({
+          source: sourceName,
+          terms: (error.body.terms ?? []).join(", "),
+        });
       case "not_found":
         return m.error_not_found();
       case "invalid_cursor":

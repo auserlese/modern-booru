@@ -75,7 +75,13 @@ export const zPostPageDtoOutput = z.object({
             })).min(1)
         })
     })),
-    nextCursor: z.string().nullable()
+    nextCursor: z.string().nullable(),
+    applied: z.object({
+        raw: z.boolean(),
+        upstream: z.string(),
+        local: z.array(z.string()),
+        safe: z.boolean()
+    })
 });
 
 export const zApiErrorDto = z.object({
@@ -84,12 +90,15 @@ export const zApiErrorDto = z.object({
         'upstream_unavailable',
         'upstream_timeout',
         'tag_limit_exceeded',
+        'invalid_query',
+        'unsupported_query',
         'not_found',
         'invalid_cursor',
         'unknown_source'
     ]),
     message: z.string(),
-    retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional()
+    retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
+    terms: z.array(z.string()).optional()
 });
 
 export const zPostDtoOutput = z.object({
@@ -172,6 +181,7 @@ export const zListSourcesResponse = zSourceListDtoOutput;
 export const zListPostsQuery = z.object({
     source: z.enum(['danbooru']).optional().default('danbooru'),
     q: z.string().max(500).optional().default(''),
+    raw: z.string().optional(),
     cursor: z.string().max(200).optional(),
     limit: z.int().gte(1).lte(100).optional().default(20)
 });

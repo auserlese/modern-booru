@@ -55,12 +55,19 @@ export type PostPageDtoOutput = {
         };
     }>;
     nextCursor: string | null;
+    applied: {
+        raw: boolean;
+        upstream: string;
+        local: Array<string>;
+        safe: boolean;
+    };
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'not_found' | 'invalid_cursor' | 'unknown_source';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source';
     message: string;
     retryAfterSeconds?: number;
+    terms?: Array<string>;
 };
 
 export type PostDtoOutput = {
@@ -141,6 +148,7 @@ export type ListPostsData = {
     query?: {
         source?: 'danbooru';
         q?: string;
+        raw?: string;
         cursor?: string;
         limit?: number;
     };

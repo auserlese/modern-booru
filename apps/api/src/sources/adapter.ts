@@ -1,3 +1,4 @@
+import type { QueryCapabilities } from "@nocturne/query";
 import type { Post, PostPage, SourceId, SourceInfo, Tag } from "@nocturne/schemas";
 import { postSchema, tagSchema } from "@nocturne/schemas";
 import { z } from "zod";
@@ -27,8 +28,16 @@ export type SourcePage = z.infer<typeof sourcePageSchema>;
 
 export const sourceTagListSchema = z.array(tagSchema);
 
+/** What a Source knows about some tag names: renames, implied tags (the whole closure) and post counts. */
+export const tagKnowledgeSchema = z.object({
+  aliases: z.record(z.string(), z.string()),
+  implications: z.record(z.string(), z.array(z.string())),
+  counts: z.record(z.string(), z.number().int().nonnegative()),
+});
+export type TagKnowledge = z.infer<typeof tagKnowledgeSchema>;
+
 export type ListPostsParams = {
-  /** What the user typed. Parsing and compiling it is the Query engine's job (ticket 03); for now it passes through. */
+  /** The Query in the Source's own syntax: compiled from ours, or the user's raw text. Safe mode is added by the adapter. */
   query: string;
   /** An adapter-encoded cursor from a previous page, or null for the first page. */
   cursor: string | null;
@@ -44,12 +53,16 @@ export type ListPostsParams = {
  */
 export type SourceAdapter = {
   readonly info: SourceInfo;
+  /** What this Source's search can do; the Query compiler reads it (ADR 0006). */
+  readonly query: QueryCapabilities;
   listPosts(params: ListPostsParams): Promise<SourcePage>;
   /** Throws `not_found` for a missing Post. */
   getPost(sourceId: string): Promise<SourcePost>;
   /** Throws `not_found` for a missing Tag. */
   getTag(name: string): Promise<Tag>;
   autocompleteTags(prefix: string, limit: number): Promise<Tag[]>;
+  /** Aliases, implications and counts for tag names, used when a Query must be split between Source and us. */
+  tagKnowledge(names: readonly string[]): Promise<TagKnowledge>;
 };
 
 export type { Post, PostPage, SourceId };

@@ -21,6 +21,18 @@ describe("describeError", () => {
     );
   });
 
+  it("names the terms the Source alone could decide", () => {
+    const error = typed({ code: "tag_limit_exceeded", message: "x", terms: ["pool:5"] });
+
+    expect(describeError(error, "Danbooru")).toMatch(/pool:5/);
+  });
+
+  it("lists the terms that did not parse", () => {
+    const error = typed({ code: "invalid_query", message: "x", terms: ["score:x", "-"] });
+
+    expect(describeError(error, "Danbooru")).toMatch(/score:x, -/);
+  });
+
   it("distinguishes an unreachable API from a Source failure", () => {
     expect(describeError(new NetworkError(new Error("down")), "Danbooru")).toMatch(/Nocturne API/);
     expect(

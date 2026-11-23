@@ -6,6 +6,8 @@ export const apiErrorCodeSchema = z.enum([
   "upstream_unavailable",
   "upstream_timeout",
   "tag_limit_exceeded",
+  "invalid_query",
+  "unsupported_query",
   "not_found",
   "invalid_cursor",
   "unknown_source",
@@ -17,6 +19,8 @@ export const apiErrorSchema = z.object({
   message: z.string(),
   /** Set on `upstream_rate_limited` when the Source said how long to wait. */
   retryAfterSeconds: z.number().int().positive().optional(),
+  /** On `invalid_query`, `unsupported_query` and `tag_limit_exceeded`: the Query terms at fault, as typed. */
+  terms: z.array(z.string()).optional(),
 });
 export type ApiErrorBody = z.infer<typeof apiErrorSchema>;
 
@@ -25,6 +29,8 @@ export const apiErrorStatus: Record<ApiErrorCode, number> = {
   upstream_unavailable: 502,
   upstream_timeout: 504,
   tag_limit_exceeded: 422,
+  invalid_query: 400,
+  unsupported_query: 422,
   not_found: 404,
   invalid_cursor: 400,
   unknown_source: 404,

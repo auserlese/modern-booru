@@ -9,6 +9,9 @@ import {
   tagListSchema,
   tagSchema,
 } from "@nocturne/schemas";
+import { readFileSync } from "node:fs";
+
+import { z } from "zod";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { type FakeDanbooru, startFakeDanbooru } from "../../test/fake-danbooru";
@@ -23,6 +26,13 @@ import { MemoryCacheStore, UpstreamCache } from "./cache";
 import { MemoryBucketStore } from "./limits/bucket-store";
 import { RateLimiter } from "./limits/rate-limiter";
 import { RATE_LIMITER, UPSTREAM_CACHE } from "./tokens";
+
+const rawPost = z.looseObject({
+  id: z.number(),
+  tag_string: z.string(),
+  score: z.number(),
+  rating: z.string(),
+});
 
 let upstream: FakeDanbooru;
 let app: NestFastifyApplication | undefined;
@@ -183,10 +193,10 @@ describe("GET /posts", () => {
     expect(retry.statusCode).toBe(200);
   });
 
-  it("explains the anonymous tag limit as a 422", async () => {
+  it("explains the anonymous tag limit as a 422 in raw mode, where nothing is compiled", async () => {
     const response = await (
       await createApp()
-    ).inject({ method: "GET", url: "/posts?q=scenery+moss+highres" });
+    ).inject({ method: "GET", url: "/posts?q=scenery+moss+highres&raw=true" });
 
     expect(response.statusCode).toBe(422);
     expect(response.json()).toMatchObject({ code: "tag_limit_exceeded" });
@@ -275,5 +285,206 @@ describe("GET /openapi.json", () => {
     expect(Object.keys(document.paths["/posts"]?.get?.responses ?? {})).toEqual(
       expect.arrayContaining(["200", "429", "502", "504", "422", "400"])
     );
+  });
+});
+
+type Raw = { id: number; tag_string: string; score: number; rating: string };
+
+const fixturePosts: Raw[] = ["posts-page-1.json", "posts-page-2.json", "post-video.json"].flatMap(
+  (name) => {
+    const data: unknown = JSON.parse(
+      readFileSync(new URL(`../../test/fixtures/danbooru/${name}`, import.meta.url), "utf8")
+    );
+
+    return z
+      .array(rawPost)
+      .or(rawPost.transform((post) => [post]))
+      .parse(data);
+  }
+);
+const hasTag = (post: Raw, tag: string) => post.tag_string.split(" ").includes(tag);
+const expectedIds = (test: (post: Raw) => boolean) =>
+  fixturePosts
+    .filter(test)
+    .toSorted((a, b) => b.id - a.id)
+    .map((post) => `danbooru:${post.id}`);
+
+async function walk(instance: NestFastifyApplication, search: string, limit: number) {
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  let pages = 0;
+
+  do {
+    const response = await instance.inject({
+      method: "GET",
+      url: `/posts?${search}&limit=${limit}${cursor ? `&cursor=${cursor}` : ""}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const page = postPageSchema.parse(response.json());
+
+    ids.push(...page.items.map((post) => post.id));
+    cursor = page.nextCursor;
+    pages += 1;
+  } while (cursor && pages < 20);
+
+  return ids;
+}
+
+describe("GET /posts with a Query", () => {
+  it("compiles the Query and reports what the Source did and what we did", async () => {
+    const response = await (
+      await createApp()
+    ).inject({ method: "GET", url: "/posts?q=1girl+solo+highres+-sky&limit=100" });
+    const page = postPageSchema.parse(response.json());
+
+    expect(page.applied).toMatchObject({ raw: false, safe: true });
+    expect(page.applied.upstream.split(" ")).toHaveLength(2);
+    expect([...page.applied.upstream.split(" "), ...page.applied.local].toSorted()).toEqual([
+      "-sky",
+      "1girl",
+      "highres",
+      "solo",
+    ]);
+    expect(page.items.map((post) => post.id)).toEqual(
+      expectedIds(
+        (post) =>
+          hasTag(post, "1girl") &&
+          hasTag(post, "solo") &&
+          hasTag(post, "highres") &&
+          !hasTag(post, "sky") &&
+          post.rating !== "e" &&
+          post.rating !== "q"
+      )
+    );
+  });
+
+  it("returns the same posts however the terms are split between the Source and us", async () => {
+    const instance = await createApp();
+    const wanted = expectedIds(
+      (post) => hasTag(post, "scenery") && hasTag(post, "highres") && hasTag(post, "1girl")
+    );
+
+    expect(wanted.length).toBeGreaterThan(0);
+    expect(await walk(instance, "q=scenery+highres+1girl", 100)).toEqual(wanted);
+    expect(await walk(instance, "q=1girl+scenery+highres", 100)).toEqual(wanted);
+  });
+
+  it("evaluates metatags the limit pushed to us", async () => {
+    const wanted = expectedIds(
+      (post) => hasTag(post, "scenery") && hasTag(post, "highres") && post.score >= 2
+    );
+    const ids = await walk(await createApp(), "q=scenery+highres+score:>=2", 100);
+
+    expect(wanted.length).toBeGreaterThan(0);
+    expect(ids).toEqual(wanted);
+  });
+
+  it("keeps the cursor honest when local filtering thins every page: nothing skipped, nothing repeated", async () => {
+    const instance = await createApp();
+    const wanted = expectedIds(
+      (post) => hasTag(post, "1girl") && hasTag(post, "solo") && hasTag(post, "highres")
+    );
+
+    expect(wanted.length).toBeGreaterThan(1);
+
+    for (const limit of [1, 2, 3, 5]) {
+      expect(await walk(instance, "q=1girl+solo+highres", limit)).toEqual(wanted);
+    }
+  });
+
+  it("can return a short page with a cursor when the filter drops a whole upstream page", async () => {
+    const instance = await createApp();
+    const response = await instance.inject({
+      method: "GET",
+      url: "/posts?q=1girl+solo+highres+ahoge&limit=1",
+    });
+    const page = postPageSchema.parse(response.json());
+
+    expect(page.items.length).toBeLessThanOrEqual(4);
+  });
+
+  it("resolves an alias from the Source's tag data when the Query is split", async () => {
+    const wanted = expectedIds(
+      (post) => hasTag(post, "scenery") && hasTag(post, "highres") && hasTag(post, "1girl")
+    );
+
+    expect(await walk(await createApp(), "q=landscape+highres+1girl", 100)).toEqual(wanted);
+  });
+
+  it("drops a required tag that another implies, so it does not cost a slot", async () => {
+    const instance = await createApp();
+    const response = await instance.inject({
+      method: "GET",
+      url: "/posts?q=tree+nature+scenery&limit=100",
+    });
+    const page = postPageSchema.parse(response.json());
+
+    expect(page.applied.local).toEqual([]);
+    expect(page.applied.upstream.split(" ").toSorted()).toEqual(["scenery", "tree"]);
+  });
+
+  it("answers an invalid term with a typed 400 naming it", async () => {
+    const response = await (
+      await createApp()
+    ).inject({ method: "GET", url: "/posts?q=cat+score:x+-" });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: "invalid_query", terms: ["score:x", "-"] });
+  });
+
+  it("answers a Query the Source alone can decide and cannot hold with a typed 422 naming the terms", async () => {
+    const response = await (
+      await createApp()
+    ).inject({ method: "GET", url: "/posts?q=comments:>1+comments:<9+pool:5" });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: "tag_limit_exceeded", terms: ["pool:5"] });
+  });
+
+  it("answers an order the Source lacks with a typed 422", async () => {
+    const response = await (
+      await createApp()
+    ).inject({ method: "GET", url: "/posts?q=scenery+order:width" });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: "unsupported_query", terms: ["order:width"] });
+  });
+
+  it("sends raw text to the Source untouched, adding only the Safe mode rating", async () => {
+    const instance = await createApp();
+    const response = await instance.inject({
+      method: "GET",
+      url: `/posts?q=${encodeURIComponent("scenery  -moss  order:score")}&raw=true`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(postPageSchema.parse(response.json()).applied).toEqual({
+      raw: true,
+      upstream: "scenery  -moss  order:score".trim(),
+      local: [],
+      safe: true,
+    });
+    const sent = upstream.requests.find((request) => request.startsWith("/posts.json")) ?? "";
+
+    expect(new URL(sent, "http://fake").searchParams.get("tags")).toBe(
+      "rating:g,s scenery  -moss  order:score"
+    );
+  });
+
+  it("never lets an unsafe post through in raw mode, even when the text asks for it", async () => {
+    const response = await (
+      await createApp()
+    ).inject({ method: "GET", url: "/posts?q=rating:e&raw=true&limit=100" });
+    const page = postPageSchema.parse(response.json());
+
+    expect(page.items).toEqual([]);
+  });
+
+  it("returns an empty page for a required rating Safe mode excludes", async () => {
+    const response = await (await createApp()).inject({ method: "GET", url: "/posts?q=rating:e" });
+    const page = postPageSchema.parse(response.json());
+
+    expect(page).toMatchObject({ items: [], nextCursor: null });
   });
 });

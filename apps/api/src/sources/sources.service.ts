@@ -18,6 +18,8 @@ import {
   sourcePageSchema,
   sourcePostSchema,
   sourceTagListSchema,
+  tagKnowledgeSchema,
+  type TagKnowledge,
 } from "./adapter";
 import type { UpstreamCache } from "./cache";
 import { SourceError } from "./errors";
@@ -25,10 +27,21 @@ import { DISPLAY_MAX_WIDTH, type RenditionUrlBuilder, THUMB_MAX_WIDTH } from "./
 import type { SourceRegistry } from "./registry";
 import { RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 import { tagSchema } from "@nocturne/schemas";
+import { matches } from "@nocturne/query";
+import { planQuery, termTexts, toMatchable } from "./query-plan";
 
 const TTL = { page: 60, post: 300, tag: 3600, autocomplete: 300 } as const;
 
-export type PostQuery = { source: SourceId; q: string; cursor: string | null; limit: number };
+export type PostQuery = {
+  source: SourceId;
+  q: string;
+  raw: boolean;
+  cursor: string | null;
+  limit: number;
+};
+
+/** Upstream pages one request may read to fill a page that local filtering keeps thinning. */
+const MAX_UPSTREAM_PAGES = 4;
 
 function keyOf(parts: unknown[]): string {
   return createHash("sha1").update(JSON.stringify(parts)).digest("hex");
@@ -48,17 +61,61 @@ export class SourcesService {
     return { items: this.registry.all().map((adapter) => adapter.info) };
   }
 
-  async listPosts({ source, q, cursor, limit }: PostQuery): Promise<PostPage> {
+  /**
+   * One page for the UI. Local filtering (a split Query, Safe mode) can drop Posts, so a request reads whole
+   * upstream pages, up to a few, until it has enough. The cursor is always the one after the last upstream
+   * page read, so nothing is skipped or repeated; a page may still come back short, or empty with a cursor,
+   * and the UI keeps loading until the cursor is null.
+   */
+  async listPosts({ source, q, raw, cursor, limit }: PostQuery): Promise<PostPage> {
     const adapter = this.registry.get(source);
     const safe = this.env.SAFE_MODE_ENFORCED;
-    const page = await this.cache.remember(
-      `posts:${source}:${keyOf([q, cursor, limit, safe])}`,
-      TTL.page,
-      sourcePageSchema,
-      () => adapter.listPosts({ query: q, cursor, limit, safe })
-    );
+    const plan = await planQuery({
+      q,
+      raw,
+      safe,
+      capabilities: adapter.query,
+      knowledge: (names) => this.tagKnowledge(source, names),
+    });
+    const applied = {
+      raw: plan.raw,
+      upstream: plan.upstream,
+      local: termTexts(plan.local),
+      safe,
+    };
 
-    return { items: page.items.map((post) => this.toPost(post)), nextCursor: page.nextCursor };
+    if (plan.empty) {
+      return { items: [], nextCursor: null, applied };
+    }
+
+    const items: SourcePost[] = [];
+    let next = cursor;
+
+    for (let read = 0; read < MAX_UPSTREAM_PAGES; read++) {
+      const at = next;
+      // Each read depends on the cursor of the one before.
+      // oxlint-disable-next-line no-await-in-loop
+      const page = await this.cache.remember(
+        `posts:${source}:${keyOf([plan.upstream, at, limit, safe])}`,
+        TTL.page,
+        sourcePageSchema,
+        () => adapter.listPosts({ query: plan.upstream, cursor: at, limit, safe })
+      );
+      // Safe mode is also checked here, whatever the Source did with the text: raw mode can carry its own rating.
+      const kept = page.items.filter(
+        (post) =>
+          (!safe || safeRatings.includes(post.rating)) && matches(toMatchable(post), plan.local)
+      );
+
+      items.push(...kept);
+      next = page.nextCursor;
+
+      if (!next || items.length >= limit || kept.length === page.items.length) {
+        break;
+      }
+    }
+
+    return { items: items.map((post) => this.toPost(post)), nextCursor: next, applied };
   }
 
   async getPost(id: string): Promise<Post> {
@@ -82,6 +139,17 @@ export class SourcesService {
     }
 
     return this.toPost(post);
+  }
+
+  private tagKnowledge(source: SourceId, names: string[]): Promise<TagKnowledge> {
+    const adapter = this.registry.get(source);
+
+    return this.cache.remember(
+      `knowledge:${source}:${keyOf(names.toSorted())}`,
+      TTL.tag,
+      tagKnowledgeSchema,
+      () => adapter.tagKnowledge(names)
+    );
   }
 
   getTag(source: SourceId, name: string): Promise<Tag> {

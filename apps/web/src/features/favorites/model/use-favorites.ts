@@ -1,0 +1,56 @@
+import { useCallback, useSyncExternalStore } from "react";
+
+import { useAccount } from "@/entities/account";
+import { FAVORITES, favoritesOf, useCollections, useMemberships, useSetMembership } from "@/entities/collection";
+import { localFavorites } from "@/shared/storage";
+
+export type Favorites = {
+  isFavorite: (postId: string) => boolean;
+  /** Hearts or un-hearts a Post. Resolves when the server agrees (instantly for a visitor). */
+  toggle: (postId: string) => Promise<void>;
+};
+
+/**
+ * The heart on a list of Posts. An Account's hearts are its Favorites Collection, optimistic over the API;
+ * a visitor's are a short list in this browser, offered for import at the first login.
+ */
+export function useFavorites(postIds: readonly string[]): Favorites {
+  const { account } = useAccount();
+  const collections = useCollections(account !== null);
+  const memberships = useMemberships(postIds, account !== null);
+  const setMembership = useSetMembership();
+  const local = useSyncExternalStore(
+    localFavorites.subscribe,
+    localFavorites.read,
+    () => localFavorites.empty
+  );
+  const favoritesId = favoritesOf(collections.data?.items)?.id;
+
+  const isFavorite = useCallback(
+    (postId: string) =>
+      account
+        ? favoritesId !== undefined && (memberships.get(postId) ?? []).includes(favoritesId)
+        : local.includes(postId),
+    [account, favoritesId, memberships, local]
+  );
+
+  const toggle = useCallback(
+    async (postId: string) => {
+      if (!account) {
+        if (localFavorites.read().includes(postId)) {
+          localFavorites.remove(postId);
+        } else {
+          localFavorites.add(postId);
+        }
+
+        return;
+      }
+
+      // Without the list yet, the answer is not known; the id "favorites" works for the write but not for the state.
+      await setMembership(postId, favoritesId ?? FAVORITES, !isFavorite(postId));
+    },
+    [account, favoritesId, isFavorite, setMembership]
+  );
+
+  return { isFavorite, toggle };
+}

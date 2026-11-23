@@ -9,3 +9,10 @@ export {
   themeClass,
 } from "./theme-script";
 export { visitedPosts } from "./visited";
+export {
+  importDecisions,
+  type LocalBlacklistEntry,
+  localBlacklist,
+  localFavorites,
+  railPreference,
+} from "./local-personal";

@@ -1,6 +1,11 @@
 import type {
+  zAddBlacklistEntryResponse,
+  zAddCollectionItemResponse,
+  zCreateSavedSearchResponse,
   zGetPostResponse,
   zGetTagResponse,
+  zListCollectionItemsResponse,
+  zListCollectionsResponse,
   zListPostsResponse,
   zListSourcesResponse,
 } from "@nocturne/api-client";
@@ -15,3 +20,8 @@ export type Rendition = Post["renditions"]["thumb"][number];
 export type SourceInfo = z.infer<typeof zListSourcesResponse>["items"][number];
 export type SourceId = SourceInfo["id"];
 export type Capability = SourceInfo["capabilities"][number];
+export type Collection = z.infer<typeof zListCollectionsResponse>["items"][number];
+export type CollectionItem = z.infer<typeof zAddCollectionItemResponse>;
+export type CollectionItemPage = z.infer<typeof zListCollectionItemsResponse>;
+export type BlacklistEntry = z.infer<typeof zAddBlacklistEntryResponse>;
+export type SavedSearch = z.infer<typeof zCreateSavedSearchResponse>;

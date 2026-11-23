@@ -10,6 +10,7 @@
     "test": "pnpm -r test",
     "build": "pnpm -r build",
     "e2e": "node scripts/e2e.mjs",
+    "prove:media": "node --env-file=.env scripts/prove-media.mjs",
     "gen:api": "pnpm --filter @nocturne/api openapi:dump && pnpm --filter @nocturne/api-client generate",
     "prepare": "husky",
     "format": "vp fmt"

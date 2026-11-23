@@ -57,6 +57,10 @@ const envSchema = z.object({
   /** Server-level e621 login and API key (HTTP Basic). Used when a request brings no Credential of its own. */
   E621_LOGIN: z.string().min(1).optional(),
   E621_API_KEY: z.string().min(1).optional(),
+  YANDERE_BASE_URL: z.url().default("https://yande.re"),
+  /** Server-level yande.re login and password. Only the salted SHA1 the API wants is kept and sent. */
+  YANDERE_LOGIN: z.string().min(1).optional(),
+  YANDERE_PASSWORD: z.string().min(1).optional(),
   /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */
   UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   /** How long a Collection item's snapshot is trusted before a listing re-reads the Post from its Source (and marks it gone on a 404). */

@@ -15,4 +15,5 @@ export { serialize, serializeNumberTest, serializeOrder, serializeTerm } from ".
 export { danbooruQuery } from "./targets/danbooru";
 export { e621Query } from "./targets/e621";
 export { gelbooruQuery } from "./targets/gelbooru";
+export { moebooruQuery } from "./targets/moebooru";
 export { addTerm, cycleMode, isEmpty, removeTermAt, replaceTermAt, tagTerm } from "./terms";

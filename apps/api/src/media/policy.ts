@@ -16,6 +16,8 @@ export const MEDIA_POLICIES: Record<SourceId, MediaPolicy> = {
   // document. The site as Referer is a guess at what a browser on the site sends; no hotlink rule is published.
   // static1.e621.net is the one CDN host e621's file docs name. No hotlink rule is published; the site is sent as Referer.
   e621: { hosts: ["e621.net", "*.e621.net"], referer: "https://e621.net/" },
+  // Files come from files.yande.re and previews from assets.yande.re, as seen in the site's own post pages. No hotlink rule is published.
+  yandere: { hosts: ["yande.re", "*.yande.re"], referer: "https://yande.re/" },
   gelbooru: { hosts: ["gelbooru.com", "*.gelbooru.com"], referer: "https://gelbooru.com/" },
 };
 

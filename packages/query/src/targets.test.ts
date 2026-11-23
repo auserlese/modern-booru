@@ -7,6 +7,7 @@ import { parse } from "./parse";
 import { serialize } from "./serialize";
 import { e621Query } from "./targets/e621";
 import { gelbooruQuery } from "./targets/gelbooru";
+import { moebooruQuery } from "./targets/moebooru";
 
 const q = (text: string) => parse(text).query;
 
@@ -66,6 +67,7 @@ const QUERIES = [
 const SOURCES: { name: string; caps: QueryCapabilities }[] = [
   { name: "Gelbooru", caps: gelbooruQuery },
   { name: "e621", caps: e621Query },
+  { name: "Moebooru", caps: moebooruQuery },
 ];
 
 for (const { name, caps } of SOURCES) {
@@ -192,5 +194,35 @@ describe("e621 spelling", () => {
 
     expect(result.ok && result.plan.upstreamText).toBe("cat");
     expect(result.ok && serialize({ terms: result.plan.local })).toBe("rating:g");
+  });
+});
+
+const moebooruText = (text: string) => {
+  const result = compile(q(text), moebooruQuery);
+
+  return result.ok ? result.plan.upstreamText : "error";
+};
+
+describe("Moebooru spelling", () => {
+  it("spells ratings in full and orders by Moebooru's names", () => {
+    expect(moebooruText("cat rating:q score:>5 order:score")).toBe("cat rating:questionable score:>5 order:score");
+    expect(moebooruText("cat order:score_asc")).toBe("cat order:score_asc");
+    expect(moebooruText("cat order:id")).toBe("cat order:id");
+    expect(moebooruText("cat order:id_desc")).toBe("cat order:id_desc");
+    expect(moebooruText("rating:s,q cat")).toBe("-rating:explicit cat");
+    expect(moebooruText("-rating:e,q")).toBe("-rating:questionable -rating:explicit");
+  });
+
+  it("decides ~, favorites and general ratings here, and refuses an order nobody can do", () => {
+    expect(moebooruText("~cat ~dog scenery")).toBe("scenery");
+    expect(moebooruText("scenery favs:>3")).toBe("scenery");
+    expect(compile(q("cat order:favs"), moebooruQuery)).toMatchObject({ ok: false });
+    expect(compile(q("cat type:png"), moebooruQuery)).toMatchObject({ ok: false });
+  });
+
+  it("keeps four searched tags upstream, leaving room for Safe mode's rating and an order", () => {
+    const result = compile(q("a b c d e f"), moebooruQuery);
+
+    expect(result.ok && result.plan.upstreamText).toBe("a b c d");
   });
 });

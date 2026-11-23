@@ -8,6 +8,7 @@ import { SourceError } from "./errors";
 import { createGelbooruAdapter, GELBOORU_BUCKET } from "./gelbooru/gelbooru.adapter";
 import type { RateLimiter } from "./limits/rate-limiter";
 import type { BucketConfig } from "./limits/token-bucket";
+import { createYandereAdapter, MOEBOORU_RATE_LIMITED, YANDERE_BUCKET } from "./yandere/yandere.adapter";
 import { UpstreamClient } from "./upstream-client";
 
 export type RegistryOptions = {
@@ -57,6 +58,11 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
     e621: createE621Adapter(
       client("e621", E621_BUCKET, { rateLimitedStatuses: E621_RATE_LIMITED }),
       options.credentials?.e621 ?? null
+    ),
+    yandere: createYandereAdapter(
+      client("yandere", YANDERE_BUCKET, { rateLimitedStatuses: MOEBOORU_RATE_LIMITED }),
+      options.credentials?.yandere ?? null,
+      options.baseUrls.yandere
     ),
   };
 

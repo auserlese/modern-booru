@@ -1,0 +1,314 @@
+import { moebooruQuery } from "@nocturne/query";
+import type { QueryCapabilities } from "@nocturne/query";
+import {
+  makePostId,
+  type MediaKind,
+  type SourceInfo,
+  type Tag,
+  type TagCategory,
+} from "@nocturne/schemas";
+import { z } from "zod";
+
+import type {
+  ListPostsParams,
+  SourceAdapter,
+  SourcePage,
+  SourcePost,
+  TagKnowledge,
+  UpstreamImage,
+  UpstreamVideo,
+} from "../adapter";
+import type { AuthResolver, RequestContext } from "../credentials";
+import { decodeCursor, encodeCursor } from "../cursor";
+import { SourceError } from "../errors";
+import {
+  TagMemo,
+  VIDEO_MIME,
+  extensionOf,
+  fitWithin,
+  isoOf,
+  kindOfExtension,
+  notFound,
+} from "../shared/helpers";
+import { type UpstreamClient, UpstreamStatusError } from "../upstream-client";
+import {
+  type MoebooruPost,
+  moebooruCategory,
+  moebooruPostListSchema,
+  moebooruSummarySchema,
+  moebooruTagListSchema,
+} from "./moebooru.schemas";
+
+/** What distinguishes one Moebooru site from another. */
+export type MoebooruSite = {
+  info: SourceInfo;
+  /** The site's origin as configured, for page links. */
+  origin: string;
+};
+
+const MAX_LIMIT = 100;
+const cursorSchema = z.object({ page: z.number().int().min(2).max(100_000) });
+
+/** The tag summary lists every tag the site has; it is read once and trusted this long. */
+const SUMMARY_TTL_MS = 6 * 60 * 60 * 1000;
+const SUMMARY_RETRY_MS = 10 * 60 * 1000;
+const SUMMARY_TIMEOUT_MS = 60_000;
+
+function originOf(post: MoebooruPost): string | null {
+  return post.source && /^https?:\/\//.test(post.source) ? post.source : null;
+}
+
+export class MoebooruAdapter implements SourceAdapter {
+  readonly info: SourceInfo;
+  readonly query: QueryCapabilities = moebooruQuery;
+  private readonly memo = new TagMemo();
+  /** Categories other than general, from the summary. A name absent here is general. */
+  private categories = new Map<string, TagCategory>();
+  private summary: { loadedAt: number; failedAt: number | null } | null = null;
+  private loading: Promise<void> | null = null;
+
+  constructor(
+    private readonly site: MoebooruSite,
+    private readonly client: UpstreamClient,
+    private readonly authOf: AuthResolver,
+    private readonly now: () => number = Date.now
+  ) {
+    this.info = site.info;
+  }
+
+  async listPosts(params: ListPostsParams): Promise<SourcePage> {
+    const cursor = params.cursor ? decodeCursor(params.cursor, cursorSchema) : null;
+    const limit = Math.min(params.limit, MAX_LIMIT);
+    // A rating in the text is not doubled: two rating metatags in one search "will not work".
+    const hasRating = /(^|\s)-?rating:/i.test(params.query);
+    const tags = [params.safe && !hasRating ? "rating:safe" : "", params.query.trim()]
+      .filter(Boolean)
+      .join(" ");
+    const posts = moebooruPostListSchema.parse(
+      await this.request(
+        "/post.json",
+        { tags: tags || undefined, limit, page: cursor?.page },
+        params.context
+      )
+    );
+
+    return {
+      items: posts.flatMap((post) => this.normalize(post) ?? []),
+      // A short page is the end. The cursor comes from the raw page, so skipped posts cannot stall paging.
+      nextCursor:
+        posts.length >= limit ? encodeCursor({ page: (cursor?.page ?? 1) + 1 }) : null,
+    };
+  }
+
+  async getPost(sourceId: string, context?: RequestContext): Promise<SourcePost> {
+    if (!/^\d+$/.test(sourceId)) {
+      throw notFound("No such post.");
+    }
+
+    const [post] = moebooruPostListSchema.parse(
+      await this.request("/post.json", { tags: `id:${sourceId}`, limit: 1 }, context)
+    );
+    const normalized = post ? this.normalize(post) : null;
+
+    if (!normalized || normalized.sourceId !== sourceId) {
+      throw notFound("No such post.");
+    }
+
+    await this.loadSummary(context);
+
+    return { ...normalized, tags: normalized.tags.map((tag) => this.memo.dress(tag.name)).map((tag) => this.withCategory(tag)) };
+  }
+
+  async getTag(name: string, context?: RequestContext): Promise<Tag> {
+    // `name` is a LIKE match, so ask for the most used first: the exact name is among them unless it is rare and a part of many.
+    const rows = await this.tagRows({ name, order: "count", limit: MAX_LIMIT }, context);
+    const tag = rows.find((row) => row.name === name);
+
+    if (!tag) {
+      throw notFound("No such tag.");
+    }
+
+    return tag;
+  }
+
+  async autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]> {
+    return (
+      await this.tagRows({ name: `${prefix.replaceAll("*", "")}*`, order: "count", limit }, context)
+    ).slice(0, limit);
+  }
+
+  tagKnowledge(names: readonly string[]): Promise<TagKnowledge> {
+    // No bulk lookup exists and `name` takes one tag, so only what earlier lookups taught us is known. Costs no request.
+    const counts: Record<string, number> = {};
+
+    for (const name of names) {
+      const { postCount } = this.memo.dress(name);
+
+      if (postCount !== null) {
+        counts[name] = postCount;
+      }
+    }
+
+    return Promise.resolve({ aliases: {}, implications: {}, counts });
+  }
+
+  private withCategory(tag: Tag): Tag {
+    return this.memo.has(tag.name) ? tag : { ...tag, category: this.categories.get(tag.name) ?? tag.category };
+  }
+
+  private normalize(post: MoebooruPost): SourcePost | null {
+    const { origin } = this.site;
+
+    if (!post.file_url || !post.preview_url || post.status === "deleted") {
+      return null;
+    }
+
+    const extension = (post.file_ext ?? extensionOf(post.file_url)).toLowerCase();
+    const kind: MediaKind = kindOfExtension(extension);
+    const original: UpstreamImage = { url: post.file_url, width: post.width, height: post.height };
+    const thumb: UpstreamImage = {
+      url: post.preview_url,
+      ...(post.actual_preview_width && post.actual_preview_height
+        ? { width: post.actual_preview_width, height: post.actual_preview_height }
+        : fitWithin(post, 150)),
+    };
+    const sample: UpstreamImage | null =
+      post.sample_url && post.sample_url !== post.file_url && post.sample_width && post.sample_height
+        ? { url: post.sample_url, width: post.sample_width, height: post.sample_height }
+        : null;
+    const mimeType = VIDEO_MIME[extension];
+    const video: UpstreamVideo | null =
+      kind === "video" && mimeType && post.file_size
+        ? { url: post.file_url, mimeType, size: post.file_size }
+        : null;
+
+    if (kind === "video" && !video) {
+      return null;
+    }
+
+    return {
+      id: makePostId(this.info.id, post.id),
+      source: this.info.id,
+      sourceId: String(post.id),
+      rating: post.rating,
+      createdAt: isoOf(post.created_at) ?? new Date(0).toISOString(),
+      score: post.score,
+      // A post carries no favorites count.
+      favCount: null,
+      width: post.width,
+      height: post.height,
+      kind,
+      tags: post.tags
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((name) => this.withCategory(this.memo.dress(name))),
+      originUrl: originOf(post),
+      pageUrl: `${origin}/post/show/${post.id}`,
+      // A video post has no duration in the API.
+      duration: null,
+      media: {
+        thumb: [thumb],
+        display: kind === "video" ? [thumb] : kind === "gif" ? [original] : [...(sample ? [sample] : []), original],
+        poster: kind === "image" ? [] : [thumb],
+        video,
+      },
+    };
+  }
+
+  /** Reads the site's whole tag list once for the types of the tags a post carries; failures leave every tag general. */
+  private async loadSummary(context: RequestContext | undefined): Promise<void> {
+    const now = this.now();
+
+    if (
+      this.summary &&
+      (this.summary.failedAt === null
+        ? now - this.summary.loadedAt < SUMMARY_TTL_MS
+        : now - this.summary.failedAt < SUMMARY_RETRY_MS)
+    ) {
+      return;
+    }
+
+    this.loading ??= this.fetchSummary(context, now).finally(() => {
+      this.loading = null;
+    });
+
+    await this.loading;
+  }
+
+  private async fetchSummary(context: RequestContext | undefined, now: number): Promise<void> {
+    try {
+      const { data } = moebooruSummarySchema.parse(
+        await this.client.getJson("/tag/summary.json", {}, { auth: this.authOf(context), timeoutMs: SUMMARY_TIMEOUT_MS })
+      );
+      const categories = new Map<string, TagCategory>();
+
+      for (const entry of data.split(" ")) {
+        const [code, name] = entry.split("`");
+        const category = moebooruCategory(Number(code));
+
+        if (name && category !== "general") {
+          categories.set(name, category);
+        }
+      }
+
+      this.categories = categories;
+      this.summary = { loadedAt: now, failedAt: null };
+    } catch (error) {
+      // A missing summary costs categories, never the post. A key problem is still the user's to see.
+      if (error instanceof SourceError && error.code === "credentials_required") {
+        throw error;
+      }
+
+      this.summary = { loadedAt: now, failedAt: now };
+    }
+  }
+
+  private async tagRows(
+    params: Record<string, string | number>,
+    context: RequestContext | undefined
+  ): Promise<Tag[]> {
+    const rows = moebooruTagListSchema.parse(await this.request("/tag.json", params, context));
+    const tags = rows.map((row) => ({
+      name: row.name,
+      category: moebooruCategory(row.type),
+      postCount: row.count,
+    }));
+
+    this.memo.remember(tags);
+
+    return tags;
+  }
+
+  /** Signs the request, then gives the statuses the shared client leaves to us Moebooru's meaning. */
+  private async request(
+    path: string,
+    params: Record<string, string | number | undefined>,
+    context: RequestContext | undefined
+  ): Promise<unknown> {
+    const auth = this.authOf(context);
+
+    try {
+      return await this.client.getJson(path, params, { auth });
+    } catch (error) {
+      if (!(error instanceof UpstreamStatusError)) {
+        throw error;
+      }
+
+      const name = this.info.name;
+
+      if (error.status === 404) {
+        throw notFound(`${name} has no such resource.`, error);
+      }
+
+      if (error.status === 403) {
+        throw new SourceError("forbidden", `${name} denied access${auth.params ? "; check the login" : ""}.`, {
+          cause: error,
+        });
+      }
+
+      throw new SourceError("upstream_unavailable", `${name} refused the request (${error.status}).`, {
+        cause: error,
+      });
+    }
+  }
+}

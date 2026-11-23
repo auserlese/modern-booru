@@ -18,6 +18,8 @@ type Case = {
   burst: number;
   knownPostId: string;
   knownTag: string;
+  /** How a signed request shows: the Authorization header, or a query parameter. */
+  signed: { header: string } | { param: string };
   /** Overrides the Source's own User-Agent, when it has a variable for it. */
   userAgent?: { env: Partial<Env>; expected: string };
 };
@@ -29,6 +31,7 @@ const CASES: Case[] = [
     baseUrlVar: "GELBOORU_BASE_URL",
     credentialEnv: { GELBOORU_USER_ID: "42", GELBOORU_API_KEY: "secret-key" },
     auth: "required",
+    signed: { param: "api_key" },
     burst: 3,
     knownPostId: "4998",
     knownTag: "scenery",
@@ -39,10 +42,22 @@ const CASES: Case[] = [
     baseUrlVar: "E621_BASE_URL",
     credentialEnv: { E621_LOGIN: "someone", E621_API_KEY: "k3y" },
     auth: "optional",
+    signed: { header: "authorization" },
     burst: 2,
     knownPostId: "4998",
     knownTag: "scenery",
     userAgent: { env: { E621_USER_AGENT: "Nocturne/0.1 (by tester on e621)" }, expected: "Nocturne/0.1 (by tester on e621)" },
+  },
+  {
+    id: "yandere",
+    kind: "yandere",
+    baseUrlVar: "YANDERE_BASE_URL",
+    credentialEnv: { YANDERE_LOGIN: "someone", YANDERE_PASSWORD: "hunter2" },
+    auth: "optional",
+    signed: { param: "password_hash" },
+    burst: 2,
+    knownPostId: "4998",
+    knownTag: "scenery",
   },
 ];
 
@@ -79,6 +94,14 @@ async function start(overrides: Partial<Env> = {}) {
   return app;
 }
 
+function signedBy(entry: Case, request: number): boolean {
+  const fake = fakeOf(entry);
+
+  return "header" in entry.signed
+    ? fake.headers[request]?.[entry.signed.header] !== undefined
+    : new URL(fake.requests[request] ?? "", "http://x").searchParams.has(entry.signed.param);
+}
+
 function fakeOf(entry: Case): FakeBooru {
   const fake = fakes.get(entry.kind);
 
@@ -107,6 +130,12 @@ describe("GET /sources", () => {
 
     expect(e621).toMatchObject({ host: "e621.net", userLabel: "Username" });
     expect(e621?.supports).toEqual(expect.arrayContaining(["favorite", "vote", "pools"]));
+
+    expect(items.find((item) => item.id === "yandere")).toMatchObject({
+      name: "yande.re",
+      userLabel: "Login",
+      auth: "optional",
+    });
 
     const gelbooru = items.find((item) => item.id === "gelbooru");
 
@@ -215,14 +244,14 @@ describe("optional keys", () => {
       const anonymous = await start();
 
       expect((await anonymous.inject({ method: "GET", url: `/posts?source=${entry.id}&q=scenery&limit=2` })).statusCode).toBe(200);
-      expect(fakeOf(entry).headers[0]?.authorization).toBeUndefined();
+      expect(signedBy(entry, 0)).toBe(false);
       await anonymous.close();
       fakeOf(entry).reset();
 
       const signed = await start(entry.credentialEnv);
 
       expect((await signed.inject({ method: "GET", url: `/posts?source=${entry.id}&q=scenery&limit=3` })).statusCode).toBe(200);
-      expect(fakeOf(entry).headers[0]?.authorization).toMatch(/^Basic /);
+      expect(signedBy(entry, 0)).toBe(true);
     });
   }
 
@@ -255,6 +284,7 @@ describe("credentials_required", () => {
 
       expect(response.statusCode).toBe(200);
       expect(sent.get("api_key")).toBe("secret-key");
+      expect(signedBy(entry, 0)).toBe(true);
     });
   }
 });

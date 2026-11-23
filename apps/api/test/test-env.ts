@@ -22,6 +22,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     DANBOORU_BASE_URL: "https://danbooru.donmai.us",
     GELBOORU_BASE_URL: "https://gelbooru.com",
     E621_BASE_URL: "https://e621.net",
+    YANDERE_BASE_URL: "https://yande.re",
     UPSTREAM_RATE_SCALE: 1,
     COLLECTION_SNAPSHOT_TTL_SECONDS: 86_400,
     UPSTREAM_USER_AGENT: "Nocturne-test",

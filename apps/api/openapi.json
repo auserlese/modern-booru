@@ -360,7 +360,8 @@
               "enum": [
                 "danbooru",
                 "gelbooru",
-                "e621"
+                "e621",
+                "yandere"
               ]
             }
           },
@@ -558,7 +559,8 @@
               "enum": [
                 "danbooru",
                 "gelbooru",
-                "e621"
+                "e621",
+                "yandere"
               ]
             }
           },
@@ -656,7 +658,8 @@
               "enum": [
                 "danbooru",
                 "gelbooru",
-                "e621"
+                "e621",
+                "yandere"
               ]
             }
           }
@@ -1331,7 +1334,8 @@
               "enum": [
                 "danbooru",
                 "gelbooru",
-                "e621"
+                "e621",
+                "yandere"
               ]
             }
           }
@@ -1866,6 +1870,7 @@
                     "danbooru",
                     "gelbooru",
                     "e621",
+                    "yandere",
                     null
                   ],
                   "nullable": true
@@ -1905,6 +1910,7 @@
               "danbooru",
               "gelbooru",
               "e621",
+              "yandere",
               null
             ],
             "default": null,
@@ -1930,6 +1936,7 @@
               "danbooru",
               "gelbooru",
               "e621",
+              "yandere",
               null
             ],
             "nullable": true
@@ -2008,7 +2015,8 @@
                   "enum": [
                     "danbooru",
                     "gelbooru",
-                    "e621"
+                    "e621",
+                    "yandere"
                   ]
                 },
                 "name": {
@@ -2108,7 +2116,8 @@
                   "enum": [
                     "danbooru",
                     "gelbooru",
-                    "e621"
+                    "e621",
+                    "yandere"
                   ]
                 },
                 "sourceId": {
@@ -2511,7 +2520,8 @@
             "enum": [
               "danbooru",
               "gelbooru",
-              "e621"
+              "e621",
+              "yandere"
             ]
           },
           "sourceId": {
@@ -3114,7 +3124,8 @@
                       "enum": [
                         "danbooru",
                         "gelbooru",
-                        "e621"
+                        "e621",
+                        "yandere"
                       ]
                     },
                     "sourceId": {
@@ -3478,7 +3489,8 @@
                 "enum": [
                   "danbooru",
                   "gelbooru",
-                  "e621"
+                  "e621",
+                  "yandere"
                 ]
               },
               "sourceId": {
@@ -3804,7 +3816,8 @@
                   "enum": [
                     "danbooru",
                     "gelbooru",
-                    "e621"
+                    "e621",
+                    "yandere"
                   ]
                 },
                 "name": {
@@ -3847,7 +3860,8 @@
             "enum": [
               "danbooru",
               "gelbooru",
-              "e621"
+              "e621",
+              "yandere"
             ]
           },
           "name": {
@@ -3881,7 +3895,8 @@
             "enum": [
               "danbooru",
               "gelbooru",
-              "e621"
+              "e621",
+              "yandere"
             ]
           },
           "name": {
@@ -3952,6 +3967,7 @@
                     "danbooru",
                     "gelbooru",
                     "e621",
+                    "yandere",
                     null
                   ],
                   "default": null,

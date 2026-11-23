@@ -21,6 +21,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     MAIL_FROM: "Nocturne <no-reply@nocturne.local>",
     DANBOORU_BASE_URL: "https://danbooru.donmai.us",
     UPSTREAM_RATE_SCALE: 1,
+    COLLECTION_SNAPSHOT_TTL_SECONDS: 86_400,
     UPSTREAM_USER_AGENT: "Nocturne-test",
     ...overrides,
   };

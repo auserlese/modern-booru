@@ -15,6 +15,8 @@ export const apiErrorCodeSchema = z.enum([
   "unauthorized",
   "adult_confirmation_required",
   "too_many_requests",
+  "conflict",
+  "limit_reached",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
@@ -42,4 +44,6 @@ export const apiErrorStatus: Record<ApiErrorCode, number> = {
   unauthorized: 401,
   adult_confirmation_required: 403,
   too_many_requests: 429,
+  conflict: 409,
+  limit_reached: 422,
 };

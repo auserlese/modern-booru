@@ -227,6 +227,8 @@ export type FakeDanbooru = {
   media: MediaRequest[];
   /** The next `times` API requests fail with this answer. */
   fail(failure: Failure, times?: number): void;
+  /** The Post disappears from every endpoint, as when a Source deletes it. */
+  deletePost(id: number): void;
   reset(): void;
   close(): Promise<void>;
 };
@@ -464,6 +466,13 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     media,
     fail(failure, times = 1) {
       failures = { failure, remaining: times };
+    },
+    deletePost(id) {
+      const index = dataset.findIndex((post) => post.id === id);
+
+      if (index >= 0) {
+        dataset.splice(index, 1);
+      }
     },
     reset() {
       failures = null;

@@ -2,6 +2,8 @@ export * from "./ast";
 export type { MetaKey, QueryCapabilities } from "./capabilities";
 export { compile, normalize } from "./compile";
 export type { CompileHints, CompileResult, Plan, PlanError } from "./compile";
+export { blacklistedBy, compileBlacklist, parseBlacklistEntry } from "./blacklist";
+export type { BlacklistEntryParse, CompiledBlacklist } from "./blacklist";
 export { canDecideLocally, matches } from "./match";
 export type { MatchablePost } from "./match";
 export { metaKeyAliases, orderAliases, ratingAliases } from "./meta";

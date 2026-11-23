@@ -7,6 +7,8 @@ import { ConfigModule } from "./config/config.module";
 import { DbModule } from "./db/db.module";
 import { HealthModule } from "./health/health.module";
 import { MediaModule } from "./media/media.module";
+import { BlacklistModule } from "./personal/blacklist.module";
+import { PersonalModule } from "./personal/personal.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { RedisModule } from "./redis/redis.module";
 import { SourcesModule } from "./sources/sources.module";
@@ -18,9 +20,11 @@ import { SourcesModule } from "./sources/sources.module";
     RedisModule,
     AuthModule,
     PreferencesModule,
+    BlacklistModule,
     HealthModule,
     SourcesModule,
     MediaModule,
+    PersonalModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

@@ -45,6 +45,10 @@ export function describeError(error: unknown, sourceName: string): string {
         return m.error_adult_confirmation_required();
       case "too_many_requests":
         return m.error_too_many_requests();
+      case "conflict":
+        return m.error_conflict();
+      case "limit_reached":
+        return m.error_limit_reached();
     }
   }
 

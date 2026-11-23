@@ -21,7 +21,7 @@ export const upstreamVideoSchema = z.object({
 export type UpstreamVideo = z.infer<typeof upstreamVideoSchema>;
 
 /** A Post as an adapter normalizes it: everything except the delivery URLs, which are our business, not the Source's. */
-export const sourcePostSchema = postSchema.omit({ renditions: true, video: true }).extend({
+export const sourcePostSchema = postSchema.omit({ renditions: true, video: true, blacklistedBy: true }).extend({
   media: z.object({
     thumb: z.array(upstreamImageSchema).min(1),
     /** What the detail view shows. For a gif the animated original; for a video its poster. */

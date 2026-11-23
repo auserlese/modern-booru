@@ -12,6 +12,7 @@ import {
 } from "@nocturne/schemas";
 
 import type { Viewer } from "../auth/viewer";
+import { BlacklistService } from "../personal/blacklist.service";
 import { SafeModePolicy } from "../preferences/safe-mode";
 import {
   type SourcePost,
@@ -54,7 +55,8 @@ export class SourcesService {
     @Inject(SOURCE_REGISTRY) private readonly registry: SourceRegistry,
     @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache,
     @Inject(RENDITION_URLS) private readonly urls: RenditionUrlBuilder,
-    @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy
+    @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy,
+    @Inject(BlacklistService) private readonly blacklist: BlacklistService
   ) {}
 
   listSources(): SourceList {
@@ -77,6 +79,7 @@ export class SourcesService {
       capabilities: adapter.query,
       knowledge: (names) => this.tagKnowledge(source, names),
     });
+    const blacklist = await this.blacklist.forViewer(viewer);
     const applied = {
       raw: plan.raw,
       upstream: plan.upstream,
@@ -85,10 +88,11 @@ export class SourcesService {
     };
 
     if (plan.empty) {
-      return { items: [], nextCursor: null, applied };
+      return { items: [], nextCursor: null, applied, hidden: 0 };
     }
 
-    const items: SourcePost[] = [];
+    const items: Post[] = [];
+    let hidden = 0;
     let next = cursor;
 
     for (let read = 0; read < MAX_UPSTREAM_PAGES; read++) {
@@ -106,20 +110,40 @@ export class SourcesService {
         (post) =>
           (!safe || safeRatings.includes(post.rating)) && matches(toMatchable(post), plan.local)
       );
+      let shown = 0;
 
-      items.push(...kept);
+      for (const post of kept) {
+        const mark = blacklist.markFor(source, toMatchable(post));
+
+        if (mark && blacklist.hides) {
+          hidden += 1;
+        } else {
+          items.push(this.toPost(post, mark));
+          shown += 1;
+        }
+      }
+
       next = page.nextCursor;
 
-      if (!next || items.length >= limit || kept.length === page.items.length) {
+      if (!next || items.length >= limit || shown === page.items.length) {
         break;
       }
     }
 
-    return { items: items.map((post) => this.toPost(post)), nextCursor: next, applied };
+    return { items, nextCursor: next, applied, hidden };
   }
 
+  /** Opening a Post is never refused by the Blacklist; the mark tells the UI why it would be hidden or blurred. */
   async getPost(id: string, viewer: Viewer): Promise<Post> {
-    return this.toPost(await this.getSourcePost(id, viewer));
+    const post = await this.getSourcePost(id, viewer);
+    const blacklist = await this.blacklist.forViewer(viewer);
+
+    return this.toPost(post, blacklist.markFor(post.source, toMatchable(post)));
+  }
+
+  /** The Post straight from its Source, bypassing the cache: what a snapshot refresh needs. Throws `not_found` for a deleted Post. */
+  fetchSourcePost(source: SourceId, nativeId: string): Promise<SourcePost> {
+    return this.registry.get(source).getPost(nativeId);
   }
 
   /** The Post as the adapter normalized it, upstream URLs included, from the cache when it can. Server side only. */
@@ -176,7 +200,8 @@ export class SourcesService {
     );
   }
 
-  private toPost({ media, ...post }: SourcePost): Post {
+  /** The wire shape of a normalized Post: signed Renditions in place of the Source's image URLs. */
+  toPost({ media, ...post }: SourcePost, blacklistedBy: string | null = null): Post {
     const { source, kind } = post;
     const [smallest] = media.thumb;
 
@@ -187,6 +212,7 @@ export class SourcesService {
     return {
       ...post,
       video: media.video ? { mimeType: media.video.mimeType } : null,
+      blacklistedBy,
       renditions: {
         thumb: this.urls.renditions(source, media.thumb, "still", THUMB_WIDTHS),
         // A gif is the one kind whose display image moves; a video's display image is its poster.

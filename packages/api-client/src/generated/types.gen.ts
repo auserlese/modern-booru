@@ -14,7 +14,7 @@ export type MeDtoOutput = {
 };
 
 export type AccountErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -45,6 +45,34 @@ export type PreferencesDto = {
 
 export type ConfirmAdultDto = {
     confirmAdult: true;
+};
+
+export type PersonalErrorDto = {
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    message: string;
+    retryAfterSeconds?: number;
+    terms?: Array<string>;
+};
+
+export type BlacklistDtoOutput = {
+    items: Array<{
+        id: string;
+        term: string;
+        source: 'danbooru' | null;
+        createdAt: string;
+    }>;
+};
+
+export type CreateBlacklistEntryDto = {
+    term: string;
+    source?: 'danbooru' | null;
+};
+
+export type BlacklistEntryDtoOutput = {
+    id: string;
+    term: string;
+    source: 'danbooru' | null;
+    createdAt: string;
 };
 
 export type HealthResponseDtoOutput = {
@@ -88,6 +116,7 @@ export type PostPageDtoOutput = {
         video: {
             mimeType: 'video/mp4' | 'video/webm';
         } | null;
+        blacklistedBy: string | null;
         renditions: {
             thumb: Array<{
                 url: string;
@@ -123,10 +152,11 @@ export type PostPageDtoOutput = {
         local: Array<string>;
         safe: boolean;
     };
+    hidden: number;
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -154,6 +184,7 @@ export type PostDtoOutput = {
     video: {
         mimeType: 'video/mp4' | 'video/webm';
     } | null;
+    blacklistedBy: string | null;
     renditions: {
         thumb: Array<{
             url: string;
@@ -195,6 +226,214 @@ export type TagDtoOutput = {
     name: string;
     category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
     postCount: number | null;
+};
+
+export type CollectionListDtoOutput = {
+    items: Array<{
+        id: string;
+        kind: 'favorites' | 'user';
+        name: string;
+        itemCount: number;
+        covers: Array<{
+            url: string;
+            width: number;
+            height: number;
+        }>;
+        createdAt: string;
+    }>;
+};
+
+export type CreateCollectionDto = {
+    name: string;
+};
+
+export type CollectionDtoOutput = {
+    id: string;
+    kind: 'favorites' | 'user';
+    name: string;
+    itemCount: number;
+    covers: Array<{
+        url: string;
+        width: number;
+        height: number;
+    }>;
+    createdAt: string;
+};
+
+export type MembershipDtoOutput = {
+    memberships: {
+        [key: string]: Array<string>;
+    };
+};
+
+export type RenameCollectionDto = {
+    name: string;
+};
+
+export type CollectionItemPageDtoOutput = {
+    items: Array<{
+        postId: string;
+        addedAt: string;
+        status: 'live' | 'gone';
+        snapshotAt: string;
+        post: {
+            id: string;
+            source: 'danbooru';
+            sourceId: string;
+            rating: 'g' | 's' | 'q' | 'e';
+            createdAt: string;
+            score: number;
+            favCount: number | null;
+            width: number;
+            height: number;
+            kind: 'image' | 'gif' | 'video';
+            tags: Array<{
+                name: string;
+                category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+                postCount: number | null;
+            }>;
+            originUrl: string | null;
+            pageUrl: string;
+            duration: number | null;
+            video: {
+                mimeType: 'video/mp4' | 'video/webm';
+            } | null;
+            blacklistedBy: string | null;
+            renditions: {
+                thumb: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                display: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                displayAvif: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                poster: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                placeholder: {
+                    url: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        };
+    }>;
+    nextCursor: string | null;
+    hidden: number;
+};
+
+export type CollectionItemDtoOutput = {
+    postId: string;
+    addedAt: string;
+    status: 'live' | 'gone';
+    snapshotAt: string;
+    post: {
+        id: string;
+        source: 'danbooru';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    };
+};
+
+export type SavedSearchListDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru';
+        name: string;
+        q: string;
+        raw: boolean;
+        createdAt: string;
+    }>;
+};
+
+export type CreateSavedSearchDto = {
+    source: 'danbooru';
+    name: string;
+    q: string;
+    raw?: boolean;
+};
+
+export type SavedSearchDtoOutput = {
+    id: string;
+    source: 'danbooru';
+    name: string;
+    q: string;
+    raw: boolean;
+    createdAt: string;
+};
+
+export type RenameSavedSearchDto = {
+    name: string;
+};
+
+export type ImportLocalDto = {
+    favorites?: Array<string>;
+    blacklist?: Array<{
+        term: string;
+        source?: 'danbooru' | null;
+    }>;
+};
+
+export type ImportResultDtoOutput = {
+    favoritesAdded: number;
+    favoritesSkipped: number;
+    blacklistAdded: number;
+    blacklistSkipped: number;
 };
 
 export type GetMeData = {
@@ -287,6 +526,80 @@ export type DisableSafeModeResponses = {
 };
 
 export type DisableSafeModeResponse = DisableSafeModeResponses[keyof DisableSafeModeResponses];
+
+export type ListBlacklistData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/blacklist';
+};
+
+export type ListBlacklistErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type ListBlacklistError = ListBlacklistErrors[keyof ListBlacklistErrors];
+
+export type ListBlacklistResponses = {
+    200: BlacklistDtoOutput;
+};
+
+export type ListBlacklistResponse = ListBlacklistResponses[keyof ListBlacklistResponses];
+
+export type AddBlacklistEntryData = {
+    body: CreateBlacklistEntryDto;
+    path?: never;
+    query?: never;
+    url: '/blacklist';
+};
+
+export type AddBlacklistEntryErrors = {
+    /**
+     * invalid_query
+     */
+    400: PersonalErrorDto;
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * limit_reached
+     */
+    422: PersonalErrorDto;
+};
+
+export type AddBlacklistEntryError = AddBlacklistEntryErrors[keyof AddBlacklistEntryErrors];
+
+export type AddBlacklistEntryResponses = {
+    201: BlacklistEntryDtoOutput;
+};
+
+export type AddBlacklistEntryResponse = AddBlacklistEntryResponses[keyof AddBlacklistEntryResponses];
+
+export type RemoveBlacklistEntryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/blacklist/{id}';
+};
+
+export type RemoveBlacklistEntryErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+};
+
+export type RemoveBlacklistEntryError = RemoveBlacklistEntryErrors[keyof RemoveBlacklistEntryErrors];
 
 export type GetHealthData = {
     body?: never;
@@ -520,3 +833,362 @@ export type LoadOriginResponses = {
      */
     200: unknown;
 };
+
+export type ListCollectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/collections';
+};
+
+export type ListCollectionsErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type ListCollectionsError = ListCollectionsErrors[keyof ListCollectionsErrors];
+
+export type ListCollectionsResponses = {
+    200: CollectionListDtoOutput;
+};
+
+export type ListCollectionsResponse = ListCollectionsResponses[keyof ListCollectionsResponses];
+
+export type CreateCollectionData = {
+    body: CreateCollectionDto;
+    path?: never;
+    query?: never;
+    url: '/collections';
+};
+
+export type CreateCollectionErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * conflict
+     */
+    409: PersonalErrorDto;
+    /**
+     * limit_reached
+     */
+    422: PersonalErrorDto;
+};
+
+export type CreateCollectionError = CreateCollectionErrors[keyof CreateCollectionErrors];
+
+export type CreateCollectionResponses = {
+    201: CollectionDtoOutput;
+};
+
+export type CreateCollectionResponse = CreateCollectionResponses[keyof CreateCollectionResponses];
+
+export type GetMembershipData = {
+    body?: never;
+    path?: never;
+    query: {
+        postIds: string;
+    };
+    url: '/collections/membership';
+};
+
+export type GetMembershipErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type GetMembershipError = GetMembershipErrors[keyof GetMembershipErrors];
+
+export type GetMembershipResponses = {
+    200: MembershipDtoOutput;
+};
+
+export type GetMembershipResponse = GetMembershipResponses[keyof GetMembershipResponses];
+
+export type DeleteCollectionData = {
+    body?: never;
+    path: {
+        id: 'favorites' | string;
+    };
+    query?: never;
+    url: '/collections/{id}';
+};
+
+export type DeleteCollectionErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * forbidden
+     */
+    403: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+};
+
+export type DeleteCollectionError = DeleteCollectionErrors[keyof DeleteCollectionErrors];
+
+export type RenameCollectionData = {
+    body: RenameCollectionDto;
+    path: {
+        id: 'favorites' | string;
+    };
+    query?: never;
+    url: '/collections/{id}';
+};
+
+export type RenameCollectionErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * forbidden
+     */
+    403: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+    /**
+     * conflict
+     */
+    409: PersonalErrorDto;
+};
+
+export type RenameCollectionError = RenameCollectionErrors[keyof RenameCollectionErrors];
+
+export type RenameCollectionResponses = {
+    200: CollectionDtoOutput;
+};
+
+export type RenameCollectionResponse = RenameCollectionResponses[keyof RenameCollectionResponses];
+
+export type ListCollectionItemsData = {
+    body?: never;
+    path: {
+        id: 'favorites' | string;
+    };
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/collections/{id}/items';
+};
+
+export type ListCollectionItemsErrors = {
+    /**
+     * invalid_cursor
+     */
+    400: PersonalErrorDto;
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+};
+
+export type ListCollectionItemsError = ListCollectionItemsErrors[keyof ListCollectionItemsErrors];
+
+export type ListCollectionItemsResponses = {
+    200: CollectionItemPageDtoOutput;
+};
+
+export type ListCollectionItemsResponse = ListCollectionItemsResponses[keyof ListCollectionItemsResponses];
+
+export type RemoveCollectionItemData = {
+    body?: never;
+    path: {
+        id: 'favorites' | string;
+        postId: string;
+    };
+    query?: never;
+    url: '/collections/{id}/items/{postId}';
+};
+
+export type RemoveCollectionItemErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+};
+
+export type RemoveCollectionItemError = RemoveCollectionItemErrors[keyof RemoveCollectionItemErrors];
+
+export type AddCollectionItemData = {
+    body?: never;
+    path: {
+        id: 'favorites' | string;
+        postId: string;
+    };
+    query?: never;
+    url: '/collections/{id}/items/{postId}';
+};
+
+export type AddCollectionItemErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: PersonalErrorDto;
+};
+
+export type AddCollectionItemError = AddCollectionItemErrors[keyof AddCollectionItemErrors];
+
+export type AddCollectionItemResponses = {
+    200: CollectionItemDtoOutput;
+};
+
+export type AddCollectionItemResponse = AddCollectionItemResponses[keyof AddCollectionItemResponses];
+
+export type ListSavedSearchesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        source?: 'danbooru';
+    };
+    url: '/saved-searches';
+};
+
+export type ListSavedSearchesErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type ListSavedSearchesError = ListSavedSearchesErrors[keyof ListSavedSearchesErrors];
+
+export type ListSavedSearchesResponses = {
+    200: SavedSearchListDtoOutput;
+};
+
+export type ListSavedSearchesResponse = ListSavedSearchesResponses[keyof ListSavedSearchesResponses];
+
+export type CreateSavedSearchData = {
+    body: CreateSavedSearchDto;
+    path?: never;
+    query?: never;
+    url: '/saved-searches';
+};
+
+export type CreateSavedSearchErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * conflict
+     */
+    409: PersonalErrorDto;
+    /**
+     * limit_reached
+     */
+    422: PersonalErrorDto;
+};
+
+export type CreateSavedSearchError = CreateSavedSearchErrors[keyof CreateSavedSearchErrors];
+
+export type CreateSavedSearchResponses = {
+    201: SavedSearchDtoOutput;
+};
+
+export type CreateSavedSearchResponse = CreateSavedSearchResponses[keyof CreateSavedSearchResponses];
+
+export type DeleteSavedSearchData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/saved-searches/{id}';
+};
+
+export type DeleteSavedSearchErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+};
+
+export type DeleteSavedSearchError = DeleteSavedSearchErrors[keyof DeleteSavedSearchErrors];
+
+export type RenameSavedSearchData = {
+    body: RenameSavedSearchDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/saved-searches/{id}';
+};
+
+export type RenameSavedSearchErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+    /**
+     * conflict
+     */
+    409: PersonalErrorDto;
+};
+
+export type RenameSavedSearchError = RenameSavedSearchErrors[keyof RenameSavedSearchErrors];
+
+export type RenameSavedSearchResponses = {
+    200: SavedSearchDtoOutput;
+};
+
+export type RenameSavedSearchResponse = RenameSavedSearchResponses[keyof RenameSavedSearchResponses];
+
+export type ImportLocalDataData = {
+    body: ImportLocalDto;
+    path?: never;
+    query?: never;
+    url: '/import/local';
+};
+
+export type ImportLocalDataErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type ImportLocalDataError = ImportLocalDataErrors[keyof ImportLocalDataErrors];
+
+export type ImportLocalDataResponses = {
+    200: ImportResultDtoOutput;
+};
+
+export type ImportLocalDataResponse = ImportLocalDataResponses[keyof ImportLocalDataResponses];

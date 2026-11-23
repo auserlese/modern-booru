@@ -46,6 +46,8 @@ export const postSchema = z.object({
   duration: z.number().nonnegative().nullable(),
   /** Present for videos: stream the original from `GET /media/video/:id`, with range requests. */
   video: z.object({ mimeType: videoMimeTypeSchema }).nullable(),
+  /** The Blacklist entry this Post matches for the asking Account, or null. Set when the Account's mode is blur, or when it opens a Post it would hide. */
+  blacklistedBy: z.string().nullable(),
   renditions: z.object({
     /** Small, aspect-preserving stills; for the grid. Ascending width. */
     thumb: z.array(renditionSchema).min(1),
@@ -86,5 +88,9 @@ export type AppliedQuery = z.infer<typeof appliedQuerySchema>;
  * A page can hold fewer Posts than asked, even none, while `nextCursor` is set: local filtering dropped the
  * rest of what the Source returned. Keep loading until the cursor is null.
  */
-export const postPageSchema = pageSchema(postSchema).extend({ applied: appliedQuerySchema });
+export const postPageSchema = pageSchema(postSchema).extend({
+  applied: appliedQuerySchema,
+  /** Posts of this page the Blacklist removed (mode hide). They do not count toward the page size. */
+  hidden: z.number().int().nonnegative(),
+});
 export type PostPage = z.infer<typeof postPageSchema>;

@@ -1,5 +1,12 @@
 import {
   apiErrorSchema,
+  moreFromArtistSchema,
+  noteListSchema,
+  poolPageSchema,
+  poolPostsSchema,
+  poolSchema,
+  reverseSearchSchema,
+  similarPostsSchema,
   postPageSchema,
   postSchema,
   sourceIdSchema,
@@ -45,4 +52,34 @@ export class AutocompleteQueryDto extends createZodDto(
     q: z.string().min(1).max(100),
     limit: z.coerce.number().int().min(1).max(20).default(10),
   })
+) {}
+
+export class PoolDto extends createZodDto(poolSchema) {}
+export class PoolPageDto extends createZodDto(poolPageSchema) {}
+export class PoolPostsDto extends createZodDto(poolPostsSchema) {}
+export class NoteListDto extends createZodDto(noteListSchema) {}
+export class SimilarPostsDto extends createZodDto(similarPostsSchema) {}
+export class MoreFromArtistDto extends createZodDto(moreFromArtistSchema) {}
+export class ReverseSearchDto extends createZodDto(reverseSearchSchema) {}
+
+export class ListPoolsQueryDto extends createZodDto(
+  z.object({
+    source: sourceIdSchema.default("danbooru"),
+    q: z.string().max(100).default(""),
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(DEFAULT_PAGE_SIZE),
+  })
+) {}
+
+export class PoolParamsDto extends createZodDto(z.object({ id: z.string().min(1).max(100) })) {}
+
+export class PoolPostsQueryDto extends createZodDto(
+  z.object({
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  })
+) {}
+
+export class RelatedQueryDto extends createZodDto(
+  z.object({ limit: z.coerce.number().int().min(1).max(40).default(12) })
 ) {}

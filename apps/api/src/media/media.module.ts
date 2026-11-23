@@ -3,14 +3,14 @@ import { Module } from "@nestjs/common";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { SourcesModule } from "../sources/sources.module";
-import { MediaController } from "./media.controller";
+import { MediaController, PostDownloadController } from "./media.controller";
 import { MediaFetcher } from "./media-fetcher";
 import { MediaService } from "./media.service";
 import { MEDIA_FETCHER } from "./tokens";
 
 @Module({
   imports: [SourcesModule],
-  controllers: [MediaController],
+  controllers: [MediaController, PostDownloadController],
   providers: [
     {
       provide: MEDIA_FETCHER,

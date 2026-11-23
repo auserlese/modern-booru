@@ -5,6 +5,7 @@ import type { Viewer } from "../auth/viewer";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { SourceError } from "../sources/errors";
+import { extensionOf } from "../sources/shared/helpers";
 import { SourcesService } from "../sources/sources.service";
 import type { MediaFetcher } from "./media-fetcher";
 import { decodeTarget, verifyOrigin } from "./origin-signature";
@@ -88,6 +89,80 @@ export class MediaService {
     }
 
     return { status, headers, body: upstream.body };
+  }
+
+  /**
+   * A Post's original file as a download. The URL comes from the adapter by PostId. A video reuses the sized
+   * range logic; an image has no size we trust, so one valid single range is passed to the CDN and its answer
+   * (200, 206 or 416) is relayed with its own length headers.
+   */
+  async download(
+    postId: string,
+    rangeHeader: string | undefined,
+    request: MediaRequest,
+    viewer: Viewer
+  ): Promise<MediaReply> {
+    const post = await this.sources.getSourcePost(postId, viewer);
+    const attachment = (url: string, fallback: string) => {
+      const extension = extensionOf(url);
+      const safe = /^[a-z0-9]{1,5}$/.test(extension) ? extension : fallback;
+
+      return `attachment; filename="${post.source}-${post.sourceId}.${safe}"`;
+    };
+
+    if (post.media.video) {
+      const reply = await this.video(postId, rangeHeader, request, viewer);
+
+      return {
+        ...reply,
+        headers: {
+          ...reply.headers,
+          "content-disposition": attachment(post.media.video.url, post.media.video.mimeType === "video/webm" ? "webm" : "mp4"),
+        },
+      };
+    }
+
+    // The last display image is the original on every adapter (smaller samples come first).
+    const original = post.media.display.at(-1);
+
+    if (!original) {
+      throw new SourceError("not_found", "This post has no file to download.");
+    }
+
+    const range = rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader.trim()) && rangeHeader.trim() !== "bytes=-" ? rangeHeader.trim() : undefined;
+    const upstream = await this.fetcher.open(post.source, original.url, {
+      method: request.method,
+      signal: request.signal,
+      ...(range ? { range } : {}),
+    });
+
+    const { status } = upstream;
+
+    if (status !== 200 && status !== 206 && status !== 416) {
+      await upstream.body?.cancel();
+      throw new SourceError("upstream_unavailable", `The Source answered ${upstream.status}.`);
+    }
+
+    const copy = (name: string) => {
+      const value = upstream.headers.get(name);
+
+      return value ? { [name]: value } : {};
+    };
+    const type = upstream.headers.get("content-type") ?? "";
+
+    return {
+      status,
+      headers: {
+        "content-type": type.startsWith("image/") || type.startsWith("video/") ? type : "application/octet-stream",
+        "content-disposition": attachment(original.url, "jpg"),
+        "accept-ranges": "bytes",
+        "cache-control": VIDEO_CACHE,
+        "x-content-type-options": "nosniff",
+        ...copy("content-length"),
+        ...copy("content-range"),
+      },
+      body: request.method === "HEAD" || status === 416 ? null : upstream.body,
+    };
   }
 
   /** An original image for imagor. Only URLs we signed, on hosts the Source's policy lists. */

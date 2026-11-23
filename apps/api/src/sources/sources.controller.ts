@@ -8,16 +8,28 @@ import { CurrentViewer, type Viewer } from "../auth/viewer";
 import {
   ApiErrorDto,
   AutocompleteQueryDto,
+  ListPoolsQueryDto,
   ListPostsQueryDto,
+  MoreFromArtistDto,
+  NoteListDto,
+  PoolDto,
+  PoolPageDto,
+  PoolParamsDto,
+  PoolPostsDto,
+  PoolPostsQueryDto,
   PostDto,
   PostPageDto,
   PostParamsDto,
+  RelatedQueryDto,
+  ReverseSearchDto,
+  SimilarPostsDto,
   SourceListDto,
   TagDto,
   TagListDto,
   TagParamsDto,
   TagQueryDto,
 } from "./sources.dto";
+import { ExtrasService } from "./extras.service";
 import { SourcesService } from "./sources.service";
 
 /** Documents each typed failure, so the generated client knows the status and body the UI will see. */
@@ -51,6 +63,91 @@ export class SourcesController {
   @ZodResponse({ status: 200, type: SourceListDto })
   list() {
     return this.sources.listSources();
+  }
+}
+
+/**
+ * Routes under /posts/:id that sit beside the Post itself. Declared before PostsController so `:id/notes` and its
+ * siblings are never read as a bare id.
+ */
+@ApiTags("posts")
+@Controller("posts")
+export class PostExtrasController {
+  constructor(@Inject(ExtrasService) private readonly extras: ExtrasService) {}
+
+  @Get(":id/notes")
+  @ApiOperation({
+    operationId: "listNotes",
+    summary: "Translation notes of a Post as boxes in percent of the original image",
+  })
+  @ZodResponse({ status: 200, type: NoteListDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "unsupported_capability", "credentials_required", "forbidden")
+  notes(@Param() params: PostParamsDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.listNotes(params.id, viewer);
+  }
+
+  @Get(":id/similar")
+  @ApiOperation({
+    operationId: "listSimilarPosts",
+    summary: "Posts sharing the rarest Tags of this one, most shared first",
+  })
+  @ZodResponse({ status: 200, type: SimilarPostsDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "credentials_required", "forbidden")
+  similar(@Param() params: PostParamsDto, @Query() query: RelatedQueryDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.similar(params.id, query.limit, viewer);
+  }
+
+  @Get(":id/more-from-artist")
+  @ApiOperation({ operationId: "listMoreFromArtist", summary: "Other Posts by the Post's artist" })
+  @ZodResponse({ status: 200, type: MoreFromArtistDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "credentials_required", "forbidden")
+  moreFromArtist(@Param() params: PostParamsDto, @Query() query: RelatedQueryDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.moreFromArtist(params.id, query.limit, viewer);
+  }
+
+  @Get(":id/reverse-search")
+  @ApiOperation({
+    operationId: "reverseSearchPost",
+    summary: "Where else this Post's image appears, by IQDB and SauceNAO where configured",
+  })
+  @ZodResponse({ status: 200, type: ReverseSearchDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "reverse_search_unavailable", "upstream_rejected", "credentials_required", "forbidden")
+  reverseSearch(@Param() params: PostParamsDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.reverseSearch(params.id, viewer);
+  }
+}
+
+@ApiTags("pools")
+@Controller("pools")
+export class PoolsController {
+  constructor(@Inject(ExtrasService) private readonly extras: ExtrasService) {}
+
+  @Get()
+  @ApiOperation({ operationId: "listPools", summary: "A page of Pools from one Source" })
+  @ZodResponse({ status: 200, type: PoolPageDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "invalid_cursor", "unsupported_capability", "credentials_required", "forbidden")
+  list(@Query() query: ListPoolsQueryDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.listPools(
+      query.source,
+      { q: query.q, cursor: query.cursor ?? null, limit: query.limit },
+      viewer
+    );
+  }
+
+  @Get(":id")
+  @ApiOperation({ operationId: "getPool", summary: "One Pool by composite id, such as danbooru:123" })
+  @ZodResponse({ status: 200, type: PoolDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "unsupported_capability", "credentials_required", "forbidden")
+  get(@Param() params: PoolParamsDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.getPool(params.id, viewer);
+  }
+
+  @Get(":id/posts")
+  @ApiOperation({ operationId: "listPoolPosts", summary: "A page of a Pool's Posts in the Pool's own order" })
+  @ZodResponse({ status: 200, type: PoolPostsDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found", "invalid_cursor", "unsupported_capability", "credentials_required", "forbidden")
+  posts(@Param() params: PoolParamsDto, @Query() query: PoolPostsQueryDto, @CurrentViewer() viewer: Viewer) {
+    return this.extras.listPoolPosts(params.id, { cursor: query.cursor ?? null, limit: query.limit }, viewer);
   }
 }
 

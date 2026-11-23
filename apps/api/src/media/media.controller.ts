@@ -7,13 +7,13 @@ import { CurrentViewer, type Viewer } from "../auth/viewer";
 import type { MediaReply } from "./media.service";
 import { MediaService } from "./media.service";
 
-type Handler = (signal: AbortSignal, method: "GET" | "HEAD") => Promise<MediaReply>;
+export type Handler = (signal: AbortSignal, method: "GET" | "HEAD") => Promise<MediaReply>;
 
 /**
  * Runs `handler` with a signal that aborts when the client goes away, then writes the reply. The upstream
  * body is piped, so a client that stops reading stops the download from the CDN too.
  */
-async function serve(req: FastifyRequest, reply: FastifyReply, handler: Handler): Promise<void> {
+export async function serve(req: FastifyRequest, reply: FastifyReply, handler: Handler): Promise<void> {
   const abort = new AbortController();
   const method = req.method === "HEAD" ? "HEAD" : "GET";
 
@@ -52,6 +52,35 @@ async function serve(req: FastifyRequest, reply: FastifyReply, handler: Handler)
   });
 
   void reply.send(stream);
+}
+
+/** `GET /posts/:id/download`: the original as an attachment named `<source>-<id>.<ext>`. */
+@ApiTags("posts")
+@Controller("posts")
+export class PostDownloadController {
+  constructor(@Inject(MediaService) private readonly media: MediaService) {}
+
+  @Get(":id/download")
+  @Head(":id/download")
+  @ApiOperation({
+    operationId: "downloadPost",
+    summary: "A Post's original file as a download, with HTTP range support",
+  })
+  @ApiParam({ name: "id", description: "Composite id, such as danbooru:123" })
+  @ApiResponse({ status: 200, description: "The whole file, as an attachment." })
+  @ApiResponse({ status: 206, description: "The requested byte range." })
+  @ApiResponse({ status: 416, description: "The range starts past the end of the file." })
+  download(
+    @Param("id") id: string,
+    @Headers("range") range: string | undefined,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+    @CurrentViewer() viewer: Viewer
+  ) {
+    return serve(req, reply, (signal, method) =>
+      this.media.download(id, range, { method, signal }, viewer)
+    );
+  }
 }
 
 @ApiTags("media")

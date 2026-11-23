@@ -294,3 +294,61 @@ describe("GET /media/origin/:source/:sig/:target", () => {
     expect(url).not.toContain(upstream.url);
   });
 });
+
+describe("GET /posts/:id/download", () => {
+  it("serves a video as an attachment named after the Source and id, byte for byte", async () => {
+    const response = await (await start()).inject({ method: "GET", url: `/posts/${VIDEO}/download` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-disposition"]).toBe('attachment; filename="danbooru-12607208.webm"');
+    expect(response.headers["content-type"]).toBe("video/webm");
+    expect(response.rawPayload).toHaveLength(FAKE_CLIP.size);
+  });
+
+  it("is range safe for a video and for a gif, and asks the CDN for the same range", async () => {
+    const instance = await start();
+    const video = await instance.inject({
+      method: "GET",
+      url: `/posts/${VIDEO}/download`,
+      headers: { range: "bytes=10-19" },
+    });
+    const gif = await instance.inject({
+      method: "GET",
+      url: `/posts/${GIF}/download`,
+      headers: { range: "bytes=0-9" },
+    });
+
+    expect(video.statusCode).toBe(206);
+    expect(video.headers["content-range"]).toBe(`bytes 10-19/${FAKE_CLIP.size}`);
+    expect(video.headers["content-disposition"]).toContain("danbooru-12607208.webm");
+    expect(gif.statusCode).toBe(206);
+    expect(gif.headers["content-range"]).toMatch(/^bytes 0-9\/\d+$/);
+    expect(gif.headers["content-disposition"]).toBe('attachment; filename="danbooru-12607003.gif"');
+    expect(gif.rawPayload).toHaveLength(10);
+    expect(upstream.media.at(-1)?.range).toBe("bytes=0-9");
+  });
+
+  it("downloads a still image as an attachment of the right extension", async () => {
+    const response = await (await start()).inject({ method: "GET", url: `/posts/${IMAGE}/download` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-disposition"]).toBe('attachment; filename="danbooru-12607104.jpg"');
+    expect(response.headers["content-type"]).toMatch(/^image\//);
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+  });
+
+  it("refuses an original on a host the Source's policy does not list, like the video route", async () => {
+    const response = await (await start({ allowFake: false })).inject({
+      method: "GET",
+      url: `/posts/${VIDEO}/download`,
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("answers not_found for a Post that does not exist", async () => {
+    const response = await (await start()).inject({ method: "GET", url: "/posts/danbooru:1/download" });
+
+    expect(response.statusCode).toBe(404);
+  });
+});

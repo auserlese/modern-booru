@@ -4,6 +4,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
   return {
     API_HOST: "127.0.0.1",
     API_PORT: 0,
+    SAUCENAO_BASE_URL: "https://saucenao.com",
     DATABASE_URL: "postgres://unused",
     REDIS_URL: "redis://unused",
     CORS_ORIGINS: [],

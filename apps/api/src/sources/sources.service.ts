@@ -28,7 +28,8 @@ import type { SourceCredential } from "./credentials";
 import { SourceError } from "./errors";
 import { DISPLAY_WIDTHS, POSTER_WIDTHS, type RenditionUrlBuilder, THUMB_WIDTHS } from "./imagor";
 import type { SourceRegistry } from "./registry";
-import { RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
+import type { SauceNaoClient } from "./reverse/saucenao";
+import { RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 import { tagSchema } from "@nocturne/schemas";
 import { matches } from "@nocturne/query";
 import { planQuery, termTexts, toMatchable } from "./query-plan";
@@ -59,7 +60,8 @@ export class SourcesService {
     @Inject(RENDITION_URLS) private readonly urls: RenditionUrlBuilder,
     @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy,
     @Inject(BlacklistService) private readonly blacklist: BlacklistService,
-    @Inject(CredentialVault) private readonly vault: CredentialVault
+    @Inject(CredentialVault) private readonly vault: CredentialVault,
+    @Inject(SAUCENAO) private readonly sauce: SauceNaoClient | null
   ) {}
 
   listSources(): SourceList {
@@ -67,7 +69,13 @@ export class SourcesService {
       items: this.registry
         .all()
         .map((adapter) =>
-          Object.assign({ serverKey: this.registry.hasServerKey(adapter.info.id) }, adapter.info)
+          Object.assign({ serverKey: this.registry.hasServerKey(adapter.info.id) }, adapter.info, {
+            // The server's SauceNAO key gives every Source a reverse image search, which no Source's own API does.
+            capabilities:
+              this.sauce && !adapter.info.capabilities.includes("reverse_search")
+                ? [...adapter.info.capabilities, "reverse_search" as const]
+                : adapter.info.capabilities,
+          })
         ),
     };
   }
@@ -243,6 +251,38 @@ export class SourcesService {
       sourceTagListSchema,
       () => adapter.autocompleteTags(prefix, limit, context)
     );
+  }
+
+  isSafe(viewer: Viewer): Promise<boolean> {
+    return this.safeMode.isSafe(viewer);
+  }
+
+  /**
+   * Posts a Source gave for some other purpose (a Pool, a likeness search) as the UI gets them: Safe mode and the
+   * Blacklist applied like on a feed, and what they removed counted.
+   */
+  async present(posts: readonly SourcePost[], viewer: Viewer): Promise<{ items: Post[]; hidden: number }> {
+    const safe = await this.safeMode.isSafe(viewer);
+    const blacklist = await this.blacklist.forViewer(viewer);
+    const items: Post[] = [];
+    let hidden = 0;
+
+    for (const post of posts) {
+      if (safe && !safeRatings.includes(post.rating)) {
+        hidden += 1;
+        continue;
+      }
+
+      const mark = blacklist.markFor(post.source, toMatchable(post));
+
+      if (mark && blacklist.hides) {
+        hidden += 1;
+      } else {
+        items.push(this.toPost(post, mark));
+      }
+    }
+
+    return { items, hidden };
   }
 
   /** The wire shape of a normalized Post: signed Renditions in place of the Source's image URLs. */

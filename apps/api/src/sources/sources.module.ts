@@ -13,14 +13,16 @@ import { CLOCK, systemClock } from "./limits/clock";
 import { RateLimiter } from "./limits/rate-limiter";
 import { createRegistry } from "./registry";
 import { baseUrlsOf, credentialsOf, userAgentsOf } from "./server-config";
-import { PostsController, SourcesController, TagsController } from "./sources.controller";
+import { ExtrasService } from "./extras.service";
+import { SauceNaoClient } from "./reverse/saucenao";
+import { PoolsController, PostExtrasController, PostsController, SourcesController, TagsController } from "./sources.controller";
 import { SourceErrorFilter } from "./sources.filter";
 import { SourcesService } from "./sources.service";
-import { RATE_LIMITER, RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
+import { RATE_LIMITER, RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 
 @Module({
   imports: [CredentialVaultModule],
-  controllers: [SourcesController, PostsController, TagsController],
+  controllers: [SourcesController, PostExtrasController, PostsController, PoolsController, TagsController],
   providers: [
     { provide: APP_FILTER, useClass: SourceErrorFilter },
     { provide: CLOCK, useValue: systemClock },
@@ -59,7 +61,21 @@ import { RATE_LIMITER, RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from ".
           delivery: (source) => (env.MEDIA_ORIGIN_SOURCES.includes(source) ? "origin" : "direct"),
         }),
     },
+    {
+      provide: SAUCENAO,
+      inject: [ENV, RATE_LIMITER],
+      useFactory: (env: Env, limiter: RateLimiter) =>
+        env.SAUCENAO_API_KEY
+          ? new SauceNaoClient({
+              apiKey: env.SAUCENAO_API_KEY,
+              baseUrl: env.SAUCENAO_BASE_URL,
+              userAgent: env.UPSTREAM_USER_AGENT,
+              limiter,
+            })
+          : null,
+    },
     SourcesService,
+    ExtrasService,
   ],
   exports: [SourcesService, SOURCE_REGISTRY],
 })

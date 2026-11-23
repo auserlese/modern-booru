@@ -111,6 +111,9 @@ const envSchema = z.object({
   UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   /** How long a Collection item's snapshot is trusted before a listing re-reads the Post from its Source (and marks it gone on a 404). */
   COLLECTION_SNAPSHOT_TTL_SECONDS: z.coerce.number().int().min(0).default(86_400),
+  /** Turns on SauceNAO as a reverse image search provider for every Source. Absent means only Danbooru's own IQDB answers. */
+  SAUCENAO_API_KEY: z.string().min(1).optional(),
+  SAUCENAO_BASE_URL: z.url().default("https://saucenao.com"),
   UPSTREAM_USER_AGENT: z.string().min(1).default("Nocturne/0.1 (personal booru browser)"),
 });
 

@@ -1,0 +1,24 @@
+# Test-only additions to docker-compose.prod.yml, used by scripts/smoke-prod.mjs. Never part of a real deployment:
+# an SMTP sink instead of a real mail server, and a way for the API and imagor to reach a fake upstream on the host.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-18025}:8025"
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  imagor:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -20,6 +20,8 @@ export type RegistryOptions = {
   userAgents?: Partial<Record<SourceId, string>>;
   /** Multiplies each bucket, for a local fake upstream. */
   rateScale?: number;
+  /** The Source's own bucket times this is the most the server sends it in total, whoever asks. 0 or absent: no ceiling. */
+  globalRateFactor?: number;
   baseUrls: Record<SourceId, string>;
   /** Server-level Credentials from the environment, used when a request brings none. */
   credentials?: Partial<Record<SourceId, SourceCredential>>;
@@ -34,6 +36,11 @@ export type SourceRegistry = {
   hasServerKey(id: SourceId): boolean;
 };
 
+const scaled = (bucket: BucketConfig, factor: number): BucketConfig => ({
+  capacity: bucket.capacity * factor,
+  refillPerSecond: bucket.refillPerSecond * factor,
+});
+
 export function createRegistry(options: RegistryOptions): SourceRegistry {
   const client = (
     source: SourceId,
@@ -44,10 +51,10 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
       source,
       baseUrl: options.baseUrls[source],
       userAgent: options.userAgents?.[source] ?? options.userAgent,
-      bucket: {
-        capacity: bucket.capacity * (options.rateScale ?? 1),
-        refillPerSecond: bucket.refillPerSecond * (options.rateScale ?? 1),
-      },
+      bucket: scaled(bucket, options.rateScale ?? 1),
+      ...(options.globalRateFactor
+        ? { ceiling: scaled(bucket, (options.rateScale ?? 1) * options.globalRateFactor) }
+        : {}),
       limiter: options.limiter,
       ...extra,
       ...(options.fetch ? { fetch: options.fetch } : {}),

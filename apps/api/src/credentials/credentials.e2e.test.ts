@@ -378,4 +378,26 @@ describe("what a key unlocks is never shared", () => {
     expect(statuses).toContain(429);
     expect((await list(alice, "another")).status).toBe(200);
   });
+
+  it("limits how often one address may test keys, and counts another address apart", async () => {
+    const instance = await boot();
+    const noisy = visitor(instance);
+    const statuses = [];
+
+    for (let i = 0; i < 22; i++) {
+      statuses.push((await noisy.call("POST", "/credentials/gelbooru", { user: "1", key: `wrong-${i}` })).status);
+    }
+
+    expect(statuses.slice(0, 20).every((status) => status !== 429)).toBe(true);
+    expect(statuses.slice(20)).toEqual([429, 429]);
+
+    const other = await instance.inject({
+      method: "POST",
+      url: "/credentials/gelbooru",
+      headers: { origin: WEB, "x-forwarded-for": "203.0.113.9" },
+      payload: { user: "1", key: "wrong" },
+    });
+
+    expect(other.statusCode).not.toBe(429);
+  });
 });

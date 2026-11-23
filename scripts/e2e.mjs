@@ -35,13 +35,23 @@ const fail = (message) => {
   process.exit(1);
 };
 
+let stopping = false;
+
 const stop = () => {
   if (process.env.E2E_KEEP) {
     return;
   }
 
+  stopping = true;
+
+  // Each child leads its own process group, so `pnpm`, the shell and the dev server under it all get the signal,
+  // not just the process we spawned (killing only that one left Vite running).
   for (const child of children) {
-    child.kill("SIGTERM");
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      /* already gone */
+    }
   }
 };
 
@@ -86,17 +96,21 @@ function start(label, command, args, env, cwd = root) {
     cwd,
     env: { ...process.env, ...env },
     stdio: ["ignore", "ignore", "inherit"],
+    detached: true,
   });
 
   child.once("exit", (code) => {
-    if (code && !child.killed) {
+    if (code && !stopping) {
       fail(`${label} exited with ${code}`);
     }
   });
   children.push(child);
 }
 
-process.once("SIGINT", () => (stop(), process.exit(130)));
+process.once("SIGINT", () => process.exit(130));
+process.once("SIGTERM", () => process.exit(143));
+// Whatever ends this process (a crash included), the servers it started go with it.
+process.once("exit", stop);
 
 const available = readdirSync(`${root}apps/web/e2e`)
   .filter((name) => name.endsWith(".e2e.mjs"))

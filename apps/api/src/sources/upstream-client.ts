@@ -21,6 +21,8 @@ export type UpstreamClientOptions = {
   baseUrl: string;
   userAgent: string;
   bucket: BucketConfig;
+  /** Budget for this Source across every bucket (anonymous, server key and each reader's own Credential). Absent means none. */
+  ceiling?: BucketConfig;
   limiter: RateLimiter;
   timeoutMs?: number;
   /** Statuses this Source uses to say "slow down". 429 always counts; e621 adds 503 for its 2 requests per second cap. */
@@ -135,6 +137,10 @@ export class UpstreamClient {
     }
 
     await this.options.limiter.acquire(this.bucketKey(options.auth), this.options.bucket);
+
+    if (this.options.ceiling) {
+      await this.options.limiter.acquire(`${this.options.source}:ceiling`, this.options.ceiling);
+    }
 
     let response: Response;
 

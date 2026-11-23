@@ -27,7 +27,7 @@ import { MemoryUserRateStore, USER_RATE_STORE, UserRateLimitGuard } from "./user
       inject: [ENV, DB, MAILER],
       useFactory: (env: Env, db: Database, mailer: Mailer): Auth => createAuth(env, db, mailer),
     },
-    { provide: USER_RATE_STORE, useValue: new MemoryUserRateStore() },
+    { provide: USER_RATE_STORE, useFactory: () => new MemoryUserRateStore() },
     // Order matters: the session is resolved before the per-Account limit reads it.
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: UserRateLimitGuard },

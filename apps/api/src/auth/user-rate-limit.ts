@@ -6,11 +6,20 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import type { FastifyRequest } from "fastify";
 
+import type { Env } from "../config/env";
+import { ENV } from "../config/tokens";
 import { SourceError } from "../sources/errors";
 import type { ViewerRequest } from "./viewer";
 
-export type RateRule = { name: string; max: number; windowSeconds: number };
+export type RateRule = {
+  name: string;
+  max: number;
+  windowSeconds: number;
+  /** Who a hit is counted against. Default `account` (signed-in only); `client` is the caller's address, for routes anonymous visitors may use. */
+  by?: "account" | "client";
+};
 
 /** Counts hits per (rule, Account). A Redis-backed store can replace the in-memory one without touching callers. */
 export type UserRateStore = {
@@ -20,6 +29,14 @@ export type UserRateStore = {
 
 export const USER_RATE_STORE = Symbol("USER_RATE_STORE");
 const RATE_RULE = "nocturne:rate-rule";
+
+/** The caller's address: the first entry of the header the trusted proxy sets, else the socket's. */
+export function clientAddress(request: FastifyRequest, ipHeader: string): string {
+  const forwarded = request.headers[ipHeader.toLowerCase()];
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
+
+  return first === undefined || first === "" ? request.ip : first;
+}
 
 /** Marks a route as limited per Account: `@UserRateLimit({ name: "preferences", max: 30, windowSeconds: 60 })`. */
 export const UserRateLimit = (rule: RateRule) => SetMetadata(RATE_RULE, rule);
@@ -48,18 +65,23 @@ export class MemoryUserRateStore implements UserRateStore {
 export class UserRateLimitGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
-    @Inject(USER_RATE_STORE) private readonly store: UserRateStore
+    @Inject(USER_RATE_STORE) private readonly store: UserRateStore,
+    @Inject(ENV) private readonly env: Pick<Env, "AUTH_IP_HEADER">
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const rule = this.reflector.get<RateRule | undefined>(RATE_RULE, context.getHandler());
-    const account = context.switchToHttp().getRequest<ViewerRequest>().viewer?.account;
+    const request = context.switchToHttp().getRequest<ViewerRequest>();
+    const who =
+      rule?.by === "client"
+        ? clientAddress(request, this.env.AUTH_IP_HEADER)
+        : request.viewer?.account?.id;
 
-    if (!rule || !account) {
+    if (!rule || !who) {
       return true;
     }
 
-    const wait = await this.store.hit(`${rule.name}:${account.id}`, rule, Date.now());
+    const wait = await this.store.hit(`${rule.name}:${who}`, rule, Date.now());
 
     if (wait > 0) {
       throw new SourceError("too_many_requests", "Slow down a little.", {

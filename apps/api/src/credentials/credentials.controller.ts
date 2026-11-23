@@ -25,6 +25,7 @@ import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
 import { authLocation } from "../auth/auth";
+import { UserRateLimit } from "../auth/user-rate-limit";
 import { CurrentViewer, type Viewer } from "../auth/viewer";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
@@ -82,6 +83,8 @@ export class CredentialsController {
 
   @Post(":source")
   @HttpCode(200)
+  // Each call spends a request on the Source to test the key, so one address may not drive that without limit.
+  @UserRateLimit({ name: "credentials", max: 20, windowSeconds: 60, by: "client" })
   @UseGuards(TrustedOriginGuard)
   @ApiOperation({
     operationId: "connectCredential",

@@ -45,6 +45,7 @@ import { RATE_LIMITER, RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE
           limiter,
           userAgent: env.UPSTREAM_USER_AGENT,
           rateScale: env.UPSTREAM_RATE_SCALE,
+          globalRateFactor: env.SOURCE_GLOBAL_RATE_FACTOR,
           userAgents: userAgentsOf(env),
           baseUrls: baseUrlsOf(env),
           credentials: credentialsOf(env),

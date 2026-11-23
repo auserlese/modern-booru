@@ -20,3 +20,28 @@
     line-height: 1.5;
   }
 }
+
+/* The tile and the detail image morph into each other (see shared/lib/morph.ts). */
+::view-transition-group(post-morph) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-old(post-morph),
+::view-transition-new(post-morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+[data-morph-image] {
+  view-transition-name: post-morph;
+}

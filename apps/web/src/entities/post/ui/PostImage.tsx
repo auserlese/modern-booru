@@ -15,6 +15,8 @@ type Props = {
   eager?: boolean;
   className?: string;
   imgClassName?: string;
+  /** The detail image: the tile morphs into it (and back) through a view transition. */
+  morph?: boolean;
 };
 
 /**
@@ -30,12 +32,16 @@ export function PostImage({
   eager = false,
   className,
   imgClassName,
+  morph = false,
 }: Props) {
   const [loaded, setLoaded] = useState(false);
   const fallback = fallbackOf(renditions);
 
   return (
-    <span className={cn("relative block overflow-hidden", className)}>
+    <span
+      className={cn("relative block overflow-hidden", className)}
+      data-morph-image={morph ? "" : undefined}
+    >
       <img
         src={placeholder.url}
         alt=""

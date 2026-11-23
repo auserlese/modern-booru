@@ -1,0 +1,122 @@
+import { m } from "@/shared/i18n";
+
+/** One key, optionally with Ctrl (Cmd on a Mac). Letters are matched without regard to case. */
+export type Combo = { key: string; mod?: boolean };
+
+export type ShortcutScope = "global" | "grid" | "detail";
+
+export type ShortcutId =
+  | "search"
+  | "help"
+  | "rail"
+  | "open"
+  | "next"
+  | "previous"
+  | "notes"
+  | "favorite"
+  | "close";
+
+export type Shortcut = {
+  id: ShortcutId;
+  scope: ShortcutScope;
+  combos: readonly Combo[];
+  /** How the keys read in the sheet, one entry per combo. */
+  display: readonly string[];
+  description: () => string;
+};
+
+/** Every shortcut the app handles. The sheet lists this table and the handlers look their keys up in it. */
+export const shortcuts: readonly Shortcut[] = [
+  {
+    id: "search",
+    scope: "global",
+    combos: [{ key: "/" }],
+    display: ["/"],
+    description: m.shortcut_search,
+  },
+  {
+    id: "help",
+    scope: "global",
+    combos: [{ key: "?" }],
+    display: ["?"],
+    description: m.shortcut_help,
+  },
+  {
+    id: "rail",
+    scope: "global",
+    combos: [{ key: "\\", mod: true }],
+    display: ["Ctrl \\"],
+    description: m.shortcut_rail,
+  },
+  {
+    id: "open",
+    scope: "grid",
+    combos: [{ key: "Enter" }],
+    display: ["Enter"],
+    description: m.shortcut_open,
+  },
+  {
+    id: "next",
+    scope: "detail",
+    combos: [{ key: "ArrowRight" }],
+    display: ["→"],
+    description: m.shortcut_next,
+  },
+  {
+    id: "previous",
+    scope: "detail",
+    combos: [{ key: "ArrowLeft" }],
+    display: ["←"],
+    description: m.shortcut_previous,
+  },
+  {
+    id: "notes",
+    scope: "detail",
+    combos: [{ key: "n" }],
+    display: ["N"],
+    description: m.shortcut_notes,
+  },
+  {
+    id: "favorite",
+    scope: "detail",
+    combos: [{ key: "f" }],
+    display: ["F"],
+    description: m.shortcut_favorite,
+  },
+  {
+    id: "close",
+    scope: "detail",
+    combos: [{ key: "Escape" }],
+    display: ["Esc"],
+    description: m.shortcut_close,
+  },
+];
+
+type KeyInfo = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">;
+
+export function matches(event: KeyInfo, combo: Combo): boolean {
+  const mod = event.ctrlKey || event.metaKey;
+
+  return (
+    !event.altKey &&
+    mod === (combo.mod ?? false) &&
+    (event.key === combo.key || event.key.toLowerCase() === combo.key.toLowerCase())
+  );
+}
+
+/** The shortcut a key press triggers among the ones asked for, if any. */
+export function shortcutFor(event: KeyInfo, ids: readonly ShortcutId[]): ShortcutId | null {
+  return (
+    shortcuts.find(
+      (shortcut) => ids.includes(shortcut.id) && shortcut.combos.some((combo) => matches(event, combo))
+    )?.id ?? null
+  );
+}
+
+/** A text field, where printable keys are typing and must not trigger a shortcut. */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}

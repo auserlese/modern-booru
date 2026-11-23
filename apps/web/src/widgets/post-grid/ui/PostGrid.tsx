@@ -6,6 +6,7 @@ import { usePreferences } from "@/entities/account";
 import { HeartIcon, PostThumb, TileButton, postsQuery } from "@/entities/post";
 import { useBlacklistFilter } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
+import { ShortcutsButton } from "@/features/shortcuts";
 import { KeyRequired } from "@/features/source-keys";
 import { ApiError } from "@/shared/api";
 import type { BrowseParams } from "@/shared/lib/routes";
@@ -214,6 +215,18 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
             ))}
           </div>
         ))}
+      </div>
+      <div
+        data-testid="position-pill"
+        className="fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-background/90 py-1 pr-1 pl-3 font-mono text-xs shadow-lg backdrop-blur"
+      >
+        <span
+          aria-live="off"
+          className="tabular-nums"
+        >
+          {m.grid_position({ shown: Math.min(posts.length, (lastVisible + 1) * layout.columns), loaded: posts.length })}
+        </span>
+        <ShortcutsButton className="inline-flex size-6 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring" />
       </div>
       <div className="py-8 text-center text-muted-foreground">
         {isFetchNextPageError ? (

@@ -1,12 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+
 import { useAccount } from "@/entities/account";
 import { SyncBadge, usePostActions, useVote } from "@/entities/post-action";
-import { capabilityLabel, capabilityOrder } from "@/entities/source";
+import { HeartIcon, downloadHref, similarQuery } from "@/entities/post";
+import { useBlacklist } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
-import { HeartIcon } from "@/entities/post";
 import type { Capability, Post, VoteValue } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/ui/primitives/button";
+import { browseHref, poolsHref, postHref } from "@/shared/lib/routes";
+import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 
 function ArrowIcon({ down }: { down: boolean }) {
   return (
@@ -25,9 +30,6 @@ function ArrowIcon({ down }: { down: boolean }) {
   );
 }
 
-/** Done through our own controls above, not through a generic button. */
-const HANDLED = new Set<Capability>(["favorite", "vote", "comment", "comment_read"]);
-
 /**
  * The detail rail's toolbar: favorite heart, upvote, downvote, each with where its push to the Source stands.
  * The heart always works (Favorites are ours first). A vote needs an Account and a Source that takes votes; when
@@ -37,11 +39,66 @@ export function PostActions({
   post,
   supported,
   sourceName,
+  reverseOpen,
+  onToggleReverse,
 }: {
   post: Post;
   supported: readonly Capability[];
   sourceName: string;
+  reverseOpen: boolean;
+  onToggleReverse: () => void;
 }) {
+  const navigate = useNavigate();
+  const blacklist = useBlacklist();
+  const similar = useQuery({ ...similarQuery(post.id), enabled: supported.includes("similar") });
+  const [copied, setCopied] = useState(false);
+  const [blacklistFailed, setBlacklistFailed] = useState(false);
+  const unsupported = m.capability_unsupported({ source: sourceName });
+  const artist = post.tags.find((tag) => tag.category === "artist")?.name;
+  const alreadyBlacklisted =
+    artist !== undefined && blacklist.rows.some((row) => row.term === artist.toLowerCase());
+  const blacklistWhy =
+    artist === undefined
+      ? m.action_blacklist_artist_none()
+      : alreadyBlacklisted
+        ? m.action_blacklist_artist_done({ artist: artist.replaceAll("_", " ") })
+        : undefined;
+  const findSimilarWhy = !supported.includes("similar")
+    ? unsupported
+    : (similar.data?.basis.length ?? 0) === 0
+      ? similar.isPending
+        ? m.similar_loading()
+        : m.action_find_similar_none()
+      : undefined;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}${postHref(post.id, { source: post.source })}`
+      );
+      setCopied(true);
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const blacklistArtist = async () => {
+    if (artist === undefined) {
+      return;
+    }
+
+    setBlacklistFailed(false);
+
+    try {
+      await blacklist.add(artist, post.source);
+    } catch {
+      setBlacklistFailed(true);
+    }
+  };
+
   const { account } = useAccount();
   const favorites = useFavorites([post.id]);
   const { actions } = usePostActions(post.id, account !== null);
@@ -117,27 +174,96 @@ export function PostActions({
         ) : null}
       </div>
       <ul className="flex flex-wrap gap-2">
-        {capabilityOrder
-          .filter((capability) => !HANDLED.has(capability))
-          .map((capability) => {
-            const enabled = supported.includes(capability);
-
-            return (
-              <li
-                key={capability}
-                title={enabled ? undefined : m.capability_unsupported({ source: sourceName })}
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!enabled}
-                >
-                  {capabilityLabel[capability]()}
-                </Button>
-              </li>
-            );
-          })}
+        <li>
+          <a
+            href={downloadHref(post.id)}
+            download
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {m.action_download()}
+          </a>
+        </li>
+        <li>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void copyLink()}
+          >
+            {copied ? m.action_copied() : m.action_copy_link()}
+          </Button>
+          <span
+            role="status"
+            className="sr-only"
+          >
+            {copied ? m.action_copied() : ""}
+          </span>
+        </li>
+        <li title={findSimilarWhy}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={findSimilarWhy !== undefined}
+            onClick={() => {
+              void navigate(
+                browseHref({
+                  source: post.source,
+                  q: (similar.data?.basis ?? []).map((tag) => `~${tag}`).join(" "),
+                })
+              );
+            }}
+          >
+            {m.action_find_similar()}
+          </Button>
+        </li>
+        <li title={supported.includes("reverse_search") ? undefined : unsupported}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!supported.includes("reverse_search")}
+            aria-pressed={reverseOpen}
+            className="aria-pressed:border-primary aria-pressed:text-primary"
+            onClick={onToggleReverse}
+          >
+            {m.action_reverse_search()}
+          </Button>
+        </li>
+        <li title={blacklistWhy}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={blacklistWhy !== undefined}
+            onClick={() => void blacklistArtist()}
+          >
+            {m.action_blacklist_artist()}
+          </Button>
+        </li>
+        <li title={supported.includes("pools") ? undefined : unsupported}>
+          {supported.includes("pools") ? (
+            <Link
+              to={poolsHref(post.source)}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {m.action_browse_pools()}
+            </Link>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled
+            >
+              {m.action_browse_pools()}
+            </Button>
+          )}
+        </li>
       </ul>
+      {blacklistFailed ? (
+        <p
+          role="alert"
+          className="text-xs text-destructive"
+        >
+          {m.action_blacklist_artist_failed()}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import { queryClient } from "@/shared/api";
 import { usePreferencesSync } from "@/entities/account";
 import { ImportLocalDialog } from "@/features/import-local";
+import { ShortcutsHost } from "@/features/shortcuts";
 import { baseLocale, m } from "@/shared/i18n";
 import { themeBootstrapScript } from "@/shared/storage";
 
@@ -65,6 +66,7 @@ export default function Root() {
       <QueryClientProvider client={queryClient}>
         <PreferencesSync />
         <ImportLocalDialog />
+        <ShortcutsHost />
         <Outlet />
       </QueryClientProvider>
     </StrictMode>

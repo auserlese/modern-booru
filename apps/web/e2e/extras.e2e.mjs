@@ -11,6 +11,7 @@ import { chromium } from "playwright";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const shots = process.env.E2E_SHOTS;
+const NOTED = "danbooru%3A12607104";
 
 if (shots) {
   mkdirSync(shots, { recursive: true });
@@ -79,6 +80,90 @@ try {
   await reader.waitFor({ state: "detached" });
   await page.waitForURL(/\/pools(\?|$)/);
   step("a post opens from the reader, Back returns to it, Escape closes it to the list");
+
+  // Notes, zoom and the toolbar on a post with translation notes ---------------------------------------------
+  await go(`/posts/${NOTED}`);
+  const boxes = page.getByTestId("note-box");
+
+  await boxes.first().waitFor();
+  assert.equal(await boxes.count(), 2, "the inactive note is not drawn");
+  assert.equal(
+    await boxes.first().evaluate((box) => box.parentElement.style.left),
+    "10%",
+    "a note sits at its percent position (248 of 2480 px)"
+  );
+  await page.getByRole("button", { name: "Notes 2" }).waitFor();
+  await boxes.first().hover();
+  const popup = page.getByTestId("note-popup");
+
+  await popup.waitFor();
+  assert.equal((await popup.textContent()).replace(/\s+/g, " ").trim(), "Hello there");
+  await page.mouse.move(5, 5);
+  await popup.waitFor({ state: "detached" });
+  await boxes.nth(1).click();
+  assert.equal(await page.locator('[data-testid="note-popup"] img, [data-testid="note-popup"] script').count(), 0);
+  await shot("notes");
+  step("notes are boxes at percent positions; hover and click open a popup that shows text only");
+
+  await page.keyboard.press("n");
+  await boxes.first().waitFor({ state: "detached" });
+  assert.equal(await page.getByRole("button", { name: "Notes 2" }).getAttribute("aria-pressed"), "false");
+  await page.keyboard.press("n");
+  await boxes.first().waitFor();
+  step("N toggles the notes");
+
+  const stage = page.getByTestId("zoom-stage");
+  const box = await stage.boundingBox();
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -600);
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="zoom-stage"]').dataset.scale) > 1.5);
+  await shot("zoomed");
+  await stage.dblclick({ position: { x: box.width / 2, y: box.height / 2 } });
+  assert.equal(await stage.getAttribute("data-scale"), "1.00", "a double click while zoomed goes back to fit");
+  await stage.dblclick({ position: { x: box.width / 2, y: box.height / 2 } });
+  assert.ok(Number(await stage.getAttribute("data-scale")) > 1.5, "a double click at fit goes to 100%");
+  await stage.dblclick({ position: { x: box.width / 2, y: box.height / 2 } });
+  step("the wheel zooms and a double click toggles fit and 100%");
+
+  assert.match(
+    await page.getByRole("link", { name: "Download original" }).getAttribute("href"),
+    /\/posts\/danbooru%3A12607104\/download$/
+  );
+  step("download is a link to the API's download route");
+
+  await page.getByRole("button", { name: "Reverse image search" }).click();
+  const reverse = page.getByTestId("reverse-panel");
+
+  await reverse.getByRole("link").first().waitFor();
+  assert.ok((await reverse.textContent()).includes("92%"), "a match row shows its similarity");
+  assert.ok((await reverse.textContent()).includes("#12606686"), "a match row shows the id");
+  await shot("reverse");
+  await page.getByRole("button", { name: "Reverse image search" }).click();
+  await reverse.waitFor({ state: "detached" });
+  step("reverse image search toggles a panel of matches");
+
+  await page.getByTestId("similar-grid").getByRole("link").first().waitFor();
+  await page.getByTestId("more-grid").getByRole("link").first().waitFor();
+  const before = page.url();
+
+  await page.getByTestId("similar-grid").getByRole("link").first().click();
+  await page.waitForFunction((was) => location.href !== was, before);
+  await page.getByTestId("zoom-stage").waitFor();
+  await shot("similar");
+  step("similar and more-from grids open another post");
+
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).count();
+  await page.keyboard.press("Shift+?");
+  const sheet = page.getByTestId("shortcuts-sheet");
+
+  await sheet.waitFor();
+  assert.ok((await sheet.textContent()).includes("Show or hide translation notes"));
+  await shot("shortcuts");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await page.getByTestId("zoom-stage").waitFor();
+  step("? opens the shortcuts sheet over the detail view and Escape closes only the sheet");
 } finally {
   await browser.close();
 }

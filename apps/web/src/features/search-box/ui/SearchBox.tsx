@@ -10,12 +10,13 @@ import {
   tagTerm,
 } from "@nocturne/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { autocompleteQuery, categoryDot, tagQuery } from "@/entities/tag";
 import type { Tag } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
 import { useBrowseParams } from "@/shared/lib/browse-params";
 import { cn } from "@/shared/lib/cn";
 import { formatCompact, tagLabel } from "@/shared/lib/format";
@@ -64,25 +65,12 @@ export function SearchBox() {
     wanted?.text === debounced && !closed ? (suggestions.data ?? []) : [];
 
   // `/` jumps to the search from anywhere that is not already a text field.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target;
-      const typing =
-        target instanceof HTMLElement &&
-        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-
-      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-
-    window.addEventListener("keydown", onKey);
-
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, []);
+  useShortcuts({
+    search: (event) => {
+      event.preventDefault();
+      inputRef.current?.focus();
+    },
+  });
 
   const go = (next: Query) => {
     void navigate(browseHref({ source, q: serialize(next), raw }));

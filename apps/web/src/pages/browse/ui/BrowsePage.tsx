@@ -8,6 +8,7 @@ import { FollowButton } from "@/features/follow-button";
 import { m } from "@/shared/i18n";
 import { useBrowseParams } from "@/shared/lib/browse-params";
 import { browseHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
+import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
 import { lastSource, railPreference } from "@/shared/storage";
 import { Button } from "@/shared/ui/primitives/button";
 import { AppHeader } from "@/widgets/app-header";
@@ -65,6 +66,13 @@ export function BrowsePage() {
 
   const sources = useQuery(sourcesQuery);
   const rail = useRail();
+
+  useShortcuts({
+    rail: (event) => {
+      event.preventDefault();
+      rail.toggle();
+    },
+  });
   const sourceName =
     sources.data?.items.find((item) => item.id === search.source)?.name ?? search.source;
 

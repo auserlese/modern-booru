@@ -9,7 +9,7 @@ A booru browser: one interface over several image-board Sources, through one bac
 | `apps/web`             | React 19 SPA (React Router, Tailwind v4, TanStack Query, wretch), Feature-Sliced Design |
 | `apps/api`             | NestJS on Fastify, nestjs-zod, OpenAPI, Drizzle (Postgres), Redis                   |
 | `packages/schemas`     | Shared zod schemas: Post, Tag, Capability, Page, composite `PostId`, typed API errors |
-| `packages/query`       | Query language parser and compiler (placeholder)                                    |
+| `packages/query`       | Query language: parser, serializer, per-Source compiler, local filter (see its README) |
 | `packages/api-client`  | Types and zod schemas generated from the API's OpenAPI document                     |
 
 ## Requirements
@@ -42,7 +42,7 @@ Apply the (currently empty) database migrations with `pnpm --filter @nocturne/ap
 
 ## Browsing
 
-`GET /sources`, `GET /posts?source=&q=&cursor=&limit=`, `GET /posts/:id` (`danbooru:123`), `GET /tags/:name` and `GET /tags/autocomplete` are described in `/openapi.json`. Every image URL in a Post is an imagor path signed by the API and served from our own origin (`/img`, proxied to imagor by the web dev server); nothing in the browser talks to a Source. Safe mode (`SAFE_MODE_ENFORCED`, default on) limits everything to ratings g and s until Accounts can turn it off. Requests to Danbooru go through a Redis token bucket (burst 10, 1 per second sustained, per Danbooru's API help) and a Redis cache (60 s for pages, 5 min for a post, 1 h for tags).
+`GET /sources`, `GET /posts?source=&q=&raw=&cursor=&limit=`, `GET /posts/:id` (`danbooru:123`), `GET /tags/:name` and `GET /tags/autocomplete` are described in `/openapi.json`. Every image URL in a Post is an imagor path signed by the API and served from our own origin (`/img`, proxied to imagor by the web dev server); nothing in the browser talks to a Source. `q` is the Query: by default the API parses it with `packages/query`, compiles it for the Source, and applies locally what the Source cannot take (Danbooru lets anonymous readers search two tags, so a third required tag, an exclusion or a `~` group is checked on the fetched Posts). Every page carries `applied`, what was asked of the Source and what was filtered here, and a page can be short or empty while `nextCursor` is set, so clients keep loading until it is null. `raw=true` sends `q` to the Source untouched, in its own syntax, with no parsing and no local filtering. Invalid terms are a typed 400 (`invalid_query`), and terms that only the Source can decide but cannot fit are a typed 422. Safe mode (`SAFE_MODE_ENFORCED`, default on) limits everything to ratings g and s until Accounts can turn it off. Requests to Danbooru go through a Redis token bucket (burst 10, 1 per second sustained, per Danbooru's API help) and a Redis cache (60 s for pages, 5 min for a post, 1 h for tags).
 
 ### Developing without Danbooru
 
@@ -52,10 +52,10 @@ Apply the (currently empty) database migrations with `pnpm --filter @nocturne/ap
 cd apps/api
 FAKE_EXTRA_POSTS=90 FAKE_CDN_ORIGIN=http://host.docker.internal:8897 pnpm exec tsx scripts/fake-danbooru.ts &
 cd ../.. && IMAGOR_ALLOWED_SOURCES="*.donmai.us,host.docker.internal:8897" docker compose up -d imagor
-DANBOORU_BASE_URL=http://127.0.0.1:8897 pnpm dev        # then: pnpm --filter @nocturne/web e2e
+UPSTREAM_RATE_SCALE=100 DANBOORU_BASE_URL=http://127.0.0.1:8897 pnpm dev   # then: pnpm --filter @nocturne/web e2e
 ```
 
-`pnpm --filter @nocturne/web e2e` is a Playwright run against the running stack (grid paging, detail, Back restoring scroll, hover card, search, and that every browser request stays on our origin). Set `E2E_SHOTS=<dir>` to keep screenshots.
+`pnpm --filter @nocturne/web e2e` is a Playwright run against the running stack (grid paging, detail, Back restoring scroll, hover card, search, and that every browser request stays on our origin). `pnpm --filter @nocturne/web e2e:query` runs only the search flow (chips, autocomplete, URL restore, Back and Forward, raw mode). `UPSTREAM_RATE_SCALE` lifts the rate limit for a fake upstream; leave it at 1 against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
 
 ## Scripts (repo root)
 

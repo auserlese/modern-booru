@@ -40,8 +40,8 @@ describe("compile for Danbooru", () => {
     expect(plan("comments:>2").upstreamText).toBe("comment_count:>2");
   });
 
-  it("keeps rating, type and order free of the two tag limit", () => {
-    expect(plan("cat dog rating:g type:png order:score").local).toEqual([]);
+  it("keeps rating, type, score and order free of the two tag limit", () => {
+    expect(plan("cat dog rating:g type:png score:>5 order:score").local).toEqual([]);
   });
 
   it("moves overflow required tags to local filtering, keeping the rarest upstream", () => {
@@ -83,11 +83,11 @@ describe("compile for Danbooru", () => {
     expect(plan("~cat").upstreamText).toBe("cat");
   });
 
-  it("applies score, favs, width, height and id locally when the limit forces it", () => {
-    const result = plan("a b score:>5 width:>=1000");
+  it("applies favs, width, height and id locally when the limit forces it", () => {
+    const result = plan("a b favs:>5 width:>=1000");
 
     expect(result.upstreamText).toBe("a b");
-    expect(serialize({ terms: result.local })).toBe("score:>5 width:>=1000");
+    expect(serialize({ terms: result.local })).toBe("favs:>5 width:>=1000");
   });
 
   it("returns a typed error when the overflow can only be decided by the Source", () => {

@@ -254,7 +254,7 @@ export class DanbooruAdapter implements SourceAdapter {
 
     const aliasRows = danbooruRelationListSchema.parse(
       await this.request("/tag_aliases.json", {
-        "search[antecedent_name]": unique.join(","),
+        "search[antecedent_name_comma]": unique.join(","),
         "search[status]": "active",
         limit: 100,
       })
@@ -282,7 +282,7 @@ export class DanbooruAdapter implements SourceAdapter {
       const rows = danbooruRelationListSchema.parse(
         // oxlint-disable-next-line no-await-in-loop
         await this.request("/tag_implications.json", {
-          "search[antecedent_name]": frontier.join(","),
+          "search[antecedent_name_comma]": frontier.join(","),
           "search[status]": "active",
           limit: 200,
         })

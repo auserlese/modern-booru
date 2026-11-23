@@ -207,8 +207,9 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
         .find((term) => term.startsWith("rating:"))
         ?.slice("rating:".length)
         .split(",");
-      // Like Danbooru for an anonymous reader: rating, order and filetype are free, everything else counts.
-      const counted = terms.filter((term) => !/^(rating|order|filetype):/.test(term));
+      // Like Danbooru for an anonymous reader (checked live): rating, order, filetype and score are free, everything else counts.
+      const searched = terms.filter((term) => !/^(rating|order|filetype):/.test(term));
+      const counted = searched.filter((term) => !term.startsWith("score:"));
 
       if (counted.length > 2) {
         json(res, 422, tagLimitError);
@@ -216,7 +217,7 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
       }
 
       let matches = dataset.filter((post) => !ratings || ratings.includes(post.rating));
-      const conditions = counted.map((term) => {
+      const conditions = searched.map((term) => {
         const mode = term.startsWith("-") ? "not" : term.startsWith("~") ? "or" : "and";
 
         return { mode, test: conditionOf(mode === "and" ? term : term.slice(1)) };
@@ -252,7 +253,7 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     const relation = /^\/tag_(aliases|implications)\.json$/.exec(url.pathname);
 
     if (relation) {
-      const names = (url.searchParams.get("search[antecedent_name]") ?? "").split(",");
+      const names = (url.searchParams.get("search[antecedent_name_comma]") ?? "").split(",");
       const table = relation[1] === "aliases" ? aliases : implications;
 
       json(

@@ -31,6 +31,7 @@ const rawPost = z.looseObject({
   id: z.number(),
   tag_string: z.string(),
   score: z.number(),
+  fav_count: z.number(),
   rating: z.string(),
 });
 
@@ -288,7 +289,7 @@ describe("GET /openapi.json", () => {
   });
 });
 
-type Raw = { id: number; tag_string: string; score: number; rating: string };
+type Raw = { id: number; tag_string: string; score: number; fav_count: number; rating: string };
 
 const fixturePosts: Raw[] = ["posts-page-1.json", "posts-page-2.json", "post-video.json"].flatMap(
   (name) => {
@@ -370,11 +371,11 @@ describe("GET /posts with a Query", () => {
     expect(await walk(instance, "q=1girl+scenery+highres", 100)).toEqual(wanted);
   });
 
-  it("evaluates metatags the limit pushed to us", async () => {
+  it("evaluates a metatag the limit pushed to us", async () => {
     const wanted = expectedIds(
-      (post) => hasTag(post, "scenery") && hasTag(post, "highres") && post.score >= 2
+      (post) => hasTag(post, "scenery") && hasTag(post, "highres") && post.fav_count >= 2
     );
-    const ids = await walk(await createApp(), "q=scenery+highres+score:>=2", 100);
+    const ids = await walk(await createApp(), "q=scenery+highres+favs:>=2", 100);
 
     expect(wanted.length).toBeGreaterThan(0);
     expect(ids).toEqual(wanted);

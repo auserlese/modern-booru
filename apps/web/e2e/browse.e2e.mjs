@@ -111,7 +111,8 @@ try {
     (await page.evaluate(() => window.scrollY)) > 1000,
     "grid scroll untouched behind the dialog"
   );
-  assert.equal(await page.getByRole("button", { name: "Notes", exact: true }).isDisabled(), true);
+  // Danbooru reports notes now (ticket 10), so its button is enabled; the UI behind it is ticket 10 part B.
+  assert.equal(await page.getByRole("button", { name: "Notes", exact: true }).isDisabled(), false);
   assert.equal(await page.getByRole("button", { name: "Upvote" }).isDisabled(), true, "a visitor cannot vote, and the control stays");
   step("unsupported capabilities render disabled, not hidden");
 

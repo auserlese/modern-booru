@@ -42,7 +42,7 @@ export function authLocation(publicUrl: string) {
   };
 }
 
-const USERNAME = /^[a-z0-9_.]+$/;
+const USERNAME = /^[a-z0-9_.]+$/i;
 
 /**
  * Better Auth for Accounts (ADR 0004). Argon2id replaces its scrypt default. The session cookie is httpOnly and

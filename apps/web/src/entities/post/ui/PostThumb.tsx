@@ -12,17 +12,21 @@ export function PostThumb({
   post,
   search,
   tileWidth,
+  visited = false,
 }: {
   post: Post;
   search: BrowseParams;
   tileWidth: number;
+  /** Opened before in this browser: the tile is dimmed until hovered. */
+  visited?: boolean;
 }) {
   return (
     <Link
       to={postHref(post.id, search)}
       state={{ overlay: true }}
       preventScrollReset
-      className="group relative block size-full overflow-hidden rounded-lg border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-visited={visited ? "true" : undefined}
+      className="group relative block size-full overflow-hidden rounded-lg border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-45 data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
     >
       <PostMedia
         post={post}

@@ -1,13 +1,15 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { usePreferences } from "@/entities/account";
 import { PostThumb, postsQuery } from "@/entities/post";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { m } from "@/shared/i18n";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
+import { visitedPosts } from "@/shared/storage";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { GRID_GAP, gridLayout, toRows } from "../model/layout";
@@ -22,6 +24,12 @@ function initialWidth(): number {
 
 export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceName: string }) {
   const query = useInfiniteQuery(postsQuery(search));
+  const { preferences } = usePreferences();
+  const visited = useSyncExternalStore(
+    visitedPosts.subscribe,
+    visitedPosts.read,
+    () => visitedPosts.empty
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(initialWidth);
   const [offsetTop, setOffsetTop] = useState(0);
@@ -48,7 +56,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     };
   }, []);
 
-  const layout = gridLayout(width);
+  const layout = gridLayout(width, preferences.density);
   const posts = query.data?.pages.flatMap((page) => page.items) ?? [];
   const rows = toRows(posts, layout.columns);
   // The virtualizer hands out unmemoizable functions; React Compiler skips this component, which is intended.
@@ -164,6 +172,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                   post={post}
                   search={search}
                   tileWidth={layout.tileWidth}
+                  visited={preferences.visitedMarks && visited.includes(post.id)}
                 />
               </div>
             ))}

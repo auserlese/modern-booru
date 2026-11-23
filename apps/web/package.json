@@ -13,8 +13,8 @@
     "test:unit": "pnpm generate && vp test run",
     "test:browser": "pnpm generate && vp test run --config vitest.browser.config.ts",
     "preview": "vp preview",
-    "e2e": "node e2e/browse.e2e.mjs && node e2e/query.e2e.mjs && node e2e/media.e2e.mjs",
-    "e2e:media": "node e2e/media.e2e.mjs",
+    "e2e": "node e2e/browse.e2e.mjs && node e2e/query.e2e.mjs && node e2e/media.e2e.mjs && node e2e/auth.e2e.mjs",
+    "e2e:media": "node e2e/media.e2e.mjs && node e2e/auth.e2e.mjs",
     "e2e:query": "node e2e/query.e2e.mjs"
   },
   "dependencies": {

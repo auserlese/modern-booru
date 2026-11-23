@@ -1,6 +1,12 @@
 import { type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
+  route("login", "../pages/auth/login.ts"),
+  route("register", "../pages/auth/register.ts"),
+  route("verify", "../pages/auth/verify.ts"),
+  route("verified", "../pages/auth/verified.ts"),
+  route("recover", "../pages/auth/recover.ts"),
+  route("reset", "../pages/auth/reset.ts"),
   // The browse page is the layout: its grid stays mounted while the post route renders over it.
   route("/", "../pages/browse/index.ts", [route("posts/:postId", "../pages/post/index.ts")]),
 ] satisfies RouteConfig;

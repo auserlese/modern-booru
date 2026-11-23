@@ -94,3 +94,12 @@ export const e621ErrorSchema = z.object({
   reason: z.string().optional(),
   message: z.string().optional(),
 });
+
+/**
+ * `tag_aliases.json` and `tag_implications.json`: rows of `antecedent_name`, `consequent_name` and `status`.
+ * Anything that is not a list (an empty result is not guaranteed to be `[]`) reads as no rows.
+ */
+export const e621RelationListSchema = z.union([
+  z.array(z.object({ antecedent_name: z.string(), consequent_name: z.string(), status: z.string() })),
+  z.unknown().transform((): { antecedent_name: string; consequent_name: string; status: string }[] => []),
+]);

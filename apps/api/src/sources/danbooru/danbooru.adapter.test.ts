@@ -244,4 +244,20 @@ describe("Danbooru adapter", () => {
       code: "invalid_cursor",
     });
   });
+
+  it("looks up aliases and implications with Danbooru's documented comma search", async () => {
+    const knowledge = await adapter().tagKnowledge(["landscape", "tree"]);
+
+    const relations = upstream.requests
+      .map((request) => decodeURIComponent(request))
+      .filter((request) => request.startsWith("/tag_"));
+
+    expect(relations).toEqual([
+      "/tag_aliases.json?search[antecedent_name_comma]=landscape,tree&search[status]=active&limit=100",
+      "/tag_implications.json?search[antecedent_name_comma]=scenery,tree&search[status]=active&limit=200",
+      "/tag_implications.json?search[antecedent_name_comma]=nature&search[status]=active&limit=200",
+    ]);
+    expect(knowledge.aliases).toEqual({ landscape: "scenery" });
+    expect(knowledge.implications).toEqual({ tree: ["nature"] });
+  });
 });

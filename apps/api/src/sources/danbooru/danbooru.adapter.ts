@@ -22,6 +22,7 @@ import type {
 } from "../adapter";
 import { capabilitiesOf } from "../adapter";
 import { type RequestContext, type SourceCredential, authResolver, writeAuth, type AuthResolver } from "../credentials";
+import { implicationClosure } from "../shared/relations";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { commentsOf } from "../shared/comments";
 import { upstreamNotesOf } from "../notes";
@@ -410,58 +411,17 @@ export class DanbooruAdapter implements SourceAdapter {
       )
     );
 
-    return { aliases, implications: await this.implicationClosure(canonical), counts };
-  }
-
-  /** Follows implications a few levels deep, one request per level; posts carry the whole closure. */
-  private async implicationClosure(names: string[]): Promise<Record<string, string[]>> {
-    const direct = new Map<string, string[]>();
-    let frontier = names;
-
-    for (let depth = 0; depth < 3 && frontier.length > 0; depth++) {
-      // Each level asks about the tags the previous level found.
-      const rows = danbooruRelationListSchema.parse(
-        // oxlint-disable-next-line no-await-in-loop
+    const implications = await implicationClosure(canonical, async (frontier) =>
+      danbooruRelationListSchema.parse(
         await this.request("/tag_implications.json", {
           "search[antecedent_name_comma]": frontier.join(","),
           "search[status]": "active",
           limit: 200,
         })
-      );
-      const next = new Set<string>();
-
-      for (const row of rows) {
-        direct.set(row.antecedent_name, [
-          ...(direct.get(row.antecedent_name) ?? []),
-          row.consequent_name,
-        ]);
-
-        if (!direct.has(row.consequent_name)) {
-          next.add(row.consequent_name);
-        }
-      }
-
-      frontier = [...next];
-    }
-
-    const closure = (name: string, seen = new Set<string>()): Set<string> => {
-      for (const target of direct.get(name) ?? []) {
-        if (!seen.has(target)) {
-          seen.add(target);
-          closure(target, seen);
-        }
-      }
-
-      return seen;
-    };
-
-    return Object.fromEntries(
-      names.flatMap((name) => {
-        const implied = [...closure(name)];
-
-        return implied.length > 0 ? [[name, implied]] : [];
-      })
+      )
     );
+
+    return { aliases, implications, counts };
   }
 
   private nextCursor(

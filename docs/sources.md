@@ -45,6 +45,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 
 - Auth: optional. HTTP Basic `login:api_key`, or `login` and `api_key` parameters (documented, `help:api`). A saved or session key signs reads (the account level's search limits) and every write. There is no server-level Danbooru key. Refused key: 401, which is `forbidden`.
 - Supports: favorite, vote, comment, comment_read, notes, pools, similar, reverse_search. We do all of them.
+- Aliases and implications (`tagKnowledge`): `tag_aliases.json` and `tag_implications.json` with `search[antecedent_name_comma]=a,b` and `search[status]=active`. **Documented**: Help:String syntax lists `_comma` (splits the field on a comma) for string attributes, the tag alias and implication pages list `antecedent_name` as a string attribute and `status` values `active`, `deleted`, `retired`. The wiki pages do not name `antecedent_name_matches` (only `name_matches`, a wildcard over either side), so the comma form is the exact-name lookup. A test pins the exact query strings.
 
 ## Gelbooru
 
@@ -66,7 +67,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Search: 40 tags, metatags count (documented). `~`, `-`, `*` (a `~` wildcard is taken literally, so it is decided here), `rating:s|q|e`, `score:`, `id:`, `favcount:`, `width:`, `height:`, `filetype:`, `pool:`, `order:` over id, score, favcount, comment_count, random with `_asc` to reverse. `page=b<id>` pages by id for the default order; `page` is capped at 750 (a 410 beyond it). `limit` max 320. A 422 means a search too complex and is `tag_limit_exceeded`.
 - Ratings: s, q, e. There is no general rating: `rating:g` matches nothing.
 - Categories (documented codes): 0 general, 1 artist, 2 contributor, 3 copyright, 4 character, 5 species, 6 invalid, 7 meta, 8 lore. Mapping: species and lore read as **general** (they describe what is shown), contributor and invalid as **meta** (they are bookkeeping). The UI therefore cannot tell a species tag from any other general tag.
-- Posts carry `fav_count`, score, sources (first http one is `originUrl`), `duration`, `file.size`. Tag counts come from `tags.json?search[name]=a,b` (comma list: **assumed**).
+- Posts carry `fav_count`, score, sources (first http one is `originUrl`), `duration`, `file.size`. Tag counts come from `tags.json?search[name]=a,b` (comma list: **assumed**). Aliases and implications (`tagKnowledge`): `tag_aliases.json` and `tag_implications.json` with `search[antecedent_name]=a,b` and `search[status]=active`, **documented** in e621ng's `TagRelationship.search` (names split at a space or a comma, at most one page of rows; an implication closure is followed three levels, one request per level). A test pins the exact query strings.
 - Media: `static1.e621.net` is the only CDN host the docs name; `e621.net` and `*.e621.net` are allowed. A video's sample image is its poster.
 - Supports: favorite, vote, comment, comment_read, notes, pools, similar, reverse_search (IQDB). We do all but reverse_search.
 
@@ -135,8 +136,8 @@ Only e621 publishes numbers. Every other bucket is a deliberately slow guess and
 Each has the safe behaviour in place and should be checked when a key or a free hour allows.
 
 - Gelbooru: real tag limit for a keyed reader, whether `id:` works as a search term, `rating:general|sensitive` spellings in search, the CDN host names, rate limits, and whether JSON tag answers need the `names` lookup as documented.
-- e621: move from `v1=true` to the default shape (`files`, `stats`) before the legacy one is removed; `search[name]` taking a comma list; alias and implication lookup (`tag_aliases.json`) for `tagKnowledge`.
-- Moebooru: the real tag limit and throttle; meaning of type codes 5 and 6 per site; poster quality for video posts (only the small preview is used); whether `tag/summary.json` is worth its size on yande.re (it is read once per six hours and only non-general tags are kept).
+- e621: move from `v1=true` to the default shape (`files`, `stats`) before the legacy one is removed; `search[name]` taking a comma list.
+- Moebooru: no alias or implication lookup. Its `tag_alias` and `tag_implication` routes are paginated (20 a page) `LIKE` searches meant for the site's pages, with no exact or bulk name filter, so one lookup per tag would cost a request each. `tag/summary.json` lists each tag's aliases after its name and could feed `tagKnowledge` for free once it is loaded; not done, since the summary is only read when a post is opened. The real tag limit and throttle; meaning of type codes 5 and 6 per site; poster quality for video posts (only the small preview is used); whether `tag/summary.json` is worth its size on yande.re (it is read once per six hours and only non-general tags are kept).
 - Safebooru: rating spellings in search, `pid` being zero based (assumed from Gelbooru), autocomplete, whether videos exist at all (the HEAD sizing path is shared with Gelbooru).
 - A key refused by a Source is `forbidden`; whether each site answers 401, 403 or a 200 with an error body for a bad key is not documented.
 - A write job holds the session id of the visitor's ephemeral Credential, so a session key signs a push only while it lives; a lapsed one ends the push as `needs_credentials`. A saved key the Source later revokes makes reads of that Source answer `forbidden` until it is forgotten; falling back to anonymous reads for it is a follow-up.

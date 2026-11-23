@@ -23,6 +23,7 @@ import { capabilitiesOf } from "../adapter";
 import { authResolver, type AuthResolver, type RequestContext, type SourceCredential, writeAuth } from "../credentials";
 import { commentsOf } from "../shared/comments";
 import { upstreamNotesOf } from "../notes";
+import { implicationClosure } from "../shared/relations";
 import { idListPools } from "../shared/pools";
 import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -36,6 +37,7 @@ import {
   e621ErrorSchema,
   e621PostListSchema,
   e621SinglePostSchema,
+  e621RelationListSchema,
   e621TagListSchema,
 } from "./e621.schemas";
 
@@ -67,6 +69,8 @@ type E621Cursor = z.infer<typeof cursorSchema>;
 
 const MAX_LIMIT = 320;
 const TAG_LOOKUP_CHUNK = 100;
+/** Rows one relation lookup may return (e621 allows up to 320). */
+const RELATION_LIMIT = 200;
 
 function ordersByID(query: string): boolean {
   return query
@@ -300,13 +304,35 @@ export class E621Adapter implements SourceAdapter {
       .map((row) => ({ name: row.name, category: row.category, postCount: row.post_count }));
   }
 
+  /**
+   * Aliases and implications from `tag_aliases.json` and `tag_implications.json`. e621ng's `search[antecedent_name]`
+   * takes names split at a space or a comma (`TagRelationship.search`), `search[status]=active` keeps the applied ones.
+   */
   async tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge> {
-    // Alias and implication lookups are listed as a follow-up: counts alone already rank which tags go upstream.
-    const tags = await this.tagsByName([...new Set(names)].slice(0, TAG_LOOKUP_CHUNK), context);
+    const unique = [...new Set(names)].slice(0, TAG_LOOKUP_CHUNK);
+
+    if (unique.length === 0) {
+      return { aliases: {}, implications: {}, counts: {} };
+    }
+
+    const relations = async (path: string, antecedents: string[], limit: number) =>
+      e621RelationListSchema.parse(
+        await this.request(
+          path,
+          { "search[antecedent_name]": antecedents.join(","), "search[status]": "active", limit },
+          context
+        )
+      );
+    const aliasRows = await relations("/tag_aliases.json", unique, RELATION_LIMIT);
+    const aliases = Object.fromEntries(aliasRows.map((row) => [row.antecedent_name, row.consequent_name]));
+    const canonical = [...new Set(unique.map((name) => aliases[name] ?? name))];
+    const tags = await this.tagsByName(canonical, context);
 
     return {
-      aliases: {},
-      implications: {},
+      aliases,
+      implications: await implicationClosure(canonical, (frontier) =>
+        relations("/tag_implications.json", frontier, RELATION_LIMIT)
+      ),
       counts: Object.fromEntries(tags.map((tag) => [tag.name, tag.postCount ?? 0])),
     };
   }

@@ -176,4 +176,19 @@ describe("e621 adapter", () => {
 
     expect(raw && normalizePost(raw)).toBeNull();
   });
+
+  it("looks up aliases and the implication closure with e621ng's own search parameters", async () => {
+    const knowledge = await adapter().tagKnowledge(["landscape", "scenery"]);
+
+    expect(upstream.requests.map((request) => decodeURIComponent(request))).toEqual([
+      "/tag_aliases.json?search[antecedent_name]=landscape,scenery&search[status]=active&limit=200",
+      "/tags.json?search[name]=scenery&limit=1",
+      "/tag_implications.json?search[antecedent_name]=scenery&search[status]=active&limit=200",
+      "/tag_implications.json?search[antecedent_name]=outdoors&search[status]=active&limit=200",
+      "/tag_implications.json?search[antecedent_name]=nature&search[status]=active&limit=200",
+    ]);
+    expect(knowledge.aliases).toEqual({ landscape: "scenery" });
+    expect(knowledge.implications).toEqual({ scenery: ["outdoors", "nature"] });
+    expect(knowledge.counts.scenery).toBeGreaterThan(0);
+  });
 });

@@ -255,6 +255,10 @@ export const KEYED_POST_ID = 6000;
 
 type Signing = "valid" | "absent" | "invalid";
 
+/** e621's applied renames and implications, `[antecedent, consequent]`. */
+const E621_ALIASES: [string, string][] = [["landscape", "scenery"]];
+const E621_IMPLICATIONS: [string, string][] = [["scenery", "outdoors"], ["outdoors", "nature"]];
+
 export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions = {}): Promise<FakeBooru> {
   const dataset = buildDataset();
   const tags = tableOf(dataset);
@@ -666,6 +670,29 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
 
         if (post) {send(res, 200, { post: render(post) });}
         else {send(res, 404, { success: false, reason: "not found" });}
+        return;
+      }
+
+      const relation = /^\/tag_(aliases|implications)\.json$/.exec(url.pathname);
+
+      if (relation) {
+        // e621ng splits `search[antecedent_name]` at a space or a comma, and only lists rows of the asked status.
+        const names = new Set((q.get("search[antecedent_name]") ?? "").split(/[ ,]/).filter(Boolean));
+        const table = relation[1] === "aliases" ? E621_ALIASES : E621_IMPLICATIONS;
+
+        send(
+          res,
+          200,
+          q.get("search[status]") === "active"
+            ? table
+                .filter(([antecedent]) => names.has(antecedent))
+                .map(([antecedent, consequent]) => ({
+                  antecedent_name: antecedent,
+                  consequent_name: consequent,
+                  status: "active",
+                }))
+            : []
+        );
         return;
       }
 

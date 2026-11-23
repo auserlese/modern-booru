@@ -59,6 +59,8 @@ export function describeError(error: unknown, sourceName: string): string {
         return m.error_saving_unavailable();
       case "upstream_rejected":
         return m.error_upstream_rejected({ source: sourceName });
+      case "reverse_search_unavailable":
+        return m.error_reverse_search_unavailable({ source: sourceName });
     }
   }
 

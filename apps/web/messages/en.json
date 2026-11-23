@@ -344,6 +344,7 @@
   "error_unsupported_capability": "{source} does not allow this through Nocturne.",
   "error_saving_unavailable": "This server cannot keep keys on accounts. Use the session option instead.",
   "error_upstream_rejected": "{source} refused it. Its own rules may apply, such as a limit on new comments or a length.",
+  "error_reverse_search_unavailable": "No reverse image search is set up for {source}. The server's owner can add a SauceNAO key to enable it.",
   "vote_up": "Upvote",
   "vote_down": "Downvote",
   "vote_need_login": "Log in to vote. Your votes are saved on your account.",

@@ -14,7 +14,7 @@ export type MeDtoOutput = {
 };
 
 export type AccountErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -48,7 +48,7 @@ export type ConfirmAdultDto = {
 };
 
 export type PersonalErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -97,6 +97,157 @@ export type SourceListDtoOutput = {
         capabilities: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
         supports: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
         serverKey: boolean;
+    }>;
+};
+
+export type NoteListDtoOutput = {
+    postId: string;
+    items: Array<{
+        id: string;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        body: string;
+        version: number | null;
+        updatedAt: string | null;
+    }>;
+};
+
+export type ApiErrorDto = {
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
+    message: string;
+    retryAfterSeconds?: number;
+    terms?: Array<string>;
+};
+
+export type SimilarPostsDtoOutput = {
+    basis: Array<string>;
+    items: Array<{
+        post: {
+            id: string;
+            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+            sourceId: string;
+            rating: 'g' | 's' | 'q' | 'e';
+            createdAt: string;
+            score: number;
+            favCount: number | null;
+            width: number;
+            height: number;
+            kind: 'image' | 'gif' | 'video';
+            tags: Array<{
+                name: string;
+                category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+                postCount: number | null;
+            }>;
+            originUrl: string | null;
+            pageUrl: string;
+            duration: number | null;
+            video: {
+                mimeType: 'video/mp4' | 'video/webm';
+            } | null;
+            blacklistedBy: string | null;
+            renditions: {
+                thumb: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                display: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                displayAvif: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                poster: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                placeholder: {
+                    url: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        };
+        shared: number;
+    }>;
+};
+
+export type MoreFromArtistDtoOutput = {
+    artist: string | null;
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    }>;
+};
+
+export type ReverseSearchDtoOutput = {
+    providers: Array<'iqdb' | 'saucenao'>;
+    items: Array<{
+        provider: 'iqdb' | 'saucenao';
+        sourceName: string;
+        url: string;
+        similarity: number;
+        thumbnail: {
+            url: string;
+            width: number;
+            height: number;
+        } | null;
+        width: number | null;
+        height: number | null;
     }>;
 };
 
@@ -162,13 +313,6 @@ export type PostPageDtoOutput = {
     hidden: number;
 };
 
-export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
-    message: string;
-    retryAfterSeconds?: number;
-    terms?: Array<string>;
-};
-
 export type PostDtoOutput = {
     id: string;
     source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
@@ -221,6 +365,254 @@ export type PostDtoOutput = {
     };
 };
 
+export type PoolPageDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        name: string;
+        description: string;
+        postCount: number;
+        creator: string | null;
+        updatedAt: string | null;
+        category: 'series' | 'collection' | null;
+        cover: {
+            id: string;
+            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+            sourceId: string;
+            rating: 'g' | 's' | 'q' | 'e';
+            createdAt: string;
+            score: number;
+            favCount: number | null;
+            width: number;
+            height: number;
+            kind: 'image' | 'gif' | 'video';
+            tags: Array<{
+                name: string;
+                category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+                postCount: number | null;
+            }>;
+            originUrl: string | null;
+            pageUrl: string;
+            duration: number | null;
+            video: {
+                mimeType: 'video/mp4' | 'video/webm';
+            } | null;
+            blacklistedBy: string | null;
+            renditions: {
+                thumb: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                display: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                displayAvif: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                poster: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                placeholder: {
+                    url: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        } | null;
+    }>;
+    nextCursor: string | null;
+};
+
+export type PoolDtoOutput = {
+    id: string;
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    sourceId: string;
+    name: string;
+    description: string;
+    postCount: number;
+    creator: string | null;
+    updatedAt: string | null;
+    category: 'series' | 'collection' | null;
+    cover: {
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    } | null;
+};
+
+export type PoolPostsDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    }>;
+    nextCursor: string | null;
+    pool: {
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        name: string;
+        description: string;
+        postCount: number;
+        creator: string | null;
+        updatedAt: string | null;
+        category: 'series' | 'collection' | null;
+        cover: {
+            id: string;
+            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+            sourceId: string;
+            rating: 'g' | 's' | 'q' | 'e';
+            createdAt: string;
+            score: number;
+            favCount: number | null;
+            width: number;
+            height: number;
+            kind: 'image' | 'gif' | 'video';
+            tags: Array<{
+                name: string;
+                category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+                postCount: number | null;
+            }>;
+            originUrl: string | null;
+            pageUrl: string;
+            duration: number | null;
+            video: {
+                mimeType: 'video/mp4' | 'video/webm';
+            } | null;
+            blacklistedBy: string | null;
+            renditions: {
+                thumb: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                display: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }>;
+                displayAvif: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                poster: Array<{
+                    url: string;
+                    width: number;
+                    height: number;
+                }> | null;
+                placeholder: {
+                    url: string;
+                    width: number;
+                    height: number;
+                };
+            };
+        } | null;
+    };
+    offset: number;
+    hidden: number;
+};
+
 export type TagListDtoOutput = {
     items: Array<{
         name: string;
@@ -261,7 +653,7 @@ export type CredentialStatusDtoOutput = {
 };
 
 export type ErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -274,14 +666,14 @@ export type PostActionsMapDtoOutput = {
                 on: boolean;
                 sync: {
                     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
                 };
             } | null;
             vote: {
                 value: -1 | 0 | 1;
                 sync: {
                     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
                 };
             } | null;
         };
@@ -294,7 +686,7 @@ export type SetVoteDto = {
 
 export type SyncDtoOutput = {
     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
 };
 
 export type RetryDtoOutput = {
@@ -417,7 +809,7 @@ export type CollectionItemPageDtoOutput = {
         };
         sync: {
             state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-            reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+            reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
         } | null;
     }>;
     nextCursor: string | null;
@@ -482,7 +874,7 @@ export type CollectionItemDtoOutput = {
     };
     sync: {
         state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-        reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+        reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
     } | null;
 };
 
@@ -824,6 +1216,194 @@ export type ListSourcesResponses = {
 
 export type ListSourcesResponse = ListSourcesResponses[keyof ListSourcesResponses];
 
+export type ListNotesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/notes';
+};
+
+export type ListNotesErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * unsupported_capability
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListNotesError = ListNotesErrors[keyof ListNotesErrors];
+
+export type ListNotesResponses = {
+    200: NoteListDtoOutput;
+};
+
+export type ListNotesResponse = ListNotesResponses[keyof ListNotesResponses];
+
+export type ListSimilarPostsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        limit?: number;
+    };
+    url: '/posts/{id}/similar';
+};
+
+export type ListSimilarPostsErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListSimilarPostsError = ListSimilarPostsErrors[keyof ListSimilarPostsErrors];
+
+export type ListSimilarPostsResponses = {
+    200: SimilarPostsDtoOutput;
+};
+
+export type ListSimilarPostsResponse = ListSimilarPostsResponses[keyof ListSimilarPostsResponses];
+
+export type ListMoreFromArtistData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        limit?: number;
+    };
+    url: '/posts/{id}/more-from-artist';
+};
+
+export type ListMoreFromArtistErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListMoreFromArtistError = ListMoreFromArtistErrors[keyof ListMoreFromArtistErrors];
+
+export type ListMoreFromArtistResponses = {
+    200: MoreFromArtistDtoOutput;
+};
+
+export type ListMoreFromArtistResponse = ListMoreFromArtistResponses[keyof ListMoreFromArtistResponses];
+
+export type ReverseSearchPostData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/reverse-search';
+};
+
+export type ReverseSearchPostErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * reverse_search_unavailable, upstream_rejected
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ReverseSearchPostError = ReverseSearchPostErrors[keyof ReverseSearchPostErrors];
+
+export type ReverseSearchPostResponses = {
+    200: ReverseSearchDtoOutput;
+};
+
+export type ReverseSearchPostResponse = ReverseSearchPostResponses[keyof ReverseSearchPostResponses];
+
 export type ListPostsData = {
     body?: never;
     path?: never;
@@ -919,6 +1499,160 @@ export type GetPostResponses = {
 };
 
 export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
+
+export type ListPoolsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        q?: string;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/pools';
+};
+
+export type ListPoolsErrors = {
+    /**
+     * invalid_cursor
+     */
+    400: ApiErrorDto;
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * unsupported_capability
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListPoolsError = ListPoolsErrors[keyof ListPoolsErrors];
+
+export type ListPoolsResponses = {
+    200: PoolPageDtoOutput;
+};
+
+export type ListPoolsResponse = ListPoolsResponses[keyof ListPoolsResponses];
+
+export type GetPoolData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/pools/{id}';
+};
+
+export type GetPoolErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * unsupported_capability
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type GetPoolError = GetPoolErrors[keyof GetPoolErrors];
+
+export type GetPoolResponses = {
+    200: PoolDtoOutput;
+};
+
+export type GetPoolResponse = GetPoolResponses[keyof GetPoolResponses];
+
+export type ListPoolPostsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/pools/{id}/posts';
+};
+
+export type ListPoolPostsErrors = {
+    /**
+     * invalid_cursor
+     */
+    400: ApiErrorDto;
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * unsupported_capability
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListPoolPostsError = ListPoolPostsErrors[keyof ListPoolPostsErrors];
+
+export type ListPoolPostsResponses = {
+    200: PoolPostsDtoOutput;
+};
+
+export type ListPoolPostsResponse = ListPoolPostsResponses[keyof ListPoolPostsResponses];
 
 export type AutocompleteTagsData = {
     body?: never;
@@ -1253,6 +1987,36 @@ export type LoadOriginResponses = {
      * The image bytes.
      */
     200: unknown;
+};
+
+export type DownloadPostData = {
+    body?: never;
+    path: {
+        /**
+         * Composite id, such as danbooru:123
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/download';
+};
+
+export type DownloadPostErrors = {
+    /**
+     * The range starts past the end of the file.
+     */
+    416: unknown;
+};
+
+export type DownloadPostResponses = {
+    /**
+     * The whole file, as an attachment.
+     */
+    200: unknown;
+    /**
+     * The requested byte range.
+     */
+    206: unknown;
 };
 
 export type ListCollectionsData = {

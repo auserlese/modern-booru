@@ -4,6 +4,24 @@ What each Source's adapter reads, how it signs in, what it limits, and what is n
 
 `GET /sources` lists all six with `auth` (`none`, `optional`, `required`), `userLabel`, `hint`, `perk`, `capabilities` (what we do through the API today, derived from what each adapter implements and tests) and `supports` (what the Source's own API can do). `comment_read` is the Capability to read comments; `comment` posts one. Every endpoint that takes `source` accepts `danbooru`, `gelbooru`, `e621`, `yandere`, `safebooru` and `konachan`.
 
+## Pools, notes, similar posts and reverse image search
+
+Read support per Source. `capabilities` lists `pools`, `notes` and `reverse_search` only where the adapter has the member, and a test fails if one is reported that `supports` does not list. `similar` is ours, so every Source has it.
+
+| Source | Pools | Notes | Similar and more from artist | Reverse search |
+| --- | --- | --- | --- | --- |
+| Danbooru | yes | yes | yes | IQDB (`iqdb_queries`) |
+| e621 | yes | yes | yes | not done (the site has IQDB; SauceNAO only) |
+| yande.re, Konachan | yes (no cover in lists) | yes | yes | SauceNAO only |
+| Gelbooru, Safebooru | no | no | yes | SauceNAO only |
+
+- Pools (`GET /pools?source=&q=&cursor=&limit=`, `GET /pools/:id`, `GET /pools/:id/posts?cursor=&limit=`). Danbooru and e621: `pools.json` (Danbooru `search[name_contains]`, e621 `search[name_matches]`, both `page`) and `pools/:id.json`, whose `post_ids` hold the whole ordered list (documented for Danbooru at `api:pools`). A page of a Pool asks the Source for `id:1,2,3` and puts the Posts back in Pool order; the cursor moves by position in `post_ids`, so a Post the reader cannot see (banned, gold-only, Safe mode) leaves a gap instead of stalling the walk, and `hidden` counts the ones Safe mode or the Blacklist removed. The cover is the first Post of the Pool, fetched with one id-list request per page of Pools. The `id:` comma list is **assumed** to work on e621 (its search parser descends from Danbooru's); the Danbooru list syntax is documented. Pool lists carry no curator name on Danbooru; e621 gives `creator_name`. Moebooru: `pool.json?query=&page=` and `pool/show.json?id=&page=` (documented in the Moebooru API help; the answer fields are **assumed** from the open source). The site picks the page size, so a `limit` there is ignored, a list page has no cover (it would cost a request per Pool) and `offset` is counted from the Posts already read.
+- Gelbooru and Safebooru: DAPI documents `post`, `tag`, `user` and `comment` only, so pools and notes are unsupported with that reason.
+- Notes (`GET /posts/:id/notes`). Danbooru `notes.json?search[post_id]=`, e621 `notes.json?search[post_id]=` (empty search answers an object, handled), Moebooru `note.json?post_id=`. The shapes (`x`, `y`, `width`, `height` in pixels of the original image, `body`, `version`, `is_active`) are **assumed** from the open source of each. Percent conversion divides by the Post's own original width and height, cuts a box at the image edge and drops inactive notes, empty ones and ones with no area. A body is returned as plain text with newlines: tags, DText brackets and entities are stripped (so `<script>`, `<img onerror>` and `&lt;script&gt;` carry nothing), and the client must render it as text.
+- Similar (`GET /posts/:id/similar`) takes the Post's non-artist, non-meta Tags that are plain search words, ranks them rarest first by the post count the Source gave (unknown last), and asks the normal Posts path for `~a ~b ~c ~d ~e`, so the Query compiler, the cache, Safe mode and the Blacklist apply, and a Source that takes fewer tags gets a smaller basis. Posts are ranked by how many of the basis Tags they share, then score, and the Post itself is left out. `GET /posts/:id/more-from-artist` searches the Post's first artist Tag.
+- Reverse search (`GET /posts/:id/reverse-search`). The image is the Post's largest still, resolved by the server from the PostId; a client never supplies a URL. Danbooru: `iqdb_queries.json?search[post_id]=` (the route is in `help:api`; the parameter spelling and the answer `[{score, post}]` are **assumed** from the Danbooru source). SauceNAO (optional, `SAUCENAO_API_KEY`, `SAUCENAO_BASE_URL`): `search.php?output_type=2&db=999&numres=10&hide=<3 in Safe mode, else 0>&url=<image>&api_key=`, documented at `saucenao.com/user.php?page=search-api`. Matches are `{provider, sourceName, url, similarity, thumbnail, width, height}`; only IQDB matches (our own Posts) carry a signed thumbnail. SauceNAO is called with the server's key only, never an Account's Credential, at most 3 in a burst and one per 5 seconds (the free tier allows 6 per 30 seconds and 200 a day), and each answer is cached for a day (by Post, and by Safe mode for SauceNAO). With a key set, `GET /sources` adds `reverse_search` to every Source's `capabilities`. With neither provider the answer is `422 reverse_search_unavailable`; if one provider fails and the other answers, the answer is partial and `providers` says who answered.
+- Download (`GET /posts/:id/download`): the Post's original through the media pipeline (same policy allowlist and no redirects as the video route), `Content-Disposition: attachment; filename="<source>-<id>.<ext>"`, a single `Range` passed through for images and resolved against the known size for videos.
+
 ## Common rules
 
 - Every upstream request goes through one client: a per-Source token bucket (Redis, shared across instances), a `User-Agent` (`UPSTREAM_USER_AGENT`), a 10 second timeout. 429, 5xx and transport failures become typed errors (`upstream_rate_limited` with `Retry-After` when given, `upstream_unavailable`, `upstream_timeout`).
@@ -26,7 +44,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 ## Danbooru
 
 - Auth: optional. HTTP Basic `login:api_key`, or `login` and `api_key` parameters (documented, `help:api`). A saved or session key signs reads (the account level's search limits) and every write. There is no server-level Danbooru key. Refused key: 401, which is `forbidden`.
-- Supports and does: favorite, vote, comment, comment_read.
+- Supports: favorite, vote, comment, comment_read, notes, pools, similar, reverse_search. We do all of them.
 
 ## Gelbooru
 
@@ -37,7 +55,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Categories: type 0 general, 1 artist, 3 copyright, 4 character, 5 metadata map to ours; 2 and 6 (deprecated) read as general. A post lists tag names only, so opening one looks its tags up in one `names` request per 100 tags (at most 200), and the adapter remembers what it learned for later lists.
 - Search syntax: `-`, `*`, `rating:`, `score:`, `width:`, `height:`, `sort:<field>:<asc|desc>` (documented). `~` "does not work" per the help, so OR is decided here. `favs`, `comments`, `pool`, `type` and `id` are decided here or refused; there is no favorites count in a post.
 - Media: `file_url`, `preview_url`, `sample_url` from the post. Hosts `gelbooru.com`, `*.gelbooru.com` (assumed from the API answers; the real CDN names such as `img3.gelbooru.com` were not checked). The API gives no video size, so a video's size comes from one `HEAD` to the CDN and the post is left out if that fails.
-- Supports: comment (read). Favorites and votes exist only on the site. Comments are read with `s=comment&q=index&post_id=ID&json=1` (**assumed** JSON answer `{"comment":[{id, post_id, body, creator, created_at}]}`, the shape of the other DAPI lists). DAPI has no write endpoint (documented: the API page lists only read endpoints), so favorite, vote and comment are `unsupported`, with that reason.
+- Supports: comment_read, similar (ours). No pools, notes or image search in DAPI. Favorites and votes exist only on the site. Comments are read with `s=comment&q=index&post_id=ID&json=1` (**assumed** JSON answer `{"comment":[{id, post_id, body, creator, created_at}]}`, the shape of the other DAPI lists). DAPI has no write endpoint (documented: the API page lists only read endpoints), so favorite, vote and comment are `unsupported`, with that reason.
 
 ## e621
 
@@ -50,7 +68,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Categories (documented codes): 0 general, 1 artist, 2 contributor, 3 copyright, 4 character, 5 species, 6 invalid, 7 meta, 8 lore. Mapping: species and lore read as **general** (they describe what is shown), contributor and invalid as **meta** (they are bookkeeping). The UI therefore cannot tell a species tag from any other general tag.
 - Posts carry `fav_count`, score, sources (first http one is `originUrl`), `duration`, `file.size`. Tag counts come from `tags.json?search[name]=a,b` (comma list: **assumed**).
 - Media: `static1.e621.net` is the only CDN host the docs name; `e621.net` and `*.e621.net` are allowed. A video's sample image is its poster.
-- Supports: favorite, vote, comment, notes, pools, reverse_search (IQDB). We do favorite, vote, comment and comment_read.
+- Supports: favorite, vote, comment, comment_read, notes, pools, similar, reverse_search (IQDB). We do all but reverse_search.
 
 ## yande.re and Konachan (Moebooru)
 
@@ -63,7 +81,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Tag counts on a post are not available (no bulk lookup), so they are null; `GET /tags/:name` has them.
 - Search (documented in the cheat sheets): `-`, `*`, `id:`, `score:`, `width:`, `height:` with `>`, `>=`, `<`, `<=` and `a..b`, `rating:`, `order:` over `id`, `id_desc`, `score`, `score_asc`. `~` "does not work well with other tags", so it is decided here. Repeating a metatag "will not work".
 - Media: `yande.re`, `*.yande.re` (files and previews come from `files.yande.re` and `assets.yande.re`, not checked); `konachan.net`, `*.konachan.net`, `konachan.com`, `*.konachan.com` (**observed**: files at `konachan.net/image`, previews at `konachan.net/data/preview`).
-- Supports: favorite, vote, comment, notes, pools, similar. We do favorite, comment and comment_read; **not vote**, see below.
+- Supports: favorite, vote, comment, comment_read, notes, pools, similar. We do all but vote, see below.
 
 ## Safebooru
 
@@ -72,7 +90,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Tags answer **XML only** (`<tag type count name ambiguous id/>`, observed) and `names` is ignored (observed), while `name=` is an exact filter (observed). So a lookup is one request per tag name. Opening a post looks up at most four tags (those with a qualifier such as `_(series)` first); the rest stay general with no count. Autocomplete uses `name_pattern`, which is **not documented for Safebooru** and may be ignored; the adapter keeps only names that start with the prefix, so the worst case is no suggestions.
 - Ratings in posts: general, sensitive, questionable, explicit as on Gelbooru. Safe mode adds `-rating:questionable -rating:explicit`. OR is `( a ~ b )` in the help and is decided here.
 - Media: `safebooru.org`, `*.safebooru.org`.
-- Supports: comment (read), as XML (`<comment id post_id body creator created_at/>`, **assumed** from the 0.2 tag answer being XML only). No write endpoint, so favorite, vote and comment are `unsupported`.
+- Supports: comment_read and similar (ours), as XML (`<comment id post_id body creator created_at/>`, **assumed** from the 0.2 tag answer being XML only). No write endpoint, so favorite, vote and comment are `unsupported`.
 
 ## Credentials
 

@@ -51,6 +51,8 @@ export const postSchema = z.object({
     thumb: z.array(renditionSchema).min(1),
     /** Large; for the detail view. Ascending width. A gif's are animated; a video's are its poster. */
     display: z.array(renditionSchema).min(1),
+    /** The same stills as `display` in AVIF, for browsers that take it. Null for gifs and videos, which cannot be AVIF stills of themselves. */
+    displayAvif: z.array(renditionSchema).min(1).nullable(),
     /** A still of a gif or a video, for before it plays or when motion is reduced. Null for images. */
     poster: z.array(renditionSchema).min(1).nullable(),
     /** A tiny blurred stand-in, shown while the real image loads. */

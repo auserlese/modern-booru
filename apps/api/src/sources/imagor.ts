@@ -36,12 +36,17 @@ export const DISPLAY_WIDTHS = [1280, 1920] as const;
 export const POSTER_WIDTHS = [720] as const;
 const PLACEHOLDER_WIDTH = 24;
 
-/** `still` is one frame as WebP. `animated` keeps every frame (WebP carries animation; imagor must allow it). */
-export type RenditionStyle = "still" | "animated";
+/**
+ * `still` is the first frame only (`max_frames(1)`, so a stray animated source never costs every frame).
+ * `animated` keeps every frame the imagor deployment allows (VIPS_MAX_ANIMATION_FRAMES); WebP carries
+ * animation, AVIF output would fall back to it. `avif` is a still in AVIF, offered beside the WebP one.
+ */
+export type RenditionStyle = "still" | "animated" | "avif";
 
 const STYLE_FILTERS: Record<RenditionStyle, string> = {
-  still: "filters:format(webp):quality(85)/",
+  still: "filters:max_frames(1):format(webp):quality(85)/",
   animated: "filters:format(webp):quality(80)/",
+  avif: "filters:max_frames(1):format(avif):quality(55)/",
 };
 const PLACEHOLDER_FILTERS = "filters:format(webp):quality(30)/";
 

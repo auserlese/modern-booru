@@ -201,6 +201,10 @@ export class SourcesService {
           kind === "gif" ? "animated" : "still",
           DISPLAY_WIDTHS
         ),
+        displayAvif:
+          kind === "image"
+            ? this.urls.renditions(source, media.display, "avif", DISPLAY_WIDTHS)
+            : null,
         poster:
           media.poster.length > 0
             ? this.urls.renditions(source, media.poster, "still", POSTER_WIDTHS)

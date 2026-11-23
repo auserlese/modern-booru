@@ -77,6 +77,11 @@ export const zPostPageDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
+            displayAvif: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
@@ -164,6 +169,11 @@ export const zPostDtoOutput = z.object({
             width: z.int().gt(0).lte(9007199254740991),
             height: z.int().gt(0).lte(9007199254740991)
         })).min(1),
+        displayAvif: z.array(z.object({
+            url: z.string(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        })).min(1).nullable(),
         poster: z.array(z.object({
             url: z.string(),
             width: z.int().gt(0).lte(9007199254740991),

@@ -56,6 +56,11 @@ export type PostPageDtoOutput = {
                 width: number;
                 height: number;
             }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
@@ -117,6 +122,11 @@ export type PostDtoOutput = {
             width: number;
             height: number;
         }>;
+        displayAvif: Array<{
+            url: string;
+            width: number;
+            height: number;
+        }> | null;
         poster: Array<{
             url: string;
             width: number;

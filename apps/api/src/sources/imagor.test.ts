@@ -34,7 +34,7 @@ describe("RenditionUrlBuilder", () => {
     expect(rendition.url.startsWith("/img/")).toBe(true);
 
     const path =
-      "fit-in/720x360/filters:format(webp):quality(85)/https://cdn.donmai.us/original/ab/cd/x.jpg";
+      "fit-in/720x360/filters:max_frames(1):format(webp):quality(85)/https://cdn.donmai.us/original/ab/cd/x.jpg";
 
     expect(rendition.url).toBe(`/img/${signImagorPath(path, secret)}`);
   });
@@ -54,7 +54,16 @@ describe("RenditionUrlBuilder", () => {
       "fit-in/720x360/filters:format(webp):quality(80)/https://cdn.donmai.us/original/ab/cd/x.jpg"
     );
     expect(pathOf(animated)).not.toContain("max_frames");
-    expect(pathOf(still)).toContain("quality(85)");
+    expect(pathOf(still)).toContain("filters:max_frames(1):format(webp):quality(85)/");
+  });
+
+  it("offers an AVIF still, one frame, at a lower quality", () => {
+    const avif = builder("direct").rendition("danbooru", image, "avif", 1280);
+
+    expect(avif).toMatchObject({ width: 1280, height: 640 });
+    expect(pathOf(avif.url)).toBe(
+      "fit-in/1280x640/filters:max_frames(1):format(avif):quality(55)/https://cdn.donmai.us/original/ab/cd/x.jpg"
+    );
   });
 
   it("makes a tiny low quality placeholder", () => {
@@ -77,7 +86,7 @@ describe("RenditionUrlBuilder", () => {
   });
 
   it("builds every rendition list from the same switch, so flipping it needs no other change", () => {
-    for (const style of ["still", "animated"] as const) {
+    for (const style of ["still", "animated", "avif"] as const) {
       expect(builder("direct").renditions("danbooru", [image], style, [720]).length).toBe(1);
       expect(builder("origin").renditions("danbooru", [image], style, [720])[0]?.url).toContain(
         "/media/origin/danbooru/"

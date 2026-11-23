@@ -787,6 +787,37 @@
                         "additionalProperties": false
                       }
                     },
+                    "displayAvif": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    },
                     "poster": {
                       "minItems": 1,
                       "type": "array",
@@ -848,6 +879,7 @@
                   "required": [
                     "thumb",
                     "display",
+                    "displayAvif",
                     "poster",
                     "placeholder"
                   ],
@@ -1139,6 +1171,37 @@
                   "additionalProperties": false
                 }
               },
+              "displayAvif": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    },
+                    "height": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "nullable": true
+              },
               "poster": {
                 "minItems": 1,
                 "type": "array",
@@ -1200,6 +1263,7 @@
             "required": [
               "thumb",
               "display",
+              "displayAvif",
               "poster",
               "placeholder"
             ],

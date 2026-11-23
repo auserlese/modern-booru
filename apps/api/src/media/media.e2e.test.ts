@@ -196,6 +196,8 @@ describe("GET /posts/:id for media", () => {
     expect(image.renditions.poster).toBeNull();
     expect(image.duration).toBeNull();
     expect(gif.renditions.placeholder.width).toBeLessThanOrEqual(24);
+    expect(gif.renditions.displayAvif).toBeNull();
+    expect(image.renditions.displayAvif).not.toBeNull();
   });
 });
 

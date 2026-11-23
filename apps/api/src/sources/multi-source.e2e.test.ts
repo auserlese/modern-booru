@@ -59,6 +59,17 @@ const CASES: Case[] = [
     knownPostId: "4998",
     knownTag: "scenery",
   },
+  {
+    id: "konachan",
+    kind: "konachan",
+    baseUrlVar: "KONACHAN_BASE_URL",
+    credentialEnv: { KONACHAN_LOGIN: "someone", KONACHAN_PASSWORD: "hunter2" },
+    auth: "optional",
+    signed: { param: "password_hash" },
+    burst: 2,
+    knownPostId: "4998",
+    knownTag: "scenery",
+  },
 ];
 
 const fakes = new Map<FakeKind, FakeBooru>();

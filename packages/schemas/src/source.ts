@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Every Source the backend can read. Adding one here makes the registry in the API fail to compile until an adapter exists. */
-export const sourceIdSchema = z.enum(["danbooru", "gelbooru", "e621", "yandere"]);
+export const sourceIdSchema = z.enum(["danbooru", "gelbooru", "e621", "yandere", "konachan"]);
 export type SourceId = z.infer<typeof sourceIdSchema>;
 
 /** One thing a Source can do. The UI disables, never hides, what a Source lacks. */

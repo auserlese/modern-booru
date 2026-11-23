@@ -114,7 +114,8 @@ export const zBlacklistDtoOutput = z.object({
             'danbooru',
             'gelbooru',
             'e621',
-            'yandere'
+            'yandere',
+            'konachan'
         ]).nullable(),
         createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
     }))
@@ -126,7 +127,8 @@ export const zCreateBlacklistEntryDto = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]).nullish().default(null)
 });
 
@@ -137,7 +139,8 @@ export const zBlacklistEntryDtoOutput = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]).nullable(),
     createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
 });
@@ -157,7 +160,8 @@ export const zSourceListDtoOutput = z.object({
             'danbooru',
             'gelbooru',
             'e621',
-            'yandere'
+            'yandere',
+            'konachan'
         ]),
         name: z.string(),
         siteUrl: z.url(),
@@ -198,7 +202,8 @@ export const zPostPageDtoOutput = z.object({
             'danbooru',
             'gelbooru',
             'e621',
-            'yandere'
+            'yandere',
+            'konachan'
         ]),
         sourceId: z.string(),
         rating: z.enum([
@@ -303,7 +308,8 @@ export const zPostDtoOutput = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]),
     sourceId: z.string(),
     rating: z.enum([
@@ -447,7 +453,8 @@ export const zCollectionItemPageDtoOutput = z.object({
                 'danbooru',
                 'gelbooru',
                 'e621',
-                'yandere'
+                'yandere',
+                'konachan'
             ]),
             sourceId: z.string(),
             rating: z.enum([
@@ -528,7 +535,8 @@ export const zCollectionItemDtoOutput = z.object({
             'danbooru',
             'gelbooru',
             'e621',
-            'yandere'
+            'yandere',
+            'konachan'
         ]),
         sourceId: z.string(),
         rating: z.enum([
@@ -602,7 +610,8 @@ export const zSavedSearchListDtoOutput = z.object({
             'danbooru',
             'gelbooru',
             'e621',
-            'yandere'
+            'yandere',
+            'konachan'
         ]),
         name: z.string(),
         q: z.string(),
@@ -616,7 +625,8 @@ export const zCreateSavedSearchDto = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]),
     name: z.string().min(1).max(60),
     q: z.string().max(500),
@@ -629,7 +639,8 @@ export const zSavedSearchDtoOutput = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]),
     name: z.string(),
     q: z.string(),
@@ -649,7 +660,8 @@ export const zImportLocalDto = z.object({
             'danbooru',
             'gelbooru',
             'e621',
-            'yandere'
+            'yandere',
+            'konachan'
         ]).nullish().default(null)
     })).max(100).optional().default([])
 });
@@ -692,7 +704,8 @@ export const zListPostsQuery = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]).optional().default('danbooru'),
     q: z.string().max(500).optional().default(''),
     raw: z.string().optional(),
@@ -713,7 +726,8 @@ export const zAutocompleteTagsQuery = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]).optional().default('danbooru'),
     q: z.string().min(1).max(100),
     limit: z.int().gte(1).lte(20).optional().default(10)
@@ -730,7 +744,8 @@ export const zGetTagQuery = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]).optional().default('danbooru')
 });
 
@@ -813,7 +828,8 @@ export const zListSavedSearchesQuery = z.object({
         'danbooru',
         'gelbooru',
         'e621',
-        'yandere'
+        'yandere',
+        'konachan'
     ]).optional()
 });
 

@@ -2,6 +2,7 @@ import type { SourceId } from "@nocturne/schemas";
 
 import type { Env } from "../config/env";
 import type { SourceCredential } from "./credentials";
+import { konachanCredential } from "./konachan/konachan.adapter";
 import { yandereCredential } from "./yandere/yandere.adapter";
 
 /** Where each Source's API lives. Overridable so tests and the fake upstream never touch the real sites. */
@@ -11,6 +12,7 @@ export function baseUrlsOf(env: Env): Record<SourceId, string> {
     gelbooru: env.GELBOORU_BASE_URL,
     e621: env.E621_BASE_URL,
     yandere: env.YANDERE_BASE_URL,
+    konachan: env.KONACHAN_BASE_URL,
   };
 }
 
@@ -28,6 +30,10 @@ export function credentialsOf(env: Env): Partial<Record<SourceId, SourceCredenti
 
   if (env.YANDERE_LOGIN && env.YANDERE_PASSWORD) {
     credentials.yandere = yandereCredential(env.YANDERE_LOGIN, env.YANDERE_PASSWORD);
+  }
+
+  if (env.KONACHAN_LOGIN && env.KONACHAN_PASSWORD) {
+    credentials.konachan = konachanCredential(env.KONACHAN_LOGIN, env.KONACHAN_PASSWORD);
   }
 
   return credentials;

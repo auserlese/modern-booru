@@ -361,7 +361,8 @@
                 "danbooru",
                 "gelbooru",
                 "e621",
-                "yandere"
+                "yandere",
+                "konachan"
               ]
             }
           },
@@ -560,7 +561,8 @@
                 "danbooru",
                 "gelbooru",
                 "e621",
-                "yandere"
+                "yandere",
+                "konachan"
               ]
             }
           },
@@ -659,7 +661,8 @@
                 "danbooru",
                 "gelbooru",
                 "e621",
-                "yandere"
+                "yandere",
+                "konachan"
               ]
             }
           }
@@ -1335,7 +1338,8 @@
                 "danbooru",
                 "gelbooru",
                 "e621",
-                "yandere"
+                "yandere",
+                "konachan"
               ]
             }
           }
@@ -1871,6 +1875,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "konachan",
                     null
                   ],
                   "nullable": true
@@ -1911,6 +1916,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "konachan",
               null
             ],
             "default": null,
@@ -1937,6 +1943,7 @@
               "gelbooru",
               "e621",
               "yandere",
+              "konachan",
               null
             ],
             "nullable": true
@@ -2016,7 +2023,8 @@
                     "danbooru",
                     "gelbooru",
                     "e621",
-                    "yandere"
+                    "yandere",
+                    "konachan"
                   ]
                 },
                 "name": {
@@ -2117,7 +2125,8 @@
                     "danbooru",
                     "gelbooru",
                     "e621",
-                    "yandere"
+                    "yandere",
+                    "konachan"
                   ]
                 },
                 "sourceId": {
@@ -2521,7 +2530,8 @@
               "danbooru",
               "gelbooru",
               "e621",
-              "yandere"
+              "yandere",
+              "konachan"
             ]
           },
           "sourceId": {
@@ -3125,7 +3135,8 @@
                         "danbooru",
                         "gelbooru",
                         "e621",
-                        "yandere"
+                        "yandere",
+                        "konachan"
                       ]
                     },
                     "sourceId": {
@@ -3490,7 +3501,8 @@
                   "danbooru",
                   "gelbooru",
                   "e621",
-                  "yandere"
+                  "yandere",
+                  "konachan"
                 ]
               },
               "sourceId": {
@@ -3817,7 +3829,8 @@
                     "danbooru",
                     "gelbooru",
                     "e621",
-                    "yandere"
+                    "yandere",
+                    "konachan"
                   ]
                 },
                 "name": {
@@ -3861,7 +3874,8 @@
               "danbooru",
               "gelbooru",
               "e621",
-              "yandere"
+              "yandere",
+              "konachan"
             ]
           },
           "name": {
@@ -3896,7 +3910,8 @@
               "danbooru",
               "gelbooru",
               "e621",
-              "yandere"
+              "yandere",
+              "konachan"
             ]
           },
           "name": {
@@ -3968,6 +3983,7 @@
                     "gelbooru",
                     "e621",
                     "yandere",
+                    "konachan",
                     null
                   ],
                   "default": null,

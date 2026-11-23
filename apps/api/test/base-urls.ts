@@ -4,5 +4,5 @@ import type { SourceId } from "@nocturne/schemas";
 export function baseUrls(fakes: Partial<Record<SourceId, string>>): Record<SourceId, string> {
   const unused = "http://127.0.0.1:9";
 
-  return { danbooru: unused, gelbooru: unused, e621: unused, yandere: unused, ...fakes };
+  return { danbooru: unused, gelbooru: unused, e621: unused, yandere: unused, konachan: unused, ...fakes };
 }

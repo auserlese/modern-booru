@@ -294,6 +294,9 @@ importers:
       '@nocturne/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@nocturne/query':
+        specifier: workspace:*
+        version: link:../../packages/query
       '@react-router/node':
         specifier: 8.5.2
         version: 8.5.2(react-router@8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)

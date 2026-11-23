@@ -52,7 +52,7 @@ try {
   await shot("grid");
   step("grid renders tiles with loaded images");
 
-  const searchBox = page.getByRole("searchbox", { name: "Search posts" });
+  const searchBox = page.getByRole("combobox", { name: "Search posts" });
 
   assert.equal(await searchBox.isVisible(), true);
 
@@ -155,14 +155,7 @@ try {
     "search sent q to the API"
   );
   await shot("search");
-  step("search box sends the raw text as q");
-
-  await searchBox.fill("scenery moss highres");
-  await searchBox.press("Enter");
-  await page.getByRole("alert").waitFor();
-  assert.match(await page.getByRole("alert").innerText(), /two tags/);
-  await shot("error-tag-limit");
-  step("a typed API error renders its own message");
+  step("search box sends the Query text as q");
 
   assert.deepEqual(foreign, [], `no request left our origin: ${foreign.join(", ")}`);
   step("every browser request stayed on our own origin");

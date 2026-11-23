@@ -11,6 +11,11 @@ describe("browseHref", () => {
   it("carries the query", () => {
     expect(browseHref({ q: "scenery order:score" })).toBe("/?q=scenery+order%3Ascore");
   });
+
+  it("marks raw mode and leaves it out when off", () => {
+    expect(browseHref({ q: "a b", raw: true })).toBe("/?q=a+b&raw=1");
+    expect(browseHref({ q: "a b", raw: false })).toBe("/?q=a+b");
+  });
 });
 
 describe("postHref", () => {

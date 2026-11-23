@@ -31,6 +31,8 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
+  /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */
+  UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   UPSTREAM_USER_AGENT: z.string().min(1).default("Nocturne/0.1 (personal booru browser)"),
 });
 

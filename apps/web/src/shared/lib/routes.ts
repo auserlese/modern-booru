@@ -2,14 +2,19 @@ import type { SourceId } from "@/shared/api";
 
 export const DEFAULT_SOURCE: SourceId = "danbooru";
 
-export type BrowseParams = { source: SourceId; q: string };
+/** `q` is the Query text; with `raw` it is the Source's own syntax and the API does not parse it. */
+export type BrowseParams = { source: SourceId; q: string; raw: boolean };
 
 /** The URL of the grid for a search. Defaults are left out so the plain feed is just `/`. */
-export function browseHref({ source, q }: Partial<BrowseParams>): string {
+export function browseHref({ source, q, raw }: Partial<BrowseParams>): string {
   const params = new URLSearchParams();
 
   if (q) {
     params.set("q", q);
+  }
+
+  if (raw) {
+    params.set("raw", "1");
   }
 
   if (source && source !== DEFAULT_SOURCE) {

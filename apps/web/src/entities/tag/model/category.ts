@@ -10,6 +10,14 @@ export const categoryText: Record<TagCategory, string> = {
   general: "text-tag-general",
 };
 
+export const categoryDot: Record<TagCategory, string> = {
+  artist: "bg-tag-artist",
+  character: "bg-tag-character",
+  copyright: "bg-tag-copyright",
+  meta: "bg-tag-meta",
+  general: "bg-tag-general",
+};
+
 export const categoryLabel: Record<TagCategory, () => string> = {
   artist: m.tag_category_artist,
   character: m.tag_category_character,

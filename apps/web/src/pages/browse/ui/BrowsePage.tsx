@@ -38,7 +38,7 @@ export function BrowsePage() {
         </h1>
         <PostGrid
           // A new search is a new grid: its own scroll position, its own pages.
-          key={`${search.source}:${search.q}`}
+          key={`${search.source}:${search.raw}:${search.q}`}
           search={search}
           sourceName={sourceName}
         />

@@ -13,6 +13,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     MEDIA_ORIGIN_BASE_URL: "http://api.internal/media/origin",
     SAFE_MODE_ENFORCED: true,
     DANBOORU_BASE_URL: "https://danbooru.donmai.us",
+    UPSTREAM_RATE_SCALE: 1,
     UPSTREAM_USER_AGENT: "Nocturne-test",
     ...overrides,
   };

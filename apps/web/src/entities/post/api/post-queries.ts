@@ -8,15 +8,21 @@ export const PAGE_SIZE = 30;
 /** The first page has no cursor. */
 const firstPage = (): string | undefined => undefined;
 
-export const postsQuery = ({ source, q }: { source: SourceId; q: string }) =>
+export const postsQuery = ({ source, q, raw }: { source: SourceId; q: string; raw: boolean }) =>
   infiniteQueryOptions({
-    queryKey: ["posts", source, q],
+    queryKey: ["posts", source, q, raw],
     initialPageParam: firstPage(),
     queryFn: ({ pageParam, signal }) =>
       request(
         zListPostsResponse,
         http
-          .query({ source, q, limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) })
+          .query({
+            source,
+            q,
+            limit: PAGE_SIZE,
+            ...(raw ? { raw: "true" } : {}),
+            ...(pageParam ? { cursor: pageParam } : {}),
+          })
           .options({ signal })
           .get("/posts")
       ),

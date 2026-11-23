@@ -100,6 +100,11 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     );
   }
 
+  // Local filtering can leave a page empty while the Source has more: keep loading rather than call it empty.
+  if (posts.length === 0 && (hasNextPage || isFetchingNextPage)) {
+    return <Spinner label={m.grid_filtering()} />;
+  }
+
   if (posts.length === 0) {
     return (
       <EmptyState
@@ -109,8 +114,26 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     );
   }
 
+  const applied = query.data.pages[0]?.applied;
+
   return (
     <div>
+      {applied && search.q.trim() !== "" ? (
+        <p
+          data-testid="applied-query"
+          className="mb-3 font-mono text-xs text-muted-foreground"
+        >
+          {applied.raw
+            ? m.grid_applied_raw({ source: sourceName, query: applied.upstream })
+            : m.grid_applied_upstream({
+                source: sourceName,
+                query: applied.upstream || m.grid_applied_latest(),
+              })}
+          {applied.local.length > 0
+            ? ` \u00b7 ${m.grid_applied_local({ terms: applied.local.join(" ") })}`
+            : ""}
+        </p>
+      ) : null}
       <div
         ref={listRef}
         role="list"

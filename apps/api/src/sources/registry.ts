@@ -9,6 +9,8 @@ import { UpstreamClient } from "./upstream-client";
 export type RegistryOptions = {
   limiter: RateLimiter;
   userAgent: string;
+  /** Multiplies each bucket, for a local fake upstream. */
+  rateScale?: number;
   baseUrls: { danbooru: string };
   fetch?: typeof fetch;
 };
@@ -25,7 +27,10 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
       source,
       baseUrl,
       userAgent: options.userAgent,
-      bucket,
+      bucket: {
+        capacity: bucket.capacity * (options.rateScale ?? 1),
+        refillPerSecond: bucket.refillPerSecond * (options.rateScale ?? 1),
+      },
       limiter: options.limiter,
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });

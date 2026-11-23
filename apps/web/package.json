@@ -13,7 +13,8 @@
     "test:unit": "pnpm generate && vp test run",
     "test:browser": "pnpm generate && vp test run --config vitest.browser.config.ts",
     "preview": "vp preview",
-    "e2e": "node e2e/browse.e2e.mjs"
+    "e2e": "node e2e/browse.e2e.mjs && node e2e/query.e2e.mjs",
+    "e2e:query": "node e2e/query.e2e.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -21,6 +22,7 @@
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@inlang/paraglide-js": "3.2.2",
     "@nocturne/api-client": "workspace:*",
+    "@nocturne/query": "workspace:*",
     "@react-router/node": "8.5.2",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.108.2",

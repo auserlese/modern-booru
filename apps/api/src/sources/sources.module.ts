@@ -39,6 +39,7 @@ import { RATE_LIMITER, RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from ".
         createRegistry({
           limiter,
           userAgent: env.UPSTREAM_USER_AGENT,
+          rateScale: env.UPSTREAM_RATE_SCALE,
           baseUrls: { danbooru: env.DANBOORU_BASE_URL },
         }),
     },

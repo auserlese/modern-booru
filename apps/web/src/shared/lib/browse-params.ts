@@ -18,5 +18,6 @@ export function useBrowseParams(): BrowseParams {
   return {
     source: isSourceId(source) ? source : DEFAULT_SOURCE,
     q: params.get("q") ?? "",
+    raw: params.get("raw") === "1",
   };
 }

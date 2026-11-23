@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { chromium } from "playwright";
+import { launchGuarded } from "./browser.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const mailpit = process.env.MAILPIT_URL ?? "http://localhost:8025";
@@ -19,7 +19,18 @@ if (shots) {
   mkdirSync(shots, { recursive: true });
 }
 
-const browser = await chromium.launch();
+const browser = await launchGuarded({
+  allow: [
+    {
+      match: /status of (401|403) .* from \S*\/api\/auth\/sign-in\//,
+      reason: "the script signs in with a wrong password and a blocked account on purpose",
+    },
+    {
+      match: /ERR_FAILED .* from \S*\/src\/app\//,
+      reason: "the no-flash check aborts every script on purpose to see the server-rendered theme",
+    },
+  ],
+});
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 const run = Date.now().toString(36);
 const PASSWORD = "correct horse battery";

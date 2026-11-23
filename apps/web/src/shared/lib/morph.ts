@@ -1,13 +1,9 @@
+import { canViewTransition, runViewTransition } from "@/shared/lib/view-transition";
+
 /** The one shared name: the tile's image in the old state and the detail image in the new one (or the other way round). */
 export const MORPH_NAME = "post-morph";
 
-/** The View Transitions API is there and the person has not asked their system for less motion. */
-export function canMorph(): boolean {
-  return (
-    typeof document.startViewTransition === "function" &&
-    !matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
+export const canMorph = canViewTransition;
 
 const POLL_MS = 10;
 
@@ -51,19 +47,28 @@ export function withMorph({
     return;
   }
 
-  name(from, MORPH_NAME);
   let target: HTMLElement | null = null;
-  const transition = document.startViewTransition(async () => {
-    update();
-    await until(settled, limitMs);
-    name(from, "");
-    target = to?.() ?? null;
-    name(target, MORPH_NAME);
-  });
-  const clear = () => {
-    name(from, "");
-    name(target, "");
-  };
+  let ended = false;
 
-  void transition.finished.then(clear, clear);
+  void runViewTransition({
+    prepare: () => name(from, MORPH_NAME),
+    update: async () => {
+      update();
+      await until(settled, limitMs);
+
+      // A transition that was superseded has already been cleaned up; naming now would leave a stale name.
+      if (ended) {
+        return;
+      }
+
+      name(from, "");
+      target = to?.() ?? null;
+      name(target, MORPH_NAME);
+    },
+    cleanup: () => {
+      ended = true;
+      name(from, "");
+      name(target, "");
+    },
+  });
 }

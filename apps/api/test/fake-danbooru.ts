@@ -43,6 +43,10 @@ function asPlayableVideo(post: RawPost): RawPost {
   return rawPostSchema.parse(JSON.parse(text));
 }
 
+/** Every recorded video is served as the clip; an mp4 left alone would be answered with an image that ignores Range. */
+const playableIfVideo = (post: RawPost): RawPost =>
+  JSON.stringify(post).includes('"file_ext":"mp4"') ? asPlayableVideo(post) : post;
+
 const gifMediaSchema = z.looseObject({
   variants: z.array(
     z.looseObject({ type: z.string(), url: z.string(), width: z.number(), height: z.number() })
@@ -86,7 +90,7 @@ function gifPost(template: RawPost): RawPost {
 function buildDataset(extraPosts: number): RawPost[] {
   const recorded = [
     ...z.array(rawPostSchema).parse(fixture("posts-page-1.json")),
-    ...z.array(rawPostSchema).parse(fixture("posts-page-2.json")),
+    ...z.array(rawPostSchema).parse(fixture("posts-page-2.json")).map(playableIfVideo),
     ...z.array(rawPostSchema).parse(fixture("post-video.json")).map(asPlayableVideo),
   ];
   const [template] = recorded;

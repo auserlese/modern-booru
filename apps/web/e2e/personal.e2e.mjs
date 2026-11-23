@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { chromium } from "playwright";
+import { launchGuarded } from "./browser.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const mailpit = process.env.MAILPIT_URL ?? "http://localhost:8025";
@@ -18,7 +18,14 @@ if (shots) {
   mkdirSync(shots, { recursive: true });
 }
 
-const browser = await chromium.launch();
+const browser = await launchGuarded({
+  allow: [
+    {
+      match: /status of 500 .* from \S*\/api\/collections\/\S+\/items\//,
+      reason: "the script makes the collection save fail with a stubbed 500 to see the toast and rollback",
+    },
+  ],
+});
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 const run = Date.now().toString(36);
 const PASSWORD = "correct horse battery";

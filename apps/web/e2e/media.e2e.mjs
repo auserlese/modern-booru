@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { chromium } from "playwright";
+import { launchGuarded } from "./browser.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const shots = process.env.E2E_SHOTS;
@@ -18,7 +18,14 @@ if (shots) {
   mkdirSync(shots, { recursive: true });
 }
 
-const browser = await chromium.launch();
+const browser = await launchGuarded({
+  allow: [
+    {
+      match: /status of 404 .* from \S*\/api\/tags\//,
+      reason: "the fake Danbooru knows few tags; the app treats an unknown tag as one without a card",
+    },
+  ],
+});
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 
 /** A page that records every request: what left our origin, and what hit the video endpoint. */

@@ -61,7 +61,11 @@ export function PostThumb({
           const plain =
             event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
-          if (!plain || !canMorph()) {
+          // A detail already open (a similar or more-from tile) holds the morph name itself, and a second one in
+          // the old state makes the browser drop the transition and log a duplicate name.
+          const detailOpen = document.querySelector("[data-morph-image]") !== null;
+
+          if (!plain || !canMorph() || detailOpen) {
             return;
           }
 

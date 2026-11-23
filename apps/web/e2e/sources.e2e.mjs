@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { chromium } from "playwright";
+import { launchGuarded } from "./browser.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const shots = process.env.E2E_SHOTS;
@@ -20,7 +20,18 @@ if (shots) {
   mkdirSync(shots, { recursive: true });
 }
 
-const browser = await chromium.launch();
+const browser = await launchGuarded({
+  allow: [
+    {
+      match: /status of 428 .* from \S*\/api\/(posts|tags)\S*source=gelbooru/,
+      reason: "Gelbooru needs an API key; the 428 is how the app learns to show the key prompt",
+    },
+    {
+      match: /status of 403 .* from \S*\/api\/credentials\/gelbooru/,
+      reason: "the script submits a rejected key on purpose",
+    },
+  ],
+});
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await context.newPage();
 const urls = [];

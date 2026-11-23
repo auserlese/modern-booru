@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { chromium } from "playwright";
+import { launchGuarded } from "./browser.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const shots = process.env.E2E_SHOTS;
@@ -16,7 +16,22 @@ if (shots) {
   mkdirSync(shots, { recursive: true });
 }
 
-const browser = await chromium.launch();
+const browser = await launchGuarded({
+  allow: [
+    {
+      match: /status of 404 .* from \S*\/api\/tags\//,
+      reason: "the fake Danbooru knows few tags; the app treats an unknown tag as one without a card",
+    },
+    {
+      match: /status of 400 .* from \S*\/api\/posts\?\S*score%3Ax/,
+      reason: "the script searches an invalid metatag value on purpose to see the error state",
+    },
+    {
+      match: /status of 422 .* from \S*\/api\/posts\?\S*raw=true/,
+      reason: "the script asks for a raw query the Source refuses on purpose",
+    },
+  ],
+});
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const listRequests = [];
 

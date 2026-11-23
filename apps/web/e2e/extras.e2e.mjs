@@ -19,6 +19,21 @@ if (shots) {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+
+// Counts the view transitions the app starts, so the morph is observable without comparing pixels.
+await page.addInitScript(() => {
+  window.viewTransitionsStarted = 0;
+
+  const start = document.startViewTransition?.bind(document);
+
+  if (start) {
+    document.startViewTransition = (update) => {
+      window.viewTransitionsStarted += 1;
+
+      return start(update);
+    };
+  }
+});
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 const shot = async (name) => {
   if (shots) {
@@ -159,11 +174,82 @@ try {
 
   await sheet.waitFor();
   assert.ok((await sheet.textContent()).includes("Show or hide translation notes"));
+  await page.waitForTimeout(300);
   await shot("shortcuts");
   await page.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
   await page.getByTestId("zoom-stage").waitFor();
   step("? opens the shortcuts sheet over the detail view and Escape closes only the sheet");
+
+  // Hover peek, neighbors by keyboard, the morph and Back from the grid ---------------------------------------
+  await go("/");
+  const tiles = page.locator('[role="listitem"] a');
+
+  await tiles.first().waitFor();
+  await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
+  await page.getByTestId("position-pill").waitFor();
+  await tiles.first().hover();
+  await page.waitForTimeout(150);
+  assert.equal(await page.getByTestId("hover-peek").count(), 0, "no card before the pointer has rested");
+  const peek = page.getByTestId("hover-peek");
+
+  await peek.waitFor();
+  const peekBox = await peek.boundingBox();
+  const tileBox = await tiles.first().boundingBox();
+
+  assert.ok(Math.abs(peekBox.width - 380) < 2, `the card is 380 px wide, was ${peekBox.width}`);
+  assert.ok(peekBox.x >= tileBox.x + tileBox.width, "the card sits beside the tile");
+  await shot("peek");
+  await page.mouse.move(2, 400);
+  await peek.waitFor({ state: "detached" });
+  step("hover peek shows a 380 px card beside the tile after a rest, and goes when the pointer leaves");
+
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  const firstHref = await tiles.first().getAttribute("href");
+
+  await tiles.first().click();
+  await page.waitForURL(/\/posts\//);
+  await page.locator("[data-post-detail]").waitFor();
+  assert.ok((await page.evaluate(() => window.viewTransitionsStarted)) >= 1, "opening ran a view transition");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction((was) => location.pathname + location.search !== was, firstHref);
+  assert.notEqual(new URL(page.url()).pathname, new URL(firstHref, baseUrl).pathname);
+  await page.waitForFunction(() => document.querySelector('[aria-label="Previous post"]')?.getAttribute("aria-disabled") === "false");
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForFunction((was) => location.pathname === new URL(was, location.origin).pathname, firstHref);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(new URL(page.url()).pathname, "/", "Escape after moving between posts closes straight to the grid");
+  assert.ok((await page.evaluate(() => window.viewTransitionsStarted)) >= 2, "closing ran a view transition");
+  assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore) <= 2);
+  step("arrows move between neighbors, Escape closes to the grid, both directions morph");
+
+  await tiles.first().click();
+  await page.locator("[data-post-detail]").waitFor();
+  await page.goBack();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(new URL(page.url()).pathname, "/");
+  await page.goForward();
+  await page.locator("[data-post-detail]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  step("the morph does not break browser Back and Forward");
+
+  await page.keyboard.press("Control+\\");
+  await page.waitForFunction(() => document.querySelector('aside[aria-label="Sidebar"], [aria-label="Sidebar"]') === null);
+  await page.keyboard.press("Control+\\");
+  step("Ctrl+backslash toggles the sidebar");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const transitionsBefore = await page.evaluate(() => window.viewTransitionsStarted);
+
+  await tiles.first().click();
+  await page.locator("[data-post-detail]").waitFor();
+  assert.equal(await page.evaluate(() => window.viewTransitionsStarted), transitionsBefore, "reduced motion skips the morph");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  step("with reduced motion the view opens without a transition");
 } finally {
   await browser.close();
 }

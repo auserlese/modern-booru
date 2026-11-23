@@ -157,7 +157,9 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
           const [a, b] = [...pointers.current.values()];
           const middle = a && b ? focusOf((a.x + b.x) / 2, (a.y + b.y) / 2) : { x: 0, y: 0 };
 
-          setView(zoomAt(state.view, state.view.scale * (distance() / state.pinch), middle, fit, stage));
+          setView(
+            zoomAt(state.view, state.view.scale * (distance() / state.pinch), middle, fit, stage)
+          );
 
           return;
         }
@@ -230,9 +232,17 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
       >
         {(
           [
-            [m.zoom_out(), "−", () => zoomAt(view, view.scale / ZOOM_STEP, { x: 0, y: 0 }, fit, stage)],
+            [
+              m.zoom_out(),
+              "−",
+              () => zoomAt(view, view.scale / ZOOM_STEP, { x: 0, y: 0 }, fit, stage),
+            ],
             [m.zoom_fit(), m.zoom_fit_short(), () => fitView],
-            [m.zoom_in(), "+", () => zoomAt(view, view.scale * ZOOM_STEP, { x: 0, y: 0 }, fit, stage)],
+            [
+              m.zoom_in(),
+              "+",
+              () => zoomAt(view, view.scale * ZOOM_STEP, { x: 0, y: 0 }, fit, stage),
+            ],
           ] as const
         ).map(([label, text, next]) => (
           <button

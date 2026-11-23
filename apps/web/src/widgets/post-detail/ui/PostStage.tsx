@@ -75,6 +75,42 @@ export function PostStage({
 
   return (
     <div className="relative min-h-0 min-w-0 flex-1">
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
+        <div className="pointer-events-auto flex items-center gap-2">
+          <Dialog.Close className={hudButton}>{m.detail_close()}</Dialog.Close>
+          <span className="rounded-lg border bg-background/80 px-2.5 py-1.5 font-mono text-xs backdrop-blur">
+            {`#${post.sourceId}`}
+          </span>
+          <span className="rounded-lg border bg-background/80 px-2.5 py-1.5 font-mono text-xs backdrop-blur">
+            {m.detail_info_size_value({ width: post.width, height: post.height })}
+          </span>
+        </div>
+        <span
+          title={notesTitle}
+          className="pointer-events-auto"
+        >
+          <button
+            type="button"
+            aria-pressed={notesOn}
+            disabled={!notesSupported || notes.length === 0}
+            onClick={onToggleNotes}
+            className={cn(hudButton, "aria-pressed:border-primary aria-pressed:text-primary")}
+          >
+            {m.notes_toggle({ count: notes.length })}
+          </button>
+        </span>
+      </div>
+
+      <Arrow
+        side="previous"
+        target={neighbors.previous}
+        onNavigate={onNavigate}
+      />
+      <Arrow
+        side="next"
+        target={neighbors.next}
+        onNavigate={onNavigate}
+      />
       <BlurCover term={post.blacklistedBy}>
         {post.kind === "image" ? (
           <ZoomStage
@@ -112,43 +148,6 @@ export function PostStage({
           </div>
         )}
       </BlurCover>
-
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
-        <div className="pointer-events-auto flex items-center gap-2">
-          <Dialog.Close className={hudButton}>{m.detail_close()}</Dialog.Close>
-          <span className="rounded-lg border bg-background/80 px-2.5 py-1.5 font-mono text-xs backdrop-blur">
-            {`#${post.sourceId}`}
-          </span>
-          <span className="rounded-lg border bg-background/80 px-2.5 py-1.5 font-mono text-xs backdrop-blur">
-            {m.detail_info_size_value({ width: post.width, height: post.height })}
-          </span>
-        </div>
-        <span
-          title={notesTitle}
-          className="pointer-events-auto"
-        >
-          <button
-            type="button"
-            aria-pressed={notesOn}
-            disabled={!notesSupported || notes.length === 0}
-            onClick={onToggleNotes}
-            className={cn(hudButton, "aria-pressed:border-primary aria-pressed:text-primary")}
-          >
-            {m.notes_toggle({ count: notes.length })}
-          </button>
-        </span>
-      </div>
-
-      <Arrow
-        side="previous"
-        target={neighbors.previous}
-        onNavigate={onNavigate}
-      />
-      <Arrow
-        side="next"
-        target={neighbors.next}
-        onNavigate={onNavigate}
-      />
     </div>
   );
 }

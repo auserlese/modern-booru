@@ -6,7 +6,8 @@ export type ShortcutHandlers = Partial<Record<ShortcutId, (event: KeyboardEvent)
 
 /**
  * Runs a handler when its shortcut is pressed. Plain keys are ignored while a text field has focus; one with
- * Ctrl or Cmd still works there. A handler that handled the key stops the browser's own meaning for it.
+ * Ctrl or Cmd still works there. It listens in the capture phase because a dialog's focus manager swallows arrow keys
+ * before they bubble to the window.
  */
 export function useShortcuts(handlers: ShortcutHandlers, enabled = true): void {
   const latest = useRef(handlers);
@@ -35,10 +36,10 @@ export function useShortcuts(handlers: ShortcutHandlers, enabled = true): void {
       latest.current[id]?.(event);
     };
 
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
 
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [enabled]);
 }

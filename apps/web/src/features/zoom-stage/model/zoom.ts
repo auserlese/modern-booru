@@ -42,7 +42,11 @@ export function zoomAt(view: View, scale: number, focus: Point, fit: Size, stage
   const ratio = next / view.scale;
 
   return clampView(
-    { scale: next, x: focus.x - (focus.x - view.x) * ratio, y: focus.y - (focus.y - view.y) * ratio },
+    {
+      scale: next,
+      x: focus.x - (focus.x - view.x) * ratio,
+      y: focus.y - (focus.y - view.y) * ratio,
+    },
     fit,
     stage
   );
@@ -54,7 +58,13 @@ export function actualScale(fit: Size, natural: Size): number {
 }
 
 /** Double click: back to fit when zoomed, else to 100%, or a fixed zoom when fit already is 100%. */
-export function toggleActual(view: View, focus: Point, fit: Size, stage: Size, natural: Size): View {
+export function toggleActual(
+  view: View,
+  focus: Point,
+  fit: Size,
+  stage: Size,
+  natural: Size
+): View {
   if (view.scale > MIN_SCALE + 0.01) {
     return fitView;
   }

@@ -6,6 +6,7 @@ import { usePreferences } from "@/entities/account";
 import { HeartIcon, PostThumb, TileButton, postsQuery } from "@/entities/post";
 import { useBlacklistFilter } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
+import { HoverPeek } from "@/features/hover-peek";
 import { ShortcutsButton } from "@/features/shortcuts";
 import { KeyRequired } from "@/features/source-keys";
 import { ApiError } from "@/shared/api";
@@ -169,53 +170,60 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
           {m.grid_hidden({ count: hidden })}
         </p>
       ) : null}
-      <div
-        ref={listRef}
-        role="list"
-        aria-label={m.browse_heading()}
-        className="relative w-full"
-        style={{ height: virtualizer.getTotalSize() }}
+      <HoverPeek
+        posts={posts}
+        enabled={preferences.hoverPeek}
       >
-        {items.map((virtualRow) => (
-          <div
-            key={virtualRow.key}
-            role="presentation"
-            className="absolute top-0 left-0 grid w-full"
-            style={{
-              height: layout.tileHeight,
-              gap: GRID_GAP,
-              gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
-              gridTemplateRows: "minmax(0, 1fr)",
-              transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
-            }}
-          >
-            {rows[virtualRow.index]?.map((post) => (
-              <div
-                key={post.id}
-                role="listitem"
-                className="h-full min-h-0 min-w-0"
-              >
-                <PostThumb
-                  post={post}
-                  search={search}
-                  tileWidth={layout.tileWidth}
-                  animateGifs={preferences.animateGifsOnHover}
-                  visited={preferences.visitedMarks && visited.includes(post.id)}
-                  corner={
-                    <TileButton
-                      label={favorites.isFavorite(post.id) ? m.favorite_remove() : m.favorite_add()}
-                      pressed={favorites.isFavorite(post.id)}
-                      onClick={() => void favorites.toggle(post.id).catch(() => undefined)}
-                    >
-                      <HeartIcon filled={favorites.isFavorite(post.id)} />
-                    </TileButton>
-                  }
-                />
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+        <div
+          ref={listRef}
+          role="list"
+          aria-label={m.browse_heading()}
+          className="relative w-full"
+          style={{ height: virtualizer.getTotalSize() }}
+        >
+          {items.map((virtualRow) => (
+            <div
+              key={virtualRow.key}
+              role="presentation"
+              className="absolute top-0 left-0 grid w-full"
+              style={{
+                height: layout.tileHeight,
+                gap: GRID_GAP,
+                gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+                gridTemplateRows: "minmax(0, 1fr)",
+                transform: `translateY(${virtualRow.start - virtualizer.options.scrollMargin}px)`,
+              }}
+            >
+              {rows[virtualRow.index]?.map((post) => (
+                <div
+                  key={post.id}
+                  role="listitem"
+                  className="h-full min-h-0 min-w-0"
+                >
+                  <PostThumb
+                    post={post}
+                    search={search}
+                    tileWidth={layout.tileWidth}
+                    animateGifs={preferences.animateGifsOnHover}
+                    visited={preferences.visitedMarks && visited.includes(post.id)}
+                    corner={
+                      <TileButton
+                        label={
+                          favorites.isFavorite(post.id) ? m.favorite_remove() : m.favorite_add()
+                        }
+                        pressed={favorites.isFavorite(post.id)}
+                        onClick={() => void favorites.toggle(post.id).catch(() => undefined)}
+                      >
+                        <HeartIcon filled={favorites.isFavorite(post.id)} />
+                      </TileButton>
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </HoverPeek>
       <div
         data-testid="position-pill"
         className="fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-background/90 py-1 pr-1 pl-3 font-mono text-xs shadow-lg backdrop-blur"
@@ -224,7 +232,10 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
           aria-live="off"
           className="tabular-nums"
         >
-          {m.grid_position({ shown: Math.min(posts.length, (lastVisible + 1) * layout.columns), loaded: posts.length })}
+          {m.grid_position({
+            shown: Math.min(posts.length, (lastVisible + 1) * layout.columns),
+            loaded: posts.length,
+          })}
         </span>
         <ShortcutsButton className="inline-flex size-6 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring" />
       </div>

@@ -85,7 +85,7 @@ async function checkSource(adapter) {
 
   if (REQUESTS > 1) {
     await pause();
-      const again = sourcePostSchema.parse(await adapter.getPost(first.sourceId));
+    const again = sourcePostSchema.parse(await adapter.getPost(first.sourceId));
 
     if (again.id !== first.id) {
       throw new Error(`asked for ${first.id}, got ${again.id}`);
@@ -107,6 +107,8 @@ function describe(error) {
   return error instanceof Error ? error.message.slice(0, 300) : String(error);
 }
 
+const report = (result) => process.stdout.write(`${result.status.padEnd(8)} ${result.id.padEnd(10)} ${result.detail}\n`);
+
 for (const adapter of registry.all().filter((item) => !only || only.includes(item.info.id))) {
   try {
     // eslint-disable-next-line no-await-in-loop -- one request at a time, on purpose
@@ -115,13 +117,16 @@ for (const adapter of registry.all().filter((item) => !only || only.includes(ite
     results.push({ id: adapter.info.id, status: "DRIFT", detail: describe(error) });
   }
 
+  // Logged as soon as it is known, so a run that dies later still says which Sources parsed and which failed.
+  report(results.at(-1));
+
   // eslint-disable-next-line no-await-in-loop -- one request at a time, on purpose
   await pause();
 }
 
-for (const { id, status, detail } of results) {
-  process.stdout.write(`${status.padEnd(8)} ${id.padEnd(10)} ${detail}\n`);
-}
+const count = (status) => results.filter((result) => result.status === status).length;
+const names = (status) => results.filter((result) => result.status === status).map((result) => result.id).join(", ") || "-";
 
-process.stdout.write(`${sent} request(s) to the Sources in total\n`);
+process.stdout.write(`parsed: ${names("ok")}\nfailed: ${names("DRIFT")}\nskipped: ${names("skipped")}\n`);
+process.stdout.write(`${count("ok")} parsed, ${count("DRIFT")} failed, ${count("skipped")} skipped; ${sent} request(s) to the Sources in total\n`);
 process.exit(results.some((result) => result.status === "DRIFT") ? 1 : 0);

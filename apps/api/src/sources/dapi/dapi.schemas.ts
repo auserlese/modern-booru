@@ -52,12 +52,22 @@ type PostPage = { posts: DapiPost[]; count: number | null };
 
 const pageOf = (posts: DapiPost[], count: number | null): PostPage => ({ posts, count });
 
+/**
+ * Safebooru answers rows for posts that do not exist (observed 2026-11: `id` 999999999 and 14029915 with `width`,
+ * `height`, `rating`, `directory`, `hash` and `image` all null and file URLs ending in `images//`). A row that is not
+ * a post is dropped alone, so one ghost does not fail the page. A page that holds only ghosts is an empty page,
+ * and the contract check reports a front page that comes back empty.
+ */
+const dapiRowSchema = dapiPostSchema.nullable().catch(null);
+
+const withoutGhosts = (rows: (DapiPost | null)[]) => rows.filter((row): row is DapiPost => row !== null);
+
 /** Gelbooru wraps the list; Gelbooru 0.2 answers the bare array. An empty page leaves `post` out, or answers an empty body. */
 export const dapiPostPageSchema = z.union([
-  z.array(dapiPostSchema).transform((posts) => pageOf(posts, null)),
+  z.array(dapiRowSchema).transform((rows) => pageOf(withoutGhosts(rows), null)),
   z
-    .object({ "@attributes": attributesSchema.optional(), post: z.array(dapiPostSchema).optional() })
-    .transform((page) => pageOf(page.post ?? [], page["@attributes"]?.count ?? null)),
+    .object({ "@attributes": attributesSchema.optional(), post: z.array(dapiRowSchema).optional() })
+    .transform((page) => pageOf(withoutGhosts(page.post ?? []), page["@attributes"]?.count ?? null)),
   z.null().transform(() => pageOf([], null)),
   z.literal("").transform(() => pageOf([], null)),
 ]);

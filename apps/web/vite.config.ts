@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import { reactRouter } from "@react-router/dev/vite";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import babel from "@rolldown/plugin-babel";
@@ -24,7 +26,14 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       babel({ presets: [reactCompilerPreset()] }),
     ],
-    resolve: { tsconfigPaths: true },
+    resolve: {
+      tsconfigPaths: true,
+      alias: [{ find: /^zod$/, replacement: fileURLToPath(new URL("src/app/zod-jitless.ts", import.meta.url)) }],
+    },
+    build: {
+      // A small font would be inlined as a data: URI, which the production `font-src 'self'` refuses.
+      assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
+    },
     server: {
       host: true,
       proxy: {

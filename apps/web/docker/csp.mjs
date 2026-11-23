@@ -18,8 +18,9 @@ if (hashes.length === 0) {
 const policy = [
   "default-src 'none'",
   `script-src 'self' ${[...new Set(hashes)].join(" ")}`,
-  // Components set style attributes at runtime.
-  "style-src 'self' 'unsafe-inline'",
+  // No 'unsafe-inline': the shell has no style attribute or <style>, and styles React sets through the CSSOM (grid
+  // offsets, avatar colours, view-transition names) are not governed by CSP. scripts/csp-check.mjs proves it.
+  "style-src 'self'",
   // Renditions come from /img on this origin; data: and blob: cover placeholders and downloads.
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",

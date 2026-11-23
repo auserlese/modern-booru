@@ -63,20 +63,44 @@ describe("Safebooru adapter", () => {
     expect(upstream.headers[0]?.["user-agent"]).toBe("Nocturne-test");
   });
 
-  it("builds file URLs from directory, image and hash, since the post carries no file_url", async () => {
+  it("reads the file URLs the post carries, with the directory as the number it is", async () => {
     const [post] = (await adapter().listPosts({ query: "id:5000", cursor: null, limit: 1, safe: false })).items;
 
-    expect(post?.media.thumb[0]?.url).toMatch(/\/thumbnails\/[0-9a-f]{4}\/thumbnail_[0-9a-f]{32}\.jpg$/);
+    expect(post?.media.thumb[0]?.url).toMatch(/\/thumbnails\/\d+\/thumbnail_[0-9a-f]{40}\.jpg$/);
     expect(post?.media.display.map((image) => image.url)).toEqual([
-      expect.stringMatching(/\/samples\/[0-9a-f]{4}\/sample_[0-9a-f]{32}\.jpg$/),
-      expect.stringMatching(/\/images\/[0-9a-f]{4}\/[0-9a-f]{32}\.jpg$/),
+      expect.stringMatching(/\/samples\/\d+\/sample_[0-9a-f]{40}\.jpg$/),
+      expect.stringMatching(/\/images\/\d+\/[0-9a-f]{40}\.jpg$/),
     ]);
   });
 
-  it("dates a post by its change time when there is no created_at, and reads safe as s", async () => {
+  it("builds the files from directory and image name when a build omits the URLs", async () => {
+    const bare = JSON.stringify([
+      { directory: 4187, hash: "f".repeat(32), image: "abc123.jpg", id: 7, width: 100, height: 50, rating: "general", sample: true, sample_width: 80, sample_height: 40, tags: " a b ", change: 1795408254 },
+    ]);
+    const stub: typeof fetch = () => Promise.resolve(new Response(bare));
+    const [post] = (
+      await createRegistry({
+        limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
+        userAgent: "Nocturne-test",
+        baseUrls: baseUrls({ safebooru: "https://safebooru.org" }),
+        fetch: stub,
+      })
+        .get("safebooru")
+        .listPosts({ query: "", cursor: null, limit: 1, safe: false })
+    ).items;
+
+    expect(post?.score).toBe(0);
+    expect(post?.media.thumb[0]?.url).toBe("https://safebooru.org/thumbnails/4187/thumbnail_abc123.jpg");
+    expect(post?.media.display.map((image) => image.url)).toEqual([
+      "https://safebooru.org/samples/4187/sample_abc123.jpg",
+      "https://safebooru.org/images/4187/abc123.jpg",
+    ]);
+  });
+
+  it("dates a post by its change time when there is no created_at, and reads general as g", async () => {
     const [post] = (await adapter().listPosts({ query: "id:5000", cursor: null, limit: 1, safe: false })).items;
 
-    expect(post).toMatchObject({ rating: "s", createdAt: "2026-09-21T14:13:20.000Z", favCount: null });
+    expect(post).toMatchObject({ rating: "g", createdAt: "2026-09-21T14:13:20.000Z", favCount: null });
   });
 
   it("answers an empty body as an empty page, and ends paging on a short one", async () => {
@@ -99,11 +123,15 @@ describe("Safebooru adapter", () => {
     ]);
   });
 
-  it("dresses a Post's tags with categories and counts from the XML lookup", async () => {
+  it("looks tags up one name at a time, because `names` is ignored, and caps what a Post costs", async () => {
     const post = await adapter().getPost("5000");
+    const lookups = upstream.requests.filter((path) => path.includes("s=tag"));
 
-    expect(post.tags.find((tag) => tag.name === "artist_one")).toMatchObject({ category: "artist", postCount: 8 });
-    expect(post.tags.find((tag) => tag.name === "series_x")).toMatchObject({ category: "copyright" });
+    expect(lookups.length).toBeGreaterThan(0);
+    expect(lookups.length).toBeLessThanOrEqual(4);
+    expect(lookups.every((path) => path.includes("name=") && !path.includes("names="))).toBe(true);
+    expect(post.tags.some((tag) => tag.postCount !== null)).toBe(true);
+    expect(post.tags.filter((tag) => tag.postCount === null && tag.category !== "general")).toEqual([]);
   });
 
   it("keeps Safe mode's exclusions out of a Query that rates itself", async () => {

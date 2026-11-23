@@ -24,8 +24,11 @@ export function safebooruInfo(origin: string): SourceInfo {
   };
 }
 
-/** Safebooru publishes no rate limit; the same conservative reading as Gelbooru. */
-export const SAFEBOORU_BUCKET: BucketConfig = { capacity: 3, refillPerSecond: 1 };
+/**
+ * Safebooru publishes no rate limit. Opening a post costs its lookup and up to four tag lookups (the site takes one
+ * tag name per request), so the bucket is a little wider than Gelbooru's: a burst of five, two per second after.
+ */
+export const SAFEBOORU_BUCKET: BucketConfig = { capacity: 5, refillPerSecond: 2 };
 
 export function createSafebooruAdapter(client: UpstreamClient, origin: string) {
   const info = safebooruInfo(origin);

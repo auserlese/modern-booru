@@ -50,7 +50,7 @@ export type DapiSite = {
   origin: string;
   /** Words that, with no rating of their own in the Query, keep a search to safe ratings. */
   safeTerms: string;
-  /** How tags are read: the DAPI answers JSON, Gelbooru 0.2 only XML. */
+  /** How tags are read: the DAPI answers JSON, Gelbooru 0.2 only XML, and only one name at a time (`name`, not `names`). */
   tags: "json" | "xml";
   /** Most posts the site lets one request page through (`limit` times `pid`). Null when it says nothing. */
   depthLimit: number | null;
@@ -62,12 +62,25 @@ const cursorSchema = z.object({ pid: z.number().int().min(1).max(100_000) });
 
 const TAG_LOOKUP_CHUNK = 100;
 const TAG_LOOKUP_MAX = 200;
+/** Requests a post's tags may cost on a site that looks tags up one name at a time. */
+const SINGLE_LOOKUP_BUDGET = 4;
 
-function thumbOf(post: DapiPost, origin: string, md5: string | undefined): UpstreamImage[] {
-  const folder = post.directory;
+/** The part of the file name the derived sample and thumbnail names reuse: Gelbooru 0.2 names them after the image, not the hash. */
+function stemOf(post: DapiPost): string | undefined {
+  const stem = post.image?.replace(/\.[a-z0-9]+$/i, "");
+
+  if (stem) {
+    return stem;
+  }
+
+  return post.md5 ?? post.hash;
+}
+
+function thumbOf(post: DapiPost, origin: string): UpstreamImage[] {
+  const stem = stemOf(post);
   const url =
     post.preview_url ??
-    (folder && md5 ? `${origin}/thumbnails/${folder}/thumbnail_${md5}.jpg` : undefined);
+    (post.directory && stem ? `${origin}/thumbnails/${post.directory}/thumbnail_${stem}.jpg` : undefined);
 
   if (!url) {
     return [];
@@ -81,11 +94,12 @@ function thumbOf(post: DapiPost, origin: string, md5: string | undefined): Upstr
   return [{ url, ...size }];
 }
 
-function sampleOf(post: DapiPost, origin: string, md5: string | undefined): UpstreamImage | null {
+function sampleOf(post: DapiPost, origin: string): UpstreamImage | null {
   const has = post.sample === true || post.sample === 1 || post.sample === "1" || post.sample === "true";
+  const stem = stemOf(post);
   const url =
     post.sample_url ??
-    (has && post.directory && md5 ? `${origin}/samples/${post.directory}/sample_${md5}.jpg` : undefined);
+    (has && post.directory && stem ? `${origin}/samples/${post.directory}/sample_${stem}.jpg` : undefined);
 
   if (!url || (post.sample !== undefined && !has)) {
     return null;
@@ -219,7 +233,6 @@ export class DapiAdapter implements SourceAdapter {
 
   private async normalize(post: DapiPost): Promise<SourcePost | null> {
     const { origin } = this.site;
-    const md5 = post.md5 ?? post.hash;
     const fileUrl =
       post.file_url ??
       (post.directory && post.image ? `${origin}/images/${post.directory}/${post.image}` : undefined);
@@ -230,8 +243,8 @@ export class DapiAdapter implements SourceAdapter {
 
     const extension = extensionOf(fileUrl) || extensionOf(post.image ?? "");
     const kind: MediaKind = kindOfExtension(extension);
-    const thumb = thumbOf(post, origin, md5);
-    const sample = sampleOf(post, origin, md5);
+    const thumb = thumbOf(post, origin);
+    const sample = sampleOf(post, origin);
     const original: UpstreamImage = { url: fileUrl, width: post.width, height: post.height };
     const still = sample ?? thumb.at(-1);
 
@@ -256,7 +269,7 @@ export class DapiAdapter implements SourceAdapter {
       sourceId: String(post.id),
       rating: ratingOf(post.rating),
       createdAt,
-      score: post.score,
+      score: post.score ?? 0,
       favCount: null,
       width: post.width,
       height: post.height,
@@ -293,7 +306,12 @@ export class DapiAdapter implements SourceAdapter {
   }
 
   private async withCategories(tags: Tag[], context: RequestContext | undefined): Promise<Tag[]> {
-    const names = tags.map((tag) => tag.name).slice(0, TAG_LOOKUP_MAX);
+    const names = tags
+      .filter((tag) => tag.postCount === null)
+      .map((tag) => tag.name)
+      // With one request per name, the tags most likely to be artists, characters and series come first: they carry a qualifier.
+      .toSorted((a, b) => Number(b.includes("_(")) - Number(a.includes("_(")))
+      .slice(0, this.site.tags === "xml" ? SINGLE_LOOKUP_BUDGET : TAG_LOOKUP_MAX);
     const known = new Map((await this.tagsByName(names, context)).map((tag) => [tag.name, tag]));
 
     return tags.map((tag) => known.get(tag.name) ?? tag);
@@ -305,9 +323,11 @@ export class DapiAdapter implements SourceAdapter {
     }
 
     const found = await Promise.all(
-      chunk(names, TAG_LOOKUP_CHUNK).map((group) =>
-        this.tagRows({ names: group.join(" "), limit: group.length }, context)
-      )
+      this.site.tags === "xml"
+        ? names.map((name) => this.tagRows({ name, limit: 1 }, context))
+        : chunk(names, TAG_LOOKUP_CHUNK).map((group) =>
+            this.tagRows({ names: group.join(" "), limit: group.length }, context)
+          )
     );
 
     // A site that ignores the filter answers its first tags; only the names asked for are kept.

@@ -88,7 +88,11 @@ const NUMERIC = /^(score|width|height|id|favcount):(>=|<=|>|<|=)?(-?\d+)(?:\.\.(
 
 function ratingWord(kind: FakeKind, rating: Rating): string {
   if (kind === "gelbooru") {return { g: "general", s: "sensitive", q: "questionable", e: "explicit" }[rating];}
-  if (kind === "safebooru" || kind === "yandere" || kind === "konachan") {
+  if (kind === "safebooru") {
+    return { g: "general", s: "general", q: "questionable", e: "explicit" }[rating];
+  }
+
+  if (kind === "yandere" || kind === "konachan") {
     return { g: "safe", s: "safe", q: "questionable", e: "explicit" }[rating];
   }
 
@@ -267,24 +271,37 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     has_children: "false",
   });
 
-  // Gelbooru 0.2.5 as Safebooru runs it: no created_at and no file_url, files are built from directory and image.
-  const safebooruPost = (post: FakePost) => ({
-    directory: post.md5.slice(0, 4),
-    hash: post.md5,
-    height: post.height,
-    id: post.id,
-    image: `${post.md5}.${post.ext}`,
-    change: post.createdAt,
-    owner: "uploader",
-    parent_id: 0,
-    rating: ratingWord(kind, post.rating),
-    sample: post.ext === "jpg",
-    sample_height: sampleSize(post).height,
-    sample_width: sampleSize(post).width,
-    score: post.score,
-    tags: ` ${tagString(post)} `,
-    width: post.width,
-  });
+  // Gelbooru 0.2.5 as Safebooru answers it (read from one live answer): URLs are present, `directory` is a number,
+  // files are named by a sha1-like image name while `hash` is the md5, scores can be null and there is no created_at.
+  const safebooruPost = (post: FakePost) => {
+    const image = createHash("sha1").update(String(post.id)).digest("hex");
+    const directory = Number.parseInt(post.md5.slice(0, 4), 16) % 9000;
+
+    return {
+      preview_url: `${origin}/thumbnails/${directory}/thumbnail_${image}.jpg`,
+      sample_url: `${origin}/samples/${directory}/sample_${image}.jpg`,
+      file_url: `${origin}/images/${directory}/${image}.${post.ext}`,
+      directory,
+      hash: post.md5,
+      height: post.height,
+      width: post.width,
+      id: post.id,
+      image: `${image}.${post.ext}`,
+      change: post.createdAt,
+      owner: "uploader",
+      parent_id: 0,
+      rating: ratingWord(kind, post.rating),
+      sample: post.ext === "jpg",
+      sample_height: sampleSize(post).height,
+      sample_width: sampleSize(post).width,
+      score: post.score === 0 ? null : post.score,
+      tags: tagString(post),
+      source: post.source,
+      status: "active",
+      has_notes: false,
+      comment_count: 0,
+    };
+  };
 
   const e621Post = (post: FakePost) => {
     const grouped = Object.fromEntries(
@@ -437,7 +454,8 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       }
 
       if (wanted === "tag") {
-        const names = [...(q.get("names")?.split(/\s+/) ?? []), ...(q.get("name") ? [q.get("name") ?? ""] : [])].filter(Boolean);
+        // Gelbooru 0.2 (Safebooru) ignores `names`, as its live answer showed; only `name` filters there.
+        const names = [...(kind === "safebooru" ? [] : (q.get("names")?.split(/\s+/) ?? [])), ...(q.get("name") ? [q.get("name") ?? ""] : [])].filter(Boolean);
         const pattern = q.get("name_pattern");
         const like = pattern ? new RegExp(`^${pattern.replace(/%/g, ".*").replace(/_/g, ".")}$`) : null;
         const rows = tags

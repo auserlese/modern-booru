@@ -64,7 +64,7 @@ const CASES: Case[] = [
     kind: "safebooru",
     baseUrlVar: "SAFEBOORU_BASE_URL",
     auth: "none",
-    burst: 3,
+    burst: 5,
     knownPostId: "4998",
     knownTag: "scenery",
   },
@@ -239,7 +239,7 @@ for (const entry of CASES) {
       const server = await start(entry.credentialEnv);
       const statuses: number[] = [];
 
-      for (let limit = 1; limit <= 14; limit++) {
+      for (let limit = 1; limit <= 24; limit++) {
         // A different limit is a different cache key, so every request reaches the limiter.
         // oxlint-disable-next-line no-await-in-loop
         const response = await server.inject({ method: "GET", url: `/posts?source=${entry.id}&q=scenery&limit=${limit}` });

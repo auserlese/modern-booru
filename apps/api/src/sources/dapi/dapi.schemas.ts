@@ -12,13 +12,15 @@ export const dapiPostSchema = z.object({
   created_at: z.string().optional(),
   /** Unix seconds of the last change. */
   change: z.coerce.number().optional(),
-  score: z.coerce.number().int().default(0),
+  /** Null on a post nobody scored yet. */
+  score: z.coerce.number().int().nullish(),
   width: z.coerce.number().int().positive(),
   height: z.coerce.number().int().positive(),
   md5: z.string().optional(),
   /** Gelbooru 0.2 spells it `hash`. */
   hash: z.string().optional(),
-  directory: z.string().optional(),
+  /** A number on Safebooru ("4187"), a path on Gelbooru ("ab/cd"). */
+  directory: z.coerce.string().optional(),
   image: z.string().optional(),
   rating: z.string(),
   source: z.string().nullish(),

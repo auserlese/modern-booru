@@ -238,16 +238,13 @@ const safebooruText = (text: string) => {
 describe("Safebooru spelling", () => {
   const upstream = safebooruText;
 
-  it("is Gelbooru's syntax with the ratings its help lists", () => {
+  it("is Gelbooru's syntax", () => {
     expect(upstream("cat rating:q order:score width:>1000")).toBe("cat rating:questionable sort:score:desc width:>1000");
-    expect(upstream("rating:s,q")).toBe("-rating:explicit");
+    expect(upstream("rating:s,q")).toBe("-rating:general -rating:explicit");
     expect(upstream("~cat ~dog scenery")).toBe("scenery");
   });
 
-  it("has no general rating, so asking for it is decided here", () => {
-    const result = compile(q("cat rating:g"), safebooruQuery);
-
-    expect(result.ok && result.plan.upstreamText).toBe("cat");
-    expect(result.ok && serialize({ terms: result.plan.local })).toBe("rating:g");
+  it("spells general as the word its posts carry", () => {
+    expect(upstream("cat rating:g")).toBe("cat rating:general");
   });
 });

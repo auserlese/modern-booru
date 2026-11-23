@@ -16,6 +16,9 @@ import { MemoryCacheStore, UpstreamCache } from "../src/sources/cache";
 import { MemoryBucketStore } from "../src/sources/limits/bucket-store";
 import { RateLimiter } from "../src/sources/limits/rate-limiter";
 import { RATE_LIMITER, UPSTREAM_CACHE } from "../src/sources/tokens";
+import { WRITEBACK_QUEUE } from "../src/writeback/jobs";
+import { MemoryWritebackQueue } from "../src/writeback/writeback-queue";
+import { WritebackRunner } from "../src/writeback/writeback-runner";
 import { MailBox } from "./mail-box";
 import { testEnv } from "./test-env";
 
@@ -26,9 +29,10 @@ import { testEnv } from "./test-env";
 export async function createTestApp(
   overrides: Partial<Env> = {},
   { databaseUrl, credentialNow }: { databaseUrl?: string; credentialNow?: () => number } = {}
-): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox }> {
+): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox; queue: MemoryWritebackQueue }> {
   const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
   const mail = new MailBox();
+  const queue = new MemoryWritebackQueue(env.WRITEBACK_MAX_ATTEMPTS);
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
     .useValue(env)
@@ -43,6 +47,8 @@ export async function createTestApp(
   )
     .overrideProvider(REDIS)
     .useValue({ ping: () => Promise.resolve("PONG"), disconnect: () => undefined })
+    .overrideProvider(WRITEBACK_QUEUE)
+    .useValue(queue)
     .overrideProvider(CREDENTIAL_STORE)
     .useValue(new MemoryCredentialStore(credentialNow))
     .overrideProvider(UPSTREAM_CACHE)
@@ -59,7 +65,8 @@ export async function createTestApp(
 
   configureApp(app, env);
   await app.init();
+  queue.attach(app.get(WritebackRunner));
   await app.getHttpAdapter().getInstance().ready();
 
-  return { app, env, mail };
+  return { app, env, mail, queue };
 }

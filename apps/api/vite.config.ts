@@ -14,6 +14,8 @@ export default defineConfig({
     entry: {
       main: "src/main.ts",
       migrate: "src/db/migrate.ts",
+      worker: "src/worker.ts",
+      "rotate-credentials": "src/credentials/rotate.ts",
       "dump-openapi": "scripts/dump-openapi.ts",
     },
     // CJS because Nest 11 and its ecosystem are CJS; named imports from them break under native ESM.

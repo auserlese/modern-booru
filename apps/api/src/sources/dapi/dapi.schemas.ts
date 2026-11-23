@@ -109,3 +109,12 @@ export function parseTagXml(xml: string): DapiTag[] {
 
   return rows;
 }
+
+/** Comments from the XML a 0.2 site answers (`<comment id= post_id= body= creator= created_at= />`), attributes read by name. */
+export function parseCommentXml(xml: string): Record<string, string>[] {
+  return [...xml.matchAll(/<comment\b([^>]*?)\/?>/g)].map((element) =>
+    Object.fromEntries(
+      [...(element[1] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)].map((match) => [match[1] ?? "", match[2] ?? ""])
+    )
+  );
+}

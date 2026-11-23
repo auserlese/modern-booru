@@ -18,7 +18,7 @@ export function konachanInfo(origin: string): SourceInfo {
     hint: "Your Konachan login name and password; only a salted hash of the password is sent.",
     perk: "Posts and ratings your account may see, and your account's own blacklist.",
     capabilities: [],
-    supports: ["favorite", "vote", "comment", "notes", "pools", "similar"],
+    supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "similar"],
   };
 }
 

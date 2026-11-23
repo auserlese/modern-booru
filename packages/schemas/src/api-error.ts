@@ -19,6 +19,9 @@ export const apiErrorCodeSchema = z.enum([
   "too_many_requests",
   "conflict",
   "limit_reached",
+  "unsupported_capability",
+  "saving_unavailable",
+  "upstream_rejected",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
@@ -50,4 +53,7 @@ export const apiErrorStatus: Record<ApiErrorCode, number> = {
   too_many_requests: 429,
   conflict: 409,
   limit_reached: 422,
+  unsupported_capability: 422,
+  saving_unavailable: 422,
+  upstream_rejected: 422,
 };

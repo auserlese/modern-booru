@@ -129,8 +129,8 @@ describe("the ephemeral Credential flow", () => {
 
     expect(right.status).toBe(200);
     expect(status).toMatchObject({ source: "gelbooru", user: GELBOORU.user });
-    expect(new Date(status.expiresAt).getTime() - now).toBe(120_000);
-    expect(Object.keys(status).toSorted()).toEqual(["expiresAt", "source", "user", "verifiedAt"]);
+    expect(new Date(status.expiresAt ?? 0).getTime() - now).toBe(120_000);
+    expect(Object.keys(status).toSorted()).toEqual(["expiresAt", "source", "storage", "user", "verifiedAt"]);
 
     const posts = await v.call("GET", "/posts?source=gelbooru");
 
@@ -270,7 +270,7 @@ describe("the ephemeral Credential flow", () => {
 
   it("refuses a Source that has no key", async () => {
     const v = visitor(await boot());
-    const response = await connect(v, "danbooru", "x", "y");
+    const response = await connect(v, "safebooru", "x", "y");
 
     expect(response.status).toBe(422);
     expect(response.json()).toMatchObject({ code: "credentials_unsupported" });

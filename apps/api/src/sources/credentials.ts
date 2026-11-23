@@ -12,12 +12,14 @@ import { SourceError } from "./errors";
 export type SourceCredential =
   | { kind: "gelbooru"; userId: string; apiKey: string }
   | { kind: "e621"; login: string; apiKey: string }
+  | { kind: "danbooru"; login: string; apiKey: string }
   | { kind: "moebooru"; login: string; passwordHash: string };
 
 /** Parsed again wherever a stored Credential comes back in: the store is a boundary. */
 export const sourceCredentialSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("gelbooru"), userId: z.string(), apiKey: z.string() }),
   z.object({ kind: z.literal("e621"), login: z.string(), apiKey: z.string() }),
+  z.object({ kind: z.literal("danbooru"), login: z.string(), apiKey: z.string() }),
   z.object({ kind: z.literal("moebooru"), login: z.string(), passwordHash: z.string() }),
 ]);
 
@@ -53,8 +55,8 @@ export function injectCredential(credential: SourceCredential): RequestAuth {
     return { params: { user_id: credential.userId, api_key: credential.apiKey } };
   }
 
-  if (credential.kind === "e621") {
-    // HTTP Basic is the documented preferred form: the key never lands in a URL or a log line.
+  if (credential.kind === "e621" || credential.kind === "danbooru") {
+    // HTTP Basic is the documented preferred form (e621 and Danbooru both): the key never lands in a URL or a log line.
     return {
       headers: {
         authorization: `Basic ${Buffer.from(`${credential.login}:${credential.apiKey}`).toString("base64")}`,
@@ -68,6 +70,11 @@ export function injectCredential(credential: SourceCredential): RequestAuth {
 /** Moebooru signs with SHA1 of the password inside the site's own salt. Each site publishes its salt in its API help. */
 export function moebooruPasswordHash(saltTemplate: string, password: string): string {
   return createHash("sha1").update(saltTemplate.replace("%PASSWORD%", password)).digest("hex");
+}
+
+/** The auth of a write: always the writer's own Credential, in its own rate limit bucket. */
+export function writeAuth(credential: SourceCredential): RequestAuth {
+  return { ...injectCredential(credential), scope: credentialScope(credential) };
 }
 
 export type AuthResolver = (context: RequestContext | undefined) => RequestAuth;

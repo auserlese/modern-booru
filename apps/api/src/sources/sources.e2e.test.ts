@@ -83,12 +83,17 @@ async function createApp(overrides: Partial<Env> = {}) {
 }
 
 describe("GET /sources", () => {
-  it("lists Danbooru as read only, with no key needed", async () => {
+  it("lists Danbooru with a key optional and its write-back capabilities", async () => {
     const response = await (await createApp()).inject({ method: "GET", url: "/sources" });
     const body = sourceListSchema.parse(response.json());
 
     expect(body.items).toContainEqual(
-      expect.objectContaining({ id: "danbooru", name: "Danbooru", capabilities: [], auth: "none" })
+      expect.objectContaining({
+        id: "danbooru",
+        name: "Danbooru",
+        capabilities: ["favorite", "vote", "comment", "comment_read"],
+        auth: "optional",
+      })
     );
   });
 });

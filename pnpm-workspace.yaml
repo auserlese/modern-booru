@@ -24,3 +24,4 @@ peerDependencyRules:
 allowBuilds:
   esbuild: false
   "@scarf/scarf": false
+  msgpackr-extract: false

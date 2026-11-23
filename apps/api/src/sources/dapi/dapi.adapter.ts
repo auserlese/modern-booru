@@ -10,13 +10,16 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceWrites,
   SourcePage,
   SourcePost,
   TagKnowledge,
   UpstreamImage,
   UpstreamVideo,
 } from "../adapter";
+import { capabilitiesOf } from "../adapter";
 import type { AuthResolver, RequestAuth, RequestContext } from "../credentials";
+import { commentsOf } from "../shared/comments";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
 import {
@@ -39,6 +42,7 @@ import {
   dapiCategory,
   dapiPostPageSchema,
   dapiTagPageSchema,
+  parseCommentXml,
   parseTagXml,
 } from "./dapi.schemas";
 
@@ -116,8 +120,10 @@ function originOf(post: DapiPost): string | null {
   return post.source && /^https?:\/\//.test(post.source) ? post.source : null;
 }
 
+/** Gelbooru and 0.2 sites have no write endpoint in DAPI (documented): favorites, votes and comments exist only on the site. */
 export class DapiAdapter implements SourceAdapter {
   readonly info: SourceInfo;
+  readonly writes: SourceWrites = {};
   readonly query: QueryCapabilities;
   private readonly memo = new TagMemo();
   private readonly videoSizes = new Map<string, number>();
@@ -127,8 +133,28 @@ export class DapiAdapter implements SourceAdapter {
     private readonly client: UpstreamClient,
     private readonly authOf: AuthResolver
   ) {
-    this.info = site.info;
+    this.info = { ...site.info, capabilities: capabilitiesOf(this.writes, true) };
     this.query = site.query;
+  }
+
+  async listComments(nativeId: string, context?: RequestContext) {
+    if (!/^\d+$/.test(nativeId)) {
+      throw new SourceError("not_found", "No such post.");
+    }
+
+    const params = { page: "dapi", s: "comment", q: "index", post_id: nativeId };
+
+    if (this.site.tags === "xml") {
+      return commentsOf(parseCommentXml(await this.requestText("/index.php", params, context)), { escaped: true });
+    }
+
+    const raw = await this.request("/index.php", { ...params, json: 1 }, context);
+    const rows = z.object({ comment: z.union([z.array(z.unknown()), z.object({}).loose()]) }).safeParse(raw);
+
+    return commentsOf(
+      rows.success ? (Array.isArray(rows.data.comment) ? rows.data.comment : [rows.data.comment]) : [],
+      { escaped: true }
+    );
   }
 
   async listPosts(params: ListPostsParams): Promise<SourcePage> {

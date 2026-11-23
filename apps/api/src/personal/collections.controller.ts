@@ -140,6 +140,6 @@ export class CollectionsController {
   @ApiOperation({ operationId: "removeCollectionItem", summary: "Remove a Post from a Collection" })
   @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })
   async removeItem(@CurrentViewer() viewer: Viewer, @Param() params: CollectionItemParamsDto) {
-    await this.collections.removeItem(accountIdOf(viewer), params.id, params.postId);
+    await this.collections.removeItem(viewer, accountIdOf(viewer), params.id, params.postId);
   }
 }

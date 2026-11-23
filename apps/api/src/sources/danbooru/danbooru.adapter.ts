@@ -12,13 +12,18 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceWrites,
   SourcePage,
   SourcePost,
   TagKnowledge,
   UpstreamImage,
   UpstreamVideo,
 } from "../adapter";
+import { capabilitiesOf } from "../adapter";
+import { type RequestContext, type SourceCredential, authResolver, writeAuth, type AuthResolver } from "../credentials";
 import { decodeCursor, encodeCursor } from "../cursor";
+import { commentsOf } from "../shared/comments";
+import { attemptWrite } from "../shared/helpers";
 import { SourceError } from "../errors";
 import type { BucketConfig } from "../limits/token-bucket";
 import { type UpstreamClient, UpstreamStatusError } from "../upstream-client";
@@ -37,14 +42,13 @@ export const DANBOORU_INFO: SourceInfo = {
   name: "Danbooru",
   siteUrl: "https://danbooru.donmai.us",
   host: "danbooru.donmai.us",
-  // Anonymous reading works; a Danbooru key is not wired in yet.
-  auth: "none",
-  userLabel: null,
-  hint: "",
-  perk: "",
-  // Read only until Accounts and Credentials exist; writes arrive with the favorites slice.
+  // Anonymous reading works; a key unlocks writing and the limits of the account's level.
+  auth: "optional",
+  userLabel: "Username",
+  hint: "Create an API key on your Danbooru profile page, under API Keys.",
+  perk: "Favorite, vote and comment from here, and the search limits of your account level.",
   capabilities: [],
-  supports: ["favorite", "vote", "comment", "notes", "pools", "reverse_search"],
+  supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "reverse_search"],
 };
 
 /** Danbooru allows bursts of 10 reads per second and asks for about 1 per second over a long session. */
@@ -201,11 +205,67 @@ export function normalizePost(post: DanbooruPost): SourcePost | null {
   };
 }
 
-export class DanbooruAdapter implements SourceAdapter {
-  readonly info = DANBOORU_INFO;
-  readonly query = danbooruQuery;
+const COMMENT_FIELDS = "id,created_at,score,body,is_deleted,creator[name]";
 
-  constructor(private readonly client: UpstreamClient) {}
+export class DanbooruAdapter implements SourceAdapter {
+  readonly info: SourceInfo;
+  readonly query = danbooruQuery;
+  readonly writes: SourceWrites;
+  private readonly authOf: AuthResolver;
+
+  constructor(private readonly client: UpstreamClient, server: SourceCredential | null = null) {
+    this.authOf = authResolver("Danbooru", "optional", "danbooru", server);
+
+    // Documented at danbooru.donmai.us/wiki_pages/help:api and in the site's controllers. Repeats converge:
+    // a 422 on create means it exists, a 404 on delete means it is gone (assumed from the code, see docs/sources.md).
+    this.writes = {
+      favorite: (id, on, credential) =>
+        attemptWrite(
+          "Danbooru",
+          () =>
+            on
+              ? this.client.write("POST", "/favorites.json", { auth: writeAuth(credential), form: { post_id: id } })
+              : this.client.write("DELETE", `/favorites/${id}.json`, { auth: writeAuth(credential) }),
+          on ? [422] : [404]
+        ),
+      vote: async (id, value, credential) => {
+        const auth = writeAuth(credential);
+
+        // A new direction replaces the old vote only through delete then create, which also keeps repeats safe.
+        await attemptWrite("Danbooru", () => this.client.write("DELETE", `/posts/${id}/votes.json`, { auth }), [404]);
+
+        if (value !== 0) {
+          await attemptWrite(
+            "Danbooru",
+            () => this.client.write("POST", `/posts/${id}/votes.json`, { auth, form: { score: value } }),
+            [422]
+          );
+        }
+      },
+      comment: (id, body, credential) =>
+        attemptWrite("Danbooru", () =>
+          this.client.write("POST", "/comments.json", {
+            auth: writeAuth(credential),
+            form: { "comment[post_id]": id, "comment[body]": body },
+          })
+        ),
+    };
+    this.info = { ...DANBOORU_INFO, capabilities: capabilitiesOf(this.writes, true) };
+  }
+
+  async listComments(nativeId: string, context?: RequestContext) {
+    if (!/^\d+$/.test(nativeId)) {
+      throw new SourceError("not_found", "No such post.");
+    }
+
+    return commentsOf(
+      await this.request(
+        "/comments.json",
+        { group_by: "comment", "search[post_id]": nativeId, limit: 50, only: COMMENT_FIELDS },
+        context
+      )
+    );
+  }
 
   async listPosts(params: ListPostsParams): Promise<SourcePage> {
     const cursor = params.cursor ? decodeCursor(params.cursor, cursorSchema) : null;
@@ -225,19 +285,19 @@ export class DanbooruAdapter implements SourceAdapter {
       tags,
       limit: params.limit,
       page: cursor ? (cursor.kind === "before" ? `b${cursor.id}` : cursor.page) : undefined,
-    });
+    }, params.context);
     const posts = danbooruPostListSchema.parse(raw);
     const items = posts.flatMap((post) => normalizePost(post) ?? []);
 
     return { items, nextCursor: this.nextCursor(posts, cursor, params.limit, byID) };
   }
 
-  async getPost(sourceId: string): Promise<SourcePost> {
+  async getPost(sourceId: string, context?: RequestContext): Promise<SourcePost> {
     if (!/^\d+$/.test(sourceId)) {
       throw new SourceError("not_found", "No such post.");
     }
 
-    const post = danbooruPostSchema.parse(await this.request(`/posts/${sourceId}.json`, {}));
+    const post = danbooruPostSchema.parse(await this.request(`/posts/${sourceId}.json`, {}, context));
     const normalized = normalizePost(post);
 
     if (!normalized) {
@@ -398,12 +458,22 @@ export class DanbooruAdapter implements SourceAdapter {
   }
 
   /** Adds Danbooru's meaning for the statuses the shared client leaves to us. */
-  private async request(path: string, params: Record<string, string | number | undefined>) {
+  private async request(
+    path: string,
+    params: Record<string, string | number | undefined>,
+    context?: RequestContext
+  ) {
+    const auth = this.authOf(context);
+
     try {
-      return await this.client.getJson(path, params);
+      return await this.client.getJson(path, params, { auth });
     } catch (error) {
       if (!(error instanceof UpstreamStatusError)) {
         throw error;
+      }
+
+      if (error.status === 401 || (error.status === 403 && auth.headers)) {
+        throw new SourceError("forbidden", "Danbooru refused the API key.", { cause: error });
       }
 
       const parsed = danbooruErrorSchema.safeParse(safeJson(error.body));

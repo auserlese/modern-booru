@@ -11,13 +11,17 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceWrites,
   SourcePage,
   SourcePost,
   TagKnowledge,
   UpstreamImage,
   UpstreamVideo,
 } from "../adapter";
-import { authResolver, type AuthResolver, type RequestContext, type SourceCredential } from "../credentials";
+import { capabilitiesOf } from "../adapter";
+import { authResolver, type AuthResolver, type RequestContext, type SourceCredential, writeAuth } from "../credentials";
+import { commentsOf } from "../shared/comments";
+import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
 import type { BucketConfig } from "../limits/token-bucket";
@@ -42,7 +46,7 @@ export const E621_INFO: SourceInfo = {
   hint: "Create an API key under Account, My profile, Manage API Keys on e621.",
   perk: "Posts that e621 only shows to logged-in readers.",
   capabilities: [],
-  supports: ["favorite", "vote", "comment", "notes", "pools", "reverse_search"],
+  supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "reverse_search"],
 };
 
 /** e621: "a hard limit of 2 requests per second", with 503 as the answer past it. Sustained use at 1 per second is the polite reading of its docs. */
@@ -139,13 +143,57 @@ export function normalizePost(post: E621Post): SourcePost | null {
 }
 
 export class E621Adapter implements SourceAdapter {
-  readonly info = E621_INFO;
+  readonly info: SourceInfo;
   readonly query = e621Query;
+  readonly writes: SourceWrites;
 
   constructor(
     private readonly client: UpstreamClient,
     private readonly authOf: AuthResolver
-  ) {}
+  ) {
+    // e621ng's controllers: a repeat favorite or unfavorite is a 422 with a message; `no_unvote` makes a repeat vote stay a vote.
+    this.writes = {
+      favorite: (id, on, credential) =>
+        attemptWrite(
+          "e621",
+          () =>
+            on
+              ? this.client.write("POST", "/favorites.json", { auth: writeAuth(credential), form: { post_id: id } })
+              : this.client.write("DELETE", `/favorites/${id}.json`, { auth: writeAuth(credential) }),
+          [422]
+        ),
+      vote: (id, value, credential) =>
+        attemptWrite(
+          "e621",
+          () =>
+            value === 0
+              ? this.client.write("DELETE", `/posts/${id}/votes.json`, { auth: writeAuth(credential) })
+              : this.client.write("POST", `/posts/${id}/votes.json`, {
+                  auth: writeAuth(credential),
+                  form: { score: value, no_unvote: "true" },
+                }),
+          value === 0 ? [422] : []
+        ),
+      comment: (id, body, credential) =>
+        attemptWrite("e621", () =>
+          this.client.write("POST", "/comments.json", {
+            auth: writeAuth(credential),
+            form: { "comment[post_id]": id, "comment[body]": body },
+          })
+        ),
+    };
+    this.info = { ...E621_INFO, capabilities: capabilitiesOf(this.writes, true) };
+  }
+
+  async listComments(nativeId: string, context?: RequestContext) {
+    if (!/^\d+$/.test(nativeId)) {
+      throw notFound("No such post.");
+    }
+
+    return commentsOf(
+      await this.request("/comments.json", { group_by: "comment", "search[post_id]": nativeId, limit: 50 }, context)
+    );
+  }
 
   async listPosts(params: ListPostsParams): Promise<SourcePage> {
     const cursor = params.cursor ? decodeCursor(params.cursor, cursorSchema) : null;

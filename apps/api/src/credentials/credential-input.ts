@@ -11,6 +11,10 @@ export function credentialOf(source: SourceId, user: string, key: string): Sourc
     return { kind: "gelbooru", userId: user, apiKey: key };
   }
 
+  if (source === "danbooru") {
+    return { kind: "danbooru", login: user, apiKey: key };
+  }
+
   if (source === "e621") {
     return { kind: "e621", login: user, apiKey: key };
   }

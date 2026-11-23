@@ -1,12 +1,22 @@
-import type { CollectionItemStatus, CollectionKind, Preferences } from "@nocturne/schemas";
+import type {
+  ActionKind,
+  ApiErrorCode,
+  CollectionItemStatus,
+  CollectionKind,
+  Preferences,
+  SyncState,
+} from "@nocturne/schemas";
 import type { SourcePost } from "../sources/adapter";
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  customType,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -192,5 +202,57 @@ export const savedSearches = pgTable(
   },
   (table) => [
     uniqueIndex("saved_searches_name_idx").on(table.userId, table.source, sql`lower(${table.name})`),
+  ]
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * A saved Credential (ADR 0005): the Source's key as AES-256-GCM ciphertext (tag appended), never readable
+ * without the master key of `keyVersion`. `userLabel` is the plain login shown as "Connected as ...".
+ */
+export const credentials = pgTable(
+  "credentials",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    userLabel: text("user_label").notNull(),
+    ciphertext: bytea("ciphertext").notNull(),
+    nonce: bytea("nonce").notNull(),
+    keyVersion: integer("key_version").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at"),
+    verifiedAt: timestamp("verified_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.source] })]
+);
+
+/**
+ * What an Account wants done to a Post on its Source (a Favorite or a Vote), and how far the push got.
+ * `value` is the local truth: Favorite 1 or 0, Vote 1, 0 or -1. A job converges the Source to `value`, so
+ * running it again changes nothing. `syncedValue` is what the Source last confirmed (null: never).
+ */
+export const postActions = pgTable(
+  "post_actions",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    postId: text("post_id").notNull(),
+    kind: text("kind").$type<ActionKind>().notNull(),
+    source: text("source").notNull(),
+    value: smallint("value").notNull(),
+    syncedValue: smallint("synced_value"),
+    syncState: text("sync_state").$type<SyncState>().notNull(),
+    syncReason: text("sync_reason").$type<ApiErrorCode>(),
+    attempts: integer("attempts").notNull().default(0),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    syncedAt: timestamp("synced_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.postId, table.kind] }),
+    index("post_actions_sync_idx").on(table.accountId, table.source, table.syncState),
   ]
 );

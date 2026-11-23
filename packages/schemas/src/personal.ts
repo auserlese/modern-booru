@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { syncSchema } from "./actions";
 import { pageSchema, postSchema } from "./post";
 import { postIdSchema } from "./post-id";
 import { sourceIdSchema } from "./source";
@@ -48,6 +49,8 @@ export const collectionItemSchema = z.object({
   snapshotAt: z.iso.datetime(),
   /** The Post as the snapshot knew it. For a `gone` item this is all that is left. */
   post: postSchema,
+  /** For an item of Favorites: where the push to the Source stands. Null in any other Collection. */
+  sync: syncSchema.nullable(),
 });
 export type CollectionItem = z.infer<typeof collectionItemSchema>;
 

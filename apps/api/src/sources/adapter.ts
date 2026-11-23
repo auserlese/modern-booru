@@ -1,9 +1,9 @@
 import type { QueryCapabilities } from "@nocturne/query";
-import type { Post, PostPage, SourceId, SourceInfo, Tag } from "@nocturne/schemas";
+import type { Capability, Comment, Post, PostPage, SourceId, SourceInfo, Tag, VoteValue } from "@nocturne/schemas";
 import { postSchema, tagSchema, videoMimeTypeSchema } from "@nocturne/schemas";
 import { z } from "zod";
 
-import type { RequestContext } from "./credentials";
+import type { RequestContext, SourceCredential } from "./credentials";
 
 /** An image as the Source's CDN serves it. Never sent to the browser: the URL builder turns it into a signed Rendition. */
 export const upstreamImageSchema = z.object({
@@ -63,6 +63,27 @@ export type ListPostsParams = {
 };
 
 /**
+ * The writes a Source takes through its API, signed with the writer's own Credential (never the server's).
+ * Each repeats safely: it ends with the Source in the asked state however often it runs. A member is present
+ * only when it is implemented and tested, and `capabilitiesOf` turns the members into the Capabilities we report.
+ */
+export type SourceWrites = {
+  favorite?(nativeId: string, on: boolean, credential: SourceCredential): Promise<void>;
+  vote?(nativeId: string, value: VoteValue, credential: SourceCredential): Promise<void>;
+  comment?(nativeId: string, body: string, credential: SourceCredential): Promise<void>;
+};
+
+/** What we do through the API today, derived from what the adapter implements, so the list cannot overstate. */
+export function capabilitiesOf(writes: SourceWrites, readsComments: boolean): Capability[] {
+  return [
+    ...(writes.favorite ? (["favorite"] as const) : []),
+    ...(writes.vote ? (["vote"] as const) : []),
+    ...(writes.comment ? (["comment"] as const) : []),
+    ...(readsComments ? (["comment_read"] as const) : []),
+  ];
+}
+
+/**
  * One adapter per Source (ADR 0008). It owns the Source's HTTP details and cursor encoding and returns
  * normalized models. It throws `SourceError` for anything the UI should render, `credentials_required` when its
  * Source needs a key and neither the request nor the server has one. Every adapter must pass
@@ -70,6 +91,7 @@ export type ListPostsParams = {
  */
 export type SourceAdapter = {
   readonly info: SourceInfo;
+  readonly writes: SourceWrites;
   /** What this Source's search can do; the Query compiler reads it (ADR 0006). */
   readonly query: QueryCapabilities;
   listPosts(params: ListPostsParams): Promise<SourcePage>;
@@ -78,6 +100,8 @@ export type SourceAdapter = {
   /** Throws `not_found` for a missing Tag. */
   getTag(name: string, context?: RequestContext): Promise<Tag>;
   autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]>;
+  /** The Post's comments, oldest first. Absent when the Source gives no read access. */
+  listComments?(nativeId: string, context?: RequestContext): Promise<Comment[]>;
   /** Aliases, implications and counts for tag names, used when a Query must be split between Source and us. */
   tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge>;
 };

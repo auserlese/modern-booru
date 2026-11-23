@@ -9,6 +9,7 @@ export const capabilitySchema = z.enum([
   "favorite",
   "vote",
   "comment",
+  "comment_read",
   "notes",
   "pools",
   "similar",
@@ -58,16 +59,27 @@ export const credentialStatusSchema = z.object({
   /** The user id, login or username the visitor typed; shown as "Connected as ...". */
   user: z.string(),
   verifiedAt: z.iso.datetime(),
-  /** When the Credential lapses if nothing uses it; every request that needs it pushes this back. */
-  expiresAt: z.iso.datetime(),
+  /** Where the key lives: `saved` is encrypted in the database for the Account; `session` is in Redis behind the cookie and lapses. */
+  storage: z.enum(["saved", "session"]),
+  /** When a `session` Credential lapses if nothing uses it (every use pushes it back). Null for a `saved` one, which stays until forgotten. */
+  expiresAt: z.iso.datetime().nullable(),
 });
 export type CredentialStatus = z.infer<typeof credentialStatusSchema>;
 
-export const credentialListSchema = z.object({ items: z.array(credentialStatusSchema) });
+export const credentialListSchema = z.object({
+  items: z.array(credentialStatusSchema),
+  /** The operator configured a master key, so a logged-in Account may choose "Remember on this account". */
+  savingEnabled: z.boolean(),
+});
 export type CredentialList = z.infer<typeof credentialListSchema>;
 
 export const credentialInputSchema = z.object({
   user: z.string().trim().min(1).max(200),
   key: z.string().trim().min(1).max(500),
+  /** Keep the key encrypted on the Account instead of for this session. Needs a logged-in Account and a master key. */
+  save: z.boolean().default(false),
 });
 export type CredentialInput = z.infer<typeof credentialInputSchema>;
+
+export const credentialStorageSchema = z.enum(["saved", "session", "all"]);
+export type CredentialStorage = z.infer<typeof credentialStorageSchema>;

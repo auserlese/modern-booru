@@ -35,6 +35,15 @@ export type GetJsonOptions = {
   timeoutMs?: number;
 };
 
+export type WriteOptions = {
+  /** Credential parts. For a write its parameters go in the body, so a key never lands in a URL. */
+  auth: RequestAuth;
+  /** Parameters in the URL query. */
+  params?: Record<string, string | number | undefined>;
+  /** Parameters in the form body. */
+  form?: Record<string, string | number | undefined>;
+};
+
 /**
  * The only way an adapter reaches its Source: rate limited, identified by User-Agent, time boxed.
  * 429 and 5xx and transport failures become typed `SourceError`s here, so no adapter repeats that mapping.
@@ -80,17 +89,48 @@ export class UpstreamClient {
     return (await this.send(path, params, options, "application/xml, text/xml")).text();
   }
 
+  /**
+   * A write: POST or DELETE with a form body. Rate limited under the writer's own bucket like any request.
+   * Non-2xx answers other than slow-down and 5xx come back as `UpstreamStatusError`, for the adapter to
+   * judge (a repeat of something already done is a success for it).
+   */
+  async write(method: "POST" | "DELETE", path: string, options: WriteOptions): Promise<unknown> {
+    const response = await this.send(
+      path,
+      options.params ?? {},
+      { auth: options.auth },
+      "application/json",
+      { method, form: { ...options.form, ...options.auth.params } }
+    );
+    const text = await response.text();
+
+    try {
+      return text.trim() === "" ? null : JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+
   private async send(
     path: string,
     params: Record<string, string | number | undefined>,
     options: GetJsonOptions,
-    accept: string
+    accept: string,
+    write?: { method: "POST" | "DELETE"; form: Record<string, string | number | undefined> }
   ): Promise<Response> {
     const url = new URL(path, this.options.baseUrl);
 
-    for (const [key, value] of Object.entries({ ...params, ...options.auth?.params })) {
+    for (const [key, value] of Object.entries(write ? params : { ...params, ...options.auth?.params })) {
       if (value !== undefined) {
         url.searchParams.set(key, String(value));
+      }
+    }
+
+    const body = write ? new URLSearchParams() : null;
+
+    for (const [key, value] of Object.entries(write?.form ?? {})) {
+      if (value !== undefined) {
+        body?.set(key, String(value));
       }
     }
 
@@ -100,9 +140,11 @@ export class UpstreamClient {
 
     try {
       response = await this.fetchImpl(url, {
+        ...(write ? { method: write.method, body } : {}),
         headers: {
           "user-agent": this.options.userAgent,
           accept,
+          ...(write ? { "content-type": "application/x-www-form-urlencoded" } : {}),
           ...options.auth?.headers,
         },
         signal: AbortSignal.timeout(options.timeoutMs ?? this.timeoutMs),

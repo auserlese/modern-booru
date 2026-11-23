@@ -1,0 +1,24 @@
+import "reflect-metadata";
+
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "../app.module";
+import { SavedCredentials } from "./saved-credentials";
+
+// Re-seals every saved Credential under the current CREDENTIAL_MASTER_KEY (see README, "Rotating the master key").
+process.env.WRITEBACK_WORKER = "false";
+
+async function rotate() {
+  const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });
+
+  try {
+    const { rotated, unreadable } = await app.get(SavedCredentials).rotate();
+
+    process.stdout.write(`rotated ${rotated} saved credential(s); ${unreadable} could not be opened and were left as they are\n`);
+    process.exitCode = unreadable > 0 ? 1 : 0;
+  } finally {
+    await app.close();
+  }
+}
+
+void rotate();

@@ -5,6 +5,7 @@ import {
   type CollectionItem,
   type CollectionItemPage,
   type CollectionList,
+  type Sync,
   type Membership,
   type PostId,
   type Rendition,
@@ -25,6 +26,7 @@ import { SafeModePolicy } from "../preferences/safe-mode";
 import { sourcePostSchema } from "../sources/adapter";
 import { SourceError } from "../sources/errors";
 import { toMatchable } from "../sources/query-plan";
+import { ActionsService } from "../writeback/actions.service";
 import { SourcesService } from "../sources/sources.service";
 import { BlacklistService, type ViewerBlacklist } from "./blacklist.service";
 import { isUniqueViolation } from "./unique-violation";
@@ -61,7 +63,8 @@ export class CollectionsService {
     @Inject(ENV) private readonly env: Pick<Env, "COLLECTION_SNAPSHOT_TTL_SECONDS">,
     @Inject(SourcesService) private readonly sources: SourcesService,
     @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy,
-    @Inject(BlacklistService) private readonly blacklist: BlacklistService
+    @Inject(BlacklistService) private readonly blacklist: BlacklistService,
+    @Inject(ActionsService) private readonly actions: ActionsService
   ) {}
 
   async list(viewer: Viewer, accountId: string): Promise<CollectionList> {
@@ -197,13 +200,17 @@ export class CollectionsService {
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const refreshed = await this.refreshStale(page);
+    const syncs =
+      collection.kind === "favorites"
+        ? await this.actions.favoriteSyncs(accountId, page.map((row) => row.postId))
+        : new Map<string, Sync>();
     const safe = await this.safeMode.isSafe(viewer);
     const blacklist = await this.blacklist.forViewer(viewer);
     const items: CollectionItem[] = [];
     let hidden = 0;
 
     for (const row of refreshed) {
-      const item = this.present(row, blacklist);
+      const item = this.present(row, blacklist, syncs.get(row.postId) ?? null);
 
       if (!item) {
         continue;
@@ -252,7 +259,12 @@ export class CollectionsService {
       throw new Error("A collection item vanished while it was added.");
     }
 
-    const item = this.present(row, await this.blacklist.forViewer(viewer));
+    // Favorites also go to the Source when they can (ADR 0008): saved here first, pushed by a job.
+    const sync =
+      collection.kind === "favorites"
+        ? await this.actions.record(viewer, accountId, postId, "favorite", 1)
+        : null;
+    const item = this.present(row, await this.blacklist.forViewer(viewer), sync);
 
     if (!item) {
       throw new Error("A fresh snapshot always parses.");
@@ -261,7 +273,7 @@ export class CollectionsService {
     return item;
   }
 
-  async removeItem(accountId: string, id: string, postId: string): Promise<void> {
+  async removeItem(viewer: Viewer, accountId: string, id: string, postId: string): Promise<void> {
     const collection = await this.owned(accountId, id);
     const removed = await this.db
       .delete(collectionItems)
@@ -270,6 +282,10 @@ export class CollectionsService {
 
     if (removed.length === 0) {
       throw new SourceError("not_found", "This Post is not in the Collection.");
+    }
+
+    if (collection.kind === "favorites") {
+      await this.actions.record(viewer, accountId, postId, "favorite", 0);
     }
   }
 
@@ -467,7 +483,7 @@ export class CollectionsService {
     }
   }
 
-  private present(row: ItemRow, blacklist: ViewerBlacklist): CollectionItem | null {
+  private present(row: ItemRow, blacklist: ViewerBlacklist, sync: Sync | null): CollectionItem | null {
     const snapshot = sourcePostSchema.safeParse(row.snapshot);
     const id = postIdSchema.safeParse(row.postId);
 
@@ -482,6 +498,7 @@ export class CollectionsService {
       addedAt: row.addedAt.toISOString(),
       snapshotAt: row.snapshotAt.toISOString(),
       status: row.status,
+      sync,
       post: this.sources.toPost(
         snapshot.data,
         blacklist.markFor(snapshot.data.source, toMatchable(snapshot.data))

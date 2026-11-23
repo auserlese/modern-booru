@@ -218,7 +218,40 @@ export type MediaRequest = {
   headers: IncomingMessage["headers"];
 };
 
+/** The one key the fake accepts for writes and signed reads. A request with any other Basic login is refused with 401. */
+export const FAKE_DANBOORU_KEY = { user: "e2e-user", secret: "e2e-danbooru-key" };
+
+function signedIn(req: IncomingMessage): "valid" | "invalid" | "absent" {
+  const [scheme, encoded] = (req.headers.authorization ?? "").split(" ");
+
+  if (scheme !== "Basic") {
+    return "absent";
+  }
+
+  const [user = "", ...rest] = Buffer.from(encoded ?? "", "base64").toString().split(":");
+
+  return user === FAKE_DANBOORU_KEY.user && rest.join(":") === FAKE_DANBOORU_KEY.secret ? "valid" : "invalid";
+}
+
+/** One write the fake received: what the adapter really sent. */
+export type WriteRequest = {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  form: Record<string, string>;
+  authorization: string | null;
+  userAgent: string | null;
+};
+
+type FakeComment = { id: number; post_id: number; body: string; score: number; created_at: string; creator: { name: string } };
+
 export type FakeDanbooru = {
+  /** Writes, in order. */
+  writes: WriteRequest[];
+  /** What the fake's one signed-in user has done. */
+  state: { favorites: number[]; votes: Record<string, number>; comments: FakeComment[] };
+  /** The next `times` write requests fail with this answer. */
+  failWrites(failure: Failure, times?: number): void;
   /** Origin to hand to the adapter as DANBOORU_BASE_URL. */
   url: string;
   /** Every request received, as `path?query`. */
@@ -258,11 +291,131 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
   let cdnOrigin = options.cdnOrigin === "self" ? undefined : options.cdnOrigin;
   const media: MediaRequest[] = [];
   let failures: { failure: Failure; remaining: number } | null = null;
+  let writeFailures: { failure: Failure; remaining: number } | null = null;
+  const writes: WriteRequest[] = [];
+  const favorites = new Set<number>();
+  const votes = new Map<number, number>();
+  const comments: FakeComment[] = [
+    {
+      id: 1,
+      post_id: 12607104,
+      body: "Lovely colors.",
+      score: 3,
+      created_at: "2026-01-02T10:00:00.000Z",
+      creator: { name: "first_commenter" },
+    },
+  ];
+  const state = () => ({
+    favorites: [...favorites],
+    votes: Object.fromEntries(votes),
+    comments,
+  });
 
   const json = (res: ServerResponse, status: number, body: unknown) => {
     const text = JSON.stringify(body);
     res.writeHead(status, { "content-type": "application/json" });
     res.end(cdnOrigin ? text.replaceAll(CDN, cdnOrigin) : text);
+  };
+
+  /** Danbooru's write routes (favorites, post votes, comments). Repeats answer 422 or 404 like the real site's controllers. */
+  const handleWrite = (req: IncomingMessage, url: URL, form: Record<string, string>, res: ServerResponse) => {
+    writes.push({
+      method: req.method ?? "",
+      path: url.pathname,
+      query: Object.fromEntries(url.searchParams),
+      form,
+      authorization: req.headers.authorization ?? null,
+      userAgent: req.headers["user-agent"] ?? null,
+    });
+
+    if (signedIn(req) !== "valid") {
+      json(res, 401, { success: false, error: "Authentication failed" });
+      return;
+    }
+
+    if (writeFailures && writeFailures.remaining > 0) {
+      writeFailures.remaining -= 1;
+      res.writeHead(writeFailures.failure.status, writeFailures.failure.headers);
+      res.end(writeFailures.failure.body ?? "");
+      return;
+    }
+
+    const method = req.method ?? "";
+    const postFavorite = /^\/favorites(?:\/(\d+))?\.json$/.exec(url.pathname);
+    const postVote = /^\/posts\/(\d+)\/votes\.json$/.exec(url.pathname);
+
+    if (postFavorite && method === "POST") {
+      const id = Number(form.post_id);
+
+      if (!dataset.some((post) => post.id === id)) {
+        json(res, 404, { success: false });
+      } else if (favorites.has(id)) {
+        json(res, 422, { success: false, error: "Favorite already exists" });
+      } else {
+        favorites.add(id);
+        json(res, 200, { id });
+      }
+      return;
+    }
+
+    if (postFavorite?.[1] && method === "DELETE") {
+      const id = Number(postFavorite[1]);
+
+      if (favorites.delete(id)) {
+        json(res, 200, { id });
+      } else {
+        json(res, 404, { success: false });
+      }
+      return;
+    }
+
+    if (postVote && method === "POST") {
+      const id = Number(postVote[1]);
+      const score = Number(form.score);
+
+      if (votes.has(id)) {
+        json(res, 422, { success: false, error: "You have already voted for this post" });
+      } else if (score === 1 || score === -1) {
+        votes.set(id, score);
+        json(res, 200, { id, score });
+      } else {
+        json(res, 422, { success: false });
+      }
+      return;
+    }
+
+    if (postVote && method === "DELETE") {
+      if (votes.delete(Number(postVote[1]))) {
+        json(res, 200, {});
+      } else {
+        json(res, 404, { success: false });
+      }
+      return;
+    }
+
+    if (url.pathname === "/comments.json" && method === "POST") {
+      const body = form["comment[body]"] ?? "";
+
+      if (body.toLowerCase().includes("spam")) {
+        json(res, 422, { success: false, error: "Body is not allowed" });
+        return;
+      }
+
+      const comment = {
+        id: comments.length + 1,
+        post_id: Number(form["comment[post_id]"]),
+        body,
+        score: 1,
+        created_at: new Date().toISOString(),
+        creator: { name: FAKE_DANBOORU_KEY.user },
+      };
+
+      comments.push(comment);
+      json(res, 201, comment);
+      return;
+    }
+
+    json(res, 404, { success: false });
   };
 
   const handleApi = (url: URL, res: ServerResponse) => {
@@ -274,6 +427,13 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     }
 
     const limit = Number(url.searchParams.get("limit") ?? 20);
+
+    if (url.pathname === "/comments.json") {
+      const postId = Number(url.searchParams.get("search[post_id]"));
+
+      json(res, 200, comments.filter((comment) => comment.post_id === postId));
+      return;
+    }
 
     if (url.pathname === "/posts.json") {
       const terms = (url.searchParams.get("tags") ?? "").split(/\s+/).filter(Boolean);
@@ -435,7 +595,34 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://fake");
 
-    if (url.pathname.endsWith(".json")) {
+    if (url.pathname === "/__fake/state") {
+      json(res, 200, { ...state(), writes });
+    } else if (url.pathname === "/__fake/fail-writes") {
+      writeFailures = {
+        failure: { status: Number(url.searchParams.get("status") ?? 503) },
+        remaining: Number(url.searchParams.get("times") ?? 1),
+      };
+      json(res, 200, {});
+    } else if (url.pathname === "/__fake/reset-writes") {
+      writeFailures = null;
+      writes.length = 0;
+      favorites.clear();
+      votes.clear();
+      comments.splice(1);
+      json(res, 200, {});
+    } else if (req.method === "POST" || req.method === "DELETE") {
+      const chunks: Buffer[] = [];
+
+      req.on("data", (part: Buffer) => chunks.push(part));
+      req.on("end", () =>
+        handleWrite(req, url, Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString())), res)
+      );
+    } else if (url.pathname.endsWith(".json")) {
+      if (signedIn(req) === "invalid") {
+        json(res, 401, { success: false, error: "Authentication failed" });
+        return;
+      }
+
       requests.push(`${url.pathname}${url.search}`);
       handleApi(url, res);
     } else if (/\/original\/.*\.webm$/.test(url.pathname)) {
@@ -461,6 +648,13 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
   }
 
   return {
+    writes,
+    get state() {
+      return state();
+    },
+    failWrites(failure, times = 1) {
+      writeFailures = { failure, remaining: times };
+    },
     url: `http://127.0.0.1:${port}`,
     requests,
     media,
@@ -476,6 +670,11 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     },
     reset() {
       failures = null;
+      writeFailures = null;
+      writes.length = 0;
+      favorites.clear();
+      votes.clear();
+      comments.splice(1);
       requests.length = 0;
       media.length = 0;
     },

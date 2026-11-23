@@ -10,6 +10,16 @@ const csv = z
       .filter(Boolean)
   );
 
+const base64Key = z.string().refine((value) => Buffer.from(value, "base64").length === 32, {
+  message: "must be 32 bytes in base64 (openssl rand -base64 32)",
+});
+
+const flag = (fallback: "true" | "false") =>
+  z
+    .enum(["true", "false"])
+    .default(fallback)
+    .transform((value) => value === "true");
+
 const envSchema = z.object({
   API_HOST: z.string().min(1).default("0.0.0.0"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -47,6 +57,20 @@ const envSchema = z.object({
   MAIL_FROM: z.string().min(3).default("Nocturne <no-reply@nocturne.local>"),
   /** How long an ephemeral Credential (the key a visitor types in and chooses not to save) lives without being used. Every use starts the clock again. */
   CREDENTIAL_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+  /** AES-256-GCM master key for saved Credentials (ADR 0005). Without it nobody can choose "Remember on this account". Generate with `openssl rand -base64 32`. */
+  CREDENTIAL_MASTER_KEY: base64Key.optional(),
+  /** Which version the key above is. Raise it with each rotation; rows keep the version that sealed them. */
+  CREDENTIAL_MASTER_KEY_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
+  /** Older keys still needed to open rows not yet rotated, as `version:base64` pairs separated by commas. */
+  CREDENTIAL_PREVIOUS_KEYS: csv.pipe(
+    z.array(z.string().regex(/^\d+:[A-Za-z0-9+/=]+$/, "must look like 1:base64key"))
+  ),
+  /** Run the write-back worker inside the API process. Turn it off when `pnpm --filter @nocturne/api worker` runs separately. */
+  WRITEBACK_WORKER: flag("true"),
+  /** Pushes to a Source before a Favorite or Vote is marked failed (dead-lettered). */
+  WRITEBACK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
+  /** First retry delay; each retry doubles it. */
+  WRITEBACK_BACKOFF_MS: z.coerce.number().int().min(1).default(5000),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),

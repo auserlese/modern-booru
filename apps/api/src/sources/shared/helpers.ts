@@ -1,6 +1,7 @@
 import type { MediaKind, Rating, Tag, TagCategory, VideoMimeType } from "@nocturne/schemas";
 
 import { SourceError } from "../errors";
+import { UpstreamStatusError } from "../upstream-client";
 import type { UpstreamImage } from "../adapter";
 
 export const VIDEO_MIME: Record<string, VideoMimeType> = { mp4: "video/mp4", webm: "video/webm" };
@@ -149,3 +150,49 @@ export function notFound(what: string, cause?: unknown): SourceError {
 }
 
 export type { UpstreamImage };
+
+/**
+ * Runs one write and judges what the Source answers. `already` lists statuses that mean "it was already so":
+ * repeating a write must end in the same state, so those count as success. A refused key is `forbidden`; any
+ * other refusal is `upstream_rejected` with the status, for the UI to report. Slow-down and 5xx are retried by the queue.
+ */
+export async function attemptWrite(
+  sourceName: string,
+  run: () => Promise<unknown>,
+  already: readonly number[] = []
+): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    if (!(error instanceof UpstreamStatusError)) {
+      throw error;
+    }
+
+    if (already.includes(error.status)) {
+      return;
+    }
+
+    if (error.status === 401 || error.status === 403) {
+      throw new SourceError("forbidden", `${sourceName} refused the key.`, { cause: error });
+    }
+
+    throw new SourceError("upstream_rejected", `${sourceName} refused the request (${error.status}).`, {
+      cause: error,
+    });
+  }
+}
+
+/** A Source's time in any of its spellings (ISO, unix seconds, Gelbooru's `Mon Feb 01 12:00:00 -0600 2021`), as ISO UTC or null. */
+export function loosely(value: unknown): string | null {
+  if (typeof value === "number") {
+    return new Date(value * 1000).toISOString();
+  }
+
+  if (typeof value !== "string" || value === "") {
+    return null;
+  }
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}

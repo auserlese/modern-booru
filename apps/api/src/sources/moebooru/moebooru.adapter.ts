@@ -12,13 +12,17 @@ import { z } from "zod";
 import type {
   ListPostsParams,
   SourceAdapter,
+  SourceWrites,
   SourcePage,
   SourcePost,
   TagKnowledge,
   UpstreamImage,
   UpstreamVideo,
 } from "../adapter";
-import type { AuthResolver, RequestContext } from "../credentials";
+import { capabilitiesOf } from "../adapter";
+import { type AuthResolver, type RequestContext, writeAuth } from "../credentials";
+import { commentsOf } from "../shared/comments";
+import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
 import {
@@ -58,8 +62,12 @@ function originOf(post: MoebooruPost): string | null {
   return post.source && /^https?:\/\//.test(post.source) ? post.source : null;
 }
 
+/** Moebooru's `post/vote` takes 0 to 3, and 3 is the site's favorite. A repeat answers 423 "Already voted". */
+const FAVORITE_SCORE = 3;
+
 export class MoebooruAdapter implements SourceAdapter {
   readonly info: SourceInfo;
+  readonly writes: SourceWrites;
   readonly query: QueryCapabilities = moebooruQuery;
   private readonly memo = new TagMemo();
   /** Categories other than general, from the summary. A name absent here is general. */
@@ -73,7 +81,38 @@ export class MoebooruAdapter implements SourceAdapter {
     private readonly authOf: AuthResolver,
     private readonly now: () => number = Date.now
   ) {
-    this.info = site.info;
+    const name = site.info.name;
+
+    // `vote` is left out on purpose: Moebooru keeps one score per user and post, and favorites are score 3 of it,
+    // so an up-vote from here would overwrite a favorite. Reported as unsupported, with that reason, until Votes get their own place.
+    this.writes = {
+      favorite: (id, on, credential) =>
+        attemptWrite(
+          name,
+          () =>
+            this.client.write("POST", "/post/vote.json", {
+              auth: writeAuth(credential),
+              form: { id, score: on ? FAVORITE_SCORE : 0 },
+            }),
+          [423]
+        ),
+      comment: (id, body, credential) =>
+        attemptWrite(name, () =>
+          this.client.write("POST", "/comment/create.json", {
+            auth: writeAuth(credential),
+            form: { "comment[post_id]": id, "comment[body]": body },
+          })
+        ),
+    };
+    this.info = { ...site.info, capabilities: capabilitiesOf(this.writes, true) };
+  }
+
+  async listComments(nativeId: string, context?: RequestContext) {
+    if (!/^\d+$/.test(nativeId)) {
+      throw notFound("No such post.");
+    }
+
+    return commentsOf(await this.request("/comment.json", { post_id: nativeId }, context));
   }
 
   async listPosts(params: ListPostsParams): Promise<SourcePage> {

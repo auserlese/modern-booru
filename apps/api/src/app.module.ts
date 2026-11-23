@@ -13,6 +13,7 @@ import { PersonalModule } from "./personal/personal.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { RedisModule } from "./redis/redis.module";
 import { SourcesModule } from "./sources/sources.module";
+import { WritebackModule } from "./writeback/writeback.module";
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { SourcesModule } from "./sources/sources.module";
     CredentialsModule,
     MediaModule,
     PersonalModule,
+    WritebackModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

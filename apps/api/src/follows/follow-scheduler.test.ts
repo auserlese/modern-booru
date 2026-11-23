@@ -62,14 +62,24 @@ describe("BullFollowScheduler tick", () => {
 
     const deadline = Date.now() + 8000;
 
-    while (ticks.count < 4 && Date.now() < deadline) {
+    while (ticks.count < 6 && Date.now() < deadline) {
       // oxlint-disable-next-line no-await-in-loop
       await new Promise((done) => setTimeout(done, 25));
     }
 
-    expect(ticks.count).toBeGreaterThanOrEqual(4);
-    // The next tick waiting, and at most the one being read.
-    expect((await keysOf("follows:repeat:tick:*")).length).toBeLessThanOrEqual(2);
+    expect(ticks.count).toBeGreaterThanOrEqual(6);
+
+    // The next tick waiting and at most the one being read; a leak holds one key per tick that ran.
+    let held = await keysOf("follows:repeat:tick:*");
+
+    for (let wait = 0; held.length > 2 && wait < 40; wait++) {
+      // oxlint-disable-next-line no-await-in-loop
+      await new Promise((done) => setTimeout(done, 25));
+      // oxlint-disable-next-line no-await-in-loop
+      held = await keysOf("follows:repeat:tick:*");
+    }
+
+    expect(held.length).toBeLessThanOrEqual(2);
     expect(await keysOf("follows:completed")).toEqual([]);
   });
 });

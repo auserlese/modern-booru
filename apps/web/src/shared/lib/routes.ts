@@ -32,3 +32,30 @@ export function postHref(postId: string, params: Partial<BrowseParams>): string 
 
   return `/posts/${encodeURIComponent(postId)}${query}`;
 }
+
+/** The Pools tab for a Source; the plain address is the default Source. */
+export function poolsHref(source: SourceId, name = ""): string {
+  const params = new URLSearchParams();
+
+  if (source !== DEFAULT_SOURCE) {
+    params.set("source", source);
+  }
+
+  if (name) {
+    params.set("name", name);
+  }
+
+  const query = params.toString();
+
+  return query ? `/pools?${query}` : "/pools";
+}
+
+/** The reader of one Pool, over the list of its Source. */
+export function poolHref(poolId: string, source: SourceId): string {
+  return `/pools/${encodeURIComponent(poolId)}${source === DEFAULT_SOURCE ? "" : `?source=${source}`}`;
+}
+
+/** True when a route was opened over another one from inside the app, so closing it is Back. */
+export function isOverlayState(state: unknown): boolean {
+  return typeof state === "object" && state !== null && "overlay" in state && state.overlay === true;
+}

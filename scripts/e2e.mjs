@@ -101,7 +101,7 @@ process.once("SIGINT", () => (stop(), process.exit(130)));
 const available = readdirSync(`${root}apps/web/e2e`)
   .filter((name) => name.endsWith(".e2e.mjs"))
   .map((name) => name.replace(".e2e.mjs", ""));
-const order = ["browse", "query", "media", "auth", "personal", "sources", "writeback", "follows"];
+const order = ["browse", "query", "media", "auth", "personal", "sources", "writeback", "follows", "extras"];
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : order.filter((name) => available.includes(name));
 

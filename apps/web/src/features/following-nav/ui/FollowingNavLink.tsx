@@ -4,7 +4,7 @@ import { NavLink } from "react-router";
 import { useAccount } from "@/entities/account";
 import { feedSummaryQuery } from "@/entities/follow";
 import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import { navPill } from "@/shared/ui/components/nav-pill";
 
 /** The Following tab of the top bar, with the count of new Posts. The count refreshes on its own and when the tab regains focus. */
 export function FollowingNavLink() {
@@ -15,12 +15,7 @@ export function FollowingNavLink() {
   return (
     <NavLink
       to="/following"
-      className={({ isActive }) =>
-        cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-          isActive ? "bg-muted font-medium" : "text-muted-foreground"
-        )
-      }
+      className={navPill}
     >
       {m.nav_following()}
       {count > 0 ? (

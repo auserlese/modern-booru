@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { browseHref, postHref } from "./routes";
+import { browseHref, poolHref, poolsHref, postHref } from "./routes";
 
 describe("browseHref", () => {
   it("leaves defaults out", () => {
@@ -22,5 +22,14 @@ describe("postHref", () => {
   it("keeps the search so the grid behind the detail stays the same", () => {
     expect(postHref("danbooru:123", { q: "moss" })).toBe("/posts/danbooru%3A123?q=moss");
     expect(postHref("danbooru:123", {})).toBe("/posts/danbooru%3A123");
+  });
+});
+
+describe("poolsHref and poolHref", () => {
+  it("leave the default Source out and keep the name", () => {
+    expect(poolsHref("danbooru")).toBe("/pools");
+    expect(poolsHref("e621", "cats")).toBe("/pools?source=e621&name=cats");
+    expect(poolHref("danbooru:7001", "danbooru")).toBe("/pools/danbooru%3A7001");
+    expect(poolHref("e621:5", "e621")).toBe("/pools/e621%3A5?source=e621");
   });
 });

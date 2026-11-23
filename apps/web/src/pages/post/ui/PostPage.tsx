@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router";
 
 import { PostDetail } from "@/widgets/post-detail";
 import { useBrowseParams } from "@/shared/lib/browse-params";
-import { browseHref } from "@/shared/lib/routes";
+import { browseHref, isOverlayState } from "@/shared/lib/routes";
 import { visitedPosts } from "@/shared/storage";
 
 export function PostPage() {
@@ -32,11 +32,5 @@ export function PostPage() {
         }
       }}
     />
-  );
-}
-
-function isOverlayState(state: unknown): boolean {
-  return (
-    typeof state === "object" && state !== null && "overlay" in state && state.overlay === true
   );
 }

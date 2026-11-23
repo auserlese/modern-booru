@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 
 import { FollowingNavLink } from "@/features/following-nav";
 import { SearchBox } from "@/features/search-box";
@@ -8,7 +8,8 @@ import { SourcesTab, SourceSwitch } from "@/features/source-keys";
 import { UserMenu } from "@/features/user-menu";
 import { m } from "@/shared/i18n";
 import { useBrowseParams } from "@/shared/lib/browse-params";
-import { browseHref } from "@/shared/lib/routes";
+import { browseHref, poolsHref } from "@/shared/lib/routes";
+import { navPill } from "@/shared/ui/components/nav-pill";
 
 /** The top bar: brand, search, the Source, settings and the account. */
 export function AppHeader() {
@@ -30,6 +31,12 @@ export function AppHeader() {
         {m.app_name()}
       </Link>
       <FollowingNavLink />
+      <NavLink
+        to={poolsHref(search.source)}
+        className={navPill}
+      >
+        {m.nav_pools()}
+      </NavLink>
       <SearchBox />
       <SourceSwitch
         current={search.source}

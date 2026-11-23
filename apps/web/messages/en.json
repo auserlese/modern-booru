@@ -421,5 +421,76 @@
   "following_new_badge": "new",
   "following_load_more": "Load more",
   "following_hidden": "{count} hidden by your Blacklist or Safe mode",
-  "following_unfollow_button": "Unfollow"
+  "following_unfollow_button": "Unfollow",
+  "count_posts": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} post",
+        "countPlural=other": "{count} posts"
+      }
+    }
+  ],
+  "nav_pools": "Pools",
+  "pools_heading": "Pools",
+  "pools_search_label": "Search pools by name",
+  "pools_search_placeholder": "Search pools",
+  "pools_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} post",
+        "countPlural=other": "{count} posts"
+      }
+    }
+  ],
+  "pools_curator": "by {name}",
+  "pools_category_series": "Series",
+  "pools_category_collection": "Collection",
+  "pools_unsupported_title": "{source} has no pools",
+  "pools_unsupported_body": "{source} does not allow this through Nocturne yet. Pick another Source to browse its pools.",
+  "pools_none_title": "No pools found",
+  "pools_none_body": "Nothing matches that name on {source}.",
+  "pools_loading": "Loading pools...",
+  "pools_load_more": "Load more pools",
+  "pools_open": "Open pool {name}",
+  "pool_reader_label": "Pool {name}",
+  "pool_close": "Close",
+  "pool_prev": "Previous post",
+  "pool_next": "Next post",
+  "pool_progress": "Position in the pool",
+  "pool_open_post": "Open post #{id}",
+  "pool_strip_label": "Posts in this pool",
+  "pool_strip_item": "Go to post {n}",
+  "pool_hidden": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} post is not shown",
+        "countPlural=other": "{count} posts are not shown"
+      }
+    }
+  ],
+  "pool_empty": "Nothing in this pool can be shown.",
+  "pool_loading": "Loading pool...",
+  "pool_load_more_failed": "More posts could not be loaded.",
+  "pool_keys_hint": "Left and right arrows move, Esc closes."
 }

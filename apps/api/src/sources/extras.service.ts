@@ -83,7 +83,7 @@ export class ExtrasService {
 
     const { context, scope } = await this.vault.scopeFor(viewer, source);
     const page = await this.cache.remember(
-      `pools:${source}:${scope}:${keyOf([params])}`,
+      `pools:${this.registry.upstreamId(source)}:${scope}:${keyOf([params])}`,
       TTL.pools,
       sourcePoolPageSchema,
       () => pools.listPools({ ...params, ...(context ? { context } : {}) })
@@ -114,7 +114,7 @@ export class ExtrasService {
 
     const { context, scope } = await this.vault.scopeFor(viewer, parsed.source);
     const page = await this.cache.remember(
-      `pool-posts:${parsed.source}:${scope}:${parsed.nativeId}:${keyOf([params])}`,
+      `pool-posts:${this.registry.upstreamId(parsed.source)}:${scope}:${parsed.nativeId}:${keyOf([params])}`,
       TTL.poolPosts,
       sourcePoolPostsSchema,
       () => pools.listPoolPosts(parsed.nativeId, { ...params, ...(context ? { context } : {}) })
@@ -151,7 +151,7 @@ export class ExtrasService {
 
     const { context, scope } = await this.vault.scopeFor(viewer, parsed.source);
 
-    return this.cache.remember(`pool:${parsed.source}:${scope}:${parsed.nativeId}`, TTL.pool, sourcePoolSchema, () =>
+    return this.cache.remember(`pool:${this.registry.upstreamId(parsed.source)}:${scope}:${parsed.nativeId}`, TTL.pool, sourcePoolSchema, () =>
       pools.getPool(parsed.nativeId, context)
     );
   }
@@ -184,7 +184,7 @@ export class ExtrasService {
 
     const { context, scope } = await this.vault.scopeFor(viewer, post.source);
     const upstream = await this.cache.remember(
-      `notes:${post.source}:${scope}:${post.sourceId}`,
+      `notes:${this.registry.upstreamId(post.source)}:${scope}:${post.sourceId}`,
       TTL.notes,
       upstreamNoteListSchema,
       () => notes.listNotes(post.sourceId, context)
@@ -293,7 +293,7 @@ export class ExtrasService {
     if (imageSearch) {
       try {
         const found = await this.cache.remember(
-          `reverse:iqdb:${post.id}`,
+          `reverse:iqdb:${this.registry.upstreamId(post.source)}:${post.sourceId}`,
           TTL.reverse,
           cachedIqdbSchema,
           () => imageSearch.findSimilarImages(post.sourceId)
@@ -330,7 +330,7 @@ export class ExtrasService {
       try {
         const imageUrl = this.originalUrlOf(post);
         const found = await this.cache.remember(
-          `reverse:saucenao:${post.id}:${safe}`,
+          `reverse:saucenao:${this.registry.upstreamId(post.source)}:${post.sourceId}:${safe}`,
           TTL.reverse,
           cachedSauceSchema,
           () => (this.sauce ? this.sauce.search(imageUrl, { safe }) : Promise.resolve([]))

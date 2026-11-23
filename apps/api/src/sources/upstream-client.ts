@@ -4,6 +4,7 @@ import { SourceError } from "./errors";
 import type { RequestAuth } from "./credentials";
 import type { RateLimiter } from "./limits/rate-limiter";
 import type { BucketConfig } from "./limits/token-bucket";
+import { upstreamIdOf } from "./upstream-id";
 
 /** A non-2xx answer the shared client does not classify; the adapter knows its Source's meaning for it. */
 export class UpstreamStatusError extends Error {
@@ -53,14 +54,17 @@ export type WriteOptions = {
 export class UpstreamClient {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  /** Buckets are per upstream host: a fake or a mirror has its own budget, not the real site's. */
+  private readonly upstream: string;
 
   constructor(private readonly options: UpstreamClientOptions) {
+    this.upstream = upstreamIdOf(options.source, options.baseUrl);
     this.fetchImpl = options.fetch ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 10_000;
   }
 
   private bucketKey(auth: RequestAuth | undefined): string {
-    return auth?.scope ? `${this.options.source}:${auth.scope}` : this.options.source;
+    return auth?.scope ? `${this.upstream}:${auth.scope}` : this.upstream;
   }
 
   async getJson(
@@ -139,7 +143,7 @@ export class UpstreamClient {
     await this.options.limiter.acquire(this.bucketKey(options.auth), this.options.bucket);
 
     if (this.options.ceiling) {
-      await this.options.limiter.acquire(`${this.options.source}:ceiling`, this.options.ceiling);
+      await this.options.limiter.acquire(`${this.upstream}:ceiling`, this.options.ceiling);
     }
 
     let response: Response;
@@ -198,7 +202,7 @@ export class UpstreamClient {
    * and which need it to stream a video with ranges. Takes a rate limit slot like any other request.
    */
   async contentLength(fileUrl: string): Promise<number | null> {
-    await this.options.limiter.acquire(this.options.source, this.options.bucket);
+    await this.options.limiter.acquire(this.upstream, this.options.bucket);
 
     try {
       const response = await this.fetchImpl(fileUrl, {

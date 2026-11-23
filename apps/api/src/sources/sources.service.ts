@@ -132,7 +132,7 @@ export class SourcesService {
       // Each read depends on the cursor of the one before.
       // oxlint-disable-next-line no-await-in-loop
       const page = await this.cache.remember(
-        `posts:${source}:${credential.scope}:${keyOf([plan.upstream, at, limit, safe])}`,
+        `posts:${this.registry.upstreamId(source)}:${credential.scope}:${keyOf([plan.upstream, at, limit, safe])}`,
         TTL.page,
         sourcePageSchema,
         () =>
@@ -198,7 +198,7 @@ export class SourcesService {
     const adapter = this.registry.get(parsed.source);
     const { context, scope } = await this.vault.scopeFor(viewer, parsed.source);
     const post = await this.cache.remember(
-      `post:${parsed.source}:${scope}:${parsed.nativeId}`,
+      `post:${this.registry.upstreamId(parsed.source)}:${scope}:${parsed.nativeId}`,
       TTL.post,
       sourcePostSchema,
       () => adapter.getPost(parsed.nativeId, context)
@@ -220,7 +220,7 @@ export class SourcesService {
     const adapter = this.registry.get(source);
 
     return this.cache.remember(
-      `knowledge:${source}:${scope}:${keyOf(names.toSorted())}`,
+      `knowledge:${this.registry.upstreamId(source)}:${scope}:${keyOf(names.toSorted())}`,
       TTL.tag,
       tagKnowledgeSchema,
       () => adapter.tagKnowledge(names, context)
@@ -231,7 +231,7 @@ export class SourcesService {
     const adapter = this.registry.get(source);
     const { context, scope } = await this.vault.scopeFor(viewer, source);
 
-    return this.cache.remember(`tag:${source}:${scope}:${name}`, TTL.tag, tagSchema, () =>
+    return this.cache.remember(`tag:${this.registry.upstreamId(source)}:${scope}:${name}`, TTL.tag, tagSchema, () =>
       adapter.getTag(name, context)
     );
   }
@@ -246,7 +246,7 @@ export class SourcesService {
     const { context, scope } = await this.vault.scopeFor(viewer, source);
 
     return this.cache.remember(
-      `autocomplete:${source}:${scope}:${keyOf([prefix, limit])}`,
+      `autocomplete:${this.registry.upstreamId(source)}:${scope}:${keyOf([prefix, limit])}`,
       TTL.autocomplete,
       sourceTagListSchema,
       () => adapter.autocompleteTags(prefix, limit, context)

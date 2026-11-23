@@ -79,3 +79,33 @@ describe("UpstreamClient global ceiling", () => {
     expect(clock.elapsedMs()).toBe(1000);
   });
 });
+
+describe("UpstreamClient buckets", () => {
+  it("keeps a separate budget per upstream host under one shared store", async () => {
+    const clock = fakeClock();
+    const limiter = new RateLimiter(new MemoryBucketStore(), clock);
+    const on = (baseUrl: string) =>
+      new UpstreamClient({
+        source: "danbooru",
+        baseUrl,
+        userAgent: "test",
+        bucket: { capacity: 3, refillPerSecond: 1 },
+        limiter,
+        fetch: () => Promise.resolve(new Response("[]")),
+      });
+    const real = on("https://danbooru.donmai.us");
+    const fake = on("http://127.0.0.1:8897");
+
+    for (let i = 0; i < 3; i++) {
+      await real.getJson("/posts.json", {});
+    }
+
+    const before = clock.elapsedMs();
+
+    for (let i = 0; i < 3; i++) {
+      await fake.getJson("/posts.json", {});
+    }
+
+    expect(clock.elapsedMs()).toBe(before);
+  });
+});

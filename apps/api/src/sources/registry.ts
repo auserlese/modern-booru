@@ -1,5 +1,7 @@
 import type { SourceId } from "@nocturne/schemas";
 
+import { upstreamIdOf } from "./upstream-id";
+
 import type { SourceAdapter } from "./adapter";
 import type { SourceCredential } from "./credentials";
 import { DanbooruAdapter, DANBOORU_BUCKET } from "./danbooru/danbooru.adapter";
@@ -34,6 +36,8 @@ export type SourceRegistry = {
   all(): SourceAdapter[];
   /** The operator put a key for this Source in the environment, so readers need none of their own. */
   hasServerKey(id: SourceId): boolean;
+  /** `source@hash` of the host this Source's adapter really calls: what keeps one upstream's cached answers from another's. */
+  upstreamId(id: SourceId): string;
 };
 
 const scaled = (bucket: BucketConfig, factor: number): BucketConfig => ({
@@ -95,5 +99,6 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
     },
     all: () => Object.values(adapters),
     hasServerKey: (id) => options.credentials?.[id] !== undefined,
+    upstreamId: (id) => upstreamIdOf(id, options.baseUrls[id]),
   };
 }

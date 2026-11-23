@@ -22,7 +22,7 @@ export async function launchGuarded({ allow = [] } = {}) {
     }
   };
   const watch = (page) => {
-    page.on("pageerror", (error) => report("pageerror", error.stack ?? String(error), page.url()));
+    page.on("pageerror", (error) => report("pageerror", `${error.name}: ${error.message}`, page.url()));
     page.on("console", (message) => {
       if (message.type() === "error") {
         const { url, lineNumber } = message.location();
@@ -48,6 +48,7 @@ export async function launchGuarded({ allow = [] } = {}) {
 
     return page;
   };
+  browser.problems = () => [...problems];
   browser.close = async () => {
     await close();
 

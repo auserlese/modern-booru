@@ -41,6 +41,36 @@ await page.addInitScript(() => {
     };
   }
 });
+// Runs in the page: opens, closes and goes Back on the detail view at several speeds, only doing what a person could
+// do from the current state (open from the grid, close or Back from a detail).
+/* oxlint-disable unicorn/consistent-function-scoping -- the helpers run in the page, so they must live inside this function */
+async function burst(gaps) {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const tile = () => document.querySelector('[role="listitem"] a');
+  const closeButton = () =>
+    [...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent?.trim() === "Close");
+  const isOpen = () => document.querySelector("[data-post-detail]") !== null;
+  const open = () => {
+    if (!isOpen()) {
+      tile()?.click();
+    }
+  };
+  const close = () => closeButton()?.click();
+  const back = () => {
+    if (isOpen()) {
+      history.back();
+    }
+  };
+
+  for (const gap of gaps) {
+    for (const act of [open, close, open, back, open, back]) {
+      act();
+      await wait(gap);
+    }
+  }
+}
+/* oxlint-enable unicorn/consistent-function-scoping */
+
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 const shot = async (name) => {
   if (shots) {
@@ -241,6 +271,32 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
   step("the morph does not break browser Back and Forward");
+
+  // Open, close, Back and open again at several speeds: each new transition supersedes the one running.
+  const problemsBefore = browser.problems().length;
+  const transitionsBeforeBurst = await page.evaluate(() => window.viewTransitionsStarted);
+
+  await page.evaluate(burst, [0, 20, 60, 120, 300]);
+  await page.waitForTimeout(600);
+  assert.ok(
+    (await page.evaluate(() => window.viewTransitionsStarted)) > transitionsBeforeBurst + 5,
+    "the burst started several view transitions"
+  );
+  await tiles.first().waitFor();
+
+  if (await page.locator("[data-post-detail]").count()) {
+    await page.keyboard.press("Escape");
+  }
+
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(new URL(page.url()).pathname, "/", "the burst ended on the grid, not in a broken half-state");
+  assert.equal(
+    await page.evaluate(() => document.querySelectorAll("[style*='view-transition-name']").length),
+    0,
+    "no inline view-transition-name is left on an element"
+  );
+  assert.deepEqual(browser.problems().slice(problemsBefore), [], "rapid open, close and Back raised no error");
+  step("rapid open, close, Back and open again raise no console error or uncaught rejection");
 
   await page.keyboard.press("Control+\\");
   await page.waitForFunction(() => document.querySelector('aside[aria-label="Sidebar"], [aria-label="Sidebar"]') === null);

@@ -37,7 +37,7 @@ function autocompleteText(draft: string): { text: string; mode: Mode } | null {
 }
 
 const FIELD =
-  "flex min-h-9 w-full min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-lg border bg-card px-2 py-1 focus-within:ring-2 focus-within:ring-ring/60";
+  "flex min-h-10 w-full min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-full border bg-card px-3.5 py-1 focus-within:border-border-strong focus-within:bg-muted focus-within:ring-1 focus-within:ring-ring/40";
 
 /**
  * The search field. The URL holds the Query text (and whether it is raw), so reloads, sharing and Back
@@ -97,7 +97,7 @@ export function SearchBox() {
 
   if (raw) {
     return (
-      <div className="flex w-full max-w-2xl items-center gap-2">
+      <div className="mx-auto flex w-full max-w-[640px] min-w-60 flex-1 items-center gap-2">
         <form
           role="search"
           key={q}
@@ -120,7 +120,7 @@ export function SearchBox() {
             placeholder={m.search_placeholder_raw()}
             autoComplete="off"
             spellCheck={false}
-            className="h-9 min-w-0 flex-1 rounded-lg border bg-card px-3 font-mono text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="h-10 min-w-0 flex-1 rounded-full border bg-card px-3.5 font-mono text-sm outline-none placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:bg-muted focus-visible:ring-1 focus-visible:ring-ring/40"
           />
         </form>
         <RawToggle
@@ -132,10 +132,10 @@ export function SearchBox() {
   }
 
   return (
-    <div className="relative flex w-full max-w-2xl items-start gap-2">
+    <div className="relative mx-auto flex w-full max-w-[640px] min-w-60 flex-1 items-center gap-2">
       <form
         role="search"
-        className="min-w-0 flex-1"
+        className="relative min-w-0 flex-1"
         onSubmit={(event) => {
           event.preventDefault();
           const highlighted = options[active];
@@ -227,7 +227,7 @@ export function SearchBox() {
             id={listId}
             role="listbox"
             aria-label={m.search_suggestions_label()}
-            className="absolute top-full left-0 z-50 mt-1 w-full max-w-md overflow-hidden rounded-lg border bg-card py-1 shadow-xl"
+            className="absolute top-full left-0 z-50 mt-1 max-h-[360px] w-full overflow-auto rounded-[10px] border bg-card p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]"
           >
             {options.map((tag, index) => (
               <li
@@ -236,8 +236,10 @@ export function SearchBox() {
                 role="option"
                 aria-selected={index === active}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm",
-                  index === active ? "bg-muted" : "hover:bg-muted/60"
+                  "flex cursor-pointer items-center gap-2.5 rounded-xs px-2.5 py-1.5 text-sm",
+                  index === active
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
                 // The input keeps focus, so a click must not blur it before the pick lands.
                 onMouseDown={(event) => {
@@ -247,11 +249,11 @@ export function SearchBox() {
               >
                 <span
                   aria-hidden
-                  className={cn("size-2 shrink-0 rounded-full", categoryDot[tag.category])}
+                  className={cn("size-1.5 shrink-0 rounded-full", categoryDot[tag.category])}
                 />
                 <span className="min-w-0 flex-1 break-words">{tagLabel(tag.name)}</span>
                 {tag.postCount === null ? null : (
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  <span className="shrink-0 font-mono text-[11px] text-subtle">
                     {formatCompact(tag.postCount)}
                   </span>
                 )}

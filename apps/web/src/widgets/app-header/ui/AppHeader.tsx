@@ -23,11 +23,15 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background/90 px-4 py-3 backdrop-blur">
+    <header className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-x-3.5 gap-y-2 bg-background px-4 py-2.5 lg:h-14 lg:flex-nowrap lg:px-5 lg:py-0">
       <Link
         to={browseHref({ source: search.source })}
-        className="font-mono text-sm font-semibold tracking-widest text-primary uppercase"
+        className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[0.02em] text-foreground lowercase"
       >
+        <span
+          aria-hidden
+          className="size-5 shrink-0 rounded-full border border-border-strong bg-[radial-gradient(circle_at_35%_35%,var(--foreground)_0%,var(--foreground)_35%,transparent_40%),conic-gradient(from_220deg,var(--primary),var(--secondary),var(--primary))]"
+        />
         {m.app_name()}
       </Link>
       <FollowingNavLink />

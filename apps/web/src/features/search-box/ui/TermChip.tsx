@@ -55,7 +55,7 @@ export function TermChip({
       title={describe}
       data-invalid={term.kind === "invalid" ? "" : undefined}
       className={cn(
-        "flex h-7 items-center rounded-md border text-sm",
+        "flex h-7 items-center rounded-xs border text-[12.5px]",
         term.kind === "invalid"
           ? "border-destructive bg-destructive/15 text-destructive"
           : modeStyle[mode ?? "and"],
@@ -77,7 +77,7 @@ export function TermChip({
                 next: modeLabel[nextMode[mode]](),
               })
         }
-        className="flex h-full items-center gap-1.5 rounded-l-md pr-1 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 enabled:hover:bg-muted/60 disabled:cursor-default"
+        className="flex h-full items-center gap-1.5 rounded-l-xs pr-1 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 enabled:hover:bg-muted/60 disabled:cursor-default"
       >
         {term.kind === "tag" && !isWildcard(term.name) ? (
           <TagDot
@@ -103,7 +103,7 @@ export function TermChip({
         type="button"
         onClick={onRemove}
         aria-label={m.search_chip_remove({ term: label })}
-        className="flex h-full w-6 items-center justify-center rounded-r-md text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="flex h-full w-6 items-center justify-center rounded-r-xs text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         <span aria-hidden>{"×"}</span>
       </button>

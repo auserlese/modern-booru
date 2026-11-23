@@ -59,3 +59,8 @@ export function poolHref(poolId: string, source: SourceId): string {
 export function isOverlayState(state: unknown): boolean {
   return typeof state === "object" && state !== null && "overlay" in state && state.overlay === true;
 }
+
+/** The detail route of a Post opened from a Collection, so the browse grid does not render underneath. */
+export function collectionPostHref(collectionId: string, postId: string): string {
+  return `/collections/${encodeURIComponent(collectionId)}/posts/${encodeURIComponent(postId)}`;
+}

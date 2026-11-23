@@ -165,13 +165,22 @@ try {
   );
   assert.match(
     (await page.getByRole("link", { name: /Reading list/ }).textContent()) ?? "",
-    /1 posts/
+    /1 post(?!s)/
   );
   await shot(page, "personal-collections");
   await page.getByRole("link", { name: /Reading list/ }).click();
   await page.getByRole("heading", { name: "Reading list" }).waitFor();
-  await page.locator('a[href^="/posts/"]').first().waitFor();
+  const collectionTile = page.locator('a[href^="/collections/"][href*="/posts/"]').first();
+
+  await collectionTile.waitFor();
   await shot(page, "personal-collection");
+  await collectionTile.click();
+  await page.waitForURL(/\/collections\/[^/]+\/posts\//);
+  await page.getByRole("dialog").waitFor();
+  assert.equal(await page.getByTestId("position-pill").count(), 0, "the browse grid is not rendered under it");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.waitForURL(/\/collections\/[^/]+$/);
   step(
     "the Collections page lists Favorites and the new Collection with counts; the Collection page shows its post"
   );

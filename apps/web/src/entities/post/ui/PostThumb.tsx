@@ -21,6 +21,7 @@ export function PostThumb({
   corner,
   animateGifs = false,
   replace = false,
+  to,
 }: {
   post: Post;
   search: BrowseParams;
@@ -37,10 +38,12 @@ export function PostThumb({
   animateGifs?: boolean;
   /** Opening replaces the current history entry, so a tile inside the detail view does not stack Back steps. */
   replace?: boolean;
+  /** Where the tile opens, when not the browse route (a Collection has its own). */
+  to?: string;
 }) {
   const [hovered, setHovered] = useState(false);
   const navigate = useNavigate();
-  const href = postHref(post.id, search);
+  const href = to ?? postHref(post.id, search);
 
   return (
     <div

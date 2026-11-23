@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Outlet, useNavigate, useParams } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import {
@@ -18,7 +18,7 @@ import { SyncBadge } from "@/entities/post-action";
 import { sourcesQuery } from "@/entities/source";
 import type { CollectionItem } from "@/shared/api";
 import { m } from "@/shared/i18n";
-import { DEFAULT_SOURCE } from "@/shared/lib/routes";
+import { collectionPostHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
@@ -54,10 +54,12 @@ function RemoveIcon() {
 
 function Item({
   item,
+  collectionId,
   sourceName,
   onRemove,
 }: {
   item: CollectionItem;
+  collectionId: string;
   sourceName: string;
   onRemove: () => void;
 }) {
@@ -75,6 +77,7 @@ function Item({
       <PostThumb
         post={item.post}
         search={{ source: item.post.source, q: "", raw: false }}
+        to={collectionPostHref(collectionId, item.post.id)}
         tileWidth={240}
         corner={
           <>
@@ -307,6 +310,7 @@ export function CollectionPage() {
                       >
                         <Item
                           item={item}
+                          collectionId={id}
                           sourceName={sourceName(item.post.source ?? DEFAULT_SOURCE)}
                           onRemove={() => {
                             if (collectionId) {
@@ -335,6 +339,7 @@ export function CollectionPage() {
           </>
         )}
       </main>
+      <Outlet />
     </div>
   );
 }

@@ -1,3 +1,6 @@
 # Credentials: saved encrypted, ephemeral in Redis
 
 Security first. Saved Credentials: AES-GCM with a master key from the environment, decrypted in memory only when a request needs them, never returned by the API or logged. Ephemeral Credentials (anonymous users, or logged-in users who choose not to save): the key goes to Redis under a random id with a short sliding TTL; the browser holds only that id in an httpOnly, Secure, SameSite=Strict cookie scoped to the API. A Source that requires a key and has no server-level key or Credential gets the "needs an API key" empty state.
+
+## Notes from implementation
+Ephemeral Credentials: the cookie `nocturne_cred` is HttpOnly and `SameSite=Strict`, `Secure` only over https, has no Max-Age, and the Redis sliding TTL (default 1 hour) is what expires a Credential. One cookie maps to many Sources. Saved Credentials use AES-256-GCM with the Account and Source bound as additional data, a versioned `CREDENTIAL_MASTER_KEY` and a rotation script. Resolver order: ephemeral, saved, server key (reads only; writes never use the server key). Cache and rate-limit keys are partitioned by credential identity. Write jobs carry the opaque ephemeral session id, never the secret.

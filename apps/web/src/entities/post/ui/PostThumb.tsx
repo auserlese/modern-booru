@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
-import { formatCompact, formatDuration } from "@/shared/lib/format";
+import { formatCompact, formatDuration, tagLabel } from "@/shared/lib/format";
 import { canMorph, withMorph } from "@/shared/lib/morph";
 import { type BrowseParams, postHref } from "@/shared/lib/routes";
 
@@ -44,6 +44,8 @@ export function PostThumb({
   const [hovered, setHovered] = useState(false);
   const navigate = useNavigate();
   const href = to ?? postHref(post.id, search);
+  const artist = post.tags.find((tag) => tag.category === "artist")?.name;
+  const character = post.tags.find((tag) => tag.category === "character")?.name;
 
   return (
     <div
@@ -82,7 +84,7 @@ export function PostThumb({
         data-visited={visited ? "true" : undefined}
         onPointerEnter={(event) => setHovered(animateGifs && event.pointerType === "mouse")}
         onPointerLeave={() => setHovered(false)}
-        className="relative block size-full overflow-hidden rounded-lg border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-45 data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
+        className="relative block size-full overflow-hidden rounded-[6px] border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-45 data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
       >
         <BlurCover
           term={post.blacklistedBy}
@@ -100,13 +102,13 @@ export function PostThumb({
             {isNew ? (
               <span
                 data-testid="new-badge"
-                className="rounded-md bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-primary-foreground uppercase"
+                className="rounded-xs bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-primary-foreground uppercase"
               >
                 {m.following_new_badge()}
               </span>
             ) : null}
             {post.kind === "image" ? null : (
-              <span className="flex items-center gap-1.5 rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase backdrop-blur">
+              <span className="flex items-center gap-1.5 rounded-xs bg-black/66 px-1.5 py-0.5 font-mono text-[10.5px] tracking-wider text-[#e8e6e0] uppercase backdrop-blur-[6px]">
                 {post.kind === "video" ? m.post_kind_video() : m.post_kind_gif()}
                 {post.duration === null ? null : (
                   <span
@@ -120,15 +122,35 @@ export function PostThumb({
             )}
           </span>
         )}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent px-2 pt-6 pb-1.5 font-mono text-xs opacity-0 transition-opacity group-focus-visible:opacity-100 group-hover:opacity-100">
-          <span
-            title={m.post_score({ score: post.score })}
-          >{`↑ ${formatCompact(post.score)}`}</span>
-          {post.favCount === null ? null : (
-            <span
-              title={m.post_favorites({ count: post.favCount })}
-            >{`♥ ${formatCompact(post.favCount)}`}</span>
-          )}
+        <span className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-[linear-gradient(180deg,rgba(0,0,0,0.62)_0%,transparent_28%,transparent_54%,rgba(0,0,0,0.84)_100%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+          <span className="flex items-end justify-between gap-1.5 pb-2">
+            <span className="flex min-w-0 flex-col">
+              {artist ? (
+                <span className="truncate font-mono text-[10.5px] text-[#e8e6e0]">
+                  {tagLabel(artist)}
+                </span>
+              ) : null}
+              {character ? (
+                <span className="truncate text-[10px] text-[rgba(232,230,224,0.52)] italic">
+                  {tagLabel(character)}
+                </span>
+              ) : null}
+            </span>
+            <span className="flex shrink-0 flex-col items-end">
+              <span
+                title={m.post_score({ score: post.score })}
+                className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#e8e6e0] before:inline-block before:size-[5px] before:rounded-full before:bg-primary"
+              >
+                {formatCompact(post.score)}
+              </span>
+              {post.favCount === null ? null : (
+                <span
+                  title={m.post_favorites({ count: post.favCount })}
+                  className="font-mono text-[10px] text-[rgba(232,230,224,0.42)]"
+                >{`♥ ${formatCompact(post.favCount)}`}</span>
+              )}
+            </span>
+          </span>
         </span>
       </Link>
       {corner}

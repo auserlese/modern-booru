@@ -55,7 +55,7 @@ function PoolCard({ pool }: { pool: Pool }) {
             />
           ) : null}
           {pool.category ? (
-            <span className="absolute top-2 left-2 rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase backdrop-blur">
+            <span className="absolute top-2 left-2 rounded-xs bg-black/66 px-1.5 py-0.5 font-mono text-[10.5px] tracking-wider text-[#e8e6e0] uppercase backdrop-blur-[6px]">
               {pool.category === "series" ? m.pools_category_series() : m.pools_category_collection()}
             </span>
           ) : null}

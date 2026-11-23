@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 import { usePreferences } from "@/entities/account";
 import { HeartIcon, PostThumb, TileButton, postsQuery } from "@/entities/post";
@@ -36,12 +36,13 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     visitedPosts.read,
     () => visitedPosts.empty
   );
-  const listRef = useRef<HTMLDivElement>(null);
+  // The list only exists once the first page has arrived, so it is state, not a ref: measuring waits for it.
+  const [list, setList] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(initialWidth);
   const [offsetTop, setOffsetTop] = useState(0);
 
   useLayoutEffect(() => {
-    const element = listRef.current;
+    const element = list;
 
     if (!element) {
       return undefined;
@@ -60,7 +61,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [list]);
 
   const layout = gridLayout(width, preferences.density);
   const { posts, hidden } = useBlacklistFilter(query.data?.pages, search.source);
@@ -175,7 +176,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
         enabled={preferences.hoverPeek}
       >
         <div
-          ref={listRef}
+          ref={setList}
           role="list"
           aria-label={m.browse_heading()}
           className="relative w-full"

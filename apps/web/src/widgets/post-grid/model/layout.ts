@@ -1,9 +1,9 @@
-export const GRID_GAP = 12;
+export const GRID_GAP = 6;
 /** The density setting (1 to 10) as the narrowest a tile may be: 1 is large (330 px), 7 is the old 190 px, 10 is small. */
 export const minTileWidth = (density: number) => 330 - (density - 1) * 23;
 export const DEFAULT_DENSITY = 7;
-/** Tiles are portrait; a crop is what the grid trades for a stable, virtualizable row height. */
-const TILE_ASPECT = 1.25;
+/** Tiles are square, as in the design; a crop is what the grid trades for a stable, virtualizable row height. */
+const TILE_ASPECT = 1;
 
 export type GridLayout = {
   columns: number;

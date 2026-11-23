@@ -1,8 +1,14 @@
-/** Placeholder until the Query language ships (ADR 0006): the AST the parser and per-Source compilers will share. */
-export type Query = {
-  readonly terms: readonly string[];
-};
-
-export function parseQuery(input: string): Query {
-  return { terms: input.split(/\s+/).filter(Boolean) };
-}
+export * from "./ast";
+export type { MetaKey, QueryCapabilities } from "./capabilities";
+export { compile, normalize } from "./compile";
+export type { CompileHints, CompileResult, Plan, PlanError } from "./compile";
+export { canDecideLocally, matches } from "./match";
+export type { MatchablePost } from "./match";
+export { metaKeyAliases, orderAliases, ratingAliases } from "./meta";
+export { parse } from "./parse";
+export type { ParseIssue, ParseResult } from "./parse";
+export { applyRelations, noRelations, relationNames } from "./relations";
+export type { TagRelations } from "./relations";
+export { serialize, serializeNumberTest, serializeOrder, serializeTerm } from "./serialize";
+export { danbooruQuery } from "./targets/danbooru";
+export { addTerm, cycleMode, isEmpty, removeTermAt, replaceTermAt, tagTerm } from "./terms";

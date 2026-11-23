@@ -96,7 +96,11 @@ try {
 
   await target.click();
   await page.getByRole("dialog").waitFor();
-  await page.waitForFunction(() => document.querySelector('[role="dialog"] img')?.complete);
+  await page.waitForFunction(() => {
+    const media = document.querySelector('[role="dialog"] img:not([aria-hidden]), [role="dialog"] video');
+
+    return media instanceof HTMLVideoElement || media?.complete;
+  });
   assert.match(new URL(page.url()).pathname, /^\/posts\/danbooru(%3A|:)\d+$/);
   assert.equal(new URL(page.url()).pathname, targetHref.split("?")[0]);
   await page.getByText("Details").first().waitFor();

@@ -57,6 +57,14 @@ UPSTREAM_RATE_SCALE=100 DANBOORU_BASE_URL=http://127.0.0.1:8897 pnpm dev   # the
 
 `pnpm --filter @nocturne/web e2e` is a Playwright run against the running stack (grid paging, detail, Back restoring scroll, hover card, search, and that every browser request stays on our origin). `pnpm --filter @nocturne/web e2e:query` runs only the search flow (chips, autocomplete, URL restore, Back and Forward, raw mode). `UPSTREAM_RATE_SCALE` lifts the rate limit for a fake upstream; leave it at 1 against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
 
+## Media
+
+Images are imagor Renditions behind URLs the API signs (ADR 0007). A Post carries `renditions.thumb` (grid, 720 px cap), `display` (detail, 1280 and 1920 px caps, never upscaled), `displayAvif` (the same stills as AVIF, images only), `poster` (a still for gifs and videos) and `placeholder` (24 px, blurred by the web app while the real image loads). A still is cut with `max_frames(1)`; a gif's `display` keeps its frames (WebP carries the animation) up to `IMAGOR_MAX_ANIMATION_FRAMES` (default 300, imagor's `VIPS_MAX_ANIMATION_FRAMES`). The grid shows stills only; the detail view animates a gif, unless the system asks for reduced motion, and a button flips it.
+
+Videos are not imagor's. `GET /media/video/:id` (`danbooru:123`) streams the original from the Source CDN with `Range` (206 with `Content-Range`, 416 with `bytes */size`, `HEAD`, `Accept-Ranges`). The upstream URL comes from the adapter by PostId, never from the client, and only hosts in the Source's allowlist (`apps/api/src/media/policy.ts`) are fetched. Closing the connection cancels the upstream download.
+
+If a Source's CDN refuses imagor (referrer or user-agent checks), switch that Source to the origin route with config only: `MEDIA_ORIGIN_SOURCES=danbooru`. imagor then loads `MEDIA_ORIGIN_BASE_URL/<source>/<signature>/<base64url upstream URL>` from `GET /media/origin/...` on the API, which checks the HMAC (made with `IMAGOR_SECRET`, over the Source and the exact upstream URL), then fetches that URL with the Source's headers. Without a valid signature it answers 403 and fetches nothing, so it is not an open proxy; still keep the port off the public internet. `MEDIA_ORIGIN_BASE_URL` must be a host imagor may load from (`host.docker.internal:3000` is in `IMAGOR_ALLOWED_SOURCES` by default). `pnpm --filter @nocturne/web e2e:media` drives the video, gif and badge flows in a real browser.
+
 ## Scripts (repo root)
 
 | Command          | Does                                                                  |

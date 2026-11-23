@@ -250,6 +250,42 @@ try {
   await page.getByRole("dialog").waitFor({ state: "detached" });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   step("with reduced motion the view opens without a transition");
+
+  // A gif tile moves on hover only when the Preference is on ---------------------------------------------------
+  await go("/?q=gifdemo");
+  const gif = page.locator('[role="listitem"] a').first();
+  const gifSrc = () => gif.locator("picture > img").evaluate((image) => image.currentSrc);
+
+  await gif.waitFor();
+  const still = await gifSrc();
+
+  await gif.hover();
+  await page.waitForTimeout(400);
+  assert.equal(await gifSrc(), still, "off by default: hovering a gif tile changes nothing");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "nocturne:preferences",
+      JSON.stringify({ owner: "anonymous", preferences: { animateGifsOnHover: true, hoverPeek: false } })
+    )
+  );
+  await go("/?q=gifdemo");
+  await gif.waitFor();
+  await page.mouse.move(2, 400);
+  const stillAgain = await gifSrc();
+
+  await gif.hover();
+  await page.waitForFunction(
+    (was) => document.querySelector('[role="listitem"] a picture > img')?.currentSrc !== was,
+    stillAgain
+  );
+  await shot("gif-hover");
+  await page.mouse.move(2, 400);
+  await page.waitForFunction(
+    (was) => document.querySelector('[role="listitem"] a picture > img')?.currentSrc === was,
+    stillAgain
+  );
+  await page.evaluate(() => localStorage.removeItem("nocturne:preferences"));
+  step("the animate-gifs-on-hover Preference swaps a gif tile to its moving rendition while hovered");
 } finally {
   await browser.close();
 }

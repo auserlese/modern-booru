@@ -62,6 +62,10 @@ export const zPostPageDtoOutput = z.object({
         })),
         originUrl: z.string().nullable(),
         pageUrl: z.string(),
+        duration: z.number().gte(0).nullable(),
+        video: z.object({
+            mimeType: z.enum(['video/mp4', 'video/webm'])
+        }).nullable(),
         renditions: z.object({
             thumb: z.array(z.object({
                 url: z.string(),
@@ -72,7 +76,17 @@ export const zPostPageDtoOutput = z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1)
+            })).min(1),
+            poster: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            placeholder: z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })
         })
     })),
     nextCursor: z.string().nullable(),
@@ -94,7 +108,8 @@ export const zApiErrorDto = z.object({
         'unsupported_query',
         'not_found',
         'invalid_cursor',
-        'unknown_source'
+        'unknown_source',
+        'forbidden'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -134,6 +149,10 @@ export const zPostDtoOutput = z.object({
     })),
     originUrl: z.string().nullable(),
     pageUrl: z.string(),
+    duration: z.number().gte(0).nullable(),
+    video: z.object({
+        mimeType: z.enum(['video/mp4', 'video/webm'])
+    }).nullable(),
     renditions: z.object({
         thumb: z.array(z.object({
             url: z.string(),
@@ -144,7 +163,17 @@ export const zPostDtoOutput = z.object({
             url: z.string(),
             width: z.int().gt(0).lte(9007199254740991),
             height: z.int().gt(0).lte(9007199254740991)
-        })).min(1)
+        })).min(1),
+        poster: z.array(z.object({
+            url: z.string(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        })).min(1).nullable(),
+        placeholder: z.object({
+            url: z.string(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        })
     })
 });
 
@@ -211,3 +240,13 @@ export const zGetTagQuery = z.object({
 });
 
 export const zGetTagResponse = zTagDtoOutput;
+
+export const zStreamVideoPath = z.object({
+    id: z.string()
+});
+
+export const zLoadOriginPath = z.object({
+    source: z.string(),
+    sig: z.string(),
+    target: z.string()
+});

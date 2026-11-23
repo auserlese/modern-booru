@@ -111,5 +111,6 @@
   "error_unsupported_query": "{source} cannot do part of this search: {terms}.",
   "error_not_found": "This post is not available.",
   "error_invalid_cursor": "This page of results expired. Reload the search.",
-  "error_unknown_source": "That Source does not exist."
+  "error_unknown_source": "That Source does not exist.",
+  "error_forbidden": "Nocturne cannot show this file."
 }

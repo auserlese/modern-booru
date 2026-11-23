@@ -411,6 +411,80 @@
           "tags"
         ]
       }
+    },
+    "/media/video/{id}": {
+      "get": {
+        "operationId": "streamVideo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Composite id, such as danbooru:123",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The whole file."
+          },
+          "206": {
+            "description": "The requested byte range."
+          },
+          "416": {
+            "description": "The range starts past the end of the file."
+          }
+        },
+        "summary": "A video Post's original file, streamed with HTTP range support",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/media/origin/{source}/{sig}/{target}": {
+      "get": {
+        "operationId": "loadOrigin",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sig",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image bytes."
+          },
+          "403": {
+            "description": "Unsigned, or not a host of the Source."
+          }
+        },
+        "summary": "Internal: an original image for imagor, fetched with the Source's headers",
+        "tags": [
+          "media"
+        ]
+      }
     }
   },
   "info": {
@@ -628,6 +702,28 @@
                 "pageUrl": {
                   "type": "string"
                 },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "video": {
+                  "type": "object",
+                  "properties": {
+                    "mimeType": {
+                      "type": "string",
+                      "enum": [
+                        "video/mp4",
+                        "video/webm"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mimeType"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "renditions": {
                   "type": "object",
                   "properties": {
@@ -690,11 +786,70 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "poster": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    },
+                    "placeholder": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "thumb",
-                    "display"
+                    "display",
+                    "poster",
+                    "placeholder"
                   ],
                   "additionalProperties": false
                 }
@@ -713,6 +868,8 @@
                 "tags",
                 "originUrl",
                 "pageUrl",
+                "duration",
+                "video",
                 "renditions"
               ],
               "additionalProperties": false
@@ -771,7 +928,8 @@
               "unsupported_query",
               "not_found",
               "invalid_cursor",
-              "unknown_source"
+              "unknown_source",
+              "forbidden"
             ]
           },
           "message": {
@@ -896,6 +1054,28 @@
           "pageUrl": {
             "type": "string"
           },
+          "duration": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "video": {
+            "type": "object",
+            "properties": {
+              "mimeType": {
+                "type": "string",
+                "enum": [
+                  "video/mp4",
+                  "video/webm"
+                ]
+              }
+            },
+            "required": [
+              "mimeType"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
           "renditions": {
             "type": "object",
             "properties": {
@@ -958,11 +1138,70 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "poster": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    },
+                    "height": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "nullable": true
+              },
+              "placeholder": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "height": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "url",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "thumb",
-              "display"
+              "display",
+              "poster",
+              "placeholder"
             ],
             "additionalProperties": false
           }
@@ -981,6 +1220,8 @@
           "tags",
           "originUrl",
           "pageUrl",
+          "duration",
+          "video",
           "renditions"
         ],
         "additionalProperties": false

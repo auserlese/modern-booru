@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 
-import type { MediaKind, Rendition, SourceId } from "@nocturne/schemas";
+import type { Rendition, SourceId } from "@nocturne/schemas";
 
+import { originPath } from "../media/origin-signature";
 import type { UpstreamImage } from "./adapter";
 
 /** HMAC-SHA256 over the path, url-safe base64 WITH padding, as `scripts/imagor-sign.mjs` and imagor (IMAGOR_SIGNER_TYPE=sha256) expect. */
@@ -25,8 +26,24 @@ export type ImagorConfig = {
   delivery: (source: SourceId) => MediaDelivery;
 };
 
-export const THUMB_MAX_WIDTH = 720;
-export const DISPLAY_MAX_WIDTH = 1920;
+/**
+ * Widths each Rendition list is cut at, ascending caps. An image is never upscaled, and two sources that
+ * collapse to one width are one Rendition. The grid asks for at most 720 (its tiles are 200 to 360 CSS
+ * pixels, so 2x covers them); the detail view ladders up to the screen sizes people have.
+ */
+export const THUMB_WIDTHS = [720] as const;
+export const DISPLAY_WIDTHS = [1280, 1920] as const;
+export const POSTER_WIDTHS = [720] as const;
+const PLACEHOLDER_WIDTH = 24;
+
+/** `still` is one frame as WebP. `animated` keeps every frame (WebP carries animation; imagor must allow it). */
+export type RenditionStyle = "still" | "animated";
+
+const STYLE_FILTERS: Record<RenditionStyle, string> = {
+  still: "filters:format(webp):quality(85)/",
+  animated: "filters:format(webp):quality(80)/",
+};
+const PLACEHOLDER_FILTERS = "filters:format(webp):quality(30)/";
 
 export class RenditionUrlBuilder {
   constructor(private readonly config: ImagorConfig) {}
@@ -37,34 +54,61 @@ export class RenditionUrlBuilder {
       return upstreamUrl;
     }
 
-    return `${this.config.originBaseUrl}/${source}?url=${encodeURIComponent(upstreamUrl)}`;
+    return `${this.config.originBaseUrl.replace(/\/$/, "")}/${originPath(this.config.secret, source, upstreamUrl)}`;
   }
 
-  rendition(source: SourceId, image: UpstreamImage, kind: MediaKind, maxWidth: number): Rendition {
-    const width = Math.min(image.width, maxWidth);
-    const height = Math.max(1, Math.round((image.height * width) / image.width));
-    // A gif must stay a gif; converting it to webp here would flatten the animation.
-    const filters = kind === "gif" ? "" : "filters:format(webp):quality(85)/";
-    const path = `fit-in/${width}x${height}/${filters}${this.loadUrl(source, image.url)}`;
+  private signed(path: string, width: number, height: number): Rendition {
     const base = this.config.publicBaseUrl.replace(/\/$/, "");
 
     return { url: `${base}/${signImagorPath(path, this.config.secret)}`, width, height };
   }
 
+  private cut(
+    source: SourceId,
+    image: UpstreamImage,
+    filters: string,
+    maxWidth: number
+  ): Rendition {
+    const width = Math.min(image.width, maxWidth);
+    const height = Math.max(1, Math.round((image.height * width) / image.width));
+
+    return this.signed(
+      `fit-in/${width}x${height}/${filters}${this.loadUrl(source, image.url)}`,
+      width,
+      height
+    );
+  }
+
+  rendition(
+    source: SourceId,
+    image: UpstreamImage,
+    style: RenditionStyle,
+    maxWidth: number
+  ): Rendition {
+    return this.cut(source, image, STYLE_FILTERS[style], maxWidth);
+  }
+
+  /** A tiny, low quality stand-in the browser stretches and blurs while the real image loads. */
+  placeholder(source: SourceId, image: UpstreamImage): Rendition {
+    return this.cut(source, image, PLACEHOLDER_FILTERS, PLACEHOLDER_WIDTH);
+  }
+
+  /** Every image cut at every cap, ascending by width, one per width (the first image listed wins). */
   renditions(
     source: SourceId,
     images: UpstreamImage[],
-    kind: MediaKind,
-    maxWidth: number
+    style: RenditionStyle,
+    maxWidths: readonly number[]
   ): Rendition[] {
     const byWidth = new Map<number, Rendition>();
 
     for (const image of images) {
-      const rendition = this.rendition(source, image, kind, maxWidth);
+      for (const maxWidth of maxWidths) {
+        const rendition = this.rendition(source, image, style, maxWidth);
 
-      // Two upstream images capped to the same width are one Rendition; the first (smaller file) wins.
-      if (!byWidth.has(rendition.width)) {
-        byWidth.set(rendition.width, rendition);
+        if (!byWidth.has(rendition.width)) {
+          byWidth.set(rendition.width, rendition);
+        }
       }
     }
 

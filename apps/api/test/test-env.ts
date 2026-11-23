@@ -10,6 +10,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     IMAGOR_SECRET: "test-secret-0123456789",
     IMAGOR_PUBLIC_BASE_URL: "/img",
     MEDIA_ORIGIN_SOURCES: [],
+    MEDIA_EXTRA_HOSTS: [],
     MEDIA_ORIGIN_BASE_URL: "http://api.internal/media/origin",
     SAFE_MODE_ENFORCED: true,
     DANBOORU_BASE_URL: "https://danbooru.donmai.us",

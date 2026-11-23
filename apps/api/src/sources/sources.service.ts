@@ -23,7 +23,12 @@ import {
 } from "./adapter";
 import type { UpstreamCache } from "./cache";
 import { SourceError } from "./errors";
-import { DISPLAY_MAX_WIDTH, type RenditionUrlBuilder, THUMB_MAX_WIDTH } from "./imagor";
+import {
+  DISPLAY_WIDTHS,
+  POSTER_WIDTHS,
+  type RenditionUrlBuilder,
+  THUMB_WIDTHS,
+} from "./imagor";
 import type { SourceRegistry } from "./registry";
 import { RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 import { tagSchema } from "@nocturne/schemas";
@@ -119,6 +124,11 @@ export class SourcesService {
   }
 
   async getPost(id: string): Promise<Post> {
+    return this.toPost(await this.getSourcePost(id));
+  }
+
+  /** The Post as the adapter normalized it, upstream URLs included, from the cache when it can. Server side only. */
+  async getSourcePost(id: string): Promise<SourcePost> {
     const parsed = parsePostId(id);
 
     if (!parsed) {
@@ -138,7 +148,7 @@ export class SourcesService {
       throw new SourceError("not_found", "No such post.");
     }
 
-    return this.toPost(post);
+    return post;
   }
 
   private tagKnowledge(source: SourceId, names: string[]): Promise<TagKnowledge> {
@@ -172,11 +182,30 @@ export class SourcesService {
   }
 
   private toPost({ media, ...post }: SourcePost): Post {
+    const { source, kind } = post;
+    const [smallest] = media.thumb;
+
+    if (!smallest) {
+      throw new Error("A post always carries at least one thumb.");
+    }
+
     return {
       ...post,
+      video: media.video ? { mimeType: media.video.mimeType } : null,
       renditions: {
-        thumb: this.urls.renditions(post.source, media.thumb, post.kind, THUMB_MAX_WIDTH),
-        display: this.urls.renditions(post.source, media.display, post.kind, DISPLAY_MAX_WIDTH),
+        thumb: this.urls.renditions(source, media.thumb, "still", THUMB_WIDTHS),
+        // A gif is the one kind whose display image moves; a video's display image is its poster.
+        display: this.urls.renditions(
+          source,
+          media.display,
+          kind === "gif" ? "animated" : "still",
+          DISPLAY_WIDTHS
+        ),
+        poster:
+          media.poster.length > 0
+            ? this.urls.renditions(source, media.poster, "still", POSTER_WIDTHS)
+            : null,
+        placeholder: this.urls.placeholder(source, smallest),
       },
     };
   }

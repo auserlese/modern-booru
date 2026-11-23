@@ -31,7 +31,14 @@ export const danbooruPostSchema = z.object({
   file_url: z.url().optional(),
   large_file_url: z.url().optional(),
   preview_file_url: z.url().optional(),
-  media_asset: z.object({ variants: z.array(variantSchema).optional() }).optional(),
+  file_size: z.number().int().positive().optional(),
+  media_asset: z
+    .object({
+      variants: z.array(variantSchema).optional(),
+      duration: z.number().nonnegative().nullish(),
+      file_size: z.number().int().positive().optional(),
+    })
+    .optional(),
 });
 export type DanbooruPost = z.infer<typeof danbooruPostSchema>;
 

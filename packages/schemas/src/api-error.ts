@@ -11,6 +11,7 @@ export const apiErrorCodeSchema = z.enum([
   "not_found",
   "invalid_cursor",
   "unknown_source",
+  "forbidden",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
@@ -34,4 +35,5 @@ export const apiErrorStatus: Record<ApiErrorCode, number> = {
   not_found: 404,
   invalid_cursor: 400,
   unknown_source: 404,
+  forbidden: 403,
 };

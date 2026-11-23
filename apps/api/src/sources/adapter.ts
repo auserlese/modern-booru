@@ -1,6 +1,6 @@
 import type { QueryCapabilities } from "@nocturne/query";
 import type { Post, PostPage, SourceId, SourceInfo, Tag } from "@nocturne/schemas";
-import { postSchema, tagSchema } from "@nocturne/schemas";
+import { postSchema, tagSchema, videoMimeTypeSchema } from "@nocturne/schemas";
 import { z } from "zod";
 
 /** An image as the Source's CDN serves it. Never sent to the browser: the URL builder turns it into a signed Rendition. */
@@ -11,11 +11,24 @@ export const upstreamImageSchema = z.object({
 });
 export type UpstreamImage = z.infer<typeof upstreamImageSchema>;
 
+/** The original video file on the Source's CDN. Resolved server side by PostId; never sent to the browser. */
+export const upstreamVideoSchema = z.object({
+  url: z.url(),
+  mimeType: videoMimeTypeSchema,
+  /** Bytes. Range requests are answered against it. */
+  size: z.number().int().positive(),
+});
+export type UpstreamVideo = z.infer<typeof upstreamVideoSchema>;
+
 /** A Post as an adapter normalizes it: everything except the delivery URLs, which are our business, not the Source's. */
-export const sourcePostSchema = postSchema.omit({ renditions: true }).extend({
+export const sourcePostSchema = postSchema.omit({ renditions: true, video: true }).extend({
   media: z.object({
     thumb: z.array(upstreamImageSchema).min(1),
+    /** What the detail view shows. For a gif the animated original; for a video its poster. */
     display: z.array(upstreamImageSchema).min(1),
+    /** Stills of a gif or a video; empty for images. */
+    poster: z.array(upstreamImageSchema),
+    video: upstreamVideoSchema.nullable(),
   }),
 });
 export type SourcePost = z.infer<typeof sourcePostSchema>;

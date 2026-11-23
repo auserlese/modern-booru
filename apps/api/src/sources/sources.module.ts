@@ -56,5 +56,6 @@ import { RATE_LIMITER, RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from ".
     },
     SourcesService,
   ],
+  exports: [SourcesService],
 })
 export class SourcesModule {}

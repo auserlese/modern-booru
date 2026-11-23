@@ -4,6 +4,7 @@ import {
   type SourceInfo,
   type Tag,
   type TagCategory,
+  type VideoMimeType,
 } from "@nocturne/schemas";
 import { danbooruQuery } from "@nocturne/query";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import type {
   SourcePost,
   TagKnowledge,
   UpstreamImage,
+  UpstreamVideo,
 } from "../adapter";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
@@ -107,34 +109,50 @@ function fitWithin(post: DanbooruPost, box: number) {
   };
 }
 
+const VIDEO_MIME: Record<string, VideoMimeType> = { mp4: "video/mp4", webm: "video/webm" };
+
+function variantOf(post: DanbooruPost, type: string): UpstreamImage | undefined {
+  return post.media_asset?.variants?.find((variant) => variant.type === type);
+}
+
+/** The largest still Danbooru made, for a gif or a video that has no image of its own to show. */
+function posterOf(post: DanbooruPost): UpstreamImage[] {
+  return thumbsOf(post).slice(-1);
+}
+
 function displayOf(post: DanbooruPost, kind: MediaKind): UpstreamImage[] {
-  const variants = post.media_asset?.variants ?? [];
-  const named = (type: string) => variants.find((variant) => variant.type === type);
-
-  // A video has no image to show full size; its largest still is the poster until the streaming slice.
   if (kind === "video") {
-    return thumbsOf(post).slice(-1);
+    return posterOf(post);
   }
 
-  const sample = named("sample");
-  const original = named("original");
-  const images: UpstreamImage[] = [];
-
-  if (sample) {
-    images.push({ url: sample.url, width: sample.width, height: sample.height });
-  }
-
+  const original = variantOf(post, "original");
   const originalUrl = original?.url ?? post.file_url;
+  const originalImage = originalUrl
+    ? {
+        url: originalUrl,
+        width: original?.width ?? post.image_width,
+        height: original?.height ?? post.image_height,
+      }
+    : null;
 
-  if (originalUrl) {
-    images.push({
-      url: originalUrl,
-      width: original?.width ?? post.image_width,
-      height: original?.height ?? post.image_height,
-    });
+  // A gif's own file is what animates; the sample, when there is one, is a still.
+  if (kind === "gif") {
+    return originalImage ? [originalImage] : [];
   }
 
-  return images;
+  const sample = variantOf(post, "sample");
+
+  return [...(sample ? [sample] : []), ...(originalImage ? [originalImage] : [])].map(
+    ({ url, width, height }) => ({ url, width, height })
+  );
+}
+
+function videoOf(post: DanbooruPost): UpstreamVideo | null {
+  const mimeType = VIDEO_MIME[post.file_ext];
+  const url = variantOf(post, "original")?.url ?? post.file_url;
+  const size = post.media_asset?.file_size ?? post.file_size;
+
+  return mimeType && url && size ? { url, mimeType, size } : null;
 }
 
 function originOf(post: DanbooruPost): string | null {
@@ -151,7 +169,9 @@ export function normalizePost(post: DanbooruPost): SourcePost | null {
   const thumb = thumbsOf(post);
   const display = displayOf(post, kind);
 
-  if (thumb.length === 0 || display.length === 0) {
+  const video = kind === "video" ? videoOf(post) : null;
+
+  if (thumb.length === 0 || display.length === 0 || (kind === "video" && !video)) {
     return null;
   }
 
@@ -169,7 +189,8 @@ export function normalizePost(post: DanbooruPost): SourcePost | null {
     tags: tagsOf(post),
     originUrl: originOf(post),
     pageUrl: `${DANBOORU_INFO.siteUrl}/posts/${post.id}`,
-    media: { thumb, display },
+    duration: kind === "video" ? (post.media_asset?.duration ?? null) : null,
+    media: { thumb, display, poster: kind === "image" ? [] : posterOf(post), video },
   };
 }
 

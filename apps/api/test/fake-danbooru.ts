@@ -5,6 +5,12 @@ import { deflateSync, crc32 } from "node:zlib";
 import { z } from "zod";
 
 const fixtureDir = new URL("./fixtures/danbooru/", import.meta.url);
+const mediaDir = new URL("./fixtures/media/", import.meta.url);
+
+/** A real, playable clip and a real animated gif, so a browser and imagor can decode what the fake serves. */
+const clip = readFileSync(new URL("clip.webm", mediaDir));
+const animatedGif = readFileSync(new URL("anim.gif", mediaDir));
+const CLIP_DURATION = 4;
 
 function fixture(name: string): unknown {
   return JSON.parse(readFileSync(new URL(name, fixtureDir), "utf8"));
@@ -25,12 +31,63 @@ const rawTagSchema = z.looseObject({ name: z.string() });
 
 const CDN = "https://cdn.donmai.us";
 
+const GIF_TAG = "gifdemo";
+
+/** The recorded video, as a webm the browser can play: same post, the clip's own size and duration. */
+function asPlayableVideo(post: RawPost): RawPost {
+  const text = JSON.stringify(post)
+    .replaceAll(".mp4", ".webm")
+    .replaceAll('"file_ext":"mp4"', '"file_ext":"webm"')
+    .replaceAll(String(post.file_size), String(clip.length));
+
+  return rawPostSchema.parse(JSON.parse(text));
+}
+
+const gifMediaSchema = z.looseObject({
+  variants: z.array(
+    z.looseObject({ type: z.string(), url: z.string(), width: z.number(), height: z.number() })
+  ),
+});
+
+/** A gif post, found only by searching `gifdemo` so it does not shift the feed the browse e2e pages through. */
+function gifPost(template: RawPost): RawPost {
+  const md5 = "9".repeat(32);
+  const text = JSON.stringify({ ...template, id: 12607003 })
+    .replaceAll(template.md5, md5)
+    .replaceAll('"file_ext":"jpg"', '"file_ext":"gif"');
+  const post = rawPostSchema.extend({ media_asset: gifMediaSchema }).parse(JSON.parse(text));
+  const variants = post.media_asset.variants.flatMap((variant) => {
+    // A gif has no still sample; its own file is what moves.
+    if (variant.type === "sample") {
+      return [];
+    }
+
+    if (variant.type === "original") {
+      return [{ ...variant, url: variant.url.replace(/\.jpg$/, ".gif"), width: 96, height: 72 }];
+    }
+
+    return [variant];
+  });
+  const original = variants.find((variant) => variant.type === "original");
+
+  return rawPostSchema.parse({
+    ...post,
+    file_url: original?.url,
+    large_file_url: undefined,
+    image_width: 96,
+    image_height: 72,
+    file_size: animatedGif.length,
+    tag_string: `${GIF_TAG} animated_gif`,
+    media_asset: { ...post.media_asset, variants, file_size: animatedGif.length },
+  });
+}
+
 /** The recorded posts plus two synthetic unsafe ones, so Safe mode has something to hide. Newest id first, like Danbooru. */
 function buildDataset(extraPosts: number): RawPost[] {
   const recorded = [
     ...z.array(rawPostSchema).parse(fixture("posts-page-1.json")),
     ...z.array(rawPostSchema).parse(fixture("posts-page-2.json")),
-    ...z.array(rawPostSchema).parse(fixture("post-video.json")),
+    ...z.array(rawPostSchema).parse(fixture("post-video.json")).map(asPlayableVideo),
   ];
   const [template] = recorded;
 
@@ -53,7 +110,7 @@ function buildDataset(extraPosts: number): RawPost[] {
     return rawPostSchema.parse(JSON.parse(text));
   });
 
-  return [...recorded, ...unsafe, ...clones].toSorted((a, b) => b.id - a.id);
+  return [...recorded, ...unsafe, ...clones, gifPost(template)].toSorted((a, b) => b.id - a.id);
 }
 
 function chunk(type: string, data: Buffer) {
@@ -153,20 +210,32 @@ function conditionOf(term: string): (post: RawPost) => boolean {
 
 export type Failure = { status: number; headers?: Record<string, string>; body?: string };
 
+/** A request for a video or gif file, with the headers the "CDN" saw. */
+export type MediaRequest = {
+  path: string;
+  method: string;
+  range: string | null;
+  headers: IncomingMessage["headers"];
+};
+
 export type FakeDanbooru = {
   /** Origin to hand to the adapter as DANBOORU_BASE_URL. */
   url: string;
   /** Every request received, as `path?query`. */
   requests: string[];
+  /** Every video and gif file request received. */
+  media: MediaRequest[];
   /** The next `times` API requests fail with this answer. */
   fail(failure: Failure, times?: number): void;
   reset(): void;
   close(): Promise<void>;
 };
 
+export const FAKE_CLIP = { size: clip.length, duration: CLIP_DURATION };
+
 export type FakeDanbooruOptions = {
   port?: number;
-  /** Rewrites the CDN host in every file URL, so a browser pipeline can load images from here instead of the real CDN. */
+  /** Rewrites the CDN host in every file URL, so a pipeline loads files from here instead of the real CDN. "self" means this server. */
   cdnOrigin?: string;
   /** How many extra synthetic posts to append, for scrolling and paging. */
   extraPosts?: number;
@@ -183,12 +252,15 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     .parse(fixture("autocomplete.json"));
   const tagLimitError = fixture("error-tag-limit.json");
   const requests: string[] = [];
+  // "self" points file URLs back at this server, whose port is only known once it listens.
+  let cdnOrigin = options.cdnOrigin === "self" ? undefined : options.cdnOrigin;
+  const media: MediaRequest[] = [];
   let failures: { failure: Failure; remaining: number } | null = null;
 
   const json = (res: ServerResponse, status: number, body: unknown) => {
     const text = JSON.stringify(body);
     res.writeHead(status, { "content-type": "application/json" });
-    res.end(options.cdnOrigin ? text.replaceAll(CDN, options.cdnOrigin) : text);
+    res.end(cdnOrigin ? text.replaceAll(CDN, cdnOrigin) : text);
   };
 
   const handleApi = (url: URL, res: ServerResponse) => {
@@ -216,7 +288,11 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
         return;
       }
 
-      let matches = dataset.filter((post) => !ratings || ratings.includes(post.rating));
+      let matches = dataset.filter(
+        (post) =>
+          (!ratings || ratings.includes(post.rating)) &&
+          (!post.tag_string.includes(GIF_TAG) || terms.includes(GIF_TAG))
+      );
       const conditions = searched.map((term) => {
         const mode = term.startsWith("-") ? "not" : term.startsWith("~") ? "or" : "and";
 
@@ -302,6 +378,44 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     json(res, 404, { success: false });
   };
 
+  /** Serves the clip or the gif like a CDN: Content-Length, Accept-Ranges and single byte ranges. */
+  const handleFile = (
+    req: IncomingMessage,
+    url: URL,
+    res: ServerResponse,
+    file: { bytes: Buffer; type: string }
+  ) => {
+    const range = req.headers.range ?? null;
+
+    media.push({ path: url.pathname, method: req.method ?? "GET", range, headers: req.headers });
+    const size = file.bytes.length;
+    const match = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+    const base = { "content-type": file.type, "accept-ranges": "bytes" };
+
+    if (!match) {
+      res.writeHead(200, { ...base, "content-length": size });
+      res.end(req.method === "HEAD" ? undefined : file.bytes);
+      return;
+    }
+
+    const [, first = "", last = ""] = match;
+    const start = first === "" ? size - Number(last) : Number(first);
+    const end = first === "" || last === "" ? size - 1 : Math.min(Number(last), size - 1);
+
+    if (start >= size || end < start) {
+      res.writeHead(416, { ...base, "content-range": `bytes */${size}` });
+      res.end();
+      return;
+    }
+
+    res.writeHead(206, {
+      ...base,
+      "content-range": `bytes ${start}-${end}/${size}`,
+      "content-length": end - start + 1,
+    });
+    res.end(req.method === "HEAD" ? undefined : file.bytes.subarray(start, end + 1));
+  };
+
   const handleImage = (url: URL, res: ServerResponse) => {
     const md5 = /[0-9a-f]{32}/.exec(url.pathname)?.[0];
     const post = dataset.find((candidate) => candidate.md5 === md5);
@@ -322,6 +436,10 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     if (url.pathname.endsWith(".json")) {
       requests.push(`${url.pathname}${url.search}`);
       handleApi(url, res);
+    } else if (/\/original\/.*\.webm$/.test(url.pathname)) {
+      handleFile(req, url, res, { bytes: clip, type: "video/webm" });
+    } else if (/\/original\/.*\.gif$/.test(url.pathname)) {
+      handleFile(req, url, res, { bytes: animatedGif, type: "image/gif" });
     } else {
       handleImage(url, res);
     }
@@ -336,15 +454,21 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
 
   const { port } = address;
 
+  if (options.cdnOrigin === "self") {
+    cdnOrigin = `http://127.0.0.1:${port}`;
+  }
+
   return {
     url: `http://127.0.0.1:${port}`,
     requests,
+    media,
     fail(failure, times = 1) {
       failures = { failure, remaining: times };
     },
     reset() {
       failures = null;
       requests.length = 0;
+      media.length = 0;
     },
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

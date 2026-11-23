@@ -1,0 +1,42 @@
+import type { SourceId } from "@nocturne/schemas";
+
+/** What we may fetch from a Source's CDN, and how it wants to be asked. One entry per Source. */
+export type MediaPolicy = {
+  /** Hosts media may come from: `host`, `host:port`, or `*.suffix`. Anything else is refused. */
+  hosts: readonly string[];
+  /** Sent as Referer. Null sends none. */
+  referer: string | null;
+};
+
+/** Typed by SourceId, so a new Source cannot ship without saying where its media lives. */
+export const MEDIA_POLICIES: Record<SourceId, MediaPolicy> = {
+  // Danbooru documents no hotlink rule for its CDN. We send the site as Referer, as a browser on the site would.
+  danbooru: { hosts: ["*.donmai.us"], referer: "https://danbooru.donmai.us/" },
+};
+
+function matches(pattern: string, host: string): boolean {
+  return pattern.startsWith("*.") ? host.endsWith(pattern.slice(1)) : pattern === host;
+}
+
+/**
+ * Whether `url` may be fetched for `source`. Policy hosts need https and the default port. `extraHosts`
+ * (MEDIA_EXTRA_HOSTS, development and tests only) may be plain http and carry a port.
+ */
+export function isAllowedMediaUrl(
+  source: SourceId,
+  url: URL,
+  extraHosts: readonly string[] = []
+): boolean {
+  if (url.username !== "" || url.password !== "") {
+    return false;
+  }
+
+  if (extraHosts.some((pattern) => matches(pattern, url.host))) {
+    return url.protocol === "http:" || url.protocol === "https:";
+  }
+
+  return (
+    url.protocol === "https:" &&
+    MEDIA_POLICIES[source].hosts.some((pattern) => matches(pattern, url.host))
+  );
+}

@@ -1,13 +1,18 @@
+import { readFileSync } from "node:fs";
+
+import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { runAdapterContract } from "../../../test/adapter-contract";
-import { type FakeDanbooru, startFakeDanbooru } from "../../../test/fake-danbooru";
+import { FAKE_CLIP, type FakeDanbooru, startFakeDanbooru } from "../../../test/fake-danbooru";
 import { MemoryBucketStore } from "../limits/bucket-store";
 import { RateLimiter } from "../limits/rate-limiter";
 import { createRegistry } from "../registry";
 import type { SourceAdapter } from "../adapter";
 import { SourceError } from "../errors";
 import { encodeCursor } from "../cursor";
+import { normalizePost } from "./danbooru.adapter";
+import { danbooruPostSchema } from "./danbooru.schemas";
 
 let upstream: FakeDanbooru;
 
@@ -108,6 +113,45 @@ describe("Danbooru adapter", () => {
     expect(post.kind).toBe("video");
     expect(post.media.display).toHaveLength(1);
     expect(post.media.display[0]?.url).toContain("/720x720/");
+  });
+
+  it("gives a video its upstream file, size and duration, kept server side", async () => {
+    const post = await adapter().getPost("12607208");
+
+    expect(post.duration).toBeGreaterThan(0);
+    expect(post.media.video).toMatchObject({ mimeType: "video/webm", size: FAKE_CLIP.size });
+    expect(post.media.poster).toHaveLength(1);
+    expect(post.media.poster[0]?.url).toContain("/720x720/");
+  });
+
+  it("gives an image no video, duration or poster", async () => {
+    const post = await adapter().getPost("12607104");
+
+    expect(post.duration).toBeNull();
+    expect(post.media.video).toBeNull();
+    expect(post.media.poster).toEqual([]);
+  });
+
+  it("shows a gif by its own file and keeps a still poster", async () => {
+    const post = await adapter().getPost("12607003");
+
+    expect(post.kind).toBe("gif");
+    expect(post.media.display).toHaveLength(1);
+    expect(post.media.display[0]?.url).toMatch(/\/original\/.*\.gif$/);
+    expect(post.media.poster[0]?.url).toContain("/720x720/");
+  });
+
+  it("skips a video whose size the Source does not give, since a range cannot be answered without it", () => {
+    const json: unknown = JSON.parse(readFileSync("test/fixtures/danbooru/post-video.json", "utf8"));
+    const [raw] = z.array(danbooruPostSchema).parse(json);
+    const withoutSize = danbooruPostSchema.parse({
+      ...raw,
+      file_size: undefined,
+      media_asset: { variants: raw?.media_asset?.variants },
+    });
+
+    expect(normalizePost(withoutSize)).toBeNull();
+    expect(normalizePost(danbooruPostSchema.parse(raw))).not.toBeNull();
   });
 
   it("pages by id, so a cursor never skips or repeats when new posts arrive", async () => {

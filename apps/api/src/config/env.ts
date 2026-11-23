@@ -20,8 +20,10 @@ const envSchema = z.object({
   IMAGOR_SECRET: z.string().min(16),
   /** Where the browser reaches imagor. A path keeps the browser on our origin (the web dev server proxies it). */
   IMAGOR_PUBLIC_BASE_URL: z.string().min(1).default("/img"),
-  /** Sources whose media imagor must fetch through our origin route instead of the Source's CDN (ADR 0007). The route itself arrives with the video slice. */
+  /** Sources whose media imagor must fetch through our origin route instead of the Source's CDN (ADR 0007). */
   MEDIA_ORIGIN_SOURCES: csv,
+  /** Development and tests only: extra hosts (`host:port`) media may be fetched from, over plain http. Leave empty in production. */
+  MEDIA_EXTRA_HOSTS: csv,
   /** Base URL, as imagor sees it, of the internal origin route. */
   MEDIA_ORIGIN_BASE_URL: z.string().min(1).default("http://host.docker.internal:3000/media/origin"),
   /** Safe mode is enforced for everyone until Accounts can turn it off. */

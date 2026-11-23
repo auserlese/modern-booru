@@ -21,6 +21,9 @@ export const renditionSchema = z.object({
 });
 export type Rendition = z.infer<typeof renditionSchema>;
 
+export const videoMimeTypeSchema = z.enum(["video/mp4", "video/webm"]);
+export type VideoMimeType = z.infer<typeof videoMimeTypeSchema>;
+
 export const postSchema = z.object({
   id: postIdSchema,
   source: sourceIdSchema,
@@ -39,11 +42,19 @@ export const postSchema = z.object({
   originUrl: z.string().nullable(),
   /** The post's own page on the Source. */
   pageUrl: z.string(),
+  /** Seconds. Only videos have one, and only when the Source says. */
+  duration: z.number().nonnegative().nullable(),
+  /** Present for videos: stream the original from `GET /media/video/:id`, with range requests. */
+  video: z.object({ mimeType: videoMimeTypeSchema }).nullable(),
   renditions: z.object({
-    /** Small, aspect-preserving; for the grid. Ascending width. */
+    /** Small, aspect-preserving stills; for the grid. Ascending width. */
     thumb: z.array(renditionSchema).min(1),
-    /** Large; for the detail view. Ascending width. */
+    /** Large; for the detail view. Ascending width. A gif's are animated; a video's are its poster. */
     display: z.array(renditionSchema).min(1),
+    /** A still of a gif or a video, for before it plays or when motion is reduced. Null for images. */
+    poster: z.array(renditionSchema).min(1).nullable(),
+    /** A tiny blurred stand-in, shown while the real image loads. */
+    placeholder: renditionSchema,
   }),
 });
 export type Post = z.infer<typeof postSchema>;

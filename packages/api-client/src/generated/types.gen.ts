@@ -41,6 +41,10 @@ export type PostPageDtoOutput = {
         }>;
         originUrl: string | null;
         pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
         renditions: {
             thumb: Array<{
                 url: string;
@@ -52,6 +56,16 @@ export type PostPageDtoOutput = {
                 width: number;
                 height: number;
             }>;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
         };
     }>;
     nextCursor: string | null;
@@ -64,7 +78,7 @@ export type PostPageDtoOutput = {
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -88,6 +102,10 @@ export type PostDtoOutput = {
     }>;
     originUrl: string | null;
     pageUrl: string;
+    duration: number | null;
+    video: {
+        mimeType: 'video/mp4' | 'video/webm';
+    } | null;
     renditions: {
         thumb: Array<{
             url: string;
@@ -99,6 +117,16 @@ export type PostDtoOutput = {
             width: number;
             height: number;
         }>;
+        poster: Array<{
+            url: string;
+            width: number;
+            height: number;
+        }> | null;
+        placeholder: {
+            url: string;
+            width: number;
+            height: number;
+        };
     };
 };
 
@@ -293,3 +321,58 @@ export type GetTagResponses = {
 };
 
 export type GetTagResponse = GetTagResponses[keyof GetTagResponses];
+
+export type StreamVideoData = {
+    body?: never;
+    path: {
+        /**
+         * Composite id, such as danbooru:123
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/media/video/{id}';
+};
+
+export type StreamVideoErrors = {
+    /**
+     * The range starts past the end of the file.
+     */
+    416: unknown;
+};
+
+export type StreamVideoResponses = {
+    /**
+     * The whole file.
+     */
+    200: unknown;
+    /**
+     * The requested byte range.
+     */
+    206: unknown;
+};
+
+export type LoadOriginData = {
+    body?: never;
+    path: {
+        source: string;
+        sig: string;
+        target: string;
+    };
+    query?: never;
+    url: '/media/origin/{source}/{sig}/{target}';
+};
+
+export type LoadOriginErrors = {
+    /**
+     * Unsigned, or not a host of the Source.
+     */
+    403: unknown;
+};
+
+export type LoadOriginResponses = {
+    /**
+     * The image bytes.
+     */
+    200: unknown;
+};

@@ -50,16 +50,17 @@ API tests that need a real database (`src/auth/accounts.e2e.test.ts`) create a t
 
 ### Developing without Danbooru
 
-`apps/api/scripts/fake-danbooru.ts` serves the recorded fixtures (`apps/api/test/fixtures/danbooru`) and synthetic images. To drive the web app against it, including imagor:
+`apps/api/scripts/fake-danbooru.ts` serves the recorded fixtures (`apps/api/test/fixtures/danbooru`) and synthetic images. `pnpm e2e` is the one command that drives the web app against it, imagor included:
 
 ```sh
-cd apps/api
-FAKE_EXTRA_POSTS=90 FAKE_CDN_ORIGIN=http://host.docker.internal:8897 pnpm exec tsx scripts/fake-danbooru.ts &
-cd ../.. && IMAGOR_ALLOWED_SOURCES="*.donmai.us,host.docker.internal:8897" docker compose up -d imagor
-UPSTREAM_RATE_SCALE=100 DANBOORU_BASE_URL=http://127.0.0.1:8897 pnpm dev   # then: pnpm --filter @nocturne/web e2e
+pnpm e2e                      # browse, query, media, auth, personal, in that order
+pnpm e2e browse personal      # only these (apps/web/e2e/<name>.e2e.mjs)
+E2E_KEEP=1 E2E_SHOTS=/some/dir pnpm e2e auth   # keep the stack running afterwards, and keep screenshots
 ```
 
-`pnpm --filter @nocturne/web e2e` is a Playwright run against the running stack (grid paging, detail, Back restoring scroll, hover card, search, and that every browser request stays on our origin). `pnpm --filter @nocturne/web e2e:auth` runs the accounts flow (above). `pnpm --filter @nocturne/web e2e:query` runs only the search flow (chips, autocomplete, URL restore, Back and Forward, raw mode). `UPSTREAM_RATE_SCALE` lifts the rate limit for a fake upstream; leave it at 1 against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
+It runs `docker compose up -d --wait` with `IMAGOR_ALLOWED_SOURCES` widened to the fake CDN and to the API's origin route, applies the migrations, starts whatever is not already listening (the fake Danbooru on 8897, the API on 3000 with the fake as its upstream, no rate limit and no auth rate limit, the web dev server on 5173), loads the app once so Vite has compiled it, runs the scripts, and stops only what it started. It needs `.env`, the compose images already pulled, and Chromium (`pnpm --filter @nocturne/web exec playwright install chromium`). A port that is already taken is reused as is, so stop a dev API that points at the real Danbooru first.
+
+The fake CDN host must resolve for imagor (in Docker) and for the API (on the host). `host.docker.internal` only resolves inside containers on Linux, so the script uses the Docker bridge gateway (`docker network inspect bridge`, usually `172.17.0.1`) as the CDN host. If compose reports a container name conflict from an old run, remove that one stopped container (`docker rm <name>`), never the volumes. Each script can also run alone against a stack you started yourself: `pnpm --filter @nocturne/web e2e:query`, `e2e:auth`, `e2e:media`, or `node e2e/<name>.e2e.mjs` in `apps/web`. `UPSTREAM_RATE_SCALE` lifts the rate limit for a fake upstream; leave it at 1 against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
 
 ## Accounts and Preferences
 
@@ -72,7 +73,7 @@ Better Auth (ADR 0004) runs inside the API, mounted at `/auth/*` (so `/api/auth/
 - Safe mode is decided on the server from the Account's Preferences (`SafeModePolicy`). Anonymous requests, and any request whose cookie does not name an Account, are always safe; nothing the browser sends can change that. A plain `PUT /preferences` can turn Safe mode on but never off; only `POST /preferences/safe-mode/disable` with `{ "confirmAdult": true }` from an Account that confirmed adulthood at sign-up can. `SAFE_MODE_LOCKED=true` forces it on for everyone.
 - Preferences (theme, density 1 to 10, Safe mode, blacklist mode, translation notes, visited marks, hover peek) are one global row per Account. Anonymous visitors keep theirs in `localStorage` (`nocturne:preferences`, through `shared/storage`); on the first login of an Account with nothing saved they are imported once (Safe mode stays on). A logged-in browser also mirrors the Account's copy there, because the inline script in `<head>` reads it to put the theme class on the root element before the first paint.
 
-`pnpm --filter @nocturne/web e2e:auth` drives all of this in a real browser against the running stack (Postgres, Mailpit, the API and the web server): sign up, the verification link read from Mailpit's HTTP API, both log in forms, recovery, Preferences across two browsers, Safe mode, the anonymous import, and the first-paint theme with every script blocked. Start the API with `AUTH_RATE_LIMIT=false`, or repeated runs hit the sign-up limit.
+`pnpm --filter @nocturne/web e2e:auth` drives all of this in a real browser against the running stack (Postgres, Mailpit, the API and the web server): sign up, the verification link read from Mailpit's HTTP API, both log in forms, recovery, Preferences across two browsers, Safe mode, the anonymous import, and the first-paint theme with every script blocked. `pnpm e2e` starts the API with `AUTH_RATE_LIMIT=false`; against a stack you started yourself, set it, or repeated runs hit the sign-up limit.
 
 ## Media
 
@@ -92,6 +93,7 @@ If a Source's CDN refuses imagor (referrer or user-agent checks), switch that So
 | `pnpm test`      | Vitest in every package, plus the web browser tests                   |
 | `pnpm build`     | Typecheck and build every package                                     |
 | `pnpm gen:api`   | Dump the OpenAPI document from the API, then regenerate `packages/api-client` |
+| `pnpm e2e`       | Browser e2e scripts against the real stack on the fake Danbooru       |
 | `pnpm format`    | oxfmt                                                                 |
 
 ## The generated API client

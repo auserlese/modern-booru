@@ -102,7 +102,7 @@ async function verify(page, person) {
 async function logOut(page, person) {
   await userMenu(page, person).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
-  await page.getByRole("link", { name: "Log in" }).waitFor();
+  await page.getByRole("link", { name: "Log in", exact: true }).waitFor();
 }
 
 async function logIn(page, identifier, password = PASSWORD) {

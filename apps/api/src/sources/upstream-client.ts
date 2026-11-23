@@ -1,6 +1,7 @@
 import type { SourceId } from "@nocturne/schemas";
 
 import { SourceError } from "./errors";
+import type { RequestAuth } from "./credentials";
 import type { RateLimiter } from "./limits/rate-limiter";
 import type { BucketConfig } from "./limits/token-bucket";
 
@@ -22,7 +23,16 @@ export type UpstreamClientOptions = {
   bucket: BucketConfig;
   limiter: RateLimiter;
   timeoutMs?: number;
+  /** Statuses this Source uses to say "slow down". 429 always counts; e621 adds 503 for its 2 requests per second cap. */
+  rateLimitedStatuses?: readonly number[];
   fetch?: typeof fetch;
+};
+
+export type GetJsonOptions = {
+  /** Credential parts for this request only. */
+  auth?: RequestAuth;
+  /** For the rare big answer (a tag summary). */
+  timeoutMs?: number;
 };
 
 /**
@@ -40,11 +50,12 @@ export class UpstreamClient {
 
   async getJson(
     path: string,
-    params: Record<string, string | number | undefined>
+    params: Record<string, string | number | undefined>,
+    options: GetJsonOptions = {}
   ): Promise<unknown> {
     const url = new URL(path, this.options.baseUrl);
 
-    for (const [key, value] of Object.entries(params)) {
+    for (const [key, value] of Object.entries({ ...params, ...options.auth?.params })) {
       if (value !== undefined) {
         url.searchParams.set(key, String(value));
       }
@@ -56,8 +67,12 @@ export class UpstreamClient {
 
     try {
       response = await this.fetchImpl(url, {
-        headers: { "user-agent": this.options.userAgent, accept: "application/json" },
-        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: {
+          "user-agent": this.options.userAgent,
+          accept: "application/json",
+          ...options.auth?.headers,
+        },
+        signal: AbortSignal.timeout(options.timeoutMs ?? this.timeoutMs),
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "TimeoutError") {
@@ -81,7 +96,7 @@ export class UpstreamClient {
       }
     }
 
-    if (response.status === 429) {
+    if (response.status === 429 || this.options.rateLimitedStatuses?.includes(response.status)) {
       const retryAfter = Number(response.headers.get("retry-after"));
 
       throw new SourceError(
@@ -101,5 +116,26 @@ export class UpstreamClient {
     }
 
     throw new UpstreamStatusError(response.status, await response.text());
+  }
+
+  /**
+   * Size in bytes of a file on the Source's CDN, or null when it will not say. For Sources whose API omits it
+   * and which need it to stream a video with ranges. Takes a rate limit slot like any other request.
+   */
+  async contentLength(fileUrl: string): Promise<number | null> {
+    await this.options.limiter.acquire(this.options.source, this.options.bucket);
+
+    try {
+      const response = await this.fetchImpl(fileUrl, {
+        method: "HEAD",
+        headers: { "user-agent": this.options.userAgent, referer: new URL("/", this.options.baseUrl).href },
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      const size = Number(response.headers.get("content-length"));
+
+      return response.ok && Number.isInteger(size) && size > 0 ? size : null;
+    } catch {
+      return null;
+    }
   }
 }

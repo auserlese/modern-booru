@@ -18,4 +18,18 @@ export type QueryCapabilities = {
   /** Whether the Source understands `~tag` groups. */
   or: boolean;
   wildcards: boolean;
+  /** Spelling of the order metatag, `order:` unless the Source says otherwise (`sort:` on Gelbooru). */
+  orderPrefix?: string;
+  /** False when a `~` term with a wildcard is taken as a literal tag (e621), so the pair must be decided here. */
+  orWildcards?: boolean;
+  /**
+   * How the Source spells and combines ratings. Absent means Danbooru's way: our letters, a comma list in one
+   * term. A rating we have no spelling for does not exist on the Source: a required one matches nothing and
+   * an excluded one excludes nothing, both decided locally.
+   */
+  rating?: {
+    values: Readonly<Partial<Record<"g" | "s" | "q" | "e", string>>>;
+    /** Whether `rating:a,b` means either. When not, a set is sent as exclusions of the other ratings. */
+    list: boolean;
+  };
 };

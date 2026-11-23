@@ -3,6 +3,8 @@ import type { Post, PostPage, SourceId, SourceInfo, Tag } from "@nocturne/schema
 import { postSchema, tagSchema, videoMimeTypeSchema } from "@nocturne/schemas";
 import { z } from "zod";
 
+import type { RequestContext } from "./credentials";
+
 /** An image as the Source's CDN serves it. Never sent to the browser: the URL builder turns it into a signed Rendition. */
 export const upstreamImageSchema = z.object({
   url: z.url(),
@@ -57,11 +59,13 @@ export type ListPostsParams = {
   limit: number;
   /** Safe mode: the adapter must return only safe ratings. */
   safe: boolean;
+  context?: RequestContext;
 };
 
 /**
  * One adapter per Source (ADR 0008). It owns the Source's HTTP details and cursor encoding and returns
- * normalized models. It throws `SourceError` for anything the UI should render. Every adapter must pass
+ * normalized models. It throws `SourceError` for anything the UI should render, `credentials_required` when its
+ * Source needs a key and neither the request nor the server has one. Every adapter must pass
  * `runAdapterContract` (test/adapter-contract.ts).
  */
 export type SourceAdapter = {
@@ -70,12 +74,12 @@ export type SourceAdapter = {
   readonly query: QueryCapabilities;
   listPosts(params: ListPostsParams): Promise<SourcePage>;
   /** Throws `not_found` for a missing Post. */
-  getPost(sourceId: string): Promise<SourcePost>;
+  getPost(sourceId: string, context?: RequestContext): Promise<SourcePost>;
   /** Throws `not_found` for a missing Tag. */
-  getTag(name: string): Promise<Tag>;
-  autocompleteTags(prefix: string, limit: number): Promise<Tag[]>;
+  getTag(name: string, context?: RequestContext): Promise<Tag>;
+  autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]>;
   /** Aliases, implications and counts for tag names, used when a Query must be split between Source and us. */
-  tagKnowledge(names: readonly string[]): Promise<TagKnowledge>;
+  tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge>;
 };
 
 export type { Post, PostPage, SourceId };

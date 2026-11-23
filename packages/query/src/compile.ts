@@ -43,7 +43,44 @@ function cost(term: Term, caps: QueryCapabilities): number {
     return 0;
   }
 
-  return 1;
+  // A rating sent as exclusions spends one slot per exclusion.
+  return Math.max(1, (toUpstream(term, caps)?.split(" ").length ?? 1));
+}
+
+type RatingLetter = "g" | "s" | "q" | "e";
+
+const allRatings: readonly RatingLetter[] = ["g", "s", "q", "e"];
+
+function isRatingLetter(value: string): value is RatingLetter {
+  return allRatings.some((letter) => letter === value);
+}
+
+/** A `rating:` term in the Source's spelling, or null when the Source cannot say it in one go. */
+function ratingToUpstream(
+  term: Extract<Term, { kind: "set" }>,
+  config: NonNullable<QueryCapabilities["rating"]>
+): string | null {
+  const spelled = new Set(
+    term.values.flatMap((value) => (isRatingLetter(value) ? (config.values[value] ?? []) : []))
+  );
+  const every = new Set(Object.values(config.values));
+
+  if (spelled.size === 0 || term.mode === "or") {
+    return null;
+  }
+
+  if (spelled.size === 1 || (config.list && term.mode === "and")) {
+    const text = [...spelled].join(",");
+
+    return `${term.mode === "not" ? "-" : ""}rating:${text}`;
+  }
+
+  // Several ratings without a list syntax: required means "none of the others", excluded means each one.
+  const targets = term.mode === "and" ? [...every].filter((name) => !spelled.has(name)) : [...spelled];
+
+  return targets.length === 0 || targets.length === every.size
+    ? null
+    : targets.map((name) => `-rating:${name}`).join(" ");
 }
 
 /** The term in the Source's spelling, or null when the Source cannot evaluate it. */
@@ -54,10 +91,18 @@ function toUpstream(term: Term, caps: QueryCapabilities): string | null {
         return null;
       }
 
+      if (term.mode === "or" && isWildcard(term.name) && caps.orWildcards === false) {
+        return null;
+      }
+
       return `${prefixOf(term.mode)}${term.name}`;
     }
     case "numeric":
     case "set": {
+      if (term.kind === "set" && term.key === "rating" && caps.rating) {
+        return ratingToUpstream(term, caps.rating);
+      }
+
       const name = caps.metatags[term.key];
 
       if (name === undefined || (term.mode === "or" && !caps.or)) {
@@ -72,7 +117,7 @@ function toUpstream(term: Term, caps: QueryCapabilities): string | null {
     case "order": {
       const name = caps.orders[term.field]?.[term.dir];
 
-      return name === undefined ? null : `order:${name}`;
+      return name === undefined ? null : `${caps.orderPrefix ?? "order:"}${name}`;
     }
     default:
       return null;

@@ -1632,6 +1632,7 @@
               "not_found",
               "invalid_cursor",
               "unknown_source",
+              "credentials_required",
               "forbidden",
               "unauthorized",
               "adult_confirmation_required",
@@ -1807,6 +1808,7 @@
               "not_found",
               "invalid_cursor",
               "unknown_source",
+              "credentials_required",
               "forbidden",
               "unauthorized",
               "adult_confirmation_required",
@@ -2000,7 +2002,43 @@
                   "type": "string",
                   "format": "uri"
                 },
+                "host": {
+                  "type": "string"
+                },
+                "auth": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "optional",
+                    "required"
+                  ]
+                },
+                "userLabel": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "hint": {
+                  "type": "string"
+                },
+                "perk": {
+                  "type": "string"
+                },
                 "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "favorite",
+                      "vote",
+                      "comment",
+                      "notes",
+                      "pools",
+                      "similar",
+                      "reverse_search"
+                    ]
+                  }
+                },
+                "supports": {
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -2020,7 +2058,13 @@
                 "id",
                 "name",
                 "siteUrl",
-                "capabilities"
+                "host",
+                "auth",
+                "userLabel",
+                "hint",
+                "perk",
+                "capabilities",
+                "supports"
               ],
               "additionalProperties": false
             }
@@ -2407,6 +2451,7 @@
               "not_found",
               "invalid_cursor",
               "unknown_source",
+              "credentials_required",
               "forbidden",
               "unauthorized",
               "adult_confirmation_required",

@@ -14,7 +14,7 @@ export type MeDtoOutput = {
 };
 
 export type AccountErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -48,7 +48,7 @@ export type ConfirmAdultDto = {
 };
 
 export type PersonalErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -89,7 +89,13 @@ export type SourceListDtoOutput = {
         id: 'danbooru';
         name: string;
         siteUrl: string;
+        host: string;
+        auth: 'none' | 'optional' | 'required';
+        userLabel: string | null;
+        hint: string;
+        perk: string;
         capabilities: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
+        supports: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
     }>;
 };
 
@@ -156,7 +162,7 @@ export type PostPageDtoOutput = {
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;

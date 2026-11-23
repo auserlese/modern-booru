@@ -36,8 +36,15 @@ export const DANBOORU_INFO: SourceInfo = {
   id: "danbooru",
   name: "Danbooru",
   siteUrl: "https://danbooru.donmai.us",
+  host: "danbooru.donmai.us",
+  // Anonymous reading works; a Danbooru key is not wired in yet.
+  auth: "none",
+  userLabel: null,
+  hint: "",
+  perk: "",
   // Read only until Accounts and Credentials exist; writes arrive with the favorites slice.
   capabilities: [],
+  supports: ["favorite", "vote", "comment", "notes", "pools", "reverse_search"],
 };
 
 /** Danbooru allows bursts of 10 reads per second and asks for about 1 per second over a long session. */

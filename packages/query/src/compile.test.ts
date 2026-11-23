@@ -303,3 +303,55 @@ describe("local filtering plus upstream equals the full query", () => {
     }
   });
 });
+
+describe("rating spellings of a Source", () => {
+  const names: QueryCapabilities = {
+    ...danbooruQuery,
+    tagLimit: null,
+    freeMetatags: [],
+    rating: {
+      values: { g: "general", s: "sensitive", q: "questionable", e: "explicit" },
+      list: false,
+    },
+  };
+  const upstream = (text: string, caps = names) => plan(text, caps).upstreamText;
+
+  it("spells a single rating in the Source's word", () => {
+    expect(upstream("cat rating:q")).toBe("cat rating:questionable");
+    expect(upstream("cat -rating:e")).toBe("cat -rating:explicit");
+  });
+
+  it("sends a required set as exclusions of the other ratings when the Source has no list syntax", () => {
+    expect(upstream("rating:g,s")).toBe("-rating:questionable -rating:explicit");
+  });
+
+  it("sends an excluded set as one exclusion each, and a full set as nothing", () => {
+    expect(upstream("-rating:q,e")).toBe("-rating:questionable -rating:explicit");
+    expect(plan("rating:g,s,q,e", names).upstreamText).toBe("");
+  });
+
+  it("charges every exclusion against the tag limit", () => {
+    const limited = { ...names, tagLimit: 2 };
+
+    expect(plan("cat rating:g,s", limited).upstreamText).toBe("cat");
+    expect(plan("cat rating:g,s", { ...names, tagLimit: 3 }).upstreamText).toBe(
+      "cat -rating:questionable -rating:explicit"
+    );
+    expect(serialize({ terms: plan("cat rating:g,s", limited).local })).toBe("rating:g,s");
+  });
+
+  it("decides a rating the Source lacks here, and never sends it", () => {
+    const noGeneral = { ...names, rating: { values: { s: "s", q: "q", e: "e" }, list: false } };
+    const result = plan("cat rating:g", noGeneral);
+
+    expect(result.upstreamText).toBe("cat");
+    expect(serialize({ terms: result.local })).toBe("rating:g");
+    expect(upstream("cat -rating:g", noGeneral)).toBe("cat");
+  });
+
+  it("keeps ~ ratings local, and uses the Source's order prefix and ~ wildcard rule", () => {
+    expect(serialize({ terms: plan("~rating:s ~cat dog", names).local })).toBe("~rating:s ~cat");
+    expect(upstream("order:score", { ...names, orderPrefix: "sort:", orders: { score: { desc: "score:desc" } } })).toBe("sort:score:desc");
+    expect(upstream("~cat* ~dog", { ...names, orWildcards: false })).toBe("");
+  });
+});

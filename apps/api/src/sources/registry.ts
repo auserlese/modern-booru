@@ -1,17 +1,23 @@
 import type { SourceId } from "@nocturne/schemas";
 
 import type { SourceAdapter } from "./adapter";
+import type { SourceCredential } from "./credentials";
 import { DanbooruAdapter, DANBOORU_BUCKET } from "./danbooru/danbooru.adapter";
 import { SourceError } from "./errors";
 import type { RateLimiter } from "./limits/rate-limiter";
+import type { BucketConfig } from "./limits/token-bucket";
 import { UpstreamClient } from "./upstream-client";
 
 export type RegistryOptions = {
   limiter: RateLimiter;
   userAgent: string;
+  /** Per-Source User-Agent where a site asks for its own (e621 wants one that names a contact). */
+  userAgents?: Partial<Record<SourceId, string>>;
   /** Multiplies each bucket, for a local fake upstream. */
   rateScale?: number;
-  baseUrls: { danbooru: string };
+  baseUrls: Record<SourceId, string>;
+  /** Server-level Credentials from the environment, used when a request brings none. */
+  credentials?: Partial<Record<SourceId, SourceCredential>>;
   fetch?: typeof fetch;
 };
 
@@ -22,21 +28,26 @@ export type SourceRegistry = {
 };
 
 export function createRegistry(options: RegistryOptions): SourceRegistry {
-  const client = (source: SourceId, baseUrl: string, bucket = DANBOORU_BUCKET) =>
+  const client = (
+    source: SourceId,
+    bucket: BucketConfig,
+    extra: { rateLimitedStatuses?: readonly number[] } = {}
+  ) =>
     new UpstreamClient({
       source,
-      baseUrl,
-      userAgent: options.userAgent,
+      baseUrl: options.baseUrls[source],
+      userAgent: options.userAgents?.[source] ?? options.userAgent,
       bucket: {
         capacity: bucket.capacity * (options.rateScale ?? 1),
         refillPerSecond: bucket.refillPerSecond * (options.rateScale ?? 1),
       },
       limiter: options.limiter,
+      ...extra,
       ...(options.fetch ? { fetch: options.fetch } : {}),
     });
 
   const adapters: Record<SourceId, SourceAdapter> = {
-    danbooru: new DanbooruAdapter(client("danbooru", options.baseUrls.danbooru, DANBOORU_BUCKET)),
+    danbooru: new DanbooruAdapter(client("danbooru", DANBOORU_BUCKET)),
   };
 
   return {

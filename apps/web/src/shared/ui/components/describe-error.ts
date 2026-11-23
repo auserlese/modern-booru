@@ -37,6 +37,8 @@ export function describeError(error: unknown, sourceName: string): string {
         return m.error_invalid_cursor();
       case "unknown_source":
         return m.error_unknown_source();
+      case "credentials_required":
+        return m.error_credentials_required({ source: sourceName });
       case "forbidden":
         return m.error_forbidden();
       case "unauthorized":

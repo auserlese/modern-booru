@@ -111,6 +111,7 @@
   "error_not_found": "This post is not available.",
   "error_invalid_cursor": "This page of results expired. Reload the search.",
   "error_unknown_source": "That Source does not exist.",
+  "error_credentials_required": "{source} needs an API key to be read.",
   "error_forbidden": "Nocturne cannot show this file.",
   "error_unauthorized": "Log in to do that.",
   "error_adult_confirmation_required": "Only an adult who confirms it can turn Safe mode off.",

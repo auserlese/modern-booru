@@ -1,0 +1,142 @@
+# Deploying Nocturne
+
+Details behind the README's Self-hosting section. Decisions live in the ADRs; this file is operations.
+
+## What runs
+
+`docker-compose.prod.yml` starts, from two images built out of this repository:
+
+| Service | Image | Network | Role |
+| --- | --- | --- | --- |
+| `web` | `nocturne-web` (nginx, unprivileged, port 8080) | edge | The only published port. Serves the SPA and proxies `/api` and `/img` |
+| `api` | `nocturne-api` (Node, user `node`) | edge, data | NestJS API. Runs the write-back and Follow workers in-process by default |
+| `migrate` | `nocturne-api` | data | One-shot: applies the SQL migrations bundled in the image, then exits. `api` waits for it |
+| `worker` | `nocturne-api` | edge, data | Optional (`--profile worker`): the workers alone |
+| `postgres` | `postgres:17-alpine` | data | Accounts, Collections, saved Credentials, Follows |
+| `redis` | `redis:7.4-alpine` | data | Cache, rate limits, ephemeral Credentials, the write-back queue (AOF on) |
+| `imagor` | `shumc/imagor` | edge | Image Renditions (ADR 0007), signed URLs only |
+| `imagor-init`, `imagor-prune` | imagor, alpine | edge | chown of the result volume; daily removal of aged results |
+
+`data` is an `internal` network: Postgres and Redis have no route out and nothing outside can reach them. `web`, `api` and `imagor` share `edge`, which can reach the Sources.
+
+## One origin
+
+The browser only ever talks to the web container, so cookies are first-party and no CORS is involved.
+
+| Path | Goes to | Notes |
+| --- | --- | --- |
+| `/` | static files, `index.html` for any route that is not a file | `/assets/*` is immutable for a year, everything else `no-cache` |
+| `/api/*` | `api:3000`, prefix removed | `Cache-Control: no-store`. Better Auth is `/api/auth/*` (there is no separate `/auth`) |
+| `/api/media/*`, `/api/posts/:id/download` | `api:3000` | `proxy_buffering off`, `Range` passed through, 5 minute timeouts, `Cache-Control: private` |
+| `/img/*` | `imagor:8000`, prefix removed | The signature is the authorization; imagor's own cache headers stay |
+| `/healthz` | nginx | For the container healthcheck. The API's is `/api/health` |
+
+`AUTH_PUBLIC_URL` is that origin plus `/api` (`https://booru.example.com/api`). Emails link there; the API derives the Secure flag and cookie path from it.
+
+Security headers on every page: a CSP with `default-src 'none'` and `script-src 'self'` plus the SHA-256 of each inline script in the built `index.html` (computed at image build by `apps/web/docker/csp.mjs`, so no `unsafe-inline` for scripts), `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` with every sensor denied, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, `Cross-Origin-Resource-Policy: same-origin`, and HSTS when the request arrived as https (`X-Forwarded-Proto`). Images and media are allowed from `'self'`, `data:` and `blob:` only: Renditions are on our own origin. If you serve Renditions from another host (`IMAGOR_PUBLIC_BASE_URL` as an absolute URL), edit `apps/web/docker/csp.mjs` to allow it. Styles keep `'unsafe-inline'` because components set style attributes at runtime.
+
+Compression is gzip. The stock nginx image has no Brotli module; let your outer proxy (Caddy does it by default) compress with Brotli if you want it.
+
+### The client address
+
+Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the address in `X-Forwarded-For`. nginx overwrites that header with the real client address and never forwards a client-supplied one. When another proxy sits in front, nginx only believes its `X-Forwarded-For` if the proxy's address is inside `TRUSTED_PROXY_CIDR` (default `172.16.0.0/12`, Docker's range, which covers a host proxy reaching the published port and a proxy container on a Docker network). A proxy elsewhere: set the CIDR to it, or every visitor shares one address and one rate limit.
+
+## Configuration
+
+`.env.production` (from `.env.production.example`) feeds compose's `${...}` substitution and the api, migrate and worker containers.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | yes | Hex from `scripts/gen-secrets.mjs`. Goes into a connection URL, so keep it URL-safe |
+| `AUTH_SECRET` | yes | Signs Better Auth tokens. At least 32 characters |
+| `IMAGOR_SECRET` | yes | Signs every Rendition URL. imagor and the API must share it |
+| `CREDENTIAL_MASTER_KEY` | yes | Base64, 32 bytes. Seals saved Source keys. Back it up with the database |
+| `AUTH_PUBLIC_URL` | yes | `https://<host>/api`. Must be https and not localhost in production |
+| `SMTP_URL`, `MAIL_FROM` | yes | Real SMTP server and a sender it accepts. The development Mailpit values are refused |
+| `WEB_BIND`, `WEB_PORT` | no | Host address and port of the web container. `127.0.0.1:8080` by default |
+| `TRUSTED_PROXY_CIDR` | no | See above |
+| `SAFE_MODE_LOCKED`, `MEDIA_ORIGIN_SOURCES`, `CREDENTIAL_TTL_SECONDS`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
+| `SOURCE_GLOBAL_RATE_FACTOR` | no | Ceiling over every per-Credential bucket, as a multiple of the Source's own budget (default 2, 0 = off) |
+| `UPSTREAM_USER_AGENT`, `E621_USER_AGENT` | no | Name a contact |
+| `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |
+| `SAUCENAO_API_KEY` | no | Turns on SauceNAO reverse search |
+| `IMAGOR_RESULT_MAX_AGE_HOURS` | no | Result cache age limit, default 720 |
+
+A blank `NAME=` counts as unset everywhere.
+
+### What a production start refuses
+
+Compose stops with a message when any required value is missing or empty (`${VAR:?}`). The API repeats and extends that when `NODE_ENV=production` (the image sets it): it exits at boot, naming every problem, if `AUTH_SECRET`, `IMAGOR_SECRET` or `DATABASE_URL` contain a development placeholder (`dev-only`, `change-me`, `nocturne-dev`), if `AUTH_PUBLIC_URL` is not https or names localhost, if `SMTP_URL` is the development Mailpit or `MAIL_FROM` the development sender, if `FOLLOW_TEST_ENDPOINT` is on, or if a development switch is set (`MEDIA_EXTRA_HOSTS`, `UPSTREAM_RATE_SCALE` other than 1, a Source base URL that is not https). `migrate` runs the same parser, so a bad configuration fails before anything touches the database.
+
+### Pointing the production API at a fake upstream
+
+Only for tests. Set `ALLOW_FAKE_UPSTREAM=true` and the variables the fake already uses: `DANBOORU_BASE_URL` (or another Source's `*_BASE_URL`) to the fake, `MEDIA_EXTRA_HOSTS=<host>:<port>` so the API may fetch its media over http, and the fake host in `IMAGOR_ALLOWED_SOURCES` so imagor may too. From a container, the host is `host.docker.internal` (add `extra_hosts: ["host.docker.internal:host-gateway"]`, as `scripts/smoke/compose.yml` does). `scripts/smoke-prod.mjs` is the worked example.
+
+## Smoke test
+
+```sh
+node scripts/smoke-prod.mjs              # builds both images, runs the stack as project nocturne-smoke, tears it down
+SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs
+SMOKE_KEEP=1 node scripts/smoke-prod.mjs # leave it running (web on 127.0.0.1:18080, Mailpit on 18025)
+```
+
+It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health route through the proxy, the OpenAPI document, the page and its headers, SPA fallback, asset caching and gzip, a signed `/img` rendition and a forged one, a video `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p nocturne-smoke down -v` is the only volume removal it does, and the project name is fixed.
+
+## Upgrades and migrations
+
+```sh
+git pull
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --wait
+```
+
+`--build` rebuilds both images; `migrate` runs first and `api` starts only after it exits 0, so the schema is current before the new code serves. Migrations are forward-only SQL files in `apps/api/drizzle`, recorded in Drizzle's journal; running them again is a no-op. Back up before upgrading across migrations (below), because rolling back means restoring. If `migrate` fails, `up` fails, the old `api` container stays as it was only if it was running before; check `docker compose ... logs migrate`.
+
+## Backups
+
+- **Postgres** is the only state that matters. `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > nocturne-$(date +%F).dump`. Restore into an empty database with `pg_restore -U ... -d ... --clean --if-exists`. Keep `CREDENTIAL_MASTER_KEY` with the dump, in a different place from it: the dump alone cannot open saved keys, and the key alone is useless without it.
+- **Redis** holds a cache, rate-limit counters, ephemeral Credentials (people retype them) and the write-back queue. Losing it loses only queued pushes to Sources that had not been sent yet (Favorites and Votes stay saved in Postgres with their sync state, and retry from the UI) and signs nobody out. It is persisted (AOF) but needs no backup.
+- **imagor results** are a cache of renditions that can always be rendered again. Do not back them up.
+
+### The imagor result cache
+
+imagor writes each rendition to `imagor-result` and, as far as its documented options go, offers expiry but not deletion: `FILE_RESULT_STORAGE_EXPIRATION` makes it stop serving (and re-render) a file older than that, and nothing removes the file. The stack therefore sets expiry from `IMAGOR_RESULT_MAX_AGE_HOURS` (default 720 hours) and runs `imagor-prune`, which once a day deletes files older than the same age and empty directories. There is no size cap in imagor; budget disk for roughly one month of what your readers browse (typically a few hundred megabytes to a few gigabytes) and shorten the age if the volume grows too much (`docker system df -v` shows it). A wiped volume is harmless.
+
+## Rotating CREDENTIAL_MASTER_KEY
+
+1. `node scripts/gen-secrets.mjs` and take the new `CREDENTIAL_MASTER_KEY`.
+2. In `.env.production`: put the new key in `CREDENTIAL_MASTER_KEY`, raise `CREDENTIAL_MASTER_KEY_VERSION` by one, and set `CREDENTIAL_PREVIOUS_KEYS=<old version>:<old key>`.
+3. `docker compose ... up -d` (the API restarts with both keys and can open old rows).
+4. `docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps api node dist/rotate-credentials.cjs`. It re-seals every row on an older version, prints how many, and can be run again.
+5. When it reports nothing left, empty `CREDENTIAL_PREVIOUS_KEYS` and `up -d` again.
+
+Rotating `AUTH_SECRET` signs everyone out. Rotating `IMAGOR_SECRET` invalidates cached Rendition URLs in open browsers until they reload; change it in one edit, because API and imagor must agree.
+
+## SMTP
+
+Account verification and password recovery need working mail; without it nobody can finish signing up.
+
+- Implicit TLS (port 465): `SMTP_URL=smtps://user:password@smtp.example.com:465`.
+- STARTTLS (587): `SMTP_URL=smtp://user:password@smtp.example.com:587` (nodemailer upgrades when the server offers it).
+- URL-encode special characters in the user and password (`@` is `%40`).
+- `MAIL_FROM` must be an address the provider lets you send as; set SPF and DKIM for that domain or the links land in spam.
+- Check with: sign up, then `docker compose ... logs api | grep -i "mail delivery"` shows a failed send. The sign-up response does not (it must not reveal whether an address exists).
+
+## Resource sizing
+
+Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imagor 1 GB, redis 384 MB (256 MB data), web 128 MB. A single-household instance runs comfortably in 2 GB of RAM and 2 CPU cores, with imagor the busiest part while a grid loads. Big gifs are the memory spike: `IMAGOR_MAX_ANIMATION_FRAMES` bounds them. Disk: Postgres stays small (accounts and snapshots), the imagor cache is the growing part.
+
+## Troubleshooting
+
+- `docker compose up` stops with `set X`: the named variable is missing or blank in `.env.production`.
+- `api` exits at boot with `Invalid environment variables`: the message lists every problem, one per line.
+- `migrate` exits non-zero: `logs migrate`. A wrong `POSTGRES_PASSWORD` after the volume was first created is the usual cause: Postgres only reads it when it creates the database. Either restore the old password or reset the role inside the container.
+- Sign-up works but no mail arrives: SMTP section. `AUTH_PUBLIC_URL` must be exactly what is in the browser's address bar plus `/api`, or the emailed link opens the wrong place.
+- Every login says the origin is not allowed: the page is open on an address other than `AUTH_PUBLIC_URL`'s origin (http vs https, `www.`, another port).
+- Too many requests for everyone at once: nginx does not see real client addresses; see `TRUSTED_PROXY_CIDR`.
+- Images do not load: `docker compose ... logs imagor`. A Source whose CDN refuses imagor (referrer checks) goes in `MEDIA_ORIGIN_SOURCES`.
+- A video does not seek: the outer proxy is buffering `/api/media/`; turn buffering off there too (the nginx example in the README does).
+- Disk full: the imagor result volume. Lower `IMAGOR_RESULT_MAX_AGE_HOURS`, or delete files in it by hand (it is only a cache).
+
+## Contract check
+
+`.github/workflows/contract.yml` runs `scripts/contract-check.mjs` weekly (and by hand from the Actions tab). It asks each public Source for one list page and one Post through the real adapters, with a descriptive User-Agent, one request at a time, a three second pause between requests, never a write, never a key of ours. A parse failure means the Source changed its API. Gelbooru needs a key and is skipped unless the repository secrets `CONTRACT_GELBOORU_USER_ID` and `CONTRACT_GELBOORU_API_KEY` exist. It is not part of `pnpm test`, `pnpm e2e` or CI on pushes. Run it locally with `pnpm --filter @nocturne/api exec tsx ../../scripts/contract-check.mjs --requests 1 --only danbooru`.

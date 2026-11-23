@@ -98,6 +98,71 @@ Videos are not imagor's. `GET /media/video/:id` (`danbooru:123`) streams the ori
 
 If a Source's CDN refuses imagor (referrer or user-agent checks), switch that Source to the origin route with config only: `MEDIA_ORIGIN_SOURCES=danbooru`. imagor then loads `MEDIA_ORIGIN_BASE_URL/<source>/<signature>/<base64url upstream URL>` from `GET /media/origin/...` on the API, which checks the HMAC (made with `IMAGOR_SECRET`, over the Source and the exact upstream URL), then fetches that URL with the Source's headers. Without a valid signature it answers 403 and fetches nothing, so it is not an open proxy; still keep the port off the public internet. `MEDIA_ORIGIN_BASE_URL` must be a host imagor may load from (`host.docker.internal:3000` is in `IMAGOR_ALLOWED_SOURCES` by default). `pnpm --filter @nocturne/web e2e:media` drives the video, gif and badge flows in a real browser.
 
+## Self-hosting
+
+A production stack is eight containers from `docker-compose.prod.yml`: nginx serving the app and proxying `/api` and `/img` on **one origin**, the API, a one-shot migration, Postgres, Redis and imagor. Only the web port is published (on `127.0.0.1` by default); put a TLS reverse proxy in front. Everything about the stack is in [docs/deploy.md](docs/deploy.md); this is the short path.
+
+**Prerequisites.** A Linux host with Docker Compose v2.24+ and 2 GB of RAM, a domain name that points at it, a TLS reverse proxy (Caddy below), an SMTP account for the verification and recovery mail, and Node 26 on the machine that runs `scripts/gen-secrets.mjs` (or use any generator, the values are plain random strings).
+
+```sh
+git clone <this repository> nocturne && cd nocturne
+cp .env.production.example .env.production
+node scripts/gen-secrets.mjs               # prints POSTGRES_PASSWORD, AUTH_SECRET, IMAGOR_SECRET, CREDENTIAL_MASTER_KEY; paste them in
+$EDITOR .env.production                    # AUTH_PUBLIC_URL, SMTP_URL, MAIL_FROM
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --wait
+```
+
+That last line is the one command: it builds the two images, starts Postgres and Redis, runs the migrations, then the API, imagor and the web container, and returns when every healthcheck passes. Open the `AUTH_PUBLIC_URL` host (without `/api`).
+
+**Checklist, all required.** `POSTGRES_PASSWORD`, `AUTH_SECRET`, `IMAGOR_SECRET`, `CREDENTIAL_MASTER_KEY` (generated, never the development values), `AUTH_PUBLIC_URL` (https, the address people use, plus `/api`), `SMTP_URL` and `MAIL_FROM`. Optional: server-level read keys per Source (`GELBOORU_USER_ID` and `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*`), `SAUCENAO_API_KEY`, `UPSTREAM_USER_AGENT`, `SAFE_MODE_LOCKED`. Compose refuses to start with a required value missing, and the API refuses to boot with a development default, a non-https `AUTH_PUBLIC_URL` or a leftover test switch, naming each problem.
+
+**TLS and a reverse proxy.** The web container speaks plain http on `WEB_PORT` (8080). Terminate TLS in front of it and forward the original `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. Caddy does that by itself and gets the certificate:
+
+```caddyfile
+booru.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+With nginx on the host (certificates from certbot or your own):
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name booru.example.com;
+    ssl_certificate     /etc/letsencrypt/live/booru.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/booru.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;          # video seeking and downloads stream through
+        proxy_read_timeout 300s;
+    }
+}
+server { listen 80; server_name booru.example.com; return 301 https://$host$request_uri; }
+```
+
+The host proxy reaches the container through Docker's bridge, inside the default `TRUSTED_PROXY_CIDR`; a proxy anywhere else needs that variable set to its address, or all visitors share one rate limit. Never publish the web port to the internet over plain http (`WEB_BIND=0.0.0.0` only behind a firewall that does the same job).
+
+**Upgrades.** `git pull`, then the same `up -d --build --wait`. The `migrate` service applies new migrations before the API restarts. Back up first when a release adds migrations.
+
+**Backups.** Postgres is the only state that matters: `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > nocturne.dump`. Keep `CREDENTIAL_MASTER_KEY` safe, apart from the dump, because without it saved Source keys cannot be opened. Redis and the imagor result cache are rebuildable. The cache (`imagor-result`) expires after `IMAGOR_RESULT_MAX_AGE_HOURS` (30 days) and a sidecar deletes the aged files daily; imagor has no size cap, so size the disk for a month of browsing.
+
+**Rotating `CREDENTIAL_MASTER_KEY`** is the procedure in [Credentials and write-back](#credentials-and-write-back), run in the containers: put the new key in, raise the version, list the old one in `CREDENTIAL_PREVIOUS_KEYS`, `up -d`, then `docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps api node dist/rotate-credentials.cjs`, and drop the old key when it reports nothing left.
+
+**SMTP.** Any server: `smtps://user:password@host:465` or `smtp://user:password@host:587`, special characters URL-encoded. `MAIL_FROM` has to be an address your provider lets you send as. Without working mail nobody can verify an account.
+
+**Resources.** Container limits are set in the compose file: about 3 GB in total if everything peaks at once, and 2 GB of RAM with 2 cores is plenty for a household. imagor is the busy part; animated gifs are its memory spike (`IMAGOR_MAX_ANIMATION_FRAMES`).
+
+**Troubleshooting.** Missing variable: compose names it. API exits at boot: `docker compose ... logs api` lists each invalid setting. No mail or a wrong link: `AUTH_PUBLIC_URL`, `SMTP_URL`. "Origin not allowed" on login: the address in the browser differs from `AUTH_PUBLIC_URL`. More in [docs/deploy.md](docs/deploy.md#troubleshooting).
+
+`node scripts/smoke-prod.mjs` proves all of it on this machine: it builds the images, starts the stack as a separate project behind a throwaway TLS terminator with a fake upstream and Mailpit, and drives sign-up to favorites to video ranges. CI runs it on every push.
+
 ## Scripts (repo root)
 
 | Command          | Does                                                                  |
@@ -110,6 +175,8 @@ If a Source's CDN refuses imagor (referrer or user-agent checks), switch that So
 | `pnpm gen:api`   | Dump the OpenAPI document from the API, then regenerate `packages/api-client` |
 | `pnpm e2e`       | Browser e2e scripts against the real stack on the fake Danbooru       |
 | `pnpm format`    | oxfmt                                                                 |
+
+Also at the root: `node scripts/gen-secrets.mjs` (fresh production secrets), `node scripts/smoke-prod.mjs` (the production stack, end to end) and `scripts/contract-check.mjs` (weekly Source drift check, run by `.github/workflows/contract.yml`; not part of `pnpm e2e`).
 
 ## The generated API client
 

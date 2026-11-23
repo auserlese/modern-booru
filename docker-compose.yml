@@ -58,6 +58,8 @@ services:
       # Animated gifs keep animating in a Rendition (imagor loads a single frame by default). Caps memory per image.
       VIPS_MAX_ANIMATION_FRAMES: ${IMAGOR_MAX_ANIMATION_FRAMES:-300}
       FILE_RESULT_STORAGE_BASE_DIR: /data/result
+      # A result older than a week is rendered again instead of served. imagor never deletes files; see docs/deploy.md.
+      FILE_RESULT_STORAGE_EXPIRATION: 168h
     # Lets imagor reach a host-side server when IMAGOR_ALLOWED_SOURCES includes host.docker.internal.
     extra_hosts:
       - "host.docker.internal:host-gateway"

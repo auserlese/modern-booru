@@ -40,4 +40,6 @@ export const disableSafeMode = (): Promise<PreferencesState> =>
 export function forgetViewerData(client: QueryClient): void {
   client.removeQueries({ queryKey: ["posts"] });
   client.removeQueries({ queryKey: ["post"] });
+  client.removeQueries({ queryKey: ["follows"] });
+  client.removeQueries({ queryKey: ["feed"] });
 }

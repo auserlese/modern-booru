@@ -173,6 +173,7 @@ export function PostDetail({ postId, onClose }: { postId: string; onClose: () =>
                   ) : (
                     <TagRail
                       source={post.source}
+                      sourceName={sourceName}
                       tags={post.tags}
                     />
                   )}

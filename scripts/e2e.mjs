@@ -101,7 +101,7 @@ process.once("SIGINT", () => (stop(), process.exit(130)));
 const available = readdirSync(`${root}apps/web/e2e`)
   .filter((name) => name.endsWith(".e2e.mjs"))
   .map((name) => name.replace(".e2e.mjs", ""));
-const order = ["browse", "query", "media", "auth", "personal", "sources", "writeback"];
+const order = ["browse", "query", "media", "auth", "personal", "sources", "writeback", "follows"];
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : order.filter((name) => available.includes(name));
 
@@ -168,6 +168,8 @@ if (await listening(API_PORT)) {
       CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
       WRITEBACK_MAX_ATTEMPTS: "3",
       WRITEBACK_BACKOFF_MS: "200",
+      // Polling is driven by the test-only endpoint, not by waiting an interval.
+      FOLLOW_TEST_ENDPOINT: "true",
       UPSTREAM_RATE_SCALE: "100",
       AUTH_RATE_LIMIT: "false",
       MEDIA_EXTRA_HOSTS: `${CDN_HOST},${GELBOORU_CDN_HOST}`,

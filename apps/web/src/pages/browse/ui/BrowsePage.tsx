@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { Outlet, useNavigate, useSearchParams } from "react-router";
 
+import { followTargetOf } from "@/entities/follow";
 import { sourcesQuery } from "@/entities/source";
+import { FollowButton } from "@/features/follow-button";
 import { m } from "@/shared/i18n";
 import { useBrowseParams } from "@/shared/lib/browse-params";
 import { browseHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
@@ -87,6 +89,12 @@ export function BrowsePage() {
             <h1 className="text-sm text-muted-foreground">
               {search.q ? m.browse_results_for({ query: search.q }) : m.browse_latest()}
             </h1>
+            <span className="ml-auto">
+              <FollowButton
+                target={followTargetOf(search.source, search.q, search.raw)}
+                sourceName={sourceName}
+              />
+            </span>
           </div>
           <PostGrid
             // A new search is a new grid: its own scroll position, its own pages.

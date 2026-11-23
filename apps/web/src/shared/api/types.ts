@@ -1,7 +1,10 @@
 import type {
   zAddBlacklistEntryResponse,
   zAddCollectionItemResponse,
+  zCreateFollowResponse,
   zCreateSavedSearchResponse,
+  zGetFeedResponse,
+  zGetFeedSummaryResponse,
   zGetPostActionsResponse,
   zGetPostResponse,
   zGetTagResponse,
@@ -34,3 +37,8 @@ export type Sync = NonNullable<PostActions["favorite"]>["sync"];
 export type SyncState = Sync["state"];
 export type VoteValue = NonNullable<PostActions["vote"]>["value"];
 export type PostComment = z.infer<typeof zListCommentsResponse>["items"][number];
+export type Follow = z.infer<typeof zCreateFollowResponse>;
+export type FollowKind = Follow["kind"];
+export type FeedPage = z.infer<typeof zGetFeedResponse>;
+export type FeedItem = FeedPage["items"][number];
+export type FeedSummary = z.infer<typeof zGetFeedSummaryResponse>;

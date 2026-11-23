@@ -12,7 +12,17 @@ import { cn } from "@/shared/lib/cn";
 import { tagQuery } from "../api/tag-query";
 import { categoryLabel, categoryText } from "../model/category";
 
-function TagCard({ source, tag, open }: { source: SourceId; tag: Tag; open: boolean }) {
+function TagCard({
+  source,
+  tag,
+  open,
+  action,
+}: {
+  source: SourceId;
+  tag: Tag;
+  open: boolean;
+  action?: React.ReactNode;
+}) {
   // The card shows what the post already told us, then refreshes it from the tag endpoint once opened.
   const { data } = useQuery({
     ...tagQuery(source, tag.name),
@@ -33,12 +43,22 @@ function TagCard({ source, tag, open }: { source: SourceId; tag: Tag; open: bool
           : m.tag_posts_count({ count: formatCount(current.postCount) })}
       </p>
       <p className="text-xs text-muted-foreground">{m.tag_search_hint()}</p>
+      {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
 }
 
 /** A tag as a link into a search, with a hover card of its data. */
-export function TagChip({ source, tag }: { source: SourceId; tag: Tag }) {
+export function TagChip({
+  source,
+  tag,
+  cardAction,
+}: {
+  source: SourceId;
+  tag: Tag;
+  /** An action shown in the hover card, such as Follow. The caller owns what it does. */
+  cardAction?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -74,6 +94,7 @@ export function TagChip({ source, tag }: { source: SourceId; tag: Tag }) {
               source={source}
               tag={tag}
               open={open}
+              action={cardAction}
             />
           </PreviewCard.Popup>
         </PreviewCard.Positioner>

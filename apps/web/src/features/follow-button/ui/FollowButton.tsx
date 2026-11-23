@@ -1,0 +1,94 @@
+import { useState } from "react";
+
+import type { FollowTarget } from "@/entities/follow";
+import { ApiError } from "@/shared/api";
+import { m } from "@/shared/i18n";
+import { describeError } from "@/shared/ui/components/describe-error";
+import { Button } from "@/shared/ui/primitives/button";
+
+import { useFollow } from "../model/use-follow";
+
+/**
+ * Follows or unfollows a tag or a search. Visitors see it disabled, with the reason on hover. The label says what
+ * is followed (a tag or a whole search) because the two are different promises.
+ */
+export function FollowButton({
+  target,
+  sourceName,
+  size = "sm",
+}: {
+  target: FollowTarget | null;
+  sourceName: string;
+  size?: "sm" | "default";
+}) {
+  const follow = useFollow(target);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isSearch = target?.kind === "search";
+  const name = target?.q ?? "";
+
+  if (!target) {
+    return null;
+  }
+
+  if (!follow.available) {
+    return (
+      <span title={m.follow_login_tooltip()}>
+        <Button
+          variant="outline"
+          size={size}
+          disabled
+          aria-label={isSearch ? m.follow_search_label({ query: name }) : m.follow_tag_label({ name })}
+        >
+          {isSearch ? m.follow_search() : m.follow_add()}
+        </Button>
+      </span>
+    );
+  }
+
+  const label = follow.isFollowed
+    ? m.follow_remove_label({ name })
+    : isSearch
+      ? m.follow_search_label({ query: name })
+      : m.follow_tag_label({ name });
+
+  const toggle = async () => {
+    setBusy(true);
+    setError(null);
+
+    try {
+      await follow.toggle();
+    } catch (failure) {
+      // Already followed from another tab: the list refresh shows it, nothing to report.
+      if (!(failure instanceof ApiError && failure.body?.code === "conflict")) {
+        setError(describeError(failure, sourceName));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <Button
+        variant={follow.isFollowed ? "default" : "outline"}
+        size={size}
+        aria-pressed={follow.isFollowed}
+        aria-label={label}
+        title={follow.isFollowed ? m.follow_unfollow_hint() : undefined}
+        disabled={busy || follow.isLoading}
+        onClick={() => void toggle()}
+      >
+        {follow.isFollowed ? m.follow_following() : isSearch ? m.follow_search() : m.follow_add()}
+      </Button>
+      {error ? (
+        <span
+          role="alert"
+          className="text-xs text-destructive"
+        >
+          {error}
+        </span>
+      ) : null}
+    </span>
+  );
+}

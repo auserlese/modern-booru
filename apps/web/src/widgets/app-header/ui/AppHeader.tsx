@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { FollowingNavLink } from "@/features/following-nav";
 import { SearchBox } from "@/features/search-box";
 import { SettingsDialog, type SettingsTab } from "@/features/settings-dialog";
 import { SourcesTab, SourceSwitch } from "@/features/source-keys";
@@ -28,6 +29,7 @@ export function AppHeader() {
       >
         {m.app_name()}
       </Link>
+      <FollowingNavLink />
       <SearchBox />
       <SourceSwitch
         current={search.source}

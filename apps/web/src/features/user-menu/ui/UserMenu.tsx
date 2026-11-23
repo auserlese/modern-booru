@@ -32,8 +32,6 @@ export function UserMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
     );
   }
 
-  const soon = m.user_soon();
-
   return (
     <Menu>
       <MenuTrigger
@@ -63,11 +61,11 @@ export function UserMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
           {m.user_collections()}
         </MenuItem>
         <MenuItem
-          disabled
-          title={soon}
+          onClick={() => {
+            void navigate("/following");
+          }}
         >
-          <span>{m.user_following()}</span>
-          <span className="ml-auto text-xs text-muted-foreground">{soon}</span>
+          {m.user_following()}
         </MenuItem>
         <MenuSeparator />
         <MenuItem onClick={onOpenSettings}>{m.user_settings()}</MenuItem>

@@ -155,14 +155,22 @@ try {
   );
   step("browser Back button restores the grid too");
 
+  // The URL changes before the list request goes out and the old tiles stay on screen meanwhile, so the
+  // request itself is what to wait for (registered before the Enter that causes it).
+  const searchRequest = page.waitForRequest(
+    (request) => {
+      const url = new URL(request.url());
+
+      return url.pathname === "/api/posts" && url.searchParams.get("q") === "scenery";
+    },
+    { timeout: 10_000 }
+  );
+
   await searchBox.fill("scenery");
   await searchBox.press("Enter");
   await page.waitForURL(/\?q=scenery/);
+  await searchRequest;
   await tiles().first().waitFor();
-  assert.ok(
-    listRequests.some((search) => search.includes("q=scenery")),
-    "search sent q to the API"
-  );
   await shot("search");
   step("search box sends the Query text as q");
 

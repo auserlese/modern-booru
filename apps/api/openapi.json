@@ -1,6 +1,172 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The Account behind the session cookie, or null for an anonymous visitor",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/preferences": {
+      "get": {
+        "operationId": "getPreferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesStateDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The Account's Preferences",
+        "tags": [
+          "preferences"
+        ]
+      },
+      "put": {
+        "operationId": "putPreferences",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesStateDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "adult_confirmation_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the Account's Preferences. Safe mode can be turned on here, never off.",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
+    "/preferences/safe-mode/disable": {
+      "post": {
+        "operationId": "disableSafeMode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAdultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesStateDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "adult_confirmation_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn Safe mode off, after the Account explicitly confirms it is 18 or older",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "getHealth",
@@ -497,6 +663,213 @@
   "servers": [],
   "components": {
     "schemas": {
+      "MeDto_Output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "emailVerified": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "username",
+              "email",
+              "emailVerified"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "additionalProperties": false
+      },
+      "AccountErrorDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "upstream_rate_limited",
+              "upstream_unavailable",
+              "upstream_timeout",
+              "tag_limit_exceeded",
+              "invalid_query",
+              "unsupported_query",
+              "not_found",
+              "invalid_cursor",
+              "unknown_source",
+              "forbidden",
+              "unauthorized",
+              "adult_confirmation_required",
+              "too_many_requests"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "PreferencesStateDto_Output": {
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "theme": {
+                "default": "dark",
+                "type": "string",
+                "enum": [
+                  "dark",
+                  "dim",
+                  "mocha",
+                  "material",
+                  "light"
+                ]
+              },
+              "density": {
+                "default": 7,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "safeMode": {
+                "default": true,
+                "type": "boolean"
+              },
+              "blacklistMode": {
+                "default": "blur",
+                "type": "string",
+                "enum": [
+                  "blur",
+                  "hide",
+                  "show"
+                ]
+              },
+              "translationNotes": {
+                "default": true,
+                "type": "boolean"
+              },
+              "visitedMarks": {
+                "default": true,
+                "type": "boolean"
+              },
+              "hoverPeek": {
+                "default": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "theme",
+              "density",
+              "safeMode",
+              "blacklistMode",
+              "translationNotes",
+              "visitedMarks",
+              "hoverPeek"
+            ],
+            "additionalProperties": false
+          },
+          "initialized": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "preferences",
+          "initialized"
+        ],
+        "additionalProperties": false
+      },
+      "PreferencesDto": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "default": "dark",
+            "type": "string",
+            "enum": [
+              "dark",
+              "dim",
+              "mocha",
+              "material",
+              "light"
+            ]
+          },
+          "density": {
+            "default": 7,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "safeMode": {
+            "default": true,
+            "type": "boolean"
+          },
+          "blacklistMode": {
+            "default": "blur",
+            "type": "string",
+            "enum": [
+              "blur",
+              "hide",
+              "show"
+            ]
+          },
+          "translationNotes": {
+            "default": true,
+            "type": "boolean"
+          },
+          "visitedMarks": {
+            "default": true,
+            "type": "boolean"
+          },
+          "hoverPeek": {
+            "default": true,
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmAdultDto": {
+        "type": "object",
+        "properties": {
+          "confirmAdult": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "confirmAdult"
+        ]
+      },
       "HealthResponseDto_Output": {
         "type": "object",
         "properties": {
@@ -961,7 +1334,10 @@
               "not_found",
               "invalid_cursor",
               "unknown_source",
-              "forbidden"
+              "forbidden",
+              "unauthorized",
+              "adult_confirmation_required",
+              "too_many_requests"
             ]
           },
           "message": {

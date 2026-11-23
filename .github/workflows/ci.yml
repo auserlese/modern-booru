@@ -12,6 +12,18 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The API's account tests create a throwaway database on this server (apps/api/test/test-database.ts).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nocturne
+          POSTGRES_PASSWORD: nocturne-dev
+          POSTGRES_DB: nocturne
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U nocturne" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 

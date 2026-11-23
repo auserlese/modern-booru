@@ -12,6 +12,7 @@ import { OPENAPI_PATH, configureApp } from "../src/configure-app";
 process.env.DATABASE_URL ??= "postgres://unused";
 process.env.REDIS_URL ??= "redis://unused";
 process.env.IMAGOR_SECRET ??= "unused-by-the-dump-0000";
+process.env.AUTH_SECRET ??= "unused-by-the-dump-00000000000000000000";
 
 const target = new URL("../openapi.json", import.meta.url);
 

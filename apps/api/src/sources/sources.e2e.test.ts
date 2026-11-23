@@ -144,23 +144,13 @@ describe("GET /posts", () => {
     );
   });
 
-  it("enforces Safe mode, and stops enforcing it when the config says so", async () => {
+  it("shows an anonymous visitor only safe ratings", async () => {
     const safe = postPageSchema.parse(
       (await (await createApp()).inject({ method: "GET", url: "/posts?limit=100" })).json()
     );
 
+    expect(safe.items.length).toBeGreaterThan(0);
     expect(safe.items.every((post) => post.rating === "g" || post.rating === "s")).toBe(true);
-
-    await app?.close();
-    const open = postPageSchema.parse(
-      (
-        await (
-          await createApp({ SAFE_MODE_ENFORCED: false })
-        ).inject({ method: "GET", url: "/posts?limit=100" })
-      ).json()
-    );
-
-    expect(open.items.some((post) => post.rating === "e")).toBe(true);
   });
 
   it("maps upstream 429 to a typed 429 with Retry-After", async () => {

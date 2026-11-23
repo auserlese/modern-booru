@@ -4,6 +4,49 @@ export type ClientOptions = {
     baseUrl: string;
 };
 
+export type MeDtoOutput = {
+    account: {
+        id: string;
+        username: string;
+        email: string;
+        emailVerified: boolean;
+    } | null;
+};
+
+export type AccountErrorDto = {
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests';
+    message: string;
+    retryAfterSeconds?: number;
+    terms?: Array<string>;
+};
+
+export type PreferencesStateDtoOutput = {
+    preferences: {
+        theme: 'dark' | 'dim' | 'mocha' | 'material' | 'light';
+        density: number;
+        safeMode: boolean;
+        blacklistMode: 'blur' | 'hide' | 'show';
+        translationNotes: boolean;
+        visitedMarks: boolean;
+        hoverPeek: boolean;
+    };
+    initialized: boolean;
+};
+
+export type PreferencesDto = {
+    theme?: 'dark' | 'dim' | 'mocha' | 'material' | 'light';
+    density?: number;
+    safeMode?: boolean;
+    blacklistMode?: 'blur' | 'hide' | 'show';
+    translationNotes?: boolean;
+    visitedMarks?: boolean;
+    hoverPeek?: boolean;
+};
+
+export type ConfirmAdultDto = {
+    confirmAdult: true;
+};
+
 export type HealthResponseDtoOutput = {
     status: 'ok' | 'degraded';
     services: {
@@ -83,7 +126,7 @@ export type PostPageDtoOutput = {
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -153,6 +196,97 @@ export type TagDtoOutput = {
     category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
     postCount: number | null;
 };
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type GetMeResponses = {
+    200: MeDtoOutput;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetPreferencesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/preferences';
+};
+
+export type GetPreferencesErrors = {
+    /**
+     * unauthorized
+     */
+    401: AccountErrorDto;
+};
+
+export type GetPreferencesError = GetPreferencesErrors[keyof GetPreferencesErrors];
+
+export type GetPreferencesResponses = {
+    200: PreferencesStateDtoOutput;
+};
+
+export type GetPreferencesResponse = GetPreferencesResponses[keyof GetPreferencesResponses];
+
+export type PutPreferencesData = {
+    body: PreferencesDto;
+    path?: never;
+    query?: never;
+    url: '/preferences';
+};
+
+export type PutPreferencesErrors = {
+    /**
+     * unauthorized
+     */
+    401: AccountErrorDto;
+    /**
+     * adult_confirmation_required
+     */
+    403: AccountErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AccountErrorDto;
+};
+
+export type PutPreferencesError = PutPreferencesErrors[keyof PutPreferencesErrors];
+
+export type PutPreferencesResponses = {
+    200: PreferencesStateDtoOutput;
+};
+
+export type PutPreferencesResponse = PutPreferencesResponses[keyof PutPreferencesResponses];
+
+export type DisableSafeModeData = {
+    body: ConfirmAdultDto;
+    path?: never;
+    query?: never;
+    url: '/preferences/safe-mode/disable';
+};
+
+export type DisableSafeModeErrors = {
+    /**
+     * unauthorized
+     */
+    401: AccountErrorDto;
+    /**
+     * adult_confirmation_required
+     */
+    403: AccountErrorDto;
+};
+
+export type DisableSafeModeError = DisableSafeModeErrors[keyof DisableSafeModeErrors];
+
+export type DisableSafeModeResponses = {
+    200: PreferencesStateDtoOutput;
+};
+
+export type DisableSafeModeResponse = DisableSafeModeResponses[keyof DisableSafeModeResponses];
 
 export type GetHealthData = {
     body?: never;

@@ -12,6 +12,9 @@ export const apiErrorCodeSchema = z.enum([
   "invalid_cursor",
   "unknown_source",
   "forbidden",
+  "unauthorized",
+  "adult_confirmation_required",
+  "too_many_requests",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
@@ -36,4 +39,7 @@ export const apiErrorStatus: Record<ApiErrorCode, number> = {
   invalid_cursor: 400,
   unknown_source: 404,
   forbidden: 403,
+  unauthorized: 401,
+  adult_confirmation_required: 403,
+  too_many_requests: 429,
 };

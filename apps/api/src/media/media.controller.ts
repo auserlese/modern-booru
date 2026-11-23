@@ -3,6 +3,7 @@ import { ApiOperation, ApiParam, ApiProduces, ApiResponse, ApiTags } from "@nest
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
 
+import { CurrentViewer, type Viewer } from "../auth/viewer";
 import type { MediaReply } from "./media.service";
 import { MediaService } from "./media.service";
 
@@ -73,9 +74,12 @@ export class MediaController {
     @Param("id") id: string,
     @Headers("range") range: string | undefined,
     @Req() req: FastifyRequest,
-    @Res() reply: FastifyReply
+    @Res() reply: FastifyReply,
+    @CurrentViewer() viewer: Viewer
   ) {
-    return serve(req, reply, (signal, method) => this.media.video(id, range, { method, signal }));
+    return serve(req, reply, (signal, method) =>
+      this.media.video(id, range, { method, signal }, viewer)
+    );
   }
 
   /**

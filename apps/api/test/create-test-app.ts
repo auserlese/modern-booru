@@ -3,6 +3,7 @@ import "reflect-metadata";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 
+import { MAILER } from "../src/auth/tokens";
 import { AppModule } from "../src/app.module";
 import type { Env } from "../src/config/env";
 import { ENV } from "../src/config/tokens";
@@ -13,18 +14,31 @@ import { MemoryCacheStore, UpstreamCache } from "../src/sources/cache";
 import { MemoryBucketStore } from "../src/sources/limits/bucket-store";
 import { RateLimiter } from "../src/sources/limits/rate-limiter";
 import { RATE_LIMITER, UPSTREAM_CACHE } from "../src/sources/tokens";
+import { MailBox } from "./mail-box";
 import { testEnv } from "./test-env";
 
-/** The whole app against a fake upstream, with in-memory stand-ins for Postgres, Redis and the rate limiter. */
+/**
+ * The whole app with in-memory stand-ins for Redis, the upstream cache, the rate limiter and the mailer.
+ * Postgres is a stub unless `databaseUrl` names a real test database (see `createTestDatabase`).
+ */
 export async function createTestApp(
-  overrides: Partial<Env> = {}
-): Promise<{ app: NestFastifyApplication; env: Env }> {
-  const env = testEnv(overrides);
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  overrides: Partial<Env> = {},
+  { databaseUrl }: { databaseUrl?: string } = {}
+): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox }> {
+  const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
+  const mail = new MailBox();
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
     .useValue(env)
-    .overrideProvider(PG_POOL)
-    .useValue({ query: () => Promise.resolve(), end: () => Promise.resolve() })
+    .overrideProvider(MAILER)
+    .useValue(mail);
+  const moduleRef = await (
+    databaseUrl
+      ? builder
+      : builder
+          .overrideProvider(PG_POOL)
+          .useValue({ query: () => Promise.resolve(), end: () => Promise.resolve() })
+  )
     .overrideProvider(REDIS)
     .useValue({ ping: () => Promise.resolve("PONG"), disconnect: () => undefined })
     .overrideProvider(UPSTREAM_CACHE)
@@ -43,5 +57,5 @@ export async function createTestApp(
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
-  return { app, env };
+  return { app, env, mail };
 }

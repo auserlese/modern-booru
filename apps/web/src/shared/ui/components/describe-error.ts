@@ -39,6 +39,12 @@ export function describeError(error: unknown, sourceName: string): string {
         return m.error_unknown_source();
       case "forbidden":
         return m.error_forbidden();
+      case "unauthorized":
+        return m.error_unauthorized();
+      case "adult_confirmation_required":
+        return m.error_adult_confirmation_required();
+      case "too_many_requests":
+        return m.error_too_many_requests();
     }
   }
 

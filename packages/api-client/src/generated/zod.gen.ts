@@ -2,6 +2,83 @@
 
 import * as z from 'zod';
 
+export const zMeDtoOutput = z.object({
+    account: z.object({
+        id: z.string(),
+        username: z.string(),
+        email: z.string(),
+        emailVerified: z.boolean()
+    }).nullable()
+});
+
+export const zAccountErrorDto = z.object({
+    code: z.enum([
+        'upstream_rate_limited',
+        'upstream_unavailable',
+        'upstream_timeout',
+        'tag_limit_exceeded',
+        'invalid_query',
+        'unsupported_query',
+        'not_found',
+        'invalid_cursor',
+        'unknown_source',
+        'forbidden',
+        'unauthorized',
+        'adult_confirmation_required',
+        'too_many_requests'
+    ]),
+    message: z.string(),
+    retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
+    terms: z.array(z.string()).optional()
+});
+
+export const zPreferencesStateDtoOutput = z.object({
+    preferences: z.object({
+        theme: z.enum([
+            'dark',
+            'dim',
+            'mocha',
+            'material',
+            'light'
+        ]).default('dark'),
+        density: z.int().gte(1).lte(10).default(7),
+        safeMode: z.boolean().default(true),
+        blacklistMode: z.enum([
+            'blur',
+            'hide',
+            'show'
+        ]).default('blur'),
+        translationNotes: z.boolean().default(true),
+        visitedMarks: z.boolean().default(true),
+        hoverPeek: z.boolean().default(true)
+    }),
+    initialized: z.boolean()
+});
+
+export const zPreferencesDto = z.object({
+    theme: z.enum([
+        'dark',
+        'dim',
+        'mocha',
+        'material',
+        'light'
+    ]).optional().default('dark'),
+    density: z.int().gte(1).lte(10).optional().default(7),
+    safeMode: z.boolean().optional().default(true),
+    blacklistMode: z.enum([
+        'blur',
+        'hide',
+        'show'
+    ]).optional().default('blur'),
+    translationNotes: z.boolean().optional().default(true),
+    visitedMarks: z.boolean().optional().default(true),
+    hoverPeek: z.boolean().optional().default(true)
+});
+
+export const zConfirmAdultDto = z.object({
+    confirmAdult: z.literal(true)
+});
+
 export const zHealthResponseDtoOutput = z.object({
     status: z.enum(['ok', 'degraded']),
     services: z.object({
@@ -114,7 +191,10 @@ export const zApiErrorDto = z.object({
         'not_found',
         'invalid_cursor',
         'unknown_source',
-        'forbidden'
+        'forbidden',
+        'unauthorized',
+        'adult_confirmation_required',
+        'too_many_requests'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -212,6 +292,18 @@ export const zTagDtoOutput = z.object({
     ]),
     postCount: z.int().gte(0).lte(9007199254740991).nullable()
 });
+
+export const zGetMeResponse = zMeDtoOutput;
+
+export const zGetPreferencesResponse = zPreferencesStateDtoOutput;
+
+export const zPutPreferencesBody = zPreferencesDto;
+
+export const zPutPreferencesResponse = zPreferencesStateDtoOutput;
+
+export const zDisableSafeModeBody = zConfirmAdultDto;
+
+export const zDisableSafeModeResponse = zPreferencesStateDtoOutput;
 
 export const zGetHealthResponse = zHealthResponseDtoOutput;
 

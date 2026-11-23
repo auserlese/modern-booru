@@ -26,11 +26,25 @@ const envSchema = z.object({
   MEDIA_EXTRA_HOSTS: csv,
   /** Base URL, as imagor sees it, of the internal origin route. */
   MEDIA_ORIGIN_BASE_URL: z.string().min(1).default("http://host.docker.internal:3000/media/origin"),
-  /** Safe mode is enforced for everyone until Accounts can turn it off. */
-  SAFE_MODE_ENFORCED: z
+  /** Forces Safe mode for everyone, Accounts included. Off by default: an adult-confirmed Account may turn Safe mode off. */
+  SAFE_MODE_LOCKED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  /** Signs and encrypts Better Auth's tokens (ADR 0004). Generate with `openssl rand -base64 32`. */
+  AUTH_SECRET: z.string().min(32),
+  /** The API as the browser reaches it, scheme and path included. Emails link here, and an https URL makes cookies Secure. */
+  AUTH_PUBLIC_URL: z.url().default("http://localhost:5173/api"),
+  /** Better Auth's own per-IP limits on sign-in, sign-up and recovery. Behind a proxy set AUTH_IP_HEADER too. */
+  AUTH_RATE_LIMIT: z
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
+  /** The header the trusted proxy sets to the client address (for example `x-forwarded-for`). */
+  AUTH_IP_HEADER: z.string().min(1).default("x-forwarded-for"),
+  /** Outgoing mail (verification, recovery). Mailpit in development; any SMTP server in production. */
+  SMTP_URL: z.string().min(1).default("smtp://localhost:1025"),
+  MAIL_FROM: z.string().min(3).default("Nocturne <no-reply@nocturne.local>"),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */

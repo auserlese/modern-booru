@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sourceIdSchema } from "@nocturne/schemas";
 
+import type { Viewer } from "../auth/viewer";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { SourceError } from "../sources/errors";
@@ -37,9 +38,10 @@ export class MediaService {
   async video(
     postId: string,
     rangeHeader: string | undefined,
-    { method, signal }: MediaRequest
+    { method, signal }: MediaRequest,
+    viewer: Viewer
   ): Promise<MediaReply> {
-    const { media } = await this.sources.getSourcePost(postId);
+    const { media } = await this.sources.getSourcePost(postId, viewer);
     const { video } = media;
 
     if (!video) {
@@ -65,7 +67,9 @@ export class MediaService {
     const headers = {
       ...common,
       "content-length": String(end - start + 1),
-      ...(range.kind === "partial" ? { "content-range": `bytes ${start}-${end}/${video.size}` } : {}),
+      ...(range.kind === "partial"
+        ? { "content-range": `bytes ${start}-${end}/${video.size}` }
+        : {}),
     };
     const status = range.kind === "partial" ? 206 : 200;
 

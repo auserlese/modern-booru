@@ -1,0 +1,53 @@
+import { z } from "zod";
+
+export const themeSchema = z.enum(["dark", "dim", "mocha", "material", "light"]);
+export type Theme = z.infer<typeof themeSchema>;
+export const themes = themeSchema.options;
+
+/** What the grid does with a Post whose tags match the Blacklist. */
+export const blacklistModeSchema = z.enum(["blur", "hide", "show"]);
+export type BlacklistMode = z.infer<typeof blacklistModeSchema>;
+
+export const DENSITY_MIN = 1;
+export const DENSITY_MAX = 10;
+
+/**
+ * Display settings, global per Account (kept in the browser for anonymous users). Every field has a default,
+ * so a stored object from an older version, or `{}`, always parses to a complete Preferences.
+ */
+export const preferencesSchema = z.object({
+  theme: themeSchema.default("dark"),
+  /** 1 (large thumbs) to 10 (many small ones). */
+  density: z.number().int().min(DENSITY_MIN).max(DENSITY_MAX).default(7),
+  /** Backend-enforced; only an Account that confirmed adulthood can turn it off. */
+  safeMode: z.boolean().default(true),
+  blacklistMode: blacklistModeSchema.default("blur"),
+  translationNotes: z.boolean().default(true),
+  visitedMarks: z.boolean().default(true),
+  hoverPeek: z.boolean().default(true),
+});
+export type Preferences = z.infer<typeof preferencesSchema>;
+
+export const defaultPreferences: Preferences = preferencesSchema.parse({});
+
+/** The account the session belongs to; never carries the password or tokens. */
+export const accountSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  email: z.string(),
+  emailVerified: z.boolean(),
+});
+export type Account = z.infer<typeof accountSchema>;
+
+export const meSchema = z.object({ account: accountSchema.nullable() });
+export type Me = z.infer<typeof meSchema>;
+
+/** Body of the explicit 18+ confirmation that turns Safe mode off. */
+export const confirmAdultSchema = z.object({ confirmAdult: z.literal(true) });
+
+/** `initialized` is false until the Account has saved Preferences once; the web app imports its local ones then. */
+export const preferencesStateSchema = z.object({
+  preferences: preferencesSchema,
+  initialized: z.boolean(),
+});
+export type PreferencesState = z.infer<typeof preferencesStateSchema>;

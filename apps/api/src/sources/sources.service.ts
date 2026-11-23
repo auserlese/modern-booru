@@ -11,8 +11,8 @@ import {
   safeRatings,
 } from "@nocturne/schemas";
 
-import type { Env } from "../config/env";
-import { ENV } from "../config/tokens";
+import type { Viewer } from "../auth/viewer";
+import { SafeModePolicy } from "../preferences/safe-mode";
 import {
   type SourcePost,
   sourcePageSchema,
@@ -23,12 +23,7 @@ import {
 } from "./adapter";
 import type { UpstreamCache } from "./cache";
 import { SourceError } from "./errors";
-import {
-  DISPLAY_WIDTHS,
-  POSTER_WIDTHS,
-  type RenditionUrlBuilder,
-  THUMB_WIDTHS,
-} from "./imagor";
+import { DISPLAY_WIDTHS, POSTER_WIDTHS, type RenditionUrlBuilder, THUMB_WIDTHS } from "./imagor";
 import type { SourceRegistry } from "./registry";
 import { RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 import { tagSchema } from "@nocturne/schemas";
@@ -59,7 +54,7 @@ export class SourcesService {
     @Inject(SOURCE_REGISTRY) private readonly registry: SourceRegistry,
     @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache,
     @Inject(RENDITION_URLS) private readonly urls: RenditionUrlBuilder,
-    @Inject(ENV) private readonly env: Pick<Env, "SAFE_MODE_ENFORCED">
+    @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy
   ) {}
 
   listSources(): SourceList {
@@ -72,9 +67,9 @@ export class SourcesService {
    * page read, so nothing is skipped or repeated; a page may still come back short, or empty with a cursor,
    * and the UI keeps loading until the cursor is null.
    */
-  async listPosts({ source, q, raw, cursor, limit }: PostQuery): Promise<PostPage> {
+  async listPosts({ source, q, raw, cursor, limit }: PostQuery, viewer: Viewer): Promise<PostPage> {
     const adapter = this.registry.get(source);
-    const safe = this.env.SAFE_MODE_ENFORCED;
+    const safe = await this.safeMode.isSafe(viewer);
     const plan = await planQuery({
       q,
       raw,
@@ -123,12 +118,12 @@ export class SourcesService {
     return { items: items.map((post) => this.toPost(post)), nextCursor: next, applied };
   }
 
-  async getPost(id: string): Promise<Post> {
-    return this.toPost(await this.getSourcePost(id));
+  async getPost(id: string, viewer: Viewer): Promise<Post> {
+    return this.toPost(await this.getSourcePost(id, viewer));
   }
 
   /** The Post as the adapter normalized it, upstream URLs included, from the cache when it can. Server side only. */
-  async getSourcePost(id: string): Promise<SourcePost> {
+  async getSourcePost(id: string, viewer: Viewer): Promise<SourcePost> {
     const parsed = parsePostId(id);
 
     if (!parsed) {
@@ -144,7 +139,7 @@ export class SourcesService {
     );
 
     // Safe mode hides, it does not reveal that an unsafe post exists.
-    if (this.env.SAFE_MODE_ENFORCED && !safeRatings.includes(post.rating)) {
+    if (!safeRatings.includes(post.rating) && (await this.safeMode.isSafe(viewer))) {
       throw new SourceError("not_found", "No such post.");
     }
 

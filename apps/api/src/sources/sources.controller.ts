@@ -3,6 +3,8 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { type ApiErrorCode, apiErrorStatus } from "@nocturne/schemas";
 import { ZodResponse } from "nestjs-zod";
 
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+
 import {
   ApiErrorDto,
   AutocompleteQueryDto,
@@ -61,14 +63,17 @@ export class PostsController {
   @ApiOperation({ operationId: "listPosts", summary: "A page of Posts from one Source" })
   @ZodResponse({ status: 200, type: PostPageDto })
   @ApiSourceErrors(...UPSTREAM_ERRORS, "tag_limit_exceeded", "invalid_cursor")
-  list(@Query() query: ListPostsQueryDto) {
-    return this.sources.listPosts({
-      source: query.source,
-      q: query.q,
-      raw: query.raw,
-      cursor: query.cursor ?? null,
-      limit: query.limit,
-    });
+  list(@Query() query: ListPostsQueryDto, @CurrentViewer() viewer: Viewer) {
+    return this.sources.listPosts(
+      {
+        source: query.source,
+        q: query.q,
+        raw: query.raw,
+        cursor: query.cursor ?? null,
+        limit: query.limit,
+      },
+      viewer
+    );
   }
 
   @Get(":id")
@@ -78,8 +83,8 @@ export class PostsController {
   })
   @ZodResponse({ status: 200, type: PostDto })
   @ApiSourceErrors(...UPSTREAM_ERRORS, "not_found")
-  get(@Param() params: PostParamsDto) {
-    return this.sources.getPost(params.id);
+  get(@Param() params: PostParamsDto, @CurrentViewer() viewer: Viewer) {
+    return this.sources.getPost(params.id, viewer);
   }
 }
 

@@ -2,15 +2,26 @@ import { Module } from "@nestjs/common";
 import { APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ZodSerializerInterceptor, ZodValidationPipe } from "nestjs-zod";
 
+import { AuthModule } from "./auth/auth.module";
 import { ConfigModule } from "./config/config.module";
 import { DbModule } from "./db/db.module";
 import { HealthModule } from "./health/health.module";
 import { MediaModule } from "./media/media.module";
+import { PreferencesModule } from "./preferences/preferences.module";
 import { RedisModule } from "./redis/redis.module";
 import { SourcesModule } from "./sources/sources.module";
 
 @Module({
-  imports: [ConfigModule, DbModule, RedisModule, HealthModule, SourcesModule, MediaModule],
+  imports: [
+    ConfigModule,
+    DbModule,
+    RedisModule,
+    AuthModule,
+    PreferencesModule,
+    HealthModule,
+    SourcesModule,
+    MediaModule,
+  ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },

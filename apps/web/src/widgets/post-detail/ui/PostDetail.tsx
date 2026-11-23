@@ -20,6 +20,8 @@ import { PostStage, type Neighbors } from "./PostStage";
 import { MoreFromArtist, SimilarPosts } from "./RelatedPosts";
 import { ReversePanel } from "./ReversePanel";
 import { TagRail } from "./TagRail";
+import { cn } from "@/shared/lib/cn";
+import { sectionTitle } from "@/shared/ui/components/section-title";
 
 const ratingLabel = { g: m.rating_g, s: m.rating_s, q: m.rating_q, e: m.rating_e };
 
@@ -132,9 +134,7 @@ export function PostDetail({
           </div>
 
           <aside className="flex w-full flex-none flex-col gap-5 border-t bg-card p-4 lg:w-[360px] lg:overflow-y-auto lg:border-t-0 lg:border-l">
-            <h2 className="font-mono text-xs tracking-widest text-primary uppercase">
-              {m.detail_info_heading()}
-            </h2>
+            <h2 className={sectionTitle}>{m.detail_info_heading()}</h2>
 
             {post ? (
               <>
@@ -173,16 +173,12 @@ export function PostDetail({
                 </div>
 
                 <section className="flex flex-col gap-3">
-                  <h3 className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                    {m.picker_open()}
-                  </h3>
+                  <h3 className={sectionTitle}>{m.picker_open()}</h3>
                   <CollectionPicker postId={post.id} />
                 </section>
 
                 <section>
-                  <h3 className="mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                    {m.detail_actions_heading()}
-                  </h3>
+                  <h3 className={cn(sectionTitle, "mb-2")}>{m.detail_actions_heading()}</h3>
                   <PostActions
                     post={post}
                     supported={source?.capabilities ?? []}
@@ -198,9 +194,7 @@ export function PostDetail({
 
                 {source ? (
                   <section>
-                    <h3 className="mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                      {m.comments_heading()}
-                    </h3>
+                    <h3 className={cn(sectionTitle, "mb-2")}>{m.comments_heading()}</h3>
                     <Comments
                       postId={post.id}
                       source={source}
@@ -209,9 +203,7 @@ export function PostDetail({
                 ) : null}
 
                 <section>
-                  <h3 className="mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase">
-                    {m.detail_tags_heading()}
-                  </h3>
+                  <h3 className={cn(sectionTitle, "mb-2")}>{m.detail_tags_heading()}</h3>
                   {post.tags.length === 0 ? (
                     <p className="text-muted-foreground">{m.detail_tags_none()}</p>
                   ) : (

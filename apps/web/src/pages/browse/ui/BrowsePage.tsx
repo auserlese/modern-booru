@@ -80,7 +80,7 @@ export function BrowsePage() {
     <div className="mx-auto max-w-[1800px] px-4">
       <AppHeader />
 
-      <div className={rail.open ? "-mx-4 lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" : undefined}>
+      <div className={rail.open ? "-mx-4 lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" : "-mx-4"}>
         {rail.open ? <BrowseRail search={search} /> : null}
         <main className="min-w-0 px-4 py-4 lg:px-6 lg:py-5">
           <div className="mb-3 flex items-center gap-3">

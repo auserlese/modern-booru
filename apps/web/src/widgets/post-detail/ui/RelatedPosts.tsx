@@ -6,6 +6,8 @@ import { m } from "@/shared/i18n";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
+import { cn } from "@/shared/lib/cn";
+import { sectionTitle } from "@/shared/ui/components/section-title";
 
 function Grid({
   posts,
@@ -38,7 +40,7 @@ function Grid({
   );
 }
 
-const heading = "mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase";
+const heading = cn(sectionTitle, "mb-2");
 
 /** Posts that share the rarest tags of this one. Disabled, with the reason, on a Source that cannot. */
 export function SimilarPosts({
@@ -108,7 +110,9 @@ export function MoreFromArtist({
         id="more-heading"
         className={heading}
       >
-        {artist ? m.more_from_artist({ artist: artist.replaceAll("_", " ") }) : m.more_from_artist_none_heading()}
+        {artist
+          ? m.more_from_artist({ artist: artist.replaceAll("_", " ") })
+          : m.more_from_artist_none_heading()}
       </h3>
       {more.isPending ? (
         <Spinner label={m.similar_loading()} />

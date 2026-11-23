@@ -33,7 +33,7 @@ export function TagRail({
           <section key={category}>
             <h3
               className={cn(
-                "mb-1 px-2 font-mono text-[11px] tracking-widest uppercase",
+                "mb-1 px-2 font-mono text-[10.5px] tracking-[0.12em] uppercase",
                 categoryText[category]
               )}
             >

@@ -10,7 +10,7 @@ import { browseHref } from "@/shared/lib/routes";
 import { cn } from "@/shared/lib/cn";
 
 import { tagQuery } from "../api/tag-query";
-import { categoryLabel, categoryText } from "../model/category";
+import { categoryDot, categoryLabel, categoryText } from "../model/category";
 
 function TagCard({
   source,
@@ -73,15 +73,19 @@ export function TagChip({
         render={
           <Link
             to={browseHref({ source, q: tag.name })}
-            className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="flex min-h-[22px] items-center gap-2 rounded-xs px-2 py-0.5 text-[13px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
           />
         }
       >
-        <span className={cn("min-w-0 break-words", categoryText[tag.category])}>
+        <span
+          aria-hidden
+          className={cn("size-1.5 shrink-0 rounded-full", categoryDot[tag.category])}
+        />
+        <span className={cn("min-w-0 flex-1 break-words", categoryText[tag.category])}>
           {tagLabel(tag.name)}
         </span>
         {tag.postCount === null ? null : (
-          <span className="shrink-0 font-mono text-xs text-muted-foreground">
+          <span className="shrink-0 font-mono text-[10.5px] text-subtle">
             {formatCompact(tag.postCount)}
           </span>
         )}

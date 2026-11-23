@@ -6,6 +6,8 @@ import { m } from "@/shared/i18n";
 import { Spinner } from "@/shared/ui/components/Spinner";
 
 import { matchId } from "../model/match-id";
+import { cn } from "@/shared/lib/cn";
+import { sectionTitle } from "@/shared/ui/components/section-title";
 
 function Row({ match }: { match: ReverseMatch }) {
   const id = matchId(match.url);
@@ -17,7 +19,10 @@ function Row({ match }: { match: ReverseMatch }) {
         href={match.url}
         target="_blank"
         rel="noreferrer noopener"
-        aria-label={m.reverse_open({ source: match.sourceName, similarity: Math.round(match.similarity) })}
+        aria-label={m.reverse_open({
+          source: match.sourceName,
+          similarity: Math.round(match.similarity),
+        })}
         className="flex items-center gap-2.5 rounded-lg border p-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="size-12 shrink-0 overflow-hidden rounded-md bg-muted">
@@ -60,7 +65,7 @@ export function ReversePanel({ postId }: { postId: string }) {
     >
       <h3
         id="reverse-heading"
-        className="mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase"
+        className={cn(sectionTitle, "mb-2")}
       >
         {m.reverse_heading()}
       </h3>

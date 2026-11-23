@@ -5,6 +5,8 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/shared/ui/pri
 import { Button } from "@/shared/ui/primitives/button";
 
 import { shortcutsSheet, useShortcutsSheetOpen } from "../model/sheet";
+import { cn } from "@/shared/lib/cn";
+import { sectionTitle } from "@/shared/ui/components/section-title";
 
 const scopes: readonly [ShortcutScope, () => string][] = [
   ["global", m.shortcuts_scope_global],
@@ -42,9 +44,7 @@ export function ShortcutsHost() {
             key={scope}
             className="mb-4"
           >
-            <h3 className="mb-1.5 font-mono text-xs tracking-widest text-muted-foreground uppercase">
-              {title()}
-            </h3>
+            <h3 className={cn(sectionTitle, "mb-1.5")}>{title()}</h3>
             <dl className="space-y-1.5 text-sm">
               {shortcuts
                 .filter((shortcut) => shortcut.scope === scope)

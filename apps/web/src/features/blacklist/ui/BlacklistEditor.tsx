@@ -11,6 +11,8 @@ import { Checkbox } from "@/shared/ui/primitives/checkbox";
 import { Input } from "@/shared/ui/primitives/input";
 
 import { useBlacklist } from "../model/use-blacklist";
+import { cn } from "@/shared/lib/cn";
+import { sectionTitle } from "@/shared/ui/components/section-title";
 
 /** Tags and Queries to blur or hide, per Source or for all of them, with suggestions from the Source's tag search. */
 export function BlacklistEditor({ source }: { source: SourceId }) {
@@ -58,7 +60,7 @@ export function BlacklistEditor({ source }: { source: SourceId }) {
       <div className="flex items-baseline justify-between gap-2">
         <h2
           id={`${inputId}-title`}
-          className="font-mono text-xs tracking-widest text-muted-foreground uppercase"
+          className={cn(sectionTitle, "border-b pb-1.5")}
         >
           {m.blacklist_title()}
         </h2>

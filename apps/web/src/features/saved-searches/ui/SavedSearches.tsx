@@ -15,6 +15,8 @@ import { browseHref } from "@/shared/lib/routes";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
+import { cn } from "@/shared/lib/cn";
+import { sectionTitle } from "@/shared/ui/components/section-title";
 
 /** The Account's saved searches for this Source, and a way to keep the search on screen. */
 export function SavedSearches({ search }: { search: BrowseParams }) {
@@ -63,7 +65,7 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
     >
       <h2
         id={`${nameId}-title`}
-        className="font-mono text-xs tracking-widest text-muted-foreground uppercase"
+        className={cn(sectionTitle, "border-b pb-1.5")}
       >
         {m.saved_title()}
       </h2>

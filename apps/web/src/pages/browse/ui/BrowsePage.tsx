@@ -80,11 +80,9 @@ export function BrowsePage() {
     <div className="mx-auto max-w-[1800px] px-4">
       <AppHeader />
 
-      <div
-        className={rail.open ? "lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6" : undefined}
-      >
+      <div className={rail.open ? "-mx-4 lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" : undefined}>
         {rail.open ? <BrowseRail search={search} /> : null}
-        <main className="min-w-0 py-4">
+        <main className="min-w-0 px-4 py-4 lg:px-6 lg:py-5">
           <div className="mb-3 flex items-center gap-3">
             <Button
               variant="outline"
@@ -94,7 +92,7 @@ export function BrowsePage() {
             >
               {m.rail_toggle()}
             </Button>
-            <h1 className="text-sm text-muted-foreground">
+            <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-foreground">
               {search.q ? m.browse_results_for({ query: search.q }) : m.browse_latest()}
             </h1>
             <span className="ml-auto">

@@ -12,8 +12,6 @@ export type MediaPolicy = {
 export const MEDIA_POLICIES: Record<SourceId, MediaPolicy> = {
   // Danbooru documents no hotlink rule for its CDN. We send the site as Referer, as a browser on the site would.
   danbooru: { hosts: ["*.donmai.us"], referer: "https://danbooru.donmai.us/" },
-  // Gelbooru's CDN hosts (img3.gelbooru.com, video-cdn3.gelbooru.com...) are read from its API answers, not from a
-  // document. The site as Referer is a guess at what a browser on the site sends; no hotlink rule is published.
   // static1.e621.net is the one CDN host e621's file docs name. No hotlink rule is published; the site is sent as Referer.
   e621: { hosts: ["e621.net", "*.e621.net"], referer: "https://e621.net/" },
   // Files come from files.yande.re and previews from assets.yande.re, as seen in the site's own post pages. No hotlink rule is published.
@@ -25,6 +23,9 @@ export const MEDIA_POLICIES: Record<SourceId, MediaPolicy> = {
     hosts: ["konachan.net", "*.konachan.net", "konachan.com", "*.konachan.com"],
     referer: "https://konachan.net/",
   },
+  // img3.gelbooru.com serves files and samples (seen in third-party datasets of API answers); video-cdn3.gelbooru.com
+  // and the other numbered hosts are assumed from the pattern, so the whole domain is listed. No hotlink rule is
+  // published; the site as Referer is a guess at what a browser on the site sends.
   gelbooru: { hosts: ["gelbooru.com", "*.gelbooru.com"], referer: "https://gelbooru.com/" },
 };
 

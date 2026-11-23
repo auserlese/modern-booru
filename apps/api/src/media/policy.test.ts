@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import type { SourceId } from "@nocturne/schemas";
 import { describe, expect, it } from "vitest";
 
-import { isAllowedMediaUrl } from "./policy";
+import { isAllowedMediaUrl, MEDIA_POLICIES } from "./policy";
 
 const allowed = (url: string, extra: string[] = []) =>
   isAllowedMediaUrl("danbooru", new URL(url), extra);
@@ -59,5 +62,66 @@ describe("every Source's media allowlist", () => {
 
     expect(isAllowedMediaUrl(source, new URL(`https://${host}.evil.test/x.jpg`))).toBe(false);
     expect(isAllowedMediaUrl(source, new URL(`https://cdn.evil${host.split(".").slice(-2).join(".")}/x.jpg`))).toBe(false);
+  });
+});
+
+describe("the real CDN host names", () => {
+  // Named by the sources in docs/sources.md: API answers and open datasets for Gelbooru (img3, samples under the same host),
+  // e621's file docs, the sites' own post pages for yande.re, observed answers for Safebooru and Konachan.
+  const listed: [SourceId, string][] = [
+    ["danbooru", "cdn.donmai.us"],
+    ["gelbooru", "img3.gelbooru.com"],
+    ["gelbooru", "img4.gelbooru.com"],
+    ["gelbooru", "video-cdn3.gelbooru.com"],
+    ["e621", "static1.e621.net"],
+    ["yandere", "files.yande.re"],
+    ["yandere", "assets.yande.re"],
+    ["safebooru", "safebooru.org"],
+    ["konachan", "konachan.net"],
+    ["konachan", "konachan.com"],
+  ];
+  const unlisted: [SourceId, string][] = [
+    ["e621", "static1.e926.net"],
+    ["e621", "e621.net.evil.test"],
+    ["gelbooru", "img3.gelbooru.net"],
+    ["yandere", "files.yande.re.evil.test"],
+    ["safebooru", "img3.gelbooru.com"],
+    ["konachan", "konachan.org"],
+    ["danbooru", "cdn.donmai.us.evil.test"],
+  ];
+
+  it.each(listed)("%s may fetch from %s", (source, host) => {
+    expect(isAllowedMediaUrl(source, new URL(`https://${host}/x.jpg`))).toBe(true);
+  });
+
+  it.each(unlisted)("%s may not fetch from %s", (source, host) => {
+    expect(isAllowedMediaUrl(source, new URL(`https://${host}/x.jpg`))).toBe(false);
+  });
+});
+
+describe("imagor's allowlist defaults", () => {
+  const root = resolve(import.meta.dirname, "../../../..");
+  const everyPattern = new Set(Object.values(MEDIA_POLICIES).flatMap((policy) => policy.hosts));
+  const defaultOf = (file: string, pattern: RegExp) => {
+    const match = pattern.exec(readFileSync(resolve(root, file), "utf8"));
+
+    if (!match?.[1]) {
+      throw new Error(`no IMAGOR_ALLOWED_SOURCES default in ${file}`);
+    }
+
+    return match[1].split(",");
+  };
+  const defaults = {
+    ".env.example": defaultOf(".env.example", /^IMAGOR_ALLOWED_SOURCES=(.+)$/m),
+    "docker-compose.yml": defaultOf("docker-compose.yml", /IMAGOR_ALLOWED_SOURCES:-([^}]+)\}/),
+    "docker-compose.prod.yml": defaultOf("docker-compose.prod.yml", /IMAGOR_ALLOWED_SOURCES:-([^}]+)\}/),
+  };
+
+  it.each(Object.entries(defaults))("%s lists every Source CDN pattern and nothing else but the API's own origin route", (_file, list) => {
+    const cdns = list.filter((entry) => !entry.includes(":"));
+    const ours = list.filter((entry) => entry.includes(":"));
+
+    expect(new Set(cdns)).toEqual(everyPattern);
+    expect(ours).toHaveLength(1);
   });
 });

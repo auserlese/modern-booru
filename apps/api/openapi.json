@@ -916,6 +916,20 @@
                 "konachan"
               ]
             }
+          },
+          {
+            "name": "storage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "saved",
+                "session",
+                "all"
+              ]
+            }
           }
         ],
         "responses": {
@@ -923,9 +937,281 @@
             "description": ""
           }
         },
-        "summary": "Forget this visitor's key for a Source",
+        "summary": "Forget this visitor's key for a Source (the session key, the saved key, or both)",
         "tags": [
           "credentials"
+        ]
+      }
+    },
+    "/post-actions": {
+      "get": {
+        "operationId": "getPostActions",
+        "parameters": [
+          {
+            "name": "postIds",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 4000,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostActionsMapDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The Account's Favorite and Vote, with their sync state, for up to 100 Posts (comma separated ids)",
+        "tags": [
+          "actions"
+        ]
+      }
+    },
+    "/posts/{id}/vote": {
+      "put": {
+        "operationId": "setVote",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vote up (1), down (-1) or clear (0). Saved here at once, pushed to the Source by a job; the answer says where the push stands.",
+        "tags": [
+          "actions"
+        ]
+      }
+    },
+    "/posts/{id}/sync/retry": {
+      "post": {
+        "operationId": "retrySync",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Push again whatever of this Post's Favorite and Vote is not synced",
+        "tags": [
+          "actions"
+        ]
+      }
+    },
+    "/posts/{id}/comments": {
+      "get": {
+        "operationId": "listComments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "unsupported_capability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A Post's comments as its Source shows them, oldest first",
+        "tags": [
+          "actions"
+        ]
+      },
+      "post": {
+        "operationId": "createComment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "unsupported_capability, upstream_rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "credentials_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Post a comment straight to the Source with the visitor's own key. Not saved here.",
+        "tags": [
+          "actions"
         ]
       }
     },
@@ -1860,7 +2146,10 @@
               "adult_confirmation_required",
               "too_many_requests",
               "conflict",
-              "limit_reached"
+              "limit_reached",
+              "unsupported_capability",
+              "saving_unavailable",
+              "upstream_rejected"
             ]
           },
           "message": {
@@ -2037,7 +2326,10 @@
               "adult_confirmation_required",
               "too_many_requests",
               "conflict",
-              "limit_reached"
+              "limit_reached",
+              "unsupported_capability",
+              "saving_unavailable",
+              "upstream_rejected"
             ]
           },
           "message": {
@@ -2274,6 +2566,7 @@
                       "favorite",
                       "vote",
                       "comment",
+                      "comment_read",
                       "notes",
                       "pools",
                       "similar",
@@ -2289,6 +2582,7 @@
                       "favorite",
                       "vote",
                       "comment",
+                      "comment_read",
                       "notes",
                       "pools",
                       "similar",
@@ -2710,7 +3004,10 @@
               "adult_confirmation_required",
               "too_many_requests",
               "conflict",
-              "limit_reached"
+              "limit_reached",
+              "unsupported_capability",
+              "saving_unavailable",
+              "upstream_rejected"
             ]
           },
           "message": {
@@ -3148,24 +3445,37 @@
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                 },
+                "storage": {
+                  "type": "string",
+                  "enum": [
+                    "saved",
+                    "session"
+                  ]
+                },
                 "expiresAt": {
                   "type": "string",
                   "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
                 }
               },
               "required": [
                 "source",
                 "user",
                 "verifiedAt",
+                "storage",
                 "expiresAt"
               ],
               "additionalProperties": false
             }
+          },
+          "savingEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "savingEnabled"
         ],
         "additionalProperties": false
       },
@@ -3181,6 +3491,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500
+          },
+          "save": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -3210,19 +3524,396 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "storage": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "session"
+            ]
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
           }
         },
         "required": [
           "source",
           "user",
           "verifiedAt",
+          "storage",
           "expiresAt"
         ],
         "additionalProperties": false
+      },
+      "ErrorDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "upstream_rate_limited",
+              "upstream_unavailable",
+              "upstream_timeout",
+              "tag_limit_exceeded",
+              "invalid_query",
+              "unsupported_query",
+              "not_found",
+              "invalid_cursor",
+              "unknown_source",
+              "credentials_required",
+              "credentials_unsupported",
+              "forbidden",
+              "unauthorized",
+              "adult_confirmation_required",
+              "too_many_requests",
+              "conflict",
+              "limit_reached",
+              "unsupported_capability",
+              "saving_unavailable",
+              "upstream_rejected"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "PostActionsMapDto_Output": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "favorite": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "sync": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "synced",
+                            "pending",
+                            "failed",
+                            "unsupported",
+                            "needs_credentials"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "upstream_rate_limited",
+                            "upstream_unavailable",
+                            "upstream_timeout",
+                            "tag_limit_exceeded",
+                            "invalid_query",
+                            "unsupported_query",
+                            "not_found",
+                            "invalid_cursor",
+                            "unknown_source",
+                            "credentials_required",
+                            "credentials_unsupported",
+                            "forbidden",
+                            "unauthorized",
+                            "adult_confirmation_required",
+                            "too_many_requests",
+                            "conflict",
+                            "limit_reached",
+                            "unsupported_capability",
+                            "saving_unavailable",
+                            "upstream_rejected",
+                            null
+                          ],
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "sync"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "vote": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            -1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            0
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        }
+                      ]
+                    },
+                    "sync": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "synced",
+                            "pending",
+                            "failed",
+                            "unsupported",
+                            "needs_credentials"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "upstream_rate_limited",
+                            "upstream_unavailable",
+                            "upstream_timeout",
+                            "tag_limit_exceeded",
+                            "invalid_query",
+                            "unsupported_query",
+                            "not_found",
+                            "invalid_cursor",
+                            "unknown_source",
+                            "credentials_required",
+                            "credentials_unsupported",
+                            "forbidden",
+                            "unauthorized",
+                            "adult_confirmation_required",
+                            "too_many_requests",
+                            "conflict",
+                            "limit_reached",
+                            "unsupported_capability",
+                            "saving_unavailable",
+                            "upstream_rejected",
+                            null
+                          ],
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "sync"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "favorite",
+                "vote"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "additionalProperties": false
+      },
+      "SetVoteDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  -1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  0
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "SyncDto_Output": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "synced",
+              "pending",
+              "failed",
+              "unsupported",
+              "needs_credentials"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "upstream_rate_limited",
+              "upstream_unavailable",
+              "upstream_timeout",
+              "tag_limit_exceeded",
+              "invalid_query",
+              "unsupported_query",
+              "not_found",
+              "invalid_cursor",
+              "unknown_source",
+              "credentials_required",
+              "credentials_unsupported",
+              "forbidden",
+              "unauthorized",
+              "adult_confirmation_required",
+              "too_many_requests",
+              "conflict",
+              "limit_reached",
+              "unsupported_capability",
+              "saving_unavailable",
+              "upstream_rejected",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "RetryDto_Output": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+          },
+          "retried": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "postId",
+          "retried"
+        ],
+        "additionalProperties": false
+      },
+      "CommentListDto_Output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "author",
+                "score",
+                "createdAt",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CreateCommentDto": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "body"
+        ]
       },
       "CollectionListDto_Output": {
         "type": "object",
@@ -3757,6 +4448,54 @@
                     "renditions"
                   ],
                   "additionalProperties": false
+                },
+                "sync": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "synced",
+                        "pending",
+                        "failed",
+                        "unsupported",
+                        "needs_credentials"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "upstream_rate_limited",
+                        "upstream_unavailable",
+                        "upstream_timeout",
+                        "tag_limit_exceeded",
+                        "invalid_query",
+                        "unsupported_query",
+                        "not_found",
+                        "invalid_cursor",
+                        "unknown_source",
+                        "credentials_required",
+                        "credentials_unsupported",
+                        "forbidden",
+                        "unauthorized",
+                        "adult_confirmation_required",
+                        "too_many_requests",
+                        "conflict",
+                        "limit_reached",
+                        "unsupported_capability",
+                        "saving_unavailable",
+                        "upstream_rejected",
+                        null
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "reason"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
                 }
               },
               "required": [
@@ -3764,7 +4503,8 @@
                 "addedAt",
                 "status",
                 "snapshotAt",
-                "post"
+                "post",
+                "sync"
               ],
               "additionalProperties": false
             }
@@ -4124,6 +4864,54 @@
               "renditions"
             ],
             "additionalProperties": false
+          },
+          "sync": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "synced",
+                  "pending",
+                  "failed",
+                  "unsupported",
+                  "needs_credentials"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "upstream_rate_limited",
+                  "upstream_unavailable",
+                  "upstream_timeout",
+                  "tag_limit_exceeded",
+                  "invalid_query",
+                  "unsupported_query",
+                  "not_found",
+                  "invalid_cursor",
+                  "unknown_source",
+                  "credentials_required",
+                  "credentials_unsupported",
+                  "forbidden",
+                  "unauthorized",
+                  "adult_confirmation_required",
+                  "too_many_requests",
+                  "conflict",
+                  "limit_reached",
+                  "unsupported_capability",
+                  "saving_unavailable",
+                  "upstream_rejected",
+                  null
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "nullable": true
           }
         },
         "required": [
@@ -4131,7 +4919,8 @@
           "addedAt",
           "status",
           "snapshotAt",
-          "post"
+          "post",
+          "sync"
         ],
         "additionalProperties": false
       },

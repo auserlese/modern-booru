@@ -45,7 +45,9 @@ function Row({
           </p>
           <p className="text-xs text-muted-foreground">
             {describeStatus(status)}
-            {status.kind === "connected" ? ` · ${m.source_key_until({ time: untilText(status.expiresAt) })}` : ""}
+            {status.kind === "connected"
+              ? ` · ${status.expiresAt ? m.source_key_until({ time: untilText(status.expiresAt) }) : m.source_key_saved()}`
+              : ""}
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -87,7 +89,7 @@ function Row({
           role="alert"
           className="mt-2 text-xs text-destructive"
         >
-          {m.source_key_removed_error()}
+          {m.source_key_forgotten_error()}
         </p>
       ) : null}
       {editing ? (
@@ -102,7 +104,7 @@ function Row({
   );
 }
 
-/** The "Sources and API keys" tab: every Source, where it stands, and the form to give it a key for this session. */
+/** The "Sources and API keys" tab: every Source, where it stands, and the form to give it a key for this session or for the Account. */
 export function SourcesTab({
   initialEditing,
   onBrowsed,

@@ -4,7 +4,7 @@ import { m } from "@/shared/i18n";
 /** Where a Source stands for this visitor: whether it can be read, and with whose key. */
 export type SourceStatus =
   | { kind: "none" }
-  | { kind: "connected"; user: string; expiresAt: string }
+  | { kind: "connected"; user: string; expiresAt: string | null }
   | { kind: "server" }
   | { kind: "required" }
   | { kind: "anonymous" };

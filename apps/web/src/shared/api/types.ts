@@ -2,10 +2,12 @@ import type {
   zAddBlacklistEntryResponse,
   zAddCollectionItemResponse,
   zCreateSavedSearchResponse,
+  zGetPostActionsResponse,
   zGetPostResponse,
   zGetTagResponse,
   zListCollectionItemsResponse,
   zListCollectionsResponse,
+  zListCommentsResponse,
   zListPostsResponse,
   zListCredentialsResponse,
   zListSourcesResponse,
@@ -27,3 +29,8 @@ export type CollectionItem = z.infer<typeof zAddCollectionItemResponse>;
 export type CollectionItemPage = z.infer<typeof zListCollectionItemsResponse>;
 export type BlacklistEntry = z.infer<typeof zAddBlacklistEntryResponse>;
 export type SavedSearch = z.infer<typeof zCreateSavedSearchResponse>;
+export type PostActions = z.infer<typeof zGetPostActionsResponse>["actions"][string];
+export type Sync = NonNullable<PostActions["favorite"]>["sync"];
+export type SyncState = Sync["state"];
+export type VoteValue = NonNullable<PostActions["vote"]>["value"];
+export type PostComment = z.infer<typeof zListCommentsResponse>["items"][number];

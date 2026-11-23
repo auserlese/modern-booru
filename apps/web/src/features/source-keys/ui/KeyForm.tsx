@@ -1,12 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
-import { useConnectCredential } from "@/entities/credential";
+import { useAccount } from "@/entities/account";
+import { credentialsQuery, useConnectCredential } from "@/entities/credential";
 import { sourceCopy } from "@/entities/source";
 import { ApiError, type CredentialStatus, type SourceInfo } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Field } from "@/shared/ui/components/Field";
 import { Button } from "@/shared/ui/primitives/button";
+import { Checkbox } from "@/shared/ui/primitives/checkbox";
 import { Input } from "@/shared/ui/primitives/input";
 
 function EyeIcon({ off }: { off: boolean }) {
@@ -60,13 +63,17 @@ export function KeyForm({
   const [user, setUser] = useState(existing?.user ?? "");
   const [key, setKey] = useState("");
   const [shown, setShown] = useState(false);
+  const { account } = useAccount();
+  const savingEnabled = useQuery(credentialsQuery).data?.savingEnabled ?? false;
+  const [remember, setRemember] = useState(existing?.storage === "saved");
+  const rememberId = useId();
   const keyId = useId();
   const noteId = useId();
 
   const submit = (event: React.SyntheticEvent) => {
     event.preventDefault();
     connect.mutate(
-      { source: source.id, user: user.trim(), key: key.trim() },
+      { source: source.id, user: user.trim(), key: key.trim(), save: remember && account !== null },
       {
         onSuccess: () => {
           setKey("");
@@ -138,9 +145,30 @@ export function KeyForm({
           id={noteId}
           className="text-xs text-muted-foreground"
         >
-          {m.source_key_session()}
+          {remember ? m.source_key_remember_hint({ source: source.name }) : m.source_key_session()}
         </p>
       </div>
+      {savingEnabled ? (
+        account ? (
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id={rememberId}
+              checked={remember}
+              onCheckedChange={(value) => {
+                setRemember(value);
+              }}
+            />
+            <label
+              htmlFor={rememberId}
+              className="text-sm"
+            >
+              {m.source_key_remember_label()}
+            </label>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">{m.source_key_remember_login()}</p>
+        )
+      ) : null}
       {connect.isError ? (
         <p
           role="alert"

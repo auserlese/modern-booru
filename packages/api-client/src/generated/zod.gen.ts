@@ -29,7 +29,10 @@ export const zAccountErrorDto = z.object({
         'adult_confirmation_required',
         'too_many_requests',
         'conflict',
-        'limit_reached'
+        'limit_reached',
+        'unsupported_capability',
+        'saving_unavailable',
+        'upstream_rejected'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -101,7 +104,10 @@ export const zPersonalErrorDto = z.object({
         'adult_confirmation_required',
         'too_many_requests',
         'conflict',
-        'limit_reached'
+        'limit_reached',
+        'unsupported_capability',
+        'saving_unavailable',
+        'upstream_rejected'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -184,6 +190,7 @@ export const zSourceListDtoOutput = z.object({
             'favorite',
             'vote',
             'comment',
+            'comment_read',
             'notes',
             'pools',
             'similar',
@@ -193,6 +200,7 @@ export const zSourceListDtoOutput = z.object({
             'favorite',
             'vote',
             'comment',
+            'comment_read',
             'notes',
             'pools',
             'similar',
@@ -304,7 +312,10 @@ export const zApiErrorDto = z.object({
         'adult_confirmation_required',
         'too_many_requests',
         'conflict',
-        'limit_reached'
+        'limit_reached',
+        'unsupported_capability',
+        'saving_unavailable',
+        'upstream_rejected'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -423,13 +434,16 @@ export const zCredentialListDtoOutput = z.object({
         ]),
         user: z.string(),
         verifiedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
-        expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
-    }))
+        storage: z.enum(['saved', 'session']),
+        expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable()
+    })),
+    savingEnabled: z.boolean()
 });
 
 export const zCredentialInputDto = z.object({
     user: z.string().min(1).max(200),
-    key: z.string().min(1).max(500)
+    key: z.string().min(1).max(500),
+    save: z.boolean().optional().default(false)
 });
 
 export const zCredentialStatusDtoOutput = z.object({
@@ -443,7 +457,172 @@ export const zCredentialStatusDtoOutput = z.object({
     ]),
     user: z.string(),
     verifiedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
-    expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+    storage: z.enum(['saved', 'session']),
+    expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable()
+});
+
+export const zErrorDto = z.object({
+    code: z.enum([
+        'upstream_rate_limited',
+        'upstream_unavailable',
+        'upstream_timeout',
+        'tag_limit_exceeded',
+        'invalid_query',
+        'unsupported_query',
+        'not_found',
+        'invalid_cursor',
+        'unknown_source',
+        'credentials_required',
+        'credentials_unsupported',
+        'forbidden',
+        'unauthorized',
+        'adult_confirmation_required',
+        'too_many_requests',
+        'conflict',
+        'limit_reached',
+        'unsupported_capability',
+        'saving_unavailable',
+        'upstream_rejected'
+    ]),
+    message: z.string(),
+    retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
+    terms: z.array(z.string()).optional()
+});
+
+export const zPostActionsMapDtoOutput = z.object({
+    actions: z.record(z.string(), z.object({
+        favorite: z.object({
+            on: z.boolean(),
+            sync: z.object({
+                state: z.enum([
+                    'synced',
+                    'pending',
+                    'failed',
+                    'unsupported',
+                    'needs_credentials'
+                ]),
+                reason: z.enum([
+                    'upstream_rate_limited',
+                    'upstream_unavailable',
+                    'upstream_timeout',
+                    'tag_limit_exceeded',
+                    'invalid_query',
+                    'unsupported_query',
+                    'not_found',
+                    'invalid_cursor',
+                    'unknown_source',
+                    'credentials_required',
+                    'credentials_unsupported',
+                    'forbidden',
+                    'unauthorized',
+                    'adult_confirmation_required',
+                    'too_many_requests',
+                    'conflict',
+                    'limit_reached',
+                    'unsupported_capability',
+                    'saving_unavailable',
+                    'upstream_rejected'
+                ]).nullable()
+            })
+        }).nullable(),
+        vote: z.object({
+            value: z.union([
+                z.literal(-1),
+                z.literal(0),
+                z.literal(1)
+            ]),
+            sync: z.object({
+                state: z.enum([
+                    'synced',
+                    'pending',
+                    'failed',
+                    'unsupported',
+                    'needs_credentials'
+                ]),
+                reason: z.enum([
+                    'upstream_rate_limited',
+                    'upstream_unavailable',
+                    'upstream_timeout',
+                    'tag_limit_exceeded',
+                    'invalid_query',
+                    'unsupported_query',
+                    'not_found',
+                    'invalid_cursor',
+                    'unknown_source',
+                    'credentials_required',
+                    'credentials_unsupported',
+                    'forbidden',
+                    'unauthorized',
+                    'adult_confirmation_required',
+                    'too_many_requests',
+                    'conflict',
+                    'limit_reached',
+                    'unsupported_capability',
+                    'saving_unavailable',
+                    'upstream_rejected'
+                ]).nullable()
+            })
+        }).nullable()
+    }))
+});
+
+export const zSetVoteDto = z.object({
+    value: z.union([
+        z.literal(-1),
+        z.literal(0),
+        z.literal(1)
+    ])
+});
+
+export const zSyncDtoOutput = z.object({
+    state: z.enum([
+        'synced',
+        'pending',
+        'failed',
+        'unsupported',
+        'needs_credentials'
+    ]),
+    reason: z.enum([
+        'upstream_rate_limited',
+        'upstream_unavailable',
+        'upstream_timeout',
+        'tag_limit_exceeded',
+        'invalid_query',
+        'unsupported_query',
+        'not_found',
+        'invalid_cursor',
+        'unknown_source',
+        'credentials_required',
+        'credentials_unsupported',
+        'forbidden',
+        'unauthorized',
+        'adult_confirmation_required',
+        'too_many_requests',
+        'conflict',
+        'limit_reached',
+        'unsupported_capability',
+        'saving_unavailable',
+        'upstream_rejected'
+    ]).nullable()
+});
+
+export const zRetryDtoOutput = z.object({
+    postId: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+    retried: z.int().gte(0).lte(9007199254740991)
+});
+
+export const zCommentListDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string(),
+        author: z.string().nullable(),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        body: z.string()
+    }))
+});
+
+export const zCreateCommentDto = z.object({
+    body: z.string().min(1).max(2000)
 });
 
 export const zCollectionListDtoOutput = z.object({
@@ -564,7 +743,38 @@ export const zCollectionItemPageDtoOutput = z.object({
                     height: z.int().gt(0).lte(9007199254740991)
                 })
             })
-        })
+        }),
+        sync: z.object({
+            state: z.enum([
+                'synced',
+                'pending',
+                'failed',
+                'unsupported',
+                'needs_credentials'
+            ]),
+            reason: z.enum([
+                'upstream_rate_limited',
+                'upstream_unavailable',
+                'upstream_timeout',
+                'tag_limit_exceeded',
+                'invalid_query',
+                'unsupported_query',
+                'not_found',
+                'invalid_cursor',
+                'unknown_source',
+                'credentials_required',
+                'credentials_unsupported',
+                'forbidden',
+                'unauthorized',
+                'adult_confirmation_required',
+                'too_many_requests',
+                'conflict',
+                'limit_reached',
+                'unsupported_capability',
+                'saving_unavailable',
+                'upstream_rejected'
+            ]).nullable()
+        }).nullable()
     })),
     nextCursor: z.string().nullable(),
     hidden: z.int().gte(0).lte(9007199254740991)
@@ -647,7 +857,38 @@ export const zCollectionItemDtoOutput = z.object({
                 height: z.int().gt(0).lte(9007199254740991)
             })
         })
-    })
+    }),
+    sync: z.object({
+        state: z.enum([
+            'synced',
+            'pending',
+            'failed',
+            'unsupported',
+            'needs_credentials'
+        ]),
+        reason: z.enum([
+            'upstream_rate_limited',
+            'upstream_unavailable',
+            'upstream_timeout',
+            'tag_limit_exceeded',
+            'invalid_query',
+            'unsupported_query',
+            'not_found',
+            'invalid_cursor',
+            'unknown_source',
+            'credentials_required',
+            'credentials_unsupported',
+            'forbidden',
+            'unauthorized',
+            'adult_confirmation_required',
+            'too_many_requests',
+            'conflict',
+            'limit_reached',
+            'unsupported_capability',
+            'saving_unavailable',
+            'upstream_rejected'
+        ]).nullable()
+    }).nullable()
 });
 
 export const zSavedSearchListDtoOutput = z.object({
@@ -818,6 +1059,14 @@ export const zDisconnectCredentialPath = z.object({
     ])
 });
 
+export const zDisconnectCredentialQuery = z.object({
+    storage: z.enum([
+        'saved',
+        'session',
+        'all'
+    ]).optional().default('all')
+});
+
 export const zDisconnectCredentialResponse = z.void();
 
 export const zConnectCredentialBody = zCredentialInputDto;
@@ -834,6 +1083,38 @@ export const zConnectCredentialPath = z.object({
 });
 
 export const zConnectCredentialResponse = zCredentialStatusDtoOutput;
+
+export const zGetPostActionsQuery = z.object({
+    postIds: z.string().max(4000)
+});
+
+export const zGetPostActionsResponse = zPostActionsMapDtoOutput;
+
+export const zSetVoteBody = zSetVoteDto;
+
+export const zSetVotePath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zSetVoteResponse = zSyncDtoOutput;
+
+export const zRetrySyncPath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zRetrySyncResponse = zRetryDtoOutput;
+
+export const zListCommentsPath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zListCommentsResponse = zCommentListDtoOutput;
+
+export const zCreateCommentBody = zCreateCommentDto;
+
+export const zCreateCommentPath = z.object({
+    id: z.string().min(1).max(100)
+});
 
 export const zStreamVideoPath = z.object({
     id: z.string()

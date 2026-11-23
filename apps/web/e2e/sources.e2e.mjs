@@ -163,7 +163,7 @@ try {
   assert.equal(dbs.length, 0, "no IndexedDB database");
   step("the browser holds no key: only the opaque httpOnly SameSite=Strict cookie");
 
-  await dialog.getByRole("button", { name: "Remove key: Gelbooru" }).click();
+  await dialog.getByRole("button", { name: "Forget key: Gelbooru" }).click();
   await dialog.getByText("API key required").waitFor();
   assert.ok(!(await dialog.getByText(`Connected as ${USER}`).isVisible().catch(() => false)));
   await page.keyboard.press("Escape");

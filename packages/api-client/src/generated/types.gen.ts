@@ -14,7 +14,7 @@ export type MeDtoOutput = {
 };
 
 export type AccountErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -48,7 +48,7 @@ export type ConfirmAdultDto = {
 };
 
 export type PersonalErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -94,8 +94,8 @@ export type SourceListDtoOutput = {
         userLabel: string | null;
         hint: string;
         perk: string;
-        capabilities: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
-        supports: Array<'favorite' | 'vote' | 'comment' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
+        capabilities: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
+        supports: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
         serverKey: boolean;
     }>;
 };
@@ -163,7 +163,7 @@ export type PostPageDtoOutput = {
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -240,20 +240,80 @@ export type CredentialListDtoOutput = {
         source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         user: string;
         verifiedAt: string;
-        expiresAt: string;
+        storage: 'saved' | 'session';
+        expiresAt: string | null;
     }>;
+    savingEnabled: boolean;
 };
 
 export type CredentialInputDto = {
     user: string;
     key: string;
+    save?: boolean;
 };
 
 export type CredentialStatusDtoOutput = {
     source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     user: string;
     verifiedAt: string;
-    expiresAt: string;
+    storage: 'saved' | 'session';
+    expiresAt: string | null;
+};
+
+export type ErrorDto = {
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected';
+    message: string;
+    retryAfterSeconds?: number;
+    terms?: Array<string>;
+};
+
+export type PostActionsMapDtoOutput = {
+    actions: {
+        [key: string]: {
+            favorite: {
+                on: boolean;
+                sync: {
+                    state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+                };
+            } | null;
+            vote: {
+                value: -1 | 0 | 1;
+                sync: {
+                    state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+                };
+            } | null;
+        };
+    };
+};
+
+export type SetVoteDto = {
+    value: -1 | 0 | 1;
+};
+
+export type SyncDtoOutput = {
+    state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+};
+
+export type RetryDtoOutput = {
+    postId: string;
+    retried: number;
+};
+
+export type CommentListDtoOutput = {
+    items: Array<{
+        id: string;
+        author: string | null;
+        score: number | null;
+        createdAt: string | null;
+        body: string;
+    }>;
+};
+
+export type CreateCommentDto = {
+    body: string;
 };
 
 export type CollectionListDtoOutput = {
@@ -355,6 +415,10 @@ export type CollectionItemPageDtoOutput = {
                 };
             };
         };
+        sync: {
+            state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+            reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+        } | null;
     }>;
     nextCursor: string | null;
     hidden: number;
@@ -416,6 +480,10 @@ export type CollectionItemDtoOutput = {
             };
         };
     };
+    sync: {
+        state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+        reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | null;
+    } | null;
 };
 
 export type SavedSearchListDtoOutput = {
@@ -857,7 +925,9 @@ export type DisconnectCredentialData = {
     path: {
         source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     };
-    query?: never;
+    query?: {
+        storage?: 'saved' | 'session' | 'all';
+    };
     url: '/credentials/{source}';
 };
 
@@ -894,6 +964,140 @@ export type ConnectCredentialResponses = {
 };
 
 export type ConnectCredentialResponse = ConnectCredentialResponses[keyof ConnectCredentialResponses];
+
+export type GetPostActionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        postIds: string;
+    };
+    url: '/post-actions';
+};
+
+export type GetPostActionsErrors = {
+    /**
+     * unauthorized
+     */
+    401: ErrorDto;
+};
+
+export type GetPostActionsError = GetPostActionsErrors[keyof GetPostActionsErrors];
+
+export type GetPostActionsResponses = {
+    200: PostActionsMapDtoOutput;
+};
+
+export type GetPostActionsResponse = GetPostActionsResponses[keyof GetPostActionsResponses];
+
+export type SetVoteData = {
+    body: SetVoteDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/vote';
+};
+
+export type SetVoteErrors = {
+    /**
+     * unauthorized
+     */
+    401: ErrorDto;
+};
+
+export type SetVoteError = SetVoteErrors[keyof SetVoteErrors];
+
+export type SetVoteResponses = {
+    200: SyncDtoOutput;
+};
+
+export type SetVoteResponse = SetVoteResponses[keyof SetVoteResponses];
+
+export type RetrySyncData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/sync/retry';
+};
+
+export type RetrySyncErrors = {
+    /**
+     * unauthorized
+     */
+    401: ErrorDto;
+    /**
+     * not_found
+     */
+    404: ErrorDto;
+};
+
+export type RetrySyncError = RetrySyncErrors[keyof RetrySyncErrors];
+
+export type RetrySyncResponses = {
+    200: RetryDtoOutput;
+};
+
+export type RetrySyncResponse = RetrySyncResponses[keyof RetrySyncResponses];
+
+export type ListCommentsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/comments';
+};
+
+export type ListCommentsErrors = {
+    /**
+     * unauthorized
+     */
+    401: ErrorDto;
+    /**
+     * not_found
+     */
+    404: ErrorDto;
+    /**
+     * unsupported_capability
+     */
+    422: ErrorDto;
+};
+
+export type ListCommentsError = ListCommentsErrors[keyof ListCommentsErrors];
+
+export type ListCommentsResponses = {
+    200: CommentListDtoOutput;
+};
+
+export type ListCommentsResponse = ListCommentsResponses[keyof ListCommentsResponses];
+
+export type CreateCommentData = {
+    body: CreateCommentDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/comments';
+};
+
+export type CreateCommentErrors = {
+    /**
+     * unauthorized
+     */
+    401: ErrorDto;
+    /**
+     * unsupported_capability, upstream_rejected
+     */
+    422: ErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ErrorDto;
+};
+
+export type CreateCommentError = CreateCommentErrors[keyof CreateCommentErrors];
 
 export type StreamVideoData = {
     body?: never;

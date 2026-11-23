@@ -53,6 +53,12 @@ export function describeError(error: unknown, sourceName: string): string {
         return m.error_conflict();
       case "limit_reached":
         return m.error_limit_reached();
+      case "unsupported_capability":
+        return m.error_unsupported_capability({ source: sourceName });
+      case "saving_unavailable":
+        return m.error_saving_unavailable();
+      case "upstream_rejected":
+        return m.error_upstream_rejected({ source: sourceName });
     }
   }
 

@@ -1,10 +1,10 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { BlurCover, HeartIcon, PostMedia, postQuery } from "@/entities/post";
+import { BlurCover, PostMedia, postQuery } from "@/entities/post";
 import { sourcesQuery } from "@/entities/source";
 import { CollectionPicker } from "@/features/collection-picker";
-import { useFavorites } from "@/features/favorites";
+import { Comments } from "@/features/comments";
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { formatCompact, formatDate } from "@/shared/lib/format";
@@ -48,7 +48,6 @@ export function PostDetail({ postId, onClose }: { postId: string; onClose: () =>
   const postResult = useQuery(postQuery(client, postId));
   const sources = useQuery(sourcesQuery);
   const post = postResult.data;
-  const favorites = useFavorites(post ? [post.id] : []);
   const source = sources.data?.items.find((item) => item.id === (post?.source ?? "danbooru"));
   const sourceName = source?.name ?? "Danbooru";
 
@@ -136,16 +135,6 @@ export function PostDetail({ postId, onClose }: { postId: string; onClose: () =>
                 </div>
 
                 <section className="flex flex-col gap-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={favorites.isFavorite(post.id)}
-                    className="w-fit gap-1.5 aria-pressed:border-primary aria-pressed:text-primary"
-                    onClick={() => void favorites.toggle(post.id).catch(() => undefined)}
-                  >
-                    <HeartIcon filled={favorites.isFavorite(post.id)} />
-                    {favorites.isFavorite(post.id) ? m.favorite_remove() : m.favorite_add()}
-                  </Button>
                   <h3 className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
                     {m.picker_open()}
                   </h3>
@@ -157,10 +146,23 @@ export function PostDetail({ postId, onClose }: { postId: string; onClose: () =>
                     {m.detail_actions_heading()}
                   </h3>
                   <PostActions
+                    post={post}
                     supported={source?.capabilities ?? []}
                     sourceName={sourceName}
                   />
                 </section>
+
+                {source ? (
+                  <section>
+                    <h3 className="mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase">
+                      {m.comments_heading()}
+                    </h3>
+                    <Comments
+                      postId={post.id}
+                      source={source}
+                    />
+                  </section>
+                ) : null}
 
                 <section>
                   <h3 className="mb-2 font-mono text-xs tracking-widest text-muted-foreground uppercase">

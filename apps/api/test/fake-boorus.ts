@@ -533,6 +533,18 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
         return;
       }
 
+      if (wanted === "comment") {
+        const row = { id: "1", post_id: q.get("post_id") ?? "0", body: "Great detail.", creator: "dapi_reader", creator_id: "9", created_at: "2026-02-01 12:00:00" };
+
+        if (kind === "safebooru") {
+          send(res, 200, `<?xml version="1.0" encoding="UTF-8"?><comments type="array"><comment created_at="${row.created_at}" post_id="${row.post_id}" body="${row.body}" creator="${row.creator}" id="${row.id}" creator_id="${row.creator_id}"/></comments>`, "text/xml");
+        } else {
+          send(res, 200, { "@attributes": { limit: 100, offset: 0, count: 1 }, comment: [row] });
+        }
+
+        return;
+      }
+
       if (wanted === "tag") {
         // Gelbooru 0.2 (Safebooru) ignores `names`, as its live answer showed; only `name` filters there.
         const names = [...(kind === "safebooru" ? [] : (q.get("names")?.split(/\s+/) ?? [])), ...(q.get("name") ? [q.get("name") ?? ""] : [])].filter(Boolean);

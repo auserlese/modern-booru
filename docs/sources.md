@@ -2,7 +2,7 @@
 
 What each Source's adapter reads, how it signs in, what it limits, and what is not done. Facts are marked **documented** (the site's own API help or open source), **observed** (one live answer during the smoke test of this work, up to five requests, never from tests) or **assumed** (nothing published; the safe reading is used and listed in [Open questions](#open-questions)). Adapters live in `apps/api/src/sources`, the search spelling per Source in `packages/query/src/targets`.
 
-`GET /sources` lists all six with `auth` (`none`, `optional`, `required`), `userLabel`, `hint`, `perk`, `capabilities` (what we do through the API today: none yet) and `supports` (what the Source's own API can do; a Capability moves into `capabilities` when its write path ships). Every endpoint that takes `source` accepts `danbooru`, `gelbooru`, `e621`, `yandere`, `safebooru` and `konachan`.
+`GET /sources` lists all six with `auth` (`none`, `optional`, `required`), `userLabel`, `hint`, `perk`, `capabilities` (what we do through the API today, derived from what each adapter implements and tests) and `supports` (what the Source's own API can do). `comment_read` is the Capability to read comments; `comment` posts one. Every endpoint that takes `source` accepts `danbooru`, `gelbooru`, `e621`, `yandere`, `safebooru` and `konachan`.
 
 ## Common rules
 
@@ -23,6 +23,11 @@ What each Source's adapter reads, how it signs in, what it limits, and what is n
 
 The tag limit in the query target is the limit minus the slots Safe mode and `order:` spend upstream (4 for six, 38 for e621), so an assumed limit that is too high costs only a little local filtering.
 
+## Danbooru
+
+- Auth: optional. HTTP Basic `login:api_key`, or `login` and `api_key` parameters (documented, `help:api`). A saved or session key signs reads (the account level's search limits) and every write. There is no server-level Danbooru key. Refused key: 401, which is `forbidden`.
+- Supports and does: favorite, vote, comment, comment_read.
+
 ## Gelbooru
 
 - API: DAPI, `index.php?page=dapi&s=post|tag|comment&q=index&json=1` (documented). Posts: `limit` (we send at most 100; the API errors past 20 000 posts deep, which the cursor respects), `pid` page number, `tags` (anything the site searches), `id`. Tags: `names` (space separated), `name_pattern` (`%` and `_`), `orderby`, `order`. Pools are not in the documented API.
@@ -32,7 +37,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Categories: type 0 general, 1 artist, 3 copyright, 4 character, 5 metadata map to ours; 2 and 6 (deprecated) read as general. A post lists tag names only, so opening one looks its tags up in one `names` request per 100 tags (at most 200), and the adapter remembers what it learned for later lists.
 - Search syntax: `-`, `*`, `rating:`, `score:`, `width:`, `height:`, `sort:<field>:<asc|desc>` (documented). `~` "does not work" per the help, so OR is decided here. `favs`, `comments`, `pool`, `type` and `id` are decided here or refused; there is no favorites count in a post.
 - Media: `file_url`, `preview_url`, `sample_url` from the post. Hosts `gelbooru.com`, `*.gelbooru.com` (assumed from the API answers; the real CDN names such as `img3.gelbooru.com` were not checked). The API gives no video size, so a video's size comes from one `HEAD` to the CDN and the post is left out if that fails.
-- Supports: comment (read). Favorites and votes exist only on the site.
+- Supports: comment (read). Favorites and votes exist only on the site. Comments are read with `s=comment&q=index&post_id=ID&json=1` (**assumed** JSON answer `{"comment":[{id, post_id, body, creator, created_at}]}`, the shape of the other DAPI lists). DAPI has no write endpoint (documented: the API page lists only read endpoints), so favorite, vote and comment are `unsupported`, with that reason.
 
 ## e621
 
@@ -45,7 +50,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Categories (documented codes): 0 general, 1 artist, 2 contributor, 3 copyright, 4 character, 5 species, 6 invalid, 7 meta, 8 lore. Mapping: species and lore read as **general** (they describe what is shown), contributor and invalid as **meta** (they are bookkeeping). The UI therefore cannot tell a species tag from any other general tag.
 - Posts carry `fav_count`, score, sources (first http one is `originUrl`), `duration`, `file.size`. Tag counts come from `tags.json?search[name]=a,b` (comma list: **assumed**).
 - Media: `static1.e621.net` is the only CDN host the docs name; `e621.net` and `*.e621.net` are allowed. A video's sample image is its poster.
-- Supports: favorite, vote, comment, notes, pools, reverse_search (IQDB).
+- Supports: favorite, vote, comment, notes, pools, reverse_search (IQDB). We do favorite, vote, comment and comment_read.
 
 ## yande.re and Konachan (Moebooru)
 
@@ -58,7 +63,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Tag counts on a post are not available (no bulk lookup), so they are null; `GET /tags/:name` has them.
 - Search (documented in the cheat sheets): `-`, `*`, `id:`, `score:`, `width:`, `height:` with `>`, `>=`, `<`, `<=` and `a..b`, `rating:`, `order:` over `id`, `id_desc`, `score`, `score_asc`. `~` "does not work well with other tags", so it is decided here. Repeating a metatag "will not work".
 - Media: `yande.re`, `*.yande.re` (files and previews come from `files.yande.re` and `assets.yande.re`, not checked); `konachan.net`, `*.konachan.net`, `konachan.com`, `*.konachan.com` (**observed**: files at `konachan.net/image`, previews at `konachan.net/data/preview`).
-- Supports: favorite, vote, comment, notes, pools, similar.
+- Supports: favorite, vote, comment, notes, pools, similar. We do favorite, comment and comment_read; **not vote**, see below.
 
 ## Safebooru
 
@@ -67,18 +72,31 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Tags answer **XML only** (`<tag type count name ambiguous id/>`, observed) and `names` is ignored (observed), while `name=` is an exact filter (observed). So a lookup is one request per tag name. Opening a post looks up at most four tags (those with a qualifier such as `_(series)` first); the rest stay general with no count. Autocomplete uses `name_pattern`, which is **not documented for Safebooru** and may be ignored; the adapter keeps only names that start with the prefix, so the worst case is no suggestions.
 - Ratings in posts: general, sensitive, questionable, explicit as on Gelbooru. Safe mode adds `-rating:questionable -rating:explicit`. OR is `( a ~ b )` in the help and is decided here.
 - Media: `safebooru.org`, `*.safebooru.org`.
-- Supports: comment (read).
+- Supports: comment (read), as XML (`<comment id post_id body creator created_at/>`, **assumed** from the 0.2 tag answer being XML only). No write endpoint, so favorite, vote and comment are `unsupported`.
 
 ## Credentials
 
-A visitor can give a Source their own key, for this session only (saved, encrypted keys are a later ticket).
+A visitor can give a Source their own key, for this session or, when logged in and the server has `CREDENTIAL_MASTER_KEY`, saved encrypted on the Account (README, "Credentials and write-back").
 
-- `POST /credentials/:source` with `{ user, key }` ("Save & test") makes one authenticated read through the adapter, uncached. A key the Source refuses is `403 forbidden` and nothing is kept; a Source without keys (Danbooru, Safebooru) answers `422 credentials_unsupported`. For yande.re and Konachan the password is hashed on arrival and only the hash is kept.
+- `POST /credentials/:source` with `{ user, key, save? }` ("Save & test") makes one authenticated read through the adapter, uncached. A key the Source refuses is `403 forbidden` and nothing is kept; a Source without keys (Danbooru, Safebooru) answers `422 credentials_unsupported`. For yande.re and Konachan the password is hashed on arrival and only the hash is kept.
 - An accepted Credential goes to Redis (`credentials:<session id>`, one hash per session with a field per Source) with a sliding TTL, `CREDENTIAL_TTL_SECONDS` (default 3600). Every request that uses it pushes the expiry back; `GET /credentials` does not.
 - The browser holds one cookie, `nocturne_cred`: a random 256 bit id, `HttpOnly`, `SameSite=Strict`, `Path` the API's public path (`/api`), `Secure` when `AUTH_PUBLIC_URL` is https, no `Max-Age`. The API is only ever called from our own pages on the same site, so Strict costs nothing; Lax would be needed only to call the API from another site, which is not supported.
-- `GET /credentials` lists `{ source, user, verifiedAt, expiresAt }`. The key is never in any response and `DELETE /credentials/:source` forgets it. Writes need an `Origin` in the trusted list (the public URL's origin and `CORS_ORIGINS`), the same list Better Auth checks.
+- `GET /credentials` lists `{ source, user, verifiedAt, storage, expiresAt }` (`storage` is `session` or `saved`; `expiresAt` is null for a saved key) and `savingEnabled`. The key is never in any response and `DELETE /credentials/:source` forgets it (`?storage=session|saved|all`). Writes need an `Origin` in the trusted list (the public URL's origin and `CORS_ORIGINS`), the same list Better Auth checks.
 - Cache entries and rate limit buckets of a request that carries the visitor's Credential are filed under a hash of it, so what a key unlocks never reaches an anonymous reader, and two keys never share a bucket. Anonymous requests and requests using the server's key share one scope. The "Save & test" call itself uses the shared bucket, since the key is not trusted yet.
 - The logger masks `api_key=`, `password_hash=`, `Authorization` values, JSON key fields and our cookie (`apps/api/src/logging`).
+
+## Write-back
+
+Favorites and Votes are saved locally first and pushed by a queued job; comments are sent directly. Every write is signed with the writer's own Credential (never the server's key), is form-encoded with the key in a header or the body (never a URL), goes through the same per-Source rate limit bucket (filed under the writer's key) and carries the same `User-Agent`. Each is built to be repeated: the job pushes what the Account wants now, and the statuses below mean "already so".
+
+| Source | Favorite | Vote | Comment |
+| --- | --- | --- | --- |
+| Danbooru | `POST /favorites.json` `post_id`; `DELETE /favorites/:post_id.json`. A repeat is 422 on create, 404 on delete (**assumed** from the controllers, which do not check duplicates themselves) | `DELETE /posts/:id/votes.json` first, then `POST /posts/:id/votes.json` `score=1\|-1`; clearing is the delete alone. Delete first because a second vote is refused (**assumed**) | `POST /comments.json` `comment[post_id]`, `comment[body]`; read `GET /comments.json?group_by=comment&search[post_id]=ID` with `only` naming `creator[name]` (**assumed** include syntax) |
+| e621 | `POST /favorites.json` `post_id`; `DELETE /favorites/:post_id.json`. A repeat is 422 (documented in the controller as the error path) | `POST /posts/:id/votes.json` `score=1\|-1` with `no_unvote=true` so a repeat stays a vote; `DELETE /posts/:id/votes.json` clears (a repeat is 422) | `POST /comments.json` as Danbooru; read `GET /comments.json?group_by=comment&search[post_id]=ID` (`creator_name`) |
+| yande.re, Konachan | `POST /post/vote.json` `id`, `score=3` (the site's favorite); `score=0` removes. A repeat is 423 "Already voted" | **not offered**: Moebooru keeps one score per user and Post and favorites are score 3 of it, so an up-vote would overwrite a favorite. Honest `unsupported` until Votes get their own place | `POST /comment/create.json` `comment[post_id]`, `comment[body]`, with `login` and `password_hash` in the body; read `GET /comment.json?post_id=ID` (**assumed** list shape) |
+| Gelbooru, Safebooru | unsupported (no API) | unsupported (no API) | unsupported (no API); comments are read |
+
+A refused key (401, or 403 on Moebooru and e621) is `forbidden` and fails the job at once. Any other refusal is `upstream_rejected` and fails at once, with the Source's own rules as the reason. A throttle (429, or e621's 503, or Moebooru's 421) and 5xx are retried with exponential backoff up to `WRITEBACK_MAX_ATTEMPTS`. None of these write endpoints was called on a live site; the shapes come from the sites' API help and open source, and the tests assert the exact method, path, parameters, auth and `User-Agent` against a local fake.
 
 ## Rate limits and User-Agent
 
@@ -97,5 +115,6 @@ Each has the safe behaviour in place and should be checked when a key or a free 
 - Moebooru: the real tag limit and throttle; meaning of type codes 5 and 6 per site; poster quality for video posts (only the small preview is used); whether `tag/summary.json` is worth its size on yande.re (it is read once per six hours and only non-general tags are kept).
 - Safebooru: rating spellings in search, `pid` being zero based (assumed from Gelbooru), autocomplete, whether videos exist at all (the HEAD sizing path is shared with Gelbooru).
 - A key refused by a Source is `forbidden`; whether each site answers 401, 403 or a 200 with an error body for a bad key is not documented.
+- A write job holds the session id of the visitor's ephemeral Credential, so a session key signs a push only while it lives; a lapsed one ends the push as `needs_credentials`. A saved key the Source later revokes makes reads of that Source answer `forbidden` until it is forgotten; falling back to anonymous reads for it is a follow-up.
 - Per-credential rate buckets multiply the request rate one server IP sends to a Source by the number of connected keys; a global ceiling per Source on top of them is a follow-up.
 - Media streamed through the API (`/media/origin`, video) is read with the viewer's own Credential only when the browser sends the cookie; imagor's server-side fetches have none.

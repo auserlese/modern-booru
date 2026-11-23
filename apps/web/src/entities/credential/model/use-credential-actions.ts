@@ -11,6 +11,9 @@ function useRefreshAfterChange() {
 
   return async () => {
     await client.invalidateQueries({ queryKey: ["credentials"] });
+    // A key added may release what waited for it, and one forgotten may strand what was pending.
+    await client.invalidateQueries({ queryKey: ["post-actions"] });
+    await client.invalidateQueries({ queryKey: ["collection-items"] });
     await client.resetQueries({ queryKey: ["posts"] });
     client.removeQueries({ queryKey: ["post"] });
     client.removeQueries({ queryKey: ["tag"] });
@@ -21,8 +24,17 @@ export function useConnectCredential() {
   const refresh = useRefreshAfterChange();
 
   return useMutation({
-    mutationFn: ({ source, user, key }: { source: SourceId; user: string; key: string }) =>
-      connectCredential(source, { user, key }),
+    mutationFn: ({
+      source,
+      user,
+      key,
+      save,
+    }: {
+      source: SourceId;
+      user: string;
+      key: string;
+      save: boolean;
+    }) => connectCredential(source, { user, key, save }),
     onSuccess: async (_status, { source }) => {
       rememberConnected(source);
       await refresh();

@@ -1,0 +1,68 @@
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import type { PostActions, VoteValue } from "@/shared/api";
+
+import { postActionsKey, postActionsQuery, retrySync, setVote } from "../api/post-action-queries";
+
+type ActionsAnswer = { actions: Record<string, PostActions> };
+
+/** The Account's Favorite and Vote on one Post. Absent until it acts on it. */
+export function usePostActions(postId: string | undefined, signedIn: boolean) {
+  const query = useQuery(postActionsQuery(postId ? [postId] : [], signedIn));
+
+  return { actions: postId ? query.data?.actions[postId] : undefined, query };
+}
+
+function patchVote(client: QueryClient, postId: string, value: VoteValue) {
+  for (const query of client.getQueryCache().findAll({ queryKey: postActionsKey })) {
+    client.setQueryData<ActionsAnswer>(query.queryKey, (old) =>
+      old
+        ? {
+            actions: {
+              ...old.actions,
+              [postId]: {
+                favorite: old.actions[postId]?.favorite ?? null,
+                vote: { value, sync: { state: "pending", reason: null } },
+              },
+            },
+          }
+        : old
+    );
+  }
+}
+
+/** Votes instantly in the UI, then on the API; a failure puts the old answer back. */
+export function useVote(postId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (value: VoteValue) => setVote(postId, value),
+    onMutate: async (value) => {
+      await client.cancelQueries({ queryKey: postActionsKey });
+      const before = client.getQueriesData<ActionsAnswer>({ queryKey: postActionsKey });
+
+      patchVote(client, postId, value);
+
+      return { before };
+    },
+    onError: (_error, _value, context) => {
+      for (const [key, data] of context?.before ?? []) {
+        client.setQueryData(key, data);
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: postActionsKey }),
+  });
+}
+
+/** Pushes again whatever of a Post's Favorite and Vote did not sync. */
+export function useRetrySync() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (postId: string) => retrySync(postId),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: postActionsKey });
+      await client.invalidateQueries({ queryKey: ["collection-items"] });
+    },
+  });
+}

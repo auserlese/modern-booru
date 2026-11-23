@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
 import { useAccount } from "@/entities/account";
@@ -8,6 +9,7 @@ import {
   useMemberships,
   useSetMembership,
 } from "@/entities/collection";
+import { postActionsKey } from "@/entities/post-action";
 import { localFavorites } from "@/shared/storage";
 
 export type Favorites = {
@@ -25,6 +27,7 @@ export function useFavorites(postIds: readonly string[]): Favorites {
   const collections = useCollections(account !== null);
   const memberships = useMemberships(postIds, account !== null);
   const setMembership = useSetMembership();
+  const client = useQueryClient();
   const local = useSyncExternalStore(
     localFavorites.subscribe,
     localFavorites.read,
@@ -53,9 +56,14 @@ export function useFavorites(postIds: readonly string[]): Favorites {
       }
 
       // Without the list yet, the answer is not known; the id "favorites" works for the write but not for the state.
-      await setMembership(postId, favoritesId ?? FAVORITES, !isFavorite(postId));
+      try {
+        await setMembership(postId, favoritesId ?? FAVORITES, !isFavorite(postId));
+      } finally {
+        // Where the push to the Source stands changed with it.
+        void client.invalidateQueries({ queryKey: postActionsKey });
+      }
     },
-    [account, favoritesId, isFavorite, setMembership]
+    [account, client, favoritesId, isFavorite, setMembership]
   );
 
   return { isFavorite, toggle };

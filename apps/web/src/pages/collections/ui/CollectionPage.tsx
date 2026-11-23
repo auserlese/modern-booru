@@ -14,6 +14,7 @@ import {
   useSetMembership,
 } from "@/entities/collection";
 import { PostMedia, PostThumb, TileButton } from "@/entities/post";
+import { SyncBadge } from "@/entities/post-action";
 import { sourcesQuery } from "@/entities/source";
 import type { CollectionItem } from "@/shared/api";
 import { m } from "@/shared/i18n";
@@ -75,7 +76,18 @@ function Item({
         post={item.post}
         search={{ source: item.post.source, q: "", raw: false }}
         tileWidth={240}
-        corner={remove}
+        corner={
+          <>
+            {remove}
+            <SyncBadge
+              sync={item.sync}
+              source={sourceName}
+              postId={item.postId}
+              label={m.capability_favorite()}
+              className="absolute bottom-2 left-2 rounded-full bg-background/85 backdrop-blur"
+            />
+          </>
+        }
       />
     );
   }

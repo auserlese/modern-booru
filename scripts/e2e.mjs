@@ -101,7 +101,7 @@ process.once("SIGINT", () => (stop(), process.exit(130)));
 const available = readdirSync(`${root}apps/web/e2e`)
   .filter((name) => name.endsWith(".e2e.mjs"))
   .map((name) => name.replace(".e2e.mjs", ""));
-const order = ["browse", "query", "media", "auth", "personal", "sources"];
+const order = ["browse", "query", "media", "auth", "personal", "sources", "writeback"];
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : order.filter((name) => available.includes(name));
 
@@ -164,6 +164,10 @@ if (await listening(API_PORT)) {
       DANBOORU_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
       GELBOORU_BASE_URL: `http://127.0.0.1:${FAKE_GELBOORU_PORT}`,
       CREDENTIAL_TTL_SECONDS: "600",
+      // A fixed throwaway key so "Remember on this account" works; the fake write routes want short retries.
+      CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
+      WRITEBACK_MAX_ATTEMPTS: "3",
+      WRITEBACK_BACKOFF_MS: "200",
       UPSTREAM_RATE_SCALE: "100",
       AUTH_RATE_LIMIT: "false",
       MEDIA_EXTRA_HOSTS: `${CDN_HOST},${GELBOORU_CDN_HOST}`,

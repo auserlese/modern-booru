@@ -111,7 +111,8 @@ try {
     (await page.evaluate(() => window.scrollY)) > 1000,
     "grid scroll untouched behind the dialog"
   );
-  assert.equal(await page.getByRole("button", { name: "Favorite", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Notes", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Upvote" }).isDisabled(), true, "a visitor cannot vote, and the control stays");
   step("unsupported capabilities render disabled, not hidden");
 
   await page.getByRole("link", { name: "scenery" }).first().hover();

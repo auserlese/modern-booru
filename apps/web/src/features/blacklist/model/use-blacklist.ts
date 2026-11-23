@@ -102,5 +102,11 @@ export function useBlacklist(): BlacklistApi {
       }))
     : local.map((entry) => ({ key: localKey(entry), term: entry.term, source: entry.source }));
 
-  return { isAccount: account !== null, isPending: account !== null && server.isPending, rows, add, remove };
+  return {
+    isAccount: account !== null,
+    isPending: account !== null && server.isPending,
+    rows,
+    add,
+    remove,
+  };
 }

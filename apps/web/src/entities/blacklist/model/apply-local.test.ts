@@ -41,7 +41,12 @@ describe("applyLocalBlacklist", () => {
   });
 
   it("hides: drops matching posts and counts them", () => {
-    const result = applyLocalBlacklist(posts, [{ term: "cat", source: "danbooru" }], "danbooru", "hide");
+    const result = applyLocalBlacklist(
+      posts,
+      [{ term: "cat", source: "danbooru" }],
+      "danbooru",
+      "hide"
+    );
 
     expect(result.posts.map((p) => p.id)).toEqual(["danbooru:2"]);
     expect(result.hidden).toBe(1);

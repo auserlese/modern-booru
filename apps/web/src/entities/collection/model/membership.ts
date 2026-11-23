@@ -25,7 +25,12 @@ function requestedIds(key: readonly unknown[]): readonly string[] {
 }
 
 /** Writes a Post in or out of every cached membership answer that asked about it. */
-function patchMembership(client: QueryClient, postId: string, collectionId: string, member: boolean) {
+function patchMembership(
+  client: QueryClient,
+  postId: string,
+  collectionId: string,
+  member: boolean
+) {
   for (const query of client.getQueryCache().findAll({ queryKey: membershipKey })) {
     if (!requestedIds(query.queryKey).includes(postId)) {
       continue;

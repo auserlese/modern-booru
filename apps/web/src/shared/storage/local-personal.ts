@@ -29,10 +29,7 @@ export type LocalBlacklistEntry = z.output<typeof zCreateBlacklistEntryDto>;
 
 const NO_ENTRIES: readonly LocalBlacklistEntry[] = [];
 
-const blacklistStore = createJsonStore(
-  "nocturne:blacklist",
-  z.array(zCreateBlacklistEntryDto)
-);
+const blacklistStore = createJsonStore("nocturne:blacklist", z.array(zCreateBlacklistEntryDto));
 
 /** An anonymous visitor's Blacklist, applied in the browser. Entries are Queries, like the Account's. */
 export const localBlacklist = {

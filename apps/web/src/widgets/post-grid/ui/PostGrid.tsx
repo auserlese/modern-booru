@@ -3,7 +3,9 @@ import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { usePreferences } from "@/entities/account";
-import { PostThumb, postsQuery } from "@/entities/post";
+import { HeartIcon, PostThumb, TileButton, postsQuery } from "@/entities/post";
+import { useBlacklistFilter } from "@/features/blacklist";
+import { useFavorites } from "@/features/favorites";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { m } from "@/shared/i18n";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
@@ -57,7 +59,8 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
   }, []);
 
   const layout = gridLayout(width, preferences.density);
-  const posts = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const { posts, hidden } = useBlacklistFilter(query.data?.pages, search.source);
+  const favorites = useFavorites(posts.map((post) => post.id));
   const rows = toRows(posts, layout.columns);
   // The virtualizer hands out unmemoizable functions; React Compiler skips this component, which is intended.
   // oxlint-disable-next-line react/incompatible-library
@@ -113,6 +116,15 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     return <Spinner label={m.grid_filtering()} />;
   }
 
+  if (posts.length === 0 && hidden > 0) {
+    return (
+      <EmptyState
+        title={m.grid_all_hidden_title()}
+        body={m.grid_all_hidden_body()}
+      />
+    );
+  }
+
   if (posts.length === 0) {
     return (
       <EmptyState
@@ -140,6 +152,14 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
           {applied.local.length > 0
             ? ` \u00b7 ${m.grid_applied_local({ terms: applied.local.join(" ") })}`
             : ""}
+        </p>
+      ) : null}
+      {hidden > 0 ? (
+        <p
+          data-testid="hidden-count"
+          className="mb-3 text-xs text-muted-foreground"
+        >
+          {m.grid_hidden({ count: hidden })}
         </p>
       ) : null}
       <div
@@ -173,6 +193,15 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                   search={search}
                   tileWidth={layout.tileWidth}
                   visited={preferences.visitedMarks && visited.includes(post.id)}
+                  corner={
+                    <TileButton
+                      label={favorites.isFavorite(post.id) ? m.favorite_remove() : m.favorite_add()}
+                      pressed={favorites.isFavorite(post.id)}
+                      onClick={() => void favorites.toggle(post.id).catch(() => undefined)}
+                    >
+                      <HeartIcon filled={favorites.isFavorite(post.id)} />
+                    </TileButton>
+                  }
                 />
               </div>
             ))}

@@ -1,7 +1,13 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 import { useAccount } from "@/entities/account";
-import { FAVORITES, favoritesOf, useCollections, useMemberships, useSetMembership } from "@/entities/collection";
+import {
+  FAVORITES,
+  favoritesOf,
+  useCollections,
+  useMemberships,
+  useSetMembership,
+} from "@/entities/collection";
 import { localFavorites } from "@/shared/storage";
 
 export type Favorites = {

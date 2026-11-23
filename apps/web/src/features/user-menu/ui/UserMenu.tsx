@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { Avatar, useAccount, useAuthActions } from "@/entities/account";
 import { m } from "@/shared/i18n";
@@ -15,6 +15,7 @@ import {
 export function UserMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { account, isPending } = useAccount();
   const { logOut } = useAuthActions();
+  const navigate = useNavigate();
 
   if (isPending) {
     return <span className="size-8" />;
@@ -47,16 +48,27 @@ export function UserMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
           <p className="text-xs text-muted-foreground">{account.email}</p>
         </div>
         <MenuSeparator />
-        {[m.user_favorites(), m.user_collections(), m.user_following()].map((label) => (
-          <MenuItem
-            key={label}
-            disabled
-            title={soon}
-          >
-            <span>{label}</span>
-            <span className="ml-auto text-xs text-muted-foreground">{soon}</span>
-          </MenuItem>
-        ))}
+        <MenuItem
+          onClick={() => {
+            void navigate("/collections/favorites");
+          }}
+        >
+          {m.user_favorites()}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            void navigate("/collections");
+          }}
+        >
+          {m.user_collections()}
+        </MenuItem>
+        <MenuItem
+          disabled
+          title={soon}
+        >
+          <span>{m.user_following()}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{soon}</span>
+        </MenuItem>
         <MenuSeparator />
         <MenuItem onClick={onOpenSettings}>{m.user_settings()}</MenuItem>
         <MenuItem

@@ -20,6 +20,8 @@ const SAVE_DELAY_MS = 400;
 
 /** One pending save for the whole app: dragging a slider sends one request, with the last value. */
 let pendingSave: { timer: ReturnType<typeof setTimeout> } | undefined;
+/** The Blacklist mode changed since the last save: the API filters lists with it, so they must be fetched again. */
+let modeChangedSinceSave = false;
 
 export type PreferencesApi = {
   preferences: Preferences;
@@ -63,6 +65,10 @@ export function usePreferences(): PreferencesApi {
         defaultPreferences;
       const next = zPreferencesDto.parse({ ...current, ...patch });
 
+      if (next.blacklistMode !== current.blacklistMode) {
+        modeChangedSinceSave = true;
+      }
+
       localPreferencesStore.write({ owner: accountId ?? ANONYMOUS_OWNER, preferences: next });
 
       if (!accountId) {
@@ -81,7 +87,16 @@ export function usePreferences(): PreferencesApi {
       pendingSave = {
         timer: setTimeout(() => {
           pendingSave = undefined;
-          putPreferences(next).catch(() => client.invalidateQueries({ queryKey: preferencesKey }));
+          putPreferences(next)
+            .then(() => {
+              if (modeChangedSinceSave) {
+                modeChangedSinceSave = false;
+                void client.invalidateQueries({ queryKey: ["posts"] });
+                void client.invalidateQueries({ queryKey: ["post"] });
+                void client.invalidateQueries({ queryKey: ["collection-items"] });
+              }
+            })
+            .catch(() => client.invalidateQueries({ queryKey: preferencesKey }));
         }, SAVE_DELAY_MS),
       };
     },

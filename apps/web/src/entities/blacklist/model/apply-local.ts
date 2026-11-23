@@ -16,7 +16,9 @@ export function applyLocalBlacklist(
   mode: BlacklistMode
 ): { posts: Post[]; hidden: number } {
   const compiled = compileBlacklist(
-    entries.filter((entry) => entry.source === null || entry.source === source).map((entry) => entry.term)
+    entries
+      .filter((entry) => entry.source === null || entry.source === source)
+      .map((entry) => entry.term)
   );
 
   if (mode === "show" || compiled.length === 0) {

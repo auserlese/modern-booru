@@ -183,16 +183,20 @@ try {
 
   await go(page, baseUrl);
   await userMenu(page, alice).click();
-  for (const label of ["Favorites", "Collections", "Following"]) {
+  for (const label of ["Favorites", "Collections"]) {
     assert.equal(
       await page.getByRole("menuitem", { name: new RegExp(label) }).getAttribute("aria-disabled"),
-      "true"
+      null
     );
   }
+  assert.equal(
+    await page.getByRole("menuitem", { name: /Following/ }).getAttribute("aria-disabled"),
+    "true"
+  );
   await shot(page, "user-menu");
   await page.keyboard.press("Escape");
   step(
-    "the user menu lists Favorites, Collections and Following (disabled until they exist), Settings and Log out"
+    "the user menu lists Favorites and Collections, Following (disabled until it exists), Settings and Log out"
   );
 
   const cookies = await aliceCtx.cookies();

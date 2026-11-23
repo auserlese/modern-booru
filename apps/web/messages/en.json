@@ -293,7 +293,7 @@
   "grid_all_hidden_title": "Everything here is hidden",
   "grid_all_hidden_body": "Your blacklist hides every post loaded so far. Change it in the sidebar or in Settings.",
   "import_title": "Bring this browser's data along?",
-  "import_body": "This browser holds {favorites} favorites and {blacklist} blacklist entries. Add them to the account {name}?",
+  "import_body": "This browser holds favorites ({favorites}) and blacklist entries ({blacklist}). Add them to the account {name}?",
   "import_confirm": "Import",
   "import_skip": "Not now",
   "import_working": "Importing",

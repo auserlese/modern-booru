@@ -13,9 +13,4 @@ export {
   removeCollectionItem,
   renameCollection,
 } from "./api/collection-queries";
-export {
-  favoritesOf,
-  useCollections,
-  useMemberships,
-  useSetMembership,
-} from "./model/membership";
+export { favoritesOf, useCollections, useMemberships, useSetMembership } from "./model/membership";

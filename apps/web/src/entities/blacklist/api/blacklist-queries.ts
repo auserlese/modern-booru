@@ -7,7 +7,8 @@ export const blacklistKey = ["blacklist"] as const;
 
 export const blacklistQuery = queryOptions({
   queryKey: blacklistKey,
-  queryFn: ({ signal }) => request(zListBlacklistResponse, http.options({ signal }).get("/blacklist")),
+  queryFn: ({ signal }) =>
+    request(zListBlacklistResponse, http.options({ signal }).get("/blacklist")),
   staleTime: 5 * 60 * 1000,
 });
 

@@ -1,4 +1,4 @@
-import type { SourceId } from "@nocturne/schemas";
+import { type SourceId, sourceIdSchema } from "@nocturne/schemas";
 
 import type { Env } from "../config/env";
 import type { SourceCredential } from "./credentials";
@@ -42,4 +42,24 @@ export function credentialsOf(env: Env): Partial<Record<SourceId, SourceCredenti
 
 export function userAgentsOf(env: Env): Partial<Record<SourceId, string>> {
   return env.E621_USER_AGENT ? { e621: env.E621_USER_AGENT } : {};
+}
+
+const DEFAULT_BASE_URLS: Record<SourceId, string> = {
+  danbooru: "https://danbooru.donmai.us",
+  gelbooru: "https://gelbooru.com",
+  e621: "https://e621.net",
+  yandere: "https://yande.re",
+  konachan: "https://konachan.net",
+  safebooru: "https://safebooru.org",
+};
+
+const sameUrl = (a: string, b: string) => new URL(a).href === new URL(b).href;
+
+/** The Sources whose base URL is not the real site's default: a fake upstream, or a mirror. */
+export function nonDefaultUpstreams(env: Env): { source: SourceId; url: string }[] {
+  const urls = baseUrlsOf(env);
+
+  return sourceIdSchema.options
+    .filter((source) => !sameUrl(urls[source], DEFAULT_BASE_URLS[source]))
+    .map((source) => ({ source, url: urls[source] }));
 }

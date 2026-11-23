@@ -28,10 +28,14 @@ export const dapiPostSchema = z.object({
   file_url: z.string().optional(),
   preview_url: z.string().optional(),
   sample_url: z.string().optional(),
-  preview_width: z.coerce.number().int().positive().optional(),
-  preview_height: z.coerce.number().int().positive().optional(),
-  sample_width: z.coerce.number().int().positive().optional(),
-  sample_height: z.coerce.number().int().positive().optional(),
+  /** 0 when the site has no such file (observed on Safebooru by the contract check). */
+  preview_width: z.coerce.number().int().nonnegative().optional(),
+  /** 0 when the site has no such file (observed on Safebooru by the contract check). */
+  preview_height: z.coerce.number().int().nonnegative().optional(),
+  /** 0 when the site has no such file (observed on Safebooru by the contract check). */
+  sample_width: z.coerce.number().int().nonnegative().optional(),
+  /** 0 when the site has no such file (observed on Safebooru by the contract check). */
+  sample_height: z.coerce.number().int().nonnegative().optional(),
   /** Whether a sample file exists. */
   sample: flag.optional(),
   status: z.string().optional(),

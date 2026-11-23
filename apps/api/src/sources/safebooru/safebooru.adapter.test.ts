@@ -97,6 +97,24 @@ describe("Safebooru adapter", () => {
     ]);
   });
 
+  it("reads a post whose preview and sample sizes are 0 (the site has no such file)", async () => {
+    const zeroes = JSON.stringify([
+      { directory: 4187, hash: "f".repeat(32), image: "abc123.jpg", id: 8, width: 100, height: 50, rating: "general", sample: false, sample_width: 0, sample_height: 0, preview_width: 0, preview_height: 0, tags: " a ", change: 1795408254 },
+    ]);
+    const [post] = (
+      await createRegistry({
+        limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
+        userAgent: "Nocturne-test",
+        baseUrls: baseUrls({ safebooru: "https://safebooru.org" }),
+        fetch: () => Promise.resolve(new Response(zeroes)),
+      })
+        .get("safebooru")
+        .listPosts({ query: "", cursor: null, limit: 1, safe: false })
+    ).items;
+
+    expect(post?.media.thumb[0]?.width).toBeGreaterThan(0);
+  });
+
   it("dates a post by its change time when there is no created_at, and reads general as g", async () => {
     const [post] = (await adapter().listPosts({ query: "id:5000", cursor: null, limit: 1, safe: false })).items;
 

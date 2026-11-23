@@ -1,0 +1,38 @@
+name: Source contract
+
+# Weekly drift check against the real Sources: a few read requests each, parsed by the real adapters
+# (scripts/contract-check.mjs). Not part of CI on pushes, on purpose: it needs the internet and the Sources' goodwill.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contract
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Read a few Posts from each Source
+        # Gelbooru needs a key; without these repository secrets it is skipped, not failed.
+        env:
+          GELBOORU_USER_ID: ${{ secrets.CONTRACT_GELBOORU_USER_ID }}
+          GELBOORU_API_KEY: ${{ secrets.CONTRACT_GELBOORU_API_KEY }}
+        run: pnpm --filter @nocturne/api exec tsx ../../scripts/contract-check.mjs

@@ -99,6 +99,9 @@ function thumbOf(post: DapiPost, origin: string): UpstreamImage[] {
   return [{ url, ...size }];
 }
 
+/** A size of 0 means the site has no such file; the original's size stands in. */
+const positiveOr = (size: number | undefined, fallback: number) => (size && size > 0 ? size : fallback);
+
 function sampleOf(post: DapiPost, origin: string): UpstreamImage | null {
   const has = post.sample === true || post.sample === 1 || post.sample === "1" || post.sample === "true";
   const stem = stemOf(post);
@@ -112,8 +115,8 @@ function sampleOf(post: DapiPost, origin: string): UpstreamImage | null {
 
   return {
     url,
-    width: post.sample_width ?? post.width,
-    height: post.sample_height ?? post.height,
+    width: positiveOr(post.sample_width, post.width),
+    height: positiveOr(post.sample_height, post.height),
   };
 }
 

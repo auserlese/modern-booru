@@ -6,6 +6,8 @@ import { usePreferences } from "@/entities/account";
 import { HeartIcon, PostThumb, TileButton, postsQuery } from "@/entities/post";
 import { useBlacklistFilter } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
+import { KeyRequired } from "@/features/source-keys";
+import { ApiError } from "@/shared/api";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { m } from "@/shared/i18n";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
@@ -99,6 +101,10 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
 
   if (query.isPending) {
     return <Spinner label={m.grid_loading()} />;
+  }
+
+  if (query.error instanceof ApiError && query.error.code === "credentials_required") {
+    return <KeyRequired source={search.source} />;
   }
 
   if (query.isError) {

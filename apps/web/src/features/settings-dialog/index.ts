@@ -1,1 +1,1 @@
-export { SettingsDialog } from "./ui/SettingsDialog";
+export { SettingsDialog, type SettingsTab } from "./ui/SettingsDialog";

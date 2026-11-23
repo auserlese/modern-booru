@@ -6,7 +6,7 @@ import { m } from "@/shared/i18n";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { describeAuthError, isUnverified } from "../model/describe-auth-error";
-import { Field } from "./Field";
+import { Field } from "@/shared/ui/components/Field";
 import { FormError } from "./FormError";
 
 export function LoginForm({ verified }: { verified: boolean }) {

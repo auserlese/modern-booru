@@ -6,7 +6,7 @@ import { m } from "@/shared/i18n";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { describeAuthError } from "../model/describe-auth-error";
-import { Field } from "./Field";
+import { Field } from "@/shared/ui/components/Field";
 import { FormError } from "./FormError";
 
 /** Asks for the address, then says the same thing whether or not an Account has it. */

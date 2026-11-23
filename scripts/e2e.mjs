@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const FAKE_PORT = 8897;
+const FAKE_GELBOORU_PORT = 8898;
 const API_PORT = 3000;
 const WEB_PORT = 5173;
 // The fake CDN must be one host that both imagor (in Docker) and the API (on the host) can resolve. On Linux
@@ -24,7 +25,8 @@ const gateway = spawnSync(
 ).stdout.trim();
 const CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_PORT}`;
 // imagor loads Renditions from the fake CDN and the origin route of the API, both on the host.
-const IMAGOR_SOURCES = `*.donmai.us,${CDN_HOST},host.docker.internal:${API_PORT}`;
+const GELBOORU_CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_GELBOORU_PORT}`;
+const IMAGOR_SOURCES = `*.donmai.us,${CDN_HOST},${GELBOORU_CDN_HOST},host.docker.internal:${API_PORT}`;
 const children = [];
 
 const fail = (message) => {
@@ -99,7 +101,7 @@ process.once("SIGINT", () => (stop(), process.exit(130)));
 const available = readdirSync(`${root}apps/web/e2e`)
   .filter((name) => name.endsWith(".e2e.mjs"))
   .map((name) => name.replace(".e2e.mjs", ""));
-const order = ["browse", "query", "media", "auth", "personal"];
+const order = ["browse", "query", "media", "auth", "personal", "sources"];
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : order.filter((name) => available.includes(name));
 
@@ -132,7 +134,21 @@ if (!(await listening(FAKE_PORT))) {
   );
 }
 
+if (!(await listening(FAKE_GELBOORU_PORT))) {
+  start(
+    "fake gelbooru",
+    "pnpm",
+    ["exec", "tsx", "scripts/fake-gelbooru.ts"],
+    { FAKE_CDN_ORIGIN: `http://${GELBOORU_CDN_HOST}` },
+    `${root}apps/api`
+  );
+}
+
 await waitFor(`http://127.0.0.1:${FAKE_PORT}/posts.json`, "the fake Danbooru");
+await waitFor(
+  `http://127.0.0.1:${FAKE_GELBOORU_PORT}/index.php?page=dapi&s=post&q=index&json=1&user_id=4242&api_key=e2e-test-key`,
+  "the fake Gelbooru"
+);
 
 run("pnpm", ["--filter", "@nocturne/api", "build"], { stdio: ["ignore", "ignore", "inherit"] });
 run("pnpm", ["--filter", "@nocturne/api", "db:migrate"], { stdio: ["ignore", "ignore", "inherit"] });
@@ -146,9 +162,11 @@ if (await listening(API_PORT)) {
     ["--env-file=.env", "apps/api/dist/main.cjs"],
     {
       DANBOORU_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
+      GELBOORU_BASE_URL: `http://127.0.0.1:${FAKE_GELBOORU_PORT}`,
+      CREDENTIAL_TTL_SECONDS: "600",
       UPSTREAM_RATE_SCALE: "100",
       AUTH_RATE_LIMIT: "false",
-      MEDIA_EXTRA_HOSTS: CDN_HOST,
+      MEDIA_EXTRA_HOSTS: `${CDN_HOST},${GELBOORU_CDN_HOST}`,
     }
   );
 }

@@ -266,12 +266,21 @@ function GeneralTab() {
   );
 }
 
+export type SettingsTab = "general" | "sources";
+
 export function SettingsDialog({
   open,
   onOpenChange,
+  tab,
+  onTabChange,
+  sourcesPanel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  tab: SettingsTab;
+  onTabChange: (tab: SettingsTab) => void;
+  /** The "Sources and API keys" tab's content, composed by the page so this feature stays independent of the Source features. */
+  sourcesPanel: React.ReactNode;
 }) {
   return (
     <Dialog
@@ -289,21 +298,21 @@ export function SettingsDialog({
           </DialogClose>
         </div>
         <Tabs
-          defaultValue="general"
+          value={tab}
+          onValueChange={(value) => {
+            onTabChange(value === "sources" ? "sources" : "general");
+          }}
           className="px-5 pb-4"
         >
           <TabsList>
             <Tab value="general">{m.settings_tab_general()}</Tab>
-            <Tab
-              value="sources"
-              disabled
-              title={m.settings_tab_sources_soon()}
-            >
-              {m.settings_tab_sources()}
-            </Tab>
+            <Tab value="sources">{m.settings_tab_sources()}</Tab>
           </TabsList>
           <TabsPanel value="general">
             <GeneralTab />
+          </TabsPanel>
+          <TabsPanel value="sources">
+            {sourcesPanel}
           </TabsPanel>
         </Tabs>
       </DialogContent>

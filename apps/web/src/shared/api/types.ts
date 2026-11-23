@@ -7,6 +7,7 @@ import type {
   zListCollectionItemsResponse,
   zListCollectionsResponse,
   zListPostsResponse,
+  zListCredentialsResponse,
   zListSourcesResponse,
 } from "@nocturne/api-client";
 import type { z } from "zod";
@@ -20,6 +21,7 @@ export type Rendition = Post["renditions"]["thumb"][number];
 export type SourceInfo = z.infer<typeof zListSourcesResponse>["items"][number];
 export type SourceId = SourceInfo["id"];
 export type Capability = SourceInfo["capabilities"][number];
+export type CredentialStatus = z.infer<typeof zListCredentialsResponse>["items"][number];
 export type Collection = z.infer<typeof zListCollectionsResponse>["items"][number];
 export type CollectionItem = z.infer<typeof zAddCollectionItemResponse>;
 export type CollectionItemPage = z.infer<typeof zListCollectionItemsResponse>;

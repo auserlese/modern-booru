@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 
 import { describeAuthError } from "../model/describe-auth-error";
 import { MIN_PASSWORD_LENGTH } from "../model/password-strength";
-import { Field } from "./Field";
+import { Field } from "@/shared/ui/components/Field";
 import { FormError } from "./FormError";
 import { StrengthMeter } from "./StrengthMeter";
 

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
-import { Outlet } from "react-router";
+import { useEffect, useSyncExternalStore } from "react";
+import { Outlet, useNavigate, useSearchParams } from "react-router";
 
 import { sourcesQuery } from "@/entities/source";
 import { m } from "@/shared/i18n";
 import { useBrowseParams } from "@/shared/lib/browse-params";
-import { railPreference } from "@/shared/storage";
+import { browseHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
+import { lastSource, railPreference } from "@/shared/storage";
 import { Button } from "@/shared/ui/primitives/button";
 import { AppHeader } from "@/widgets/app-header";
 import { BrowseRail } from "@/widgets/browse-rail";
@@ -34,13 +35,36 @@ function useRail() {
   return { open, toggle: () => railPreference.write(!open) };
 }
 
+/**
+ * Opening the plain address lands on the Source the visitor last chose. It only happens as the page opens:
+ * choosing Danbooru afterwards is an in-app move, and the choice is remembered at that moment.
+ */
+function useOpenOnLastSource() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const plain = params.size === 0;
+
+  useEffect(() => {
+    const last = lastSource.read();
+
+    if (plain && last && last !== DEFAULT_SOURCE) {
+      void navigate(browseHref({ source: last }), { replace: true });
+    }
+    // Once, as the page opens.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 /** The grid stays mounted while a post's detail route renders over it through the Outlet. */
 export function BrowsePage() {
   const search = useBrowseParams();
+
+  useOpenOnLastSource();
+
   const sources = useQuery(sourcesQuery);
   const rail = useRail();
   const sourceName =
-    sources.data?.items.find((item) => item.id === search.source)?.name ?? "Danbooru";
+    sources.data?.items.find((item) => item.id === search.source)?.name ?? search.source;
 
   return (
     <div className="mx-auto max-w-[1800px] px-4">

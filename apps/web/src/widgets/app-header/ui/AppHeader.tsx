@@ -1,41 +1,44 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { sourcesQuery } from "@/entities/source";
 import { SearchBox } from "@/features/search-box";
-import { SettingsDialog } from "@/features/settings-dialog";
+import { SettingsDialog, type SettingsTab } from "@/features/settings-dialog";
+import { SourcesTab, SourceSwitch } from "@/features/source-keys";
 import { UserMenu } from "@/features/user-menu";
 import { m } from "@/shared/i18n";
 import { useBrowseParams } from "@/shared/lib/browse-params";
+import { browseHref } from "@/shared/lib/routes";
 
 /** The top bar: brand, search, the Source, settings and the account. */
 export function AppHeader() {
   const search = useBrowseParams();
-  const sources = useQuery(sourcesQuery);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const sourceName =
-    sources.data?.items.find((item) => item.id === search.source)?.name ?? "Danbooru";
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+
+  const openSettings = (tab: SettingsTab) => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
 
   return (
     <header className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background/90 px-4 py-3 backdrop-blur">
       <Link
-        to="/"
+        to={browseHref({ source: search.source })}
         className="font-mono text-sm font-semibold tracking-widest text-primary uppercase"
       >
         {m.app_name()}
       </Link>
       <SearchBox />
-      <span
-        className="rounded-md border px-2 py-1 font-mono text-xs text-muted-foreground"
-        title={m.browse_source_label()}
-      >
-        {sourceName}
-      </span>
+      <SourceSwitch
+        current={search.source}
+        onManage={() => {
+          openSettings("sources");
+        }}
+      />
       <button
         type="button"
         onClick={() => {
-          setSettingsOpen(true);
+          openSettings("general");
         }}
         aria-label={m.settings_open()}
         title={m.settings_open()}
@@ -61,12 +64,21 @@ export function AppHeader() {
       </button>
       <UserMenu
         onOpenSettings={() => {
-          setSettingsOpen(true);
+          openSettings("general");
         }}
       />
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
+        sourcesPanel={
+          <SourcesTab
+            onBrowsed={() => {
+              setSettingsOpen(false);
+            }}
+          />
+        }
+        tab={settingsTab}
+        onTabChange={setSettingsTab}
       />
     </header>
   );

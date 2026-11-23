@@ -12,6 +12,9 @@ export type MediaPolicy = {
 export const MEDIA_POLICIES: Record<SourceId, MediaPolicy> = {
   // Danbooru documents no hotlink rule for its CDN. We send the site as Referer, as a browser on the site would.
   danbooru: { hosts: ["*.donmai.us"], referer: "https://danbooru.donmai.us/" },
+  // Gelbooru's CDN hosts (img3.gelbooru.com, video-cdn3.gelbooru.com...) are read from its API answers, not from a
+  // document. The site as Referer is a guess at what a browser on the site sends; no hotlink rule is published.
+  gelbooru: { hosts: ["gelbooru.com", "*.gelbooru.com"], referer: "https://gelbooru.com/" },
 };
 
 function matches(pattern: string, host: string): boolean {

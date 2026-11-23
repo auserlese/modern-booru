@@ -47,6 +47,10 @@ const envSchema = z.object({
   MAIL_FROM: z.string().min(3).default("Nocturne <no-reply@nocturne.local>"),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
+  GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),
+  /** Server-level Gelbooru key (the account options page shows both). Used when a request brings no Credential of its own. */
+  GELBOORU_USER_ID: z.string().min(1).optional(),
+  GELBOORU_API_KEY: z.string().min(1).optional(),
   /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */
   UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   /** How long a Collection item's snapshot is trusted before a listing re-reads the Post from its Source (and marks it gone on a 404). */

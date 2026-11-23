@@ -17,6 +17,8 @@ export type ContractHarness = {
   pagedQuery: string;
   /** Whether the data behind the harness holds posts outside Safe mode, so the safe flag has something to filter. */
   holdsUnsafePosts: boolean;
+  /** False for a Source whose API cannot count tags in bulk, so a Post's Tags come without counts. Default true. */
+  countsOnPost?: boolean;
 };
 
 async function expectSourceError(promise: Promise<unknown>, code: string) {
@@ -136,12 +138,15 @@ export function runAdapterContract(
     });
 
     it("gets one Post with Tag counts, and reports a missing one as not_found", async () => {
-      const { adapter, knownPostId, unknownPostId } = await create();
+      const harness = await create();
+      const { adapter, knownPostId, unknownPostId } = harness;
       const post = await adapter.getPost(knownPostId);
 
       expect(post.sourceId).toBe(knownPostId);
       expect(post.tags.length).toBeGreaterThan(0);
-      expect(post.tags.some((tag) => tag.postCount !== null)).toBe(true);
+      if (harness.countsOnPost !== false) {
+        expect(post.tags.some((tag) => tag.postCount !== null)).toBe(true);
+      }
       await expectSourceError(adapter.getPost(unknownPostId), "not_found");
     });
 

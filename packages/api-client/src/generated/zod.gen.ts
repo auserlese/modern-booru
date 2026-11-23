@@ -110,20 +110,20 @@ export const zBlacklistDtoOutput = z.object({
     items: z.array(z.object({
         id: z.string(),
         term: z.string(),
-        source: z.enum(['danbooru']).nullable(),
+        source: z.enum(['danbooru', 'gelbooru']).nullable(),
         createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
     }))
 });
 
 export const zCreateBlacklistEntryDto = z.object({
     term: z.string().min(1).max(100),
-    source: z.enum(['danbooru']).nullish().default(null)
+    source: z.enum(['danbooru', 'gelbooru']).nullish().default(null)
 });
 
 export const zBlacklistEntryDtoOutput = z.object({
     id: z.string(),
     term: z.string(),
-    source: z.enum(['danbooru']).nullable(),
+    source: z.enum(['danbooru', 'gelbooru']).nullable(),
     createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
 });
 
@@ -138,7 +138,7 @@ export const zHealthResponseDtoOutput = z.object({
 
 export const zSourceListDtoOutput = z.object({
     items: z.array(z.object({
-        id: z.enum(['danbooru']),
+        id: z.enum(['danbooru', 'gelbooru']),
         name: z.string(),
         siteUrl: z.url(),
         host: z.string(),
@@ -174,7 +174,7 @@ export const zSourceListDtoOutput = z.object({
 export const zPostPageDtoOutput = z.object({
     items: z.array(z.object({
         id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
-        source: z.enum(['danbooru']),
+        source: z.enum(['danbooru', 'gelbooru']),
         sourceId: z.string(),
         rating: z.enum([
             'g',
@@ -274,7 +274,7 @@ export const zApiErrorDto = z.object({
 
 export const zPostDtoOutput = z.object({
     id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
-    source: z.enum(['danbooru']),
+    source: z.enum(['danbooru', 'gelbooru']),
     sourceId: z.string(),
     rating: z.enum([
         'g',
@@ -413,7 +413,7 @@ export const zCollectionItemPageDtoOutput = z.object({
         snapshotAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
         post: z.object({
             id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
-            source: z.enum(['danbooru']),
+            source: z.enum(['danbooru', 'gelbooru']),
             sourceId: z.string(),
             rating: z.enum([
                 'g',
@@ -489,7 +489,7 @@ export const zCollectionItemDtoOutput = z.object({
     snapshotAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
     post: z.object({
         id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
-        source: z.enum(['danbooru']),
+        source: z.enum(['danbooru', 'gelbooru']),
         sourceId: z.string(),
         rating: z.enum([
             'g',
@@ -558,7 +558,7 @@ export const zCollectionItemDtoOutput = z.object({
 export const zSavedSearchListDtoOutput = z.object({
     items: z.array(z.object({
         id: z.string(),
-        source: z.enum(['danbooru']),
+        source: z.enum(['danbooru', 'gelbooru']),
         name: z.string(),
         q: z.string(),
         raw: z.boolean(),
@@ -567,7 +567,7 @@ export const zSavedSearchListDtoOutput = z.object({
 });
 
 export const zCreateSavedSearchDto = z.object({
-    source: z.enum(['danbooru']),
+    source: z.enum(['danbooru', 'gelbooru']),
     name: z.string().min(1).max(60),
     q: z.string().max(500),
     raw: z.boolean().optional().default(false)
@@ -575,7 +575,7 @@ export const zCreateSavedSearchDto = z.object({
 
 export const zSavedSearchDtoOutput = z.object({
     id: z.string(),
-    source: z.enum(['danbooru']),
+    source: z.enum(['danbooru', 'gelbooru']),
     name: z.string(),
     q: z.string(),
     raw: z.boolean(),
@@ -590,7 +590,7 @@ export const zImportLocalDto = z.object({
     favorites: z.array(z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/)).max(50).optional().default([]),
     blacklist: z.array(z.object({
         term: z.string().min(1).max(100),
-        source: z.enum(['danbooru']).nullish().default(null)
+        source: z.enum(['danbooru', 'gelbooru']).nullish().default(null)
     })).max(100).optional().default([])
 });
 
@@ -628,7 +628,7 @@ export const zGetHealthResponse = zHealthResponseDtoOutput;
 export const zListSourcesResponse = zSourceListDtoOutput;
 
 export const zListPostsQuery = z.object({
-    source: z.enum(['danbooru']).optional().default('danbooru'),
+    source: z.enum(['danbooru', 'gelbooru']).optional().default('danbooru'),
     q: z.string().max(500).optional().default(''),
     raw: z.string().optional(),
     cursor: z.string().max(200).optional(),
@@ -644,7 +644,7 @@ export const zGetPostPath = z.object({
 export const zGetPostResponse = zPostDtoOutput;
 
 export const zAutocompleteTagsQuery = z.object({
-    source: z.enum(['danbooru']).optional().default('danbooru'),
+    source: z.enum(['danbooru', 'gelbooru']).optional().default('danbooru'),
     q: z.string().min(1).max(100),
     limit: z.int().gte(1).lte(20).optional().default(10)
 });
@@ -656,7 +656,7 @@ export const zGetTagPath = z.object({
 });
 
 export const zGetTagQuery = z.object({
-    source: z.enum(['danbooru']).optional().default('danbooru')
+    source: z.enum(['danbooru', 'gelbooru']).optional().default('danbooru')
 });
 
 export const zGetTagResponse = zTagDtoOutput;
@@ -734,7 +734,7 @@ export const zAddCollectionItemPath = z.object({
 export const zAddCollectionItemResponse = zCollectionItemDtoOutput;
 
 export const zListSavedSearchesQuery = z.object({
-    source: z.enum(['danbooru']).optional()
+    source: z.enum(['danbooru', 'gelbooru']).optional()
 });
 
 export const zListSavedSearchesResponse = zSavedSearchListDtoOutput;

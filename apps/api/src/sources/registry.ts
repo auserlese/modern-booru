@@ -4,6 +4,7 @@ import type { SourceAdapter } from "./adapter";
 import type { SourceCredential } from "./credentials";
 import { DanbooruAdapter, DANBOORU_BUCKET } from "./danbooru/danbooru.adapter";
 import { SourceError } from "./errors";
+import { createGelbooruAdapter, GELBOORU_BUCKET } from "./gelbooru/gelbooru.adapter";
 import type { RateLimiter } from "./limits/rate-limiter";
 import type { BucketConfig } from "./limits/token-bucket";
 import { UpstreamClient } from "./upstream-client";
@@ -48,6 +49,10 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
 
   const adapters: Record<SourceId, SourceAdapter> = {
     danbooru: new DanbooruAdapter(client("danbooru", DANBOORU_BUCKET)),
+    gelbooru: createGelbooruAdapter(
+      client("gelbooru", GELBOORU_BUCKET),
+      options.credentials?.gelbooru ?? null
+    ),
   };
 
   return {

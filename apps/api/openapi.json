@@ -358,7 +358,8 @@
               "default": "danbooru",
               "type": "string",
               "enum": [
-                "danbooru"
+                "danbooru",
+                "gelbooru"
               ]
             }
           },
@@ -554,7 +555,8 @@
               "default": "danbooru",
               "type": "string",
               "enum": [
-                "danbooru"
+                "danbooru",
+                "gelbooru"
               ]
             }
           },
@@ -650,7 +652,8 @@
               "default": "danbooru",
               "type": "string",
               "enum": [
-                "danbooru"
+                "danbooru",
+                "gelbooru"
               ]
             }
           }
@@ -1323,7 +1326,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "danbooru"
+                "danbooru",
+                "gelbooru"
               ]
             }
           }
@@ -1856,6 +1860,7 @@
                   "type": "string",
                   "enum": [
                     "danbooru",
+                    "gelbooru",
                     null
                   ],
                   "nullable": true
@@ -1893,6 +1898,7 @@
             "type": "string",
             "enum": [
               "danbooru",
+              "gelbooru",
               null
             ],
             "default": null,
@@ -1916,6 +1922,7 @@
             "type": "string",
             "enum": [
               "danbooru",
+              "gelbooru",
               null
             ],
             "nullable": true
@@ -1992,7 +1999,8 @@
                 "id": {
                   "type": "string",
                   "enum": [
-                    "danbooru"
+                    "danbooru",
+                    "gelbooru"
                   ]
                 },
                 "name": {
@@ -2090,7 +2098,8 @@
                 "source": {
                   "type": "string",
                   "enum": [
-                    "danbooru"
+                    "danbooru",
+                    "gelbooru"
                   ]
                 },
                 "sourceId": {
@@ -2491,7 +2500,8 @@
           "source": {
             "type": "string",
             "enum": [
-              "danbooru"
+              "danbooru",
+              "gelbooru"
             ]
           },
           "sourceId": {
@@ -3092,7 +3102,8 @@
                     "source": {
                       "type": "string",
                       "enum": [
-                        "danbooru"
+                        "danbooru",
+                        "gelbooru"
                       ]
                     },
                     "sourceId": {
@@ -3454,7 +3465,8 @@
               "source": {
                 "type": "string",
                 "enum": [
-                  "danbooru"
+                  "danbooru",
+                  "gelbooru"
                 ]
               },
               "sourceId": {
@@ -3778,7 +3790,8 @@
                 "source": {
                   "type": "string",
                   "enum": [
-                    "danbooru"
+                    "danbooru",
+                    "gelbooru"
                   ]
                 },
                 "name": {
@@ -3819,7 +3832,8 @@
           "source": {
             "type": "string",
             "enum": [
-              "danbooru"
+              "danbooru",
+              "gelbooru"
             ]
           },
           "name": {
@@ -3851,7 +3865,8 @@
           "source": {
             "type": "string",
             "enum": [
-              "danbooru"
+              "danbooru",
+              "gelbooru"
             ]
           },
           "name": {
@@ -3920,6 +3935,7 @@
                   "type": "string",
                   "enum": [
                     "danbooru",
+                    "gelbooru",
                     null
                   ],
                   "default": null,

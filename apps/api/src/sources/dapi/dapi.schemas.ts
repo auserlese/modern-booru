@@ -1,0 +1,84 @@
+import type { TagCategory } from "@nocturne/schemas";
+import { z } from "zod";
+
+// Gelbooru's DAPI and Gelbooru 0.2 (Safebooru) share one family of answers. Only the fields we read are listed,
+// and numbers are coerced because the family writes the same number as 5 or "5" depending on the field and the build.
+
+const flag = z.union([z.boolean(), z.number(), z.string()]);
+
+export const dapiPostSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  /** `Mon Feb 01 12:00:00 -0600 2021`. Gelbooru 0.2 builds omit it and carry `change` instead. */
+  created_at: z.string().optional(),
+  /** Unix seconds of the last change. */
+  change: z.coerce.number().optional(),
+  score: z.coerce.number().int().default(0),
+  width: z.coerce.number().int().positive(),
+  height: z.coerce.number().int().positive(),
+  md5: z.string().optional(),
+  /** Gelbooru 0.2 spells it `hash`. */
+  hash: z.string().optional(),
+  directory: z.string().optional(),
+  image: z.string().optional(),
+  rating: z.string(),
+  source: z.string().nullish(),
+  tags: z.string(),
+  file_url: z.string().optional(),
+  preview_url: z.string().optional(),
+  sample_url: z.string().optional(),
+  preview_width: z.coerce.number().int().positive().optional(),
+  preview_height: z.coerce.number().int().positive().optional(),
+  sample_width: z.coerce.number().int().positive().optional(),
+  sample_height: z.coerce.number().int().positive().optional(),
+  /** Whether a sample file exists. */
+  sample: flag.optional(),
+  status: z.string().optional(),
+});
+export type DapiPost = z.infer<typeof dapiPostSchema>;
+
+const attributesSchema = z.object({
+  limit: z.coerce.number().optional(),
+  offset: z.coerce.number().optional(),
+  count: z.coerce.number().optional(),
+});
+
+type PostPage = { posts: DapiPost[]; count: number | null };
+
+const pageOf = (posts: DapiPost[], count: number | null): PostPage => ({ posts, count });
+
+/** Gelbooru wraps the list; Gelbooru 0.2 answers the bare array. An empty page leaves `post` out, or answers an empty body. */
+export const dapiPostPageSchema = z.union([
+  z.array(dapiPostSchema).transform((posts) => pageOf(posts, null)),
+  z
+    .object({ "@attributes": attributesSchema.optional(), post: z.array(dapiPostSchema).optional() })
+    .transform((page) => pageOf(page.post ?? [], page["@attributes"]?.count ?? null)),
+  z.null().transform(() => pageOf([], null)),
+  z.literal("").transform(() => pageOf([], null)),
+]);
+
+// Tag type codes of the 0.2 family: 0 tag, 1 artist, 2 deprecated, 3 copyright, 4 character, 5 metadata, 6 deprecated.
+const categoryByCode = new Map<number, TagCategory>([
+  [0, "general"],
+  [1, "artist"],
+  [3, "copyright"],
+  [4, "character"],
+  [5, "meta"],
+]);
+
+export function dapiCategory(code: number): TagCategory {
+  return categoryByCode.get(code) ?? "general";
+}
+
+export const dapiTagSchema = z.object({
+  name: z.string(),
+  count: z.coerce.number().int().nonnegative(),
+  type: z.coerce.number().int(),
+});
+export type DapiTag = z.infer<typeof dapiTagSchema>;
+
+export const dapiTagPageSchema = z.union([
+  z.object({ tag: z.array(dapiTagSchema).optional() }).transform((page) => page.tag ?? []),
+  z.array(dapiTagSchema),
+  z.null().transform((): DapiTag[] => []),
+  z.literal("").transform((): DapiTag[] => []),
+]);

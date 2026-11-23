@@ -474,8 +474,7 @@ describe("blacklist", () => {
     };
 
     await web.call("PUT", "/preferences", hide);
-    // Only danbooru exists today, so a rule for another Source cannot be created; the all-Sources flag is what applies here.
-    expect((await web.call("POST", "/blacklist", { term: tag, source: "gelbooru" })).statusCode).toBe(400);
+    expect((await web.call("POST", "/blacklist", { term: tag, source: "nosuchbooru" })).statusCode).toBe(400);
 
     const everywhere = (await web.call("POST", "/blacklist", { term: tag, source: null })).json<BlacklistEntry>();
 

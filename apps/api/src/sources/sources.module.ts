@@ -11,6 +11,7 @@ import { RedisBucketStore } from "./limits/bucket-store";
 import { CLOCK, systemClock } from "./limits/clock";
 import { RateLimiter } from "./limits/rate-limiter";
 import { createRegistry } from "./registry";
+import { baseUrlsOf, credentialsOf, userAgentsOf } from "./server-config";
 import { PostsController, SourcesController, TagsController } from "./sources.controller";
 import { SourceErrorFilter } from "./sources.filter";
 import { SourcesService } from "./sources.service";
@@ -40,7 +41,9 @@ import { RATE_LIMITER, RENDITION_URLS, SOURCE_REGISTRY, UPSTREAM_CACHE } from ".
           limiter,
           userAgent: env.UPSTREAM_USER_AGENT,
           rateScale: env.UPSTREAM_RATE_SCALE,
-          baseUrls: { danbooru: env.DANBOORU_BASE_URL },
+          userAgents: userAgentsOf(env),
+          baseUrls: baseUrlsOf(env),
+          credentials: credentialsOf(env),
         }),
     },
     {

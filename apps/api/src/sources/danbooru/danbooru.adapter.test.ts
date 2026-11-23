@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { baseUrls } from "../../../test/base-urls";
 import { runAdapterContract } from "../../../test/adapter-contract";
 import { FAKE_CLIP, type FakeDanbooru, startFakeDanbooru } from "../../../test/fake-danbooru";
 import { MemoryBucketStore } from "../limits/bucket-store";
@@ -38,7 +39,7 @@ function adapter(): SourceAdapter {
   return createRegistry({
     limiter,
     userAgent: "Nocturne-test",
-    baseUrls: { danbooru: upstream.url },
+    baseUrls: baseUrls({ danbooru: upstream.url }),
   }).get("danbooru");
 }
 
@@ -70,7 +71,7 @@ describe("Danbooru adapter", () => {
         sleep: () => Promise.resolve(),
       }),
       userAgent: "Nocturne-test",
-      baseUrls: { danbooru: upstream.url },
+      baseUrls: baseUrls({ danbooru: upstream.url }),
     });
 
     await registry.get("danbooru").getPost("12607104");
@@ -224,7 +225,7 @@ describe("Danbooru adapter", () => {
         sleep: () => Promise.resolve(),
       }),
       userAgent: "Nocturne-test",
-      baseUrls: { danbooru: "http://127.0.0.1:1" },
+      baseUrls: baseUrls({ danbooru: "http://127.0.0.1:1" }),
     }).get("danbooru");
 
     await expect(dead.getTag("scenery")).rejects.toBeInstanceOf(SourceError);

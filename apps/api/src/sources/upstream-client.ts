@@ -53,6 +53,35 @@ export class UpstreamClient {
     params: Record<string, string | number | undefined>,
     options: GetJsonOptions = {}
   ): Promise<unknown> {
+    const response = await this.send(path, params, options, "application/json");
+
+    try {
+      const text = await response.text();
+
+      // Some Sources answer an empty body, not an empty list, when nothing matches.
+      return text.trim() === "" ? null : JSON.parse(text);
+    } catch (error) {
+      throw new SourceError("upstream_unavailable", "The Source sent a body that is not JSON.", {
+        cause: error,
+      });
+    }
+  }
+
+  /** For the Source endpoints that only speak XML (Gelbooru 0.2 tags). */
+  async getText(
+    path: string,
+    params: Record<string, string | number | undefined>,
+    options: GetJsonOptions = {}
+  ): Promise<string> {
+    return (await this.send(path, params, options, "application/xml, text/xml")).text();
+  }
+
+  private async send(
+    path: string,
+    params: Record<string, string | number | undefined>,
+    options: GetJsonOptions,
+    accept: string
+  ): Promise<Response> {
     const url = new URL(path, this.options.baseUrl);
 
     for (const [key, value] of Object.entries({ ...params, ...options.auth?.params })) {
@@ -69,7 +98,7 @@ export class UpstreamClient {
       response = await this.fetchImpl(url, {
         headers: {
           "user-agent": this.options.userAgent,
-          accept: "application/json",
+          accept,
           ...options.auth?.headers,
         },
         signal: AbortSignal.timeout(options.timeoutMs ?? this.timeoutMs),
@@ -87,13 +116,7 @@ export class UpstreamClient {
     }
 
     if (response.ok) {
-      try {
-        return await response.json();
-      } catch (error) {
-        throw new SourceError("upstream_unavailable", "The Source sent a body that is not JSON.", {
-          cause: error,
-        });
-      }
+      return response;
     }
 
     if (response.status === 429 || this.options.rateLimitedStatuses?.includes(response.status)) {

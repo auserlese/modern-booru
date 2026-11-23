@@ -40,7 +40,10 @@ function TagCard({
       <p className="font-mono text-xs">
         {current.postCount === null
           ? m.tag_loading()
-          : m.tag_posts_count({ count: formatCount(current.postCount) })}
+          : m.tag_posts_count({
+              count: current.postCount,
+              formatted: formatCount(current.postCount),
+            })}
       </p>
       <p className="text-xs text-muted-foreground">{m.tag_search_hint()}</p>
       {action ? <div className="pt-1">{action}</div> : null}

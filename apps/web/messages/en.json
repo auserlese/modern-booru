@@ -62,7 +62,21 @@
   "post_kind_video": "Video",
   "post_kind_gif": "GIF",
   "post_score": "Score {score}",
-  "post_favorites": "{count} favorites",
+  "post_favorites": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} favorite",
+        "countPlural=other": "{count} favorites"
+      }
+    }
+  ],
   "detail_close": "Close",
   "detail_loading": "Loading post...",
   "detail_info_heading": "Details",
@@ -95,7 +109,22 @@
   "tag_category_copyright": "Copyright",
   "tag_category_meta": "Meta",
   "tag_category_general": "General",
-  "tag_posts_count": "{count} posts",
+  "tag_posts_count": [
+    {
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{formatted} post",
+        "countPlural=other": "{formatted} posts"
+      }
+    }
+  ],
   "tag_search_hint": "Click to search this tag",
   "tag_loading": "Loading tag...",
   "error_network": "Could not reach the Nocturne API. Check that it is running, then try again.",
@@ -240,7 +269,21 @@
   "collections_empty_body": "Make one to keep posts together, from any Source.",
   "collections_login_title": "Log in to keep collections",
   "collections_login_body": "Favorites and collections live in your account, so they follow you across devices.",
-  "collection_count": "{count} posts",
+  "collection_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} post",
+        "countPlural=other": "{count} posts"
+      }
+    }
+  ],
   "collection_back": "All collections",
   "collection_rename": "Rename",
   "collection_rename_label": "Collection name",
@@ -266,7 +309,6 @@
   "picker_loading": "Loading your collections",
   "picker_failed": "Could not update the collection.",
   "blacklist_title": "Blacklist",
-  "blacklist_hidden": "{count} hidden",
   "blacklist_empty": "Nothing blacklisted.",
   "blacklist_add_label": "Blacklist a tag",
   "blacklist_add_placeholder": "Add a tag",
@@ -422,21 +464,6 @@
   "following_load_more": "Load more",
   "following_hidden": "{count} hidden by your Blacklist or Safe mode",
   "following_unfollow_button": "Unfollow",
-  "count_posts": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} post",
-        "countPlural=other": "{count} posts"
-      }
-    }
-  ],
   "nav_pools": "Pools",
   "pools_heading": "Pools",
   "pools_search_label": "Search pools by name",

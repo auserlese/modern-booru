@@ -13,7 +13,7 @@ import { Input } from "@/shared/ui/primitives/input";
 import { useBlacklist } from "../model/use-blacklist";
 
 /** Tags and Queries to blur or hide, per Source or for all of them, with suggestions from the Source's tag search. */
-export function BlacklistEditor({ source, hidden }: { source: SourceId; hidden: number }) {
+export function BlacklistEditor({ source }: { source: SourceId }) {
   const blacklist = useBlacklist();
   const [draft, setDraft] = useState("");
   const [allSources, setAllSources] = useState(false);
@@ -62,14 +62,6 @@ export function BlacklistEditor({ source, hidden }: { source: SourceId; hidden: 
         >
           {m.blacklist_title()}
         </h2>
-        {hidden > 0 ? (
-          <span
-            data-testid="rail-hidden"
-            className="font-mono text-xs text-muted-foreground"
-          >
-            {m.blacklist_hidden({ count: hidden })}
-          </span>
-        ) : null}
       </div>
 
       {visibleRows.length === 0 ? (

@@ -40,6 +40,8 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     FOLLOW_FEED_KEEP: 200,
     FOLLOW_TEST_ENDPOINT: true,
     UPSTREAM_RATE_SCALE: 1,
+    ALLOW_FAKE_UPSTREAM: false,
+    SOURCE_GLOBAL_RATE_FACTOR: 0,
     COLLECTION_SNAPSHOT_TTL_SECONDS: 86_400,
     UPSTREAM_USER_AGENT: "Nocturne-test",
     ...overrides,

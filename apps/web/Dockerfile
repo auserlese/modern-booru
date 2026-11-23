@@ -6,14 +6,28 @@ WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/api-client/package.json packages/api-client/
+COPY packages/schemas/package.json packages/schemas/
+COPY packages/query/package.json packages/query/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @nocturne/web...
 
 COPY tsconfig.base.json ./
-COPY packages/api-client packages/api-client
+COPY packages packages
 COPY apps/web apps/web
-RUN pnpm --filter @nocturne/web build
+# The browser calls its own origin: /api is proxied to the API by the nginx below.
+ENV VITE_API_BASE_URL=/api
+RUN pnpm --filter @nocturne/web build \
+ && node apps/web/docker/csp.mjs apps/web/build/client/index.html /csp.conf
 
-FROM nginx:1.29-alpine
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+FROM nginxinc/nginx-unprivileged:1.29-alpine
+ENV API_UPSTREAM=api:3000 \
+    IMAGOR_UPSTREAM=imagor:8000 \
+    NGINX_RESOLVER=127.0.0.11 \
+    TRUSTED_PROXY_CIDR=172.16.0.0/12 \
+    NGINX_ENVSUBST_FILTER='^(API_UPSTREAM|IMAGOR_UPSTREAM|NGINX_RESOLVER|TRUSTED_PROXY_CIDR)$'
+COPY apps/web/docker/default.conf.template /etc/nginx/templates/default.conf.template
+COPY apps/web/docker/snippets/ /etc/nginx/snippets/
+COPY --from=build /csp.conf /etc/nginx/snippets/csp.conf
 COPY --from=build /app/apps/web/build/client /usr/share/nginx/html
-EXPOSE 80
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=5 \
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]

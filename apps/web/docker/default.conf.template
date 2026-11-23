@@ -1,0 +1,108 @@
+# Rendered by the image entrypoint (envsubst over the variables Dockerfile declares); nginx's own $variables are left alone.
+# One origin for everything the browser touches, so cookies stay first-party:
+#   /            the static SPA (index.html for any route that is not a file)
+#   /api/*       the API, with the /api prefix removed (Better Auth is /api/auth/*, the OpenAPI document /api/openapi.json)
+#   /img/*       imagor Renditions, with the /img prefix removed (the URLs are signed by the API)
+
+# The address of whoever really asked: behind another reverse proxy (Caddy, Traefik, a load balancer) the
+# connection comes from that proxy, so trust its X-Forwarded-For. Everything else is untrusted and ignored.
+set_real_ip_from ${TRUSTED_PROXY_CIDR};
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+
+# The request as the client wrote it, minus the prefix we serve it under. nginx's $uri is decoded and has slashes merged,
+# which would turn the `http://` inside a signed imagor path into `http:/` and break the signature.
+map $request_uri $api_path {
+  ~^/api(?<rest>/.*)$ $rest;
+  default /;
+}
+
+map $request_uri $img_path {
+  ~^/img(?<rest>/.*)$ $rest;
+  default /;
+}
+
+map $http_x_forwarded_proto $forwarded_proto {
+  default $scheme;
+  https https;
+  http http;
+}
+
+# HSTS only when the browser really arrived over https; an empty value drops the header.
+map $forwarded_proto $hsts {
+  default "";
+  https "max-age=31536000";
+}
+
+server {
+  listen 8080;
+  server_name _;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  # Docker's embedded DNS, so a recreated API or imagor container is found again without restarting this one.
+  resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+  set $api_upstream ${API_UPSTREAM};
+  set $imagor_upstream ${IMAGOR_UPSTREAM};
+
+  gzip on;
+  gzip_comp_level 5;
+  gzip_min_length 512;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+
+  # The unauthenticated check the container healthcheck uses; the API's own is /api/health.
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # Hashed build output never changes under its name.
+  location /assets/ {
+    include /etc/nginx/snippets/security.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+
+  # The shell is what names the hashed assets, so it is always revalidated.
+  location / {
+    include /etc/nginx/snippets/security.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri /index.html;
+  }
+
+  # Video and downloads: no buffering so bytes flow as the API produces them, Range goes through untouched
+  # (206 comes from the API), and a long read timeout covers a slow seek.
+  location ~ ^/api/(media/.*|posts/[^/]+/download)$ {
+    include /etc/nginx/snippets/proxy.conf;
+    include /etc/nginx/snippets/security.conf;
+    proxy_pass http://$api_upstream$api_path;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+    # Visible to this Viewer only (Safe mode depends on the session): never stored by a shared cache.
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "private, max-age=300" always;
+  }
+
+  location /api/ {
+    include /etc/nginx/snippets/proxy.conf;
+    include /etc/nginx/snippets/security.conf;
+    client_max_body_size 5m;
+    proxy_pass http://$api_upstream$api_path;
+    # Answers depend on the session cookie; nothing here may be cached by the browser or a shared cache.
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-store" always;
+  }
+
+  # Signed Renditions: the signature is the authorization, imagor sets its own long cache headers.
+  location /img/ {
+    include /etc/nginx/snippets/proxy.conf;
+    include /etc/nginx/snippets/security.conf;
+    proxy_pass http://$imagor_upstream$img_path;
+    proxy_read_timeout 60s;
+  }
+}

@@ -85,6 +85,10 @@ const envSchema = z.object({
   FOLLOW_FEED_KEEP: z.coerce.number().int().min(20).max(2000).default(200),
   /** Turns on `POST /test/follows/poll`, which polls everything now. Refused when NODE_ENV is production. */
   FOLLOW_TEST_ENDPOINT: flag("false"),
+  /** Smoke tests only: lets a production start point at a plain-http fake upstream (extra media hosts, http base URLs, a scaled rate limit). Never set it on a real deployment. */
+  ALLOW_FAKE_UPSTREAM: flag("false"),
+  /** Per-Source ceiling over every per-Credential bucket together: the Source's own budget times this factor is all this server sends it, however many readers bring a key. 0 turns the ceiling off. For e621, whose 2 requests per second limit is per address, use 1. */
+  SOURCE_GLOBAL_RATE_FACTOR: z.coerce.number().min(0).max(100).default(2),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),
@@ -119,13 +123,82 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
-/** Validates the environment, failing with one line per bad variable. */
+/** What the example files and the dev compose ship; a production start with any of them would run on a public secret. */
+const PLACEHOLDER = /dev-only|change-?me|nocturne-dev|example\.com\/replace/i;
+
+const baseUrlNames = [
+  "DANBOORU_BASE_URL",
+  "GELBOORU_BASE_URL",
+  "E621_BASE_URL",
+  "YANDERE_BASE_URL",
+  "KONACHAN_BASE_URL",
+  "SAFEBOORU_BASE_URL",
+] as const;
+
+/** Extra rules for NODE_ENV=production: no development defaults, no plain-http public URL, no test switches. */
+function productionProblems(env: Env): string[] {
+  const problems: string[] = [];
+  const secret = (name: string, value: string | undefined) => {
+    if (!value || PLACEHOLDER.test(value)) {
+      problems.push(`${name}: must be a generated secret in production (node scripts/gen-secrets.mjs)`);
+    }
+  };
+
+  secret("AUTH_SECRET", env.AUTH_SECRET);
+  secret("IMAGOR_SECRET", env.IMAGOR_SECRET);
+  secret("DATABASE_URL", env.DATABASE_URL);
+
+  if (!env.AUTH_PUBLIC_URL.startsWith("https://")) {
+    problems.push("AUTH_PUBLIC_URL: must be the https URL people open (cookies are Secure)");
+  }
+
+  if (/^smtp:\/\/(localhost|127\.0\.0\.1):1025/.test(env.SMTP_URL)) {
+    problems.push("SMTP_URL: still the development Mailpit; set the real SMTP server");
+  }
+
+  if (/@nocturne\.local/.test(env.MAIL_FROM)) {
+    problems.push("MAIL_FROM: still the development sender; set an address your SMTP server may send from");
+  }
+
+  if (!env.ALLOW_FAKE_UPSTREAM) {
+    if (/localhost|127\.0\.0\.1|\.local$/.test(new URL(env.AUTH_PUBLIC_URL).hostname)) {
+      problems.push("AUTH_PUBLIC_URL: must be the public address, not localhost");
+    }
+
+    if (env.MEDIA_EXTRA_HOSTS.length > 0) {
+      problems.push("MEDIA_EXTRA_HOSTS: development only (it allows plain-http media hosts)");
+    }
+
+    if (env.UPSTREAM_RATE_SCALE !== 1) {
+      problems.push("UPSTREAM_RATE_SCALE: must stay 1 against real Sources");
+    }
+
+    for (const name of baseUrlNames) {
+      if (!env[name].startsWith("https://")) {
+        problems.push(`${name}: must be an https URL`);
+      }
+    }
+  }
+
+  return problems;
+}
+
+/** Validates the environment, failing with one line per bad variable. Empty values count as unset. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  // `NAME=` in an env file or a compose `${NAME:-}` means "not set", so optional keys and defaults still apply.
+  const result = envSchema.safeParse(
+    Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""))
+  );
 
   if (result.success) {
+    const problems = source.NODE_ENV === "production" ? productionProblems(result.data) : [];
+
     if (result.data.FOLLOW_TEST_ENDPOINT && source.NODE_ENV === "production") {
-      throw new Error("Invalid environment variables:\n  - FOLLOW_TEST_ENDPOINT: must be off in production");
+      problems.push("FOLLOW_TEST_ENDPOINT: must be off in production");
+    }
+
+    if (problems.length > 0) {
+      throw new Error(`Invalid environment variables:\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
     }
 
     return result.data;

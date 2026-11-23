@@ -21,3 +21,8 @@ project.inlang/cache
 
 # paraglide compiled messages
 apps/web/src/shared/i18n/paraglide
+
+# Self-hosting settings and secrets
+.env.*
+!.env.example
+!.env.production.example

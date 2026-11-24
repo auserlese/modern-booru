@@ -28,6 +28,6 @@ COPY --from=build --chown=node:node /prod/api /app
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
-  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.API_PORT ?? 3000}/health`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.API_PORT ?? 3000}/health/live`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 # The same image runs the one-shot migration (`node dist/migrate.cjs`) and the standalone worker (`node dist/worker.cjs`).
 CMD ["node", "dist/main.cjs"]

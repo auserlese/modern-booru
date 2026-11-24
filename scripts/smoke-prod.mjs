@@ -274,11 +274,19 @@ try {
   assert.equal((await call("GET", "/healthz")).status, 200);
   step("/healthz answers from nginx itself");
 
-  const openapi = await call("GET", "/api/openapi.json");
+  const hidden = await call("GET", "/api/metrics");
 
-  assert.equal(openapi.status, 200);
-  assert.ok(Object.keys((await json(openapi)).paths).includes("/posts"), "the OpenAPI document lists /posts");
-  step("/api/openapi.json is the API's document");
+  assert.equal(hidden.status, 404);
+  step("/api/metrics is not reachable through the proxy");
+
+  assert.equal((await call("GET", "/api/openapi.json")).status, 404);
+  step("/api/openapi.json is not served in production (OPENAPI_ENABLED is off)");
+
+  const ready = await call("GET", "/api/health/ready");
+
+  assert.equal(ready.status, 200);
+  assert.equal((await json(ready)).info.imagor.status, "up");
+  step("/api/health/ready checks postgres, redis, imagor and the queues");
 
   const home = await call("GET", "/", { headers: { "accept-encoding": "gzip" } });
   const html = await home.text();

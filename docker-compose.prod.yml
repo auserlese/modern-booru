@@ -25,6 +25,11 @@ x-api-env: &api-env
   IMAGOR_PUBLIC_BASE_URL: /img
   MEDIA_ORIGIN_BASE_URL: http://api:3000/media/origin
   AUTH_IP_HEADER: x-forwarded-for
+  # nginx is the only thing that reaches the API, and it overwrites X-Forwarded-For with the real client address, so the
+  # private ranges Docker networks are drawn from may be believed. Never publish the API's port with this set.
+  TRUST_PROXY: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+  # Lets /health/ready say whether imagor answers. The healthcheck of the container itself is /health/live.
+  IMAGOR_HEALTH_URL: http://imagor:8000/healthcheck
 
 x-api: &api
   image: nocturne-api:${NOCTURNE_VERSION:-local}
@@ -39,6 +44,14 @@ x-api: &api
   environment: *api-env
   networks: [edge, data]
   restart: unless-stopped
+  # SIGTERM drains the API for up to SHUTDOWN_TIMEOUT_SECONDS (25), so give Docker longer than that before SIGKILL.
+  stop_grace_period: 30s
+  # JSON lines on stdout; keep the files Docker writes from growing without bound.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
 
 services:
   postgres:

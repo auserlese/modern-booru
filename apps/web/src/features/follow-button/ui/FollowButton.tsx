@@ -4,8 +4,9 @@ import type { FollowTarget } from "@/entities/follow";
 import { ApiError } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { tip, tipEnd } from "@/shared/ui/components/tip";
+import { tip, tipCenter, tipEnd } from "@/shared/ui/components/tip";
 import { describeError } from "@/shared/ui/components/describe-error";
+import { tagCardButton } from "@/entities/tag";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { useFollow } from "../model/use-follow";
@@ -23,8 +24,8 @@ export function FollowButton({
   target: FollowTarget | null;
   sourceName: string;
   size?: "sm" | "default";
-  /** `ctx` is the quiet text control that sits in a section head. */
-  variant?: "outline" | "ctx";
+  /** `ctx` is the quiet text control that sits in a section head; `card` is a button of the tag hover card's action row. */
+  variant?: "outline" | "ctx" | "card";
 }) {
   const follow = useFollow(target);
   const [busy, setBusy] = useState(false);
@@ -97,6 +98,34 @@ export function FollowButton({
           </span>
         ) : null}
       </span>
+    );
+  }
+
+  if (variant === "card") {
+    const disabled = !follow.available || busy || follow.isLoading;
+
+    return (
+      <button
+        type="button"
+        aria-pressed={follow.available ? follow.isFollowed : undefined}
+        aria-disabled={disabled}
+        aria-label={
+          follow.isFollowed
+            ? m.follow_remove_label({ name })
+            : isSearch
+              ? m.follow_search_label({ query: name })
+              : m.follow_tag_label({ name })
+        }
+        data-tip={!follow.available ? m.follow_login_tooltip() : undefined}
+        onClick={() => {
+          if (!disabled) {
+            void toggle();
+          }
+        }}
+        className={cn(tagCardButton, tip, tipCenter, "after:w-max")}
+      >
+        {follow.isFollowed ? m.follow_following() : m.follow_add()}
+      </button>
     );
   }
 

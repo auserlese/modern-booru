@@ -125,7 +125,10 @@
       }
     }
   ],
-  "tag_search_hint": "Click to search this tag",
+  "tag_card_search": "Search",
+  "tag_card_exclude": "Exclude",
+  "tag_card_blacklist": "Blacklist",
+  "tag_card_blacklisted": "Blacklisted",
   "tag_loading": "Loading tag...",
   "error_network": "Could not reach the Nocturne API. Check that it is running, then try again.",
   "error_generic": "Something went wrong. Try again.",

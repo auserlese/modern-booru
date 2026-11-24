@@ -1,8 +1,10 @@
 import { tagTarget } from "@/entities/follow";
-import { categoryDot, categoryOrder, TagChip } from "@/entities/tag";
+import { categoryDot, categoryOrder, TagChip, tagCardButton, tagCardDanger } from "@/entities/tag";
+import { useBlacklist } from "@/features/blacklist";
 import { FollowButton } from "@/features/follow-button";
 import type { SourceId, Tag, TagCategory } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { cn } from "@/shared/lib/cn";
 import { SectionHead } from "@/shared/ui/components/SectionHead";
 
 const groupTitle: Record<TagCategory, () => string> = {
@@ -12,6 +14,26 @@ const groupTitle: Record<TagCategory, () => string> = {
   general: m.detail_group_general,
   meta: m.detail_group_meta,
 };
+
+/** Blacklists or un-blacklists one tag, for the Source of the post it is shown on. */
+function BlacklistTagButton({ source, tag }: { source: SourceId; tag: Tag }) {
+  const blacklist = useBlacklist();
+  const term = tag.name.toLowerCase();
+  const row = blacklist.rows.find((candidate) => candidate.term === term);
+
+  return (
+    <button
+      type="button"
+      aria-pressed={row !== undefined}
+      onClick={() => {
+        void (row ? blacklist.remove(row) : blacklist.add(tag.name, source)).catch(() => undefined);
+      }}
+      className={cn(tagCardButton, tagCardDanger)}
+    >
+      {row ? m.tag_card_blacklisted() : m.tag_card_blacklist()}
+    </button>
+  );
+}
 
 /**
  * The tags of a Post in one group per category. A lone artist is followed from the group's head; every tag has
@@ -26,7 +48,7 @@ export function TagRail({
   sourceName: string;
   tags: readonly Tag[];
 }) {
-  const followOf = (tag: Tag, variant?: "ctx") => (
+  const followOf = (tag: Tag, variant?: "ctx" | "card") => (
     <FollowButton
       target={tagTarget(source, tag.name)}
       sourceName={sourceName}
@@ -64,7 +86,15 @@ export function TagRail({
                   <TagChip
                     source={source}
                     tag={tag}
-                    cardAction={followOf(tag)}
+                    cardActions={
+                      <>
+                        {followOf(tag, "card")}
+                        <BlacklistTagButton
+                          source={source}
+                          tag={tag}
+                        />
+                      </>
+                    }
                   />
                 </li>
               ))}

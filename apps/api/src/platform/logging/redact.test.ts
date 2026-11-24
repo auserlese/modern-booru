@@ -37,3 +37,12 @@ describe("redact connection strings", () => {
     );
   });
 });
+
+describe("redact query parameters of a failed statement", () => {
+  it("masks what the statement was run with", () => {
+    const line = redact("Failed query: select 1 from \"user\" where email = $1\nparams: someone@example.test,hash-abc");
+
+    expect(line).not.toContain("someone@example.test");
+    expect(line).toContain("select 1");
+  });
+});

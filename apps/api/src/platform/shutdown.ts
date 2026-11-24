@@ -1,18 +1,35 @@
 import { type BeforeApplicationShutdown, Injectable, type LoggerService } from "@nestjs/common";
 
 /**
- * After SIGTERM or SIGINT Nest closes the app: the listener stops, requests in flight finish, then workers, Redis and the pool
- * close. This is the backstop for a request that never finishes: the process exits 1 after `seconds`. `unref` so it never keeps a
- * clean exit waiting.
+ * SIGTERM and SIGINT close the app: the listener stops, requests in flight finish, then the workers, Redis and the pool close,
+ * and the process exits 0. (Nest's own `enableShutdownHooks` re-raises the signal afterwards, which reads as exit 143.)
+ * A request that never finishes does not hold the process: after `seconds` it exits 1. `unref` so the timer never keeps a clean exit waiting.
  */
-export function armShutdownDeadline(seconds: number, log: LoggerService) {
+export function shutDownOnSignal(app: { close(): Promise<void> }, seconds: number, log: LoggerService) {
+  let closing = false;
+
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.once(signal, () => {
+      if (closing) {
+        return;
+      }
+
+      closing = true;
       log.log(`${signal} received: no new requests, finishing the ones in flight (at most ${seconds}s)`);
       setTimeout(() => {
         log.error(`still not closed after ${seconds}s, exiting`);
         process.exit(1);
       }, seconds * 1000).unref();
+      app.close().then(
+        () => {
+          log.log("closed cleanly");
+          process.exit(0);
+        },
+        (error: unknown) => {
+          log.error({ err: error, msg: "closing failed" });
+          process.exit(1);
+        }
+      );
     });
   }
 }

@@ -31,7 +31,6 @@ export async function configureApp(
 ) {
   // An empty list sends no CORS headers at all (the web app and the API share one origin); a listed origin is echoed, nothing else.
   app.enableCors({ origin: env.CORS_ORIGINS });
-  app.enableShutdownHooks();
   await registerPlatform(app);
   registerHttpCache(app.getHttpAdapter().getInstance());
 

@@ -2,6 +2,8 @@ const MASK = "[redacted]";
 
 /** Secrets as they show up in text: query parameters, headers, cookies and JSON fields. Order matters little; each rule is independent. */
 const RULES: [pattern: RegExp, replacement: string][] = [
+  // What a failed SQL statement was run with (an email, a token, a password hash).
+  [/\bparams:[^\n]*/gi, `params: ${MASK}`],
   [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi, `$1${MASK}@`],
   [/\b(api_?key|login|password_?hash|password|passwd|secret|token)=[^&\s"')]*/gi, `$1=${MASK}`],
   [/\b(Basic|Bearer)\s+[A-Za-z0-9+/=._~-]{6,}/g, `$1 ${MASK}`],

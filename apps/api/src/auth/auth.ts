@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+
 import { Logger } from "@nestjs/common";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -14,6 +16,15 @@ import { hashPassword, verifyPassword } from "./password";
 import { resetPasswordMessage, verifyEmailMessage } from "./templates";
 
 const logger = new Logger("Auth");
+
+/** Better Auth writes to the console on its own; this sends its lines through the app's logger (JSON, request id, masking). */
+const betterAuthLog = new Logger("BetterAuth");
+
+function authLogLine(message: string, args: unknown[]): string {
+  const detail = args.map((arg) => (arg instanceof Error ? `${arg.name}: ${arg.message}` : inspect(arg, { depth: 2, breakLength: Infinity })));
+
+  return [message, ...detail].join(" ").slice(0, 2000);
+}
 
 /** Not awaited by callers: response time must not tell an existing address from a new one. */
 function deliver(send: Promise<void>) {
@@ -105,6 +116,21 @@ export function createAuth(env: AuthEnv, db: Database, mailer: Mailer) {
 
         return Promise.resolve();
       }),
+    },
+    logger: {
+      log: (level, message, ...args) => {
+        const line = authLogLine(message, args);
+
+        if (level === "error") {
+          betterAuthLog.error(line);
+        } else if (level === "warn") {
+          betterAuthLog.warn(line);
+        } else if (level === "debug") {
+          betterAuthLog.debug(line);
+        } else {
+          betterAuthLog.log(line);
+        }
+      },
     },
     disabledPaths: ["/is-username-available"],
     advanced: {

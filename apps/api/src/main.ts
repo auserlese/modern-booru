@@ -8,7 +8,8 @@ import { AppModule } from "./app.module";
 import { ENV } from "./config/tokens";
 import { type Env, parseEnv } from "./config/env";
 import { configureApp, createAdapter } from "./configure-app";
-import { armShutdownDeadline, logProcessFailures } from "./platform/shutdown";
+import { quietFramework } from "./platform/logging/quiet-framework";
+import { logProcessFailures, shutDownOnSignal } from "./platform/shutdown";
 import { nonDefaultUpstreams } from "./sources/server-config";
 
 async function bootstrap() {
@@ -26,9 +27,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, createAdapter(early), { bufferLogs: true });
   const logger = app.get(Logger);
 
-  app.useLogger(logger);
+  app.useLogger(quietFramework(logger));
   logProcessFailures(logger);
-  armShutdownDeadline(early.SHUTDOWN_TIMEOUT_SECONDS, logger);
+  shutDownOnSignal(app, early.SHUTDOWN_TIMEOUT_SECONDS, logger);
 
   const env = app.get<Env>(ENV);
 

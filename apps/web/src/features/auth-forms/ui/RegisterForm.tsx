@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
-import { Button } from "@/shared/ui/primitives/button";
-import { Checkbox } from "@/shared/ui/primitives/checkbox";
+import { cn } from "@/shared/lib/cn";
 
 import { describeAuthError } from "../model/describe-auth-error";
 import { MIN_PASSWORD_LENGTH } from "../model/password-strength";
-import { Field } from "@/shared/ui/components/Field";
+import { AuthButton, AuthCheck, AuthField, AuthIntro } from "./AuthParts";
 import { FormError } from "./FormError";
 import { StrengthMeter } from "./StrengthMeter";
 
@@ -43,7 +42,7 @@ function validate(values: {
   }
 
   if (!values.adult) {
-    problems.adult = m.auth_error_adult();
+    problems.adult = m.auth_error_required();
   }
 
   return problems;
@@ -59,6 +58,7 @@ export function RegisterForm() {
   const [problems, setProblems] = useState<Problems>({});
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const usernameBad = username !== "" && !USERNAME.test(username);
 
   const submit = async (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -89,17 +89,22 @@ export function RegisterForm() {
       noValidate
       className="flex flex-col gap-4"
     >
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{m.auth_register_title()}</h1>
-        <p className="text-muted-foreground">{m.auth_register_lead()}</p>
-      </div>
+      <AuthIntro title={m.auth_register_title()}>{m.auth_register_lead()}</AuthIntro>
       <FormError message={error} />
-      <Field
+      <AuthField
         label={m.auth_username_label()}
         name="username"
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
+        autoFocus
+        aside={
+          <span
+            className={cn("font-mono text-[11.5px]", usernameBad ? "text-destructive" : "text-subtle")}
+          >
+            {m.auth_username_rules()}
+          </span>
+        }
         hint={m.auth_username_hint()}
         error={problems.username}
         value={username}
@@ -107,32 +112,31 @@ export function RegisterForm() {
           setUsername(event.target.value);
         }}
       />
-      <Field
+      <AuthField
         label={m.auth_email_label()}
         name="email"
         type="email"
         autoComplete="email"
+        hint={m.auth_email_hint()}
         error={problems.email}
         value={email}
         onChange={(event) => {
           setEmail(event.target.value);
         }}
       />
-      <div className="flex flex-col gap-2">
-        <Field
-          label={m.auth_password_label()}
-          name="new-password"
-          type="password"
-          autoComplete="new-password"
-          error={problems.password}
-          value={password}
-          onChange={(event) => {
-            setPassword(event.target.value);
-          }}
-        />
-        <StrengthMeter password={password} />
-      </div>
-      <Field
+      <AuthField
+        label={m.auth_password_label()}
+        name="new-password"
+        type="password"
+        autoComplete="new-password"
+        error={problems.password}
+        value={password}
+        onChange={(event) => {
+          setPassword(event.target.value);
+        }}
+      />
+      <StrengthMeter password={password} />
+      <AuthField
         label={m.auth_confirm_label()}
         name="confirm-password"
         type="password"
@@ -143,26 +147,32 @@ export function RegisterForm() {
           setConfirm(event.target.value);
         }}
       />
-      <div className="flex flex-col gap-1.5">
-        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-          <Checkbox
-            name="adult"
-            checked={adult}
-            onCheckedChange={setAdult}
-            className="mt-0.5"
-            aria-invalid={problems.adult ? true : undefined}
-          />
-          <span>{m.auth_adult_label()}</span>
-        </label>
-        {problems.adult ? <p className="text-xs text-destructive">{problems.adult}</p> : null}
-      </div>
-      <Button
-        type="submit"
-        disabled={busy}
-        className="h-10"
+      <AuthCheck
+        name="adult"
+        checked={adult}
+        error={problems.adult}
+        onChange={(event) => {
+          setAdult(event.target.checked);
+        }}
       >
-        {busy ? m.auth_creating() : m.auth_register_submit()}
-      </Button>
+        {m.auth_adult_prefix()}
+        <Link
+          to="/terms"
+          target="_blank"
+          className="text-foreground underline underline-offset-2"
+        >
+          {m.auth_terms_link()}
+        </Link>
+        {m.auth_adult_and()}
+        <Link
+          to="/rules"
+          target="_blank"
+          className="text-foreground underline underline-offset-2"
+        >
+          {m.auth_rules_link()}
+        </Link>
+      </AuthCheck>
+      <AuthButton busy={busy}>{m.auth_register_submit()}</AuthButton>
     </form>
   );
 }

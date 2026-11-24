@@ -29,6 +29,9 @@ function initialWidth(): number {
 }
 
 export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceName: string }) {
+  // The virtualizer is one stable object whose answers change; the compiler would cache the list height against it.
+  "use no memo";
+
   const query = useInfiniteQuery(postsQuery(search));
   const { preferences } = usePreferences();
   const visited = useSyncExternalStore(
@@ -67,7 +70,6 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
   const { posts, hidden } = useBlacklistFilter(query.data?.pages, search.source);
   const favorites = useFavorites(posts.map((post) => post.id));
   const rows = toRows(posts, layout.columns);
-  // The virtualizer hands out unmemoizable functions; React Compiler skips this component, which is intended.
   // oxlint-disable-next-line react/incompatible-library
   const virtualizer = useWindowVirtualizer({
     count: rows.length,

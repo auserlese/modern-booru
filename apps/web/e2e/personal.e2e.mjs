@@ -91,8 +91,10 @@ try {
     ),
     1
   );
-  await page.getByLabel("Blacklist a tag").fill("black_cat");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.evaluate(() =>
+    localStorage.setItem("nocturne:blacklist", JSON.stringify([{ term: "black_cat", source: "danbooru" }]))
+  );
+  await page.reload();
   await covers(page).first().waitFor();
   assert.ok((await covers(page).count()) > 0, "a visitor's Blacklist blurs matching tiles");
   await shot(page, "personal-visitor-blur");

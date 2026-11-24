@@ -11,12 +11,15 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  variant = "pill",
   className,
 }: {
   value: T;
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
   label: string;
+  /** `bar` is a flat strip of equal cells divided by hairlines, as in the sidebar. */
+  variant?: "pill" | "bar";
   className?: string;
 }) {
   return (
@@ -30,13 +33,22 @@ export function Segmented<T extends string>({
           onChange(chosen.value);
         }
       }}
-      className={cn("inline-flex flex-wrap gap-1 rounded-lg border bg-background p-0.5", className)}
+      className={cn(
+        variant === "bar"
+          ? "flex gap-px overflow-hidden rounded-xs border bg-border"
+          : "inline-flex flex-wrap gap-1 rounded-lg border bg-background p-0.5",
+        className
+      )}
     >
       {options.map((option) => (
         <Toggle
           key={option.value}
           value={option.value}
-          className="rounded-md px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[pressed]:bg-primary data-[pressed]:text-primary-foreground"
+          className={
+            variant === "bar"
+              ? "flex-1 bg-card py-1.5 font-mono text-[11px] tracking-[0.06em] text-subtle uppercase outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[pressed]:bg-muted data-[pressed]:text-foreground"
+              : "rounded-md px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[pressed]:bg-primary data-[pressed]:text-primary-foreground"
+          }
         >
           {option.label}
         </Toggle>

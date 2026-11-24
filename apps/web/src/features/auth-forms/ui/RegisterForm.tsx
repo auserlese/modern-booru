@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
 
 import { describeAuthError } from "../model/describe-auth-error";
 import { MIN_PASSWORD_LENGTH } from "../model/password-strength";
@@ -58,7 +57,6 @@ export function RegisterForm() {
   const [problems, setProblems] = useState<Problems>({});
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const usernameBad = username !== "" && !USERNAME.test(username);
 
   const submit = async (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -100,13 +98,6 @@ export function RegisterForm() {
         autoCapitalize="none"
         spellCheck={false}
         autoFocus
-        aside={
-          <span
-            className={cn("font-mono text-[11.5px]", usernameBad ? "text-destructive" : "text-subtle")}
-          >
-            {m.auth_username_rules()}
-          </span>
-        }
         hint={m.auth_username_hint()}
         error={problems.username}
         value={username}

@@ -67,13 +67,22 @@ export const authApi = {
       callbackURL: here("/verified"),
     }),
 
-  /** An `@` means an email; usernames cannot contain one. The callback is where a re-sent verification link lands. */
-  logIn: (identifier: string, password: string) =>
+  /**
+   * An `@` means an email; usernames cannot contain one. The callback is where a re-sent verification link lands.
+   * Without `rememberMe` Better Auth sets a session cookie that ends with the browser; with it, one that lasts.
+   */
+  logIn: (identifier: string, password: string, rememberMe: boolean) =>
     identifier.includes("@")
-      ? post("/auth/sign-in/email", { email: identifier, password, callbackURL: here("/verified") })
+      ? post("/auth/sign-in/email", {
+          email: identifier,
+          password,
+          rememberMe,
+          callbackURL: here("/verified"),
+        })
       : post("/auth/sign-in/username", {
           username: identifier,
           password,
+          rememberMe,
           callbackURL: here("/verified"),
         }),
 

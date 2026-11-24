@@ -23,8 +23,8 @@ export function useAuthActions() {
   };
 
   return {
-    logIn: async (identifier: string, password: string) => {
-      await authApi.logIn(identifier, password);
+    logIn: async (identifier: string, password: string, rememberMe: boolean) => {
+      await authApi.logIn(identifier, password, rememberMe);
       await refresh();
     },
     logOut: async () => {

@@ -3,10 +3,10 @@ import { Link, useNavigate } from "react-router";
 
 import { useAuthActions } from "@/entities/account";
 import { m } from "@/shared/i18n";
-import { Button } from "@/shared/ui/primitives/button";
 
 import { describeAuthError, isUnverified } from "../model/describe-auth-error";
-import { Field } from "@/shared/ui/components/Field";
+import { AuthButton, AuthCheck, AuthField, AuthIntro } from "./AuthParts";
+import { authLink } from "./auth-styles";
 import { FormError } from "./FormError";
 
 export function LoginForm({ verified }: { verified: boolean }) {
@@ -14,6 +14,7 @@ export function LoginForm({ verified }: { verified: boolean }) {
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -23,7 +24,7 @@ export function LoginForm({ verified }: { verified: boolean }) {
     setError(undefined);
 
     try {
-      await logIn(identifier.trim(), password);
+      await logIn(identifier.trim(), password, remember);
       await navigate("/");
     } catch (failure: unknown) {
       if (isUnverified(failure) && identifier.includes("@")) {
@@ -41,53 +42,58 @@ export function LoginForm({ verified }: { verified: boolean }) {
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4"
     >
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{m.auth_login_title()}</h1>
-        <p className="text-muted-foreground">{m.auth_login_lead()}</p>
-      </div>
+      <AuthIntro title={m.auth_login_title()}>{m.auth_login_lead()}</AuthIntro>
       {verified ? (
         <p
           role="status"
-          className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm text-success"
+          className="rounded-lg border border-success/40 bg-success/10 px-3 py-2.5 text-[13px] text-success"
         >
           {m.auth_verified_banner()}
         </p>
       ) : null}
       <FormError message={error} />
-      <Field
+      <AuthField
         label={m.auth_identifier_label()}
         name="identifier"
         autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        autoFocus
         required
         value={identifier}
         onChange={(event) => {
           setIdentifier(event.target.value);
         }}
       />
-      <Field
+      <AuthField
         label={m.auth_password_label()}
         name="password"
         type="password"
         autoComplete="current-password"
         required
+        aside={
+          <Link
+            to="/recover"
+            className={authLink}
+          >
+            {m.auth_forgot_link()}
+          </Link>
+        }
         value={password}
         onChange={(event) => {
           setPassword(event.target.value);
         }}
       />
-      <Link
-        to="/recover"
-        className="-mt-2 self-end text-sm text-primary hover:underline"
+      <AuthCheck
+        name="remember"
+        checked={remember}
+        onChange={(event) => {
+          setRemember(event.target.checked);
+        }}
       >
-        {m.auth_forgot_link()}
-      </Link>
-      <Button
-        type="submit"
-        disabled={busy}
-        className="h-10"
-      >
-        {busy ? m.auth_logging_in() : m.auth_login_submit()}
-      </Button>
+        {m.auth_remember_label()}
+      </AuthCheck>
+      <AuthButton busy={busy}>{m.auth_login_submit()}</AuthButton>
     </form>
   );
 }

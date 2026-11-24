@@ -22,3 +22,18 @@ describe("redact", () => {
     expect(redact("Cache read failed: ECONNRESET on danbooru")).toBe("Cache read failed: ECONNRESET on danbooru");
   });
 });
+
+describe("redact connection strings", () => {
+  it("masks the password in a URL with credentials but keeps the host", () => {
+    const line = redact(`connect ECONNREFUSED postgres://nocturne:${SECRET}@10.0.0.5:5432/nocturne`);
+
+    expect(line).not.toContain(SECRET);
+    expect(line).toContain("postgres://nocturne:[redacted]@10.0.0.5:5432/nocturne");
+  });
+
+  it("masks a login in a query string", () => {
+    expect(redact("GET https://e621.net/posts.json?login=someone&tags=cat")).toBe(
+      "GET https://e621.net/posts.json?login=[redacted]&tags=cat"
+    );
+  });
+});

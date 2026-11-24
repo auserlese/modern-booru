@@ -1,4 +1,4 @@
-import type { LoggerService } from "@nestjs/common";
+import { type BeforeApplicationShutdown, Injectable, type LoggerService } from "@nestjs/common";
 
 /**
  * After SIGTERM or SIGINT Nest closes the app: the listener stops, requests in flight finish, then workers, Redis and the pool
@@ -26,4 +26,18 @@ export function logProcessFailures(log: LoggerService) {
     log.error({ err: error, msg: "uncaught exception" });
     process.exit(1);
   });
+}
+
+/**
+ * True from the moment Nest starts closing the app. Answers sent after that carry `Connection: close`, so a keep-alive
+ * connection that a request in flight was using ends with it instead of holding the listener open for the idle timeout,
+ * and readiness answers 503 so a load balancer stops sending new work.
+ */
+@Injectable()
+export class ShutdownState implements BeforeApplicationShutdown {
+  closing = false;
+
+  beforeApplicationShutdown() {
+    this.closing = true;
+  }
 }

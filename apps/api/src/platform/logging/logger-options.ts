@@ -1,7 +1,7 @@
 import { isatty } from "node:tty";
 
 import pino, { type LoggerOptions } from "pino";
-import type { Options } from "pino-http";
+import { type Options, startTime } from "pino-http";
 
 import type { Env } from "../../config/env";
 import { requestIdOf } from "../request-id";
@@ -17,6 +17,17 @@ export const isPretty = (env: Pick<Env, "LOG_FORMAT" | "NODE_ENV">, stdoutIsTty 
 
 /** The URL as logged: the path, and the query with every value that can be a key or a login masked. */
 export const loggableUrl = (url: string | undefined) => redact(url ?? "");
+
+/** An error as logged: its message and stack pass through the same masking as free text (a connection string or a URL with a key can sit in either). */
+export function serializeError(error: Error) {
+  const serialized = pino.stdSerializers.errWithCause(error);
+
+  return {
+    ...serialized,
+    message: redact(serialized.message),
+    ...(serialized.stack === undefined ? {} : { stack: redact(serialized.stack) }),
+  };
+}
 
 /** The root logger's options: JSON with ISO time and level names, secrets masked in objects and in text, no request or response bodies. */
 export function baseOptions(env: Pick<LoggingEnv, "LOG_LEVEL">): LoggerOptions {
@@ -40,18 +51,18 @@ export function baseOptions(env: Pick<LoggingEnv, "LOG_LEVEL">): LoggerOptions {
         }
       },
     },
-    serializers: { err: pino.stdSerializers.errWithCause },
+    serializers: { err: serializeError },
   };
 }
 
 /** What nestjs-pino hands to pino-http: one line per request with id, method, path, status and duration. */
 export function httpOptions(env: LoggingEnv, stdoutIsTty?: boolean): Options {
   const pretty = isPretty(env, stdoutIsTty);
-  // pino-http stamps the duration on the response before it logs; its typings do not say so.
+  // pino-http notes when the request began on the response; the level is chosen before it has worked out the duration.
   const isSlow = (response: object) => {
-    const took: unknown = Reflect.get(response, "responseTime");
+    const began: unknown = Reflect.get(response, startTime);
 
-    return env.SLOW_REQUEST_MS > 0 && typeof took === "number" && took >= env.SLOW_REQUEST_MS;
+    return env.SLOW_REQUEST_MS > 0 && typeof began === "number" && Date.now() - began >= env.SLOW_REQUEST_MS;
   };
 
   return {
@@ -95,5 +106,8 @@ export function httpOptions(env: LoggingEnv, stdoutIsTty?: boolean): Options {
       return isSlow(response) && response.statusCode < 400 ? "slow request" : "request completed";
     },
     customErrorMessage: () => "request failed",
+    // pino-http invents an Error for a 5xx; the exception filter already logged the real one with its stack.
+    customErrorObject: (_request, _response, _error, values: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(values).filter(([key]) => key !== "err")),
   };
 }

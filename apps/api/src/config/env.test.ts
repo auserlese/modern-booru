@@ -96,3 +96,32 @@ describe("parseEnv", () => {
     });
   });
 });
+
+describe("platform variables", () => {
+  it("has working defaults", () => {
+    const env = parseEnv(valid);
+
+    expect(env).toMatchObject({
+      NODE_ENV: "development",
+      LOG_LEVEL: "info",
+      LOG_FORMAT: "auto",
+      SLOW_REQUEST_MS: 1000,
+      TRUST_PROXY: "false",
+      REQUEST_TIMEOUT_MS: 30_000,
+      SHUTDOWN_TIMEOUT_SECONDS: 25,
+      GLOBAL_RATE_LIMIT_PER_MINUTE: 600,
+    });
+    expect(env.OPENAPI_ENABLED).toBeUndefined();
+    expect(env.METRICS_TOKEN).toBeUndefined();
+  });
+
+  it("names every bad value in one readable message", () => {
+    expect(() => parseEnv({ ...valid, LOG_LEVEL: "loud", METRICS_TOKEN: "short", REQUEST_TIMEOUT_MS: "-1" })).toThrow(
+      /Invalid environment variables:\n(?=[\s\S]*LOG_LEVEL)(?=[\s\S]*METRICS_TOKEN)(?=[\s\S]*REQUEST_TIMEOUT_MS)/
+    );
+  });
+
+  it("refuses pretty logs in production", () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: "production", LOG_FORMAT: "pretty" })).toThrow(/LOG_FORMAT/);
+  });
+});

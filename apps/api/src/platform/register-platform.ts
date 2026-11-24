@@ -3,10 +3,12 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 
 import { MetricsService } from "./metrics/metrics.service";
 import { REQUEST_ID_HEADER } from "./request-id";
+import { ShutdownState } from "./shutdown";
 
 /**
  * What belongs on the Fastify instance rather than in a Nest module:
  * - security headers for a JSON API (helmet: no HTML, so CSP is `default-src 'none'`; no HSTS, nginx owns it per scheme),
+ * - `Connection: close` on answers sent while shutting down (see ShutdownState),
  * - the request id echoed on every answer, so a caller can quote it,
  * - the HTTP duration histogram, labelled by route pattern.
  */
@@ -20,9 +22,18 @@ export async function registerPlatform(app: NestFastifyApplication) {
 
   const fastify = app.getHttpAdapter().getInstance();
   const metrics = app.get(MetricsService);
+  const shutdown = app.get(ShutdownState);
 
   fastify.addHook("onRequest", (request, reply, done) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
+    done();
+  });
+
+  fastify.addHook("onSend", (_request, reply, _payload, done) => {
+    if (shutdown.closing) {
+      void reply.header("connection", "close");
+    }
+
     done();
   });
 

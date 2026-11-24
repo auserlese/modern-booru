@@ -48,21 +48,23 @@ export class ReadinessService {
   }
 
   ready() {
-    let redisUp = false;
     const imagorUrl = this.env.IMAGOR_HEALTH_URL;
+    // Started once and shared: Terminus runs the checks side by side, and the queue check needs to know how Redis answered.
+    const redis = this.probe("redis", () => this.redis.ping());
 
     return this.health.check([
       () => this.probe("postgres", () => this.pool.query("select 1")),
-      async () => {
-        const result = await this.probe("redis", () => this.redis.ping());
-
-        redisUp = result.redis?.status === "up";
-
-        return result;
-      },
+      () => redis,
       ...(imagorUrl ? [() => this.imagor(imagorUrl)] : []),
       // Reading a queue with Redis down would only pile commands up behind the connection, so it is not tried.
-      () => this.probe("queues", () => (redisUp ? this.readQueues() : Promise.reject(new Error("redis is down")))),
+      () =>
+        this.probe("queues", async () => {
+          if ((await redis).redis.status !== "up") {
+            throw new Error("redis is down");
+          }
+
+          await this.readQueues();
+        }),
     ]);
   }
 

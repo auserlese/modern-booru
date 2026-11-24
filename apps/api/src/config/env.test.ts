@@ -109,7 +109,7 @@ describe("platform variables", () => {
       TRUST_PROXY: "false",
       REQUEST_TIMEOUT_MS: 30_000,
       SHUTDOWN_TIMEOUT_SECONDS: 25,
-      GLOBAL_RATE_LIMIT_PER_MINUTE: 600,
+      GLOBAL_RATE_LIMIT_PER_MINUTE: 1200,
     });
     expect(env.OPENAPI_ENABLED).toBeUndefined();
     expect(env.METRICS_TOKEN).toBeUndefined();

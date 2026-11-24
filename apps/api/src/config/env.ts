@@ -39,7 +39,7 @@ const envSchema = z.object({
   /** After SIGTERM the API stops listening and lets requests finish; whatever is still running after this many seconds is cut and the process exits 1. */
   SHUTDOWN_TIMEOUT_SECONDS: positiveInt(25),
   /** Requests per minute and client address that any route without its own limit may make. 0 turns it off. */
-  GLOBAL_RATE_LIMIT_PER_MINUTE: positiveInt(600, 0),
+  GLOBAL_RATE_LIMIT_PER_MINUTE: positiveInt(1200, 0),
   /** Serves /openapi.json. Defaults to on outside production. */
   OPENAPI_ENABLED: z
     .enum(["true", "false"])

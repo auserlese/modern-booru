@@ -42,7 +42,7 @@ All optional. Parsed by `apps/api/src/config/env.ts`; the same list with comment
 | `SLOW_REQUEST_MS` | `1000` | Slower requests log at warn as `slow request`. 0 is off |
 | `REQUEST_TIMEOUT_MS` | `30000` | 504 after this long. 0 is off |
 | `BODY_LIMIT_BYTES` | `1048576` | 413 above this |
-| `GLOBAL_RATE_LIMIT_PER_MINUTE` | `600` | Per address, for routes with no limit of their own. 0 is off |
+| `GLOBAL_RATE_LIMIT_PER_MINUTE` | `1200` | Per address, for routes with no limit of their own. 0 is off |
 | `SHUTDOWN_TIMEOUT_SECONDS` | `25` | Time given to requests in flight after SIGTERM before exit 1 |
 | `TRUST_PROXY` | `false` | `true`, a hop count, or CIDRs. Compose sets the private ranges |
 | `OPENAPI_ENABLED` | on outside production | Serve `/openapi.json` |

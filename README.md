@@ -28,7 +28,7 @@ pnpm dev                 # compose up (waits for healthy), then the API and the 
 | Service  | URL                                  | Notes                                       |
 | -------- | ------------------------------------ | ------------------------------------------- |
 | Web      | http://localhost:5173                | Proxies `/api/*` to the API                 |
-| API      | http://localhost:3000                | `GET /health`, `GET /openapi.json`          |
+| API      | http://localhost:3000                | `GET /health`, `/health/ready`, `GET /openapi.json` (dev) |
 | Postgres | `localhost:5433`                     | user, password and db from `.env`           |
 | Redis    | `localhost:6380`                     |                                             |
 | imagor   | http://localhost:8095                | URLs must be signed with `IMAGOR_SECRET`    |

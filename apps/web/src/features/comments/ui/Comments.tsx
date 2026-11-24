@@ -6,10 +6,13 @@ import { credentialsQuery } from "@/entities/credential";
 import { commentsKey, commentsQuery, createComment } from "@/entities/post-action";
 import type { SourceInfo } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { SectionHead } from "@/shared/ui/components/SectionHead";
 import { Spinner } from "@/shared/ui/components/Spinner";
+import { tip } from "@/shared/ui/components/tip";
 import { Button } from "@/shared/ui/primitives/button";
+import { cn } from "@/shared/lib/cn";
 
 const timeText = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
@@ -54,7 +57,10 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
           {m.comments_failed()}
         </p>
       ) : comments.data.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.comments_empty()}</p>
+        <EmptyState
+          compact
+          title={m.comments_empty()}
+        />
       ) : (
         <ul className="flex flex-col gap-3.5">
           {comments.data.items.map((comment) => (
@@ -112,16 +118,13 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
             placeholder={m.comments_placeholder()}
             maxLength={2000}
             disabled={blocked !== null}
-            aria-describedby={`${fieldId}-note`}
+            aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
             className="block min-h-[60px] w-full resize-y rounded-xs border bg-card px-2.5 py-2 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </span>
-        <p
-          id={`${fieldId}-note`}
-          className="text-xs text-muted-foreground"
-        >
-          {blocked ?? m.comments_sent_direct({ source: source.name })}
-        </p>
+        {blocked === null ? (
+          <p className="text-xs text-muted-foreground">{m.comments_sent_direct({ source: source.name })}</p>
+        ) : null}
         {send.isError ? (
           <p
             role="alert"
@@ -131,16 +134,25 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
           </p>
         ) : null}
         <span
-          title={blocked ?? undefined}
-          className="w-fit"
+          data-tip={blocked ?? undefined}
+          className={cn("w-fit", blocked !== null && tip)}
         >
           <Button
             type="submit"
             size="sm"
             disabled={blocked !== null || send.isPending || body.trim() === ""}
+            aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
           >
             {send.isPending ? m.comments_posting() : m.comments_post()}
           </Button>
+          {blocked !== null ? (
+            <span
+              id={`${fieldId}-why`}
+              className="sr-only"
+            >
+              {blocked}
+            </span>
+          ) : null}
         </span>
       </form>
     </section>

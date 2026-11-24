@@ -4,9 +4,12 @@ import { PostThumb, moreFromArtistQuery, similarQuery } from "@/entities/post";
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import type { BrowseParams } from "@/shared/lib/routes";
+import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
 import { SectionHead } from "@/shared/ui/components/SectionHead";
+
+const GRID_CAP = 8;
 
 function Grid({
   posts,
@@ -22,7 +25,7 @@ function Grid({
       data-testid={testId}
       className="grid grid-cols-4 gap-1"
     >
-      {posts.map((post) => (
+      {posts.slice(0, GRID_CAP).map((post) => (
         <li
           key={post.id}
           className="aspect-square min-w-0"
@@ -73,7 +76,10 @@ export function SimilarPosts({
           onRetry={() => void similar.refetch()}
         />
       ) : similar.data.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.similar_none()}</p>
+        <EmptyState
+          compact
+          title={m.similar_none()}
+        />
       ) : (
         <>
           <Grid
@@ -108,7 +114,7 @@ export function MoreFromArtist({
             ? m.more_from_artist({ artist: artist.replaceAll("_", " ") })
             : m.more_from_artist_none_heading()
         }
-        aside={more.data && more.data.items.length > 0 ? more.data.items.length : undefined}
+        aside={more.data && more.data.items.length > 0 ? Math.min(more.data.items.length, GRID_CAP) : undefined}
       />
       {more.isPending ? (
         <Spinner label={m.similar_loading()} />
@@ -119,9 +125,10 @@ export function MoreFromArtist({
           onRetry={() => void more.refetch()}
         />
       ) : more.data.items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {more.data.artist ? m.more_from_artist_empty() : m.more_from_artist_no_artist()}
-        </p>
+        <EmptyState
+          compact
+          title={more.data.artist ? m.more_from_artist_empty() : m.more_from_artist_no_artist()}
+        />
       ) : (
         <Grid
           posts={more.data.items}

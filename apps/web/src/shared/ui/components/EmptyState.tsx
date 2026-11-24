@@ -1,8 +1,24 @@
-export function EmptyState({ title, body }: { title: string; body: string }) {
+import { cn } from "@/shared/lib/cn";
+
+/** `compact` fits a narrow rail: less padding, a smaller title, and the body is optional. */
+export function EmptyState({
+  title,
+  body,
+  compact = false,
+}: {
+  title: string;
+  body?: string;
+  compact?: boolean;
+}) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-2 py-16 text-center">
-      <p className="text-base font-medium">{title}</p>
-      <p className="text-muted-foreground">{body}</p>
+    <div
+      className={cn(
+        "mx-auto flex flex-col items-center text-center",
+        compact ? "gap-1 py-5" : "max-w-md gap-2 py-16"
+      )}
+    >
+      <p className={cn("font-medium", compact ? "text-sm" : "text-base")}>{title}</p>
+      {body ? <p className="text-muted-foreground">{body}</p> : null}
     </div>
   );
 }

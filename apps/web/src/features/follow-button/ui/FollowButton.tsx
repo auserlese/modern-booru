@@ -4,7 +4,8 @@ import type { FollowTarget } from "@/entities/follow";
 import { ApiError } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { tip, tipCenter, tipEnd } from "@/shared/ui/components/tip";
+import { CheckIcon, PlusIcon } from "@/shared/ui/components/icons";
+import { tip, tipEnd } from "@/shared/ui/components/tip";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { tagCardButton } from "@/entities/tag";
 import { Button } from "@/shared/ui/primitives/button";
@@ -116,15 +117,21 @@ export function FollowButton({
               ? m.follow_search_label({ query: name })
               : m.follow_tag_label({ name })
         }
-        data-tip={!follow.available ? m.follow_login_tooltip() : undefined}
+        data-tip={
+          !follow.available
+            ? m.follow_login_tooltip()
+            : follow.isFollowed
+              ? m.follow_following()
+              : m.follow_add()
+        }
         onClick={() => {
           if (!disabled) {
             void toggle();
           }
         }}
-        className={cn(tagCardButton, tip, tipCenter, "after:w-max")}
+        className={tagCardButton}
       >
-        {follow.isFollowed ? m.follow_following() : m.follow_add()}
+        {follow.isFollowed ? <CheckIcon /> : <PlusIcon />}
       </button>
     );
   }
@@ -136,7 +143,9 @@ export function FollowButton({
           variant="outline"
           size={size}
           disabled
-          aria-label={isSearch ? m.follow_search_label({ query: name }) : m.follow_tag_label({ name })}
+          aria-label={
+            isSearch ? m.follow_search_label({ query: name }) : m.follow_tag_label({ name })
+          }
         >
           {isSearch ? m.follow_search() : m.follow_add()}
         </Button>

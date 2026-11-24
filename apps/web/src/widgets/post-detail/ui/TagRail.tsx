@@ -1,3 +1,4 @@
+import { useAccount } from "@/entities/account";
 import { tagTarget } from "@/entities/follow";
 import { categoryDot, categoryOrder, TagChip, tagCardButton, tagCardDanger } from "@/entities/tag";
 import { useBlacklist } from "@/features/blacklist";
@@ -5,6 +6,7 @@ import { FollowButton } from "@/features/follow-button";
 import type { SourceId, Tag, TagCategory } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
+import { BanIcon } from "@/shared/ui/components/icons";
 import { SectionHead } from "@/shared/ui/components/SectionHead";
 
 const groupTitle: Record<TagCategory, () => string> = {
@@ -19,18 +21,28 @@ const groupTitle: Record<TagCategory, () => string> = {
 function BlacklistTagButton({ source, tag }: { source: SourceId; tag: Tag }) {
   const blacklist = useBlacklist();
   const term = tag.name.toLowerCase();
+  const { account } = useAccount();
   const row = blacklist.rows.find((candidate) => candidate.term === term);
+
+  const label = row ? m.tag_card_blacklisted() : m.tag_card_blacklist();
 
   return (
     <button
       type="button"
-      aria-pressed={row !== undefined}
+      aria-pressed={account ? row !== undefined : undefined}
+      aria-disabled={account === null}
+      aria-label={label}
+      data-tip={account ? label : m.tag_card_blacklist_login()}
       onClick={() => {
+        if (!account) {
+          return;
+        }
+
         void (row ? blacklist.remove(row) : blacklist.add(tag.name, source)).catch(() => undefined);
       }}
       className={cn(tagCardButton, tagCardDanger)}
     >
-      {row ? m.tag_card_blacklisted() : m.tag_card_blacklist()}
+      <BanIcon />
     </button>
   );
 }

@@ -7,14 +7,15 @@ import type { SourceId, Tag } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { formatCount, tagLabel } from "@/shared/lib/format";
 import { browseHref } from "@/shared/lib/routes";
+import { MinusIcon, SearchIcon } from "@/shared/ui/components/icons";
+import { tip, tipCenter } from "@/shared/ui/components/tip";
 import { cn } from "@/shared/lib/cn";
 
 import { tagQuery } from "../api/tag-query";
 import { categoryDot, categoryLabel, categoryText } from "../model/category";
 
-/** The equal-width bordered buttons of the hover card's action row. */
-export const tagCardButton =
-  "flex w-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-xs border bg-card px-1.5 py-[5px] text-[11px] text-muted-foreground outline-none hover:border-border-strong hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-primary";
+/** The equal-width bordered icon buttons of the hover card's action row; their label is a tooltip. */
+export const tagCardButton = `${tip} ${tipCenter} flex w-full min-w-0 flex-1 items-center justify-center rounded-xs border bg-card px-1.5 py-[5px] text-[11px] text-muted-foreground outline-none hover:border-border-strong hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-primary`;
 
 /** The danger tone of the card's Blacklist button. */
 export const tagCardDanger =
@@ -46,7 +47,9 @@ function TagCard({
           aria-hidden
           className={cn("size-[7px] shrink-0 rounded-full", categoryDot[current.category])}
         />
-        <span className="min-w-0 font-semibold break-words text-foreground">{tagLabel(current.name)}</span>
+        <span className="min-w-0 font-semibold break-words text-foreground">
+          {tagLabel(current.name)}
+        </span>
         <span className="text-[9.5px] tracking-[0.08em] text-subtle uppercase">
           {categoryLabel[current.category]()}
         </span>
@@ -55,7 +58,10 @@ function TagCard({
           title={
             current.postCount === null
               ? undefined
-              : m.tag_posts_count({ count: current.postCount, formatted: formatCount(current.postCount) })
+              : m.tag_posts_count({
+                  count: current.postCount,
+                  formatted: formatCount(current.postCount),
+                })
           }
         >
           {current.postCount === null ? m.tag_loading() : formatCount(current.postCount)}
@@ -65,14 +71,18 @@ function TagCard({
         <Link
           to={browseHref({ source, q: current.name })}
           className={tagCardButton}
+          aria-label={m.tag_card_search()}
+          data-tip={m.tag_card_search()}
         >
-          {m.tag_card_search()}
+          <SearchIcon />
         </Link>
         <Link
           to={browseHref({ source, q: `-${current.name}` })}
           className={tagCardButton}
+          aria-label={m.tag_card_exclude()}
+          data-tip={m.tag_card_exclude()}
         >
-          {m.tag_card_exclude()}
+          <MinusIcon />
         </Link>
         {actions}
       </div>

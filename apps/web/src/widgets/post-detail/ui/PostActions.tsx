@@ -36,7 +36,9 @@ const tipText = (label: string, why?: string) => (why ? `${label}\n${why}` : lab
 const ariaText = (label: string, why?: string) => (why ? `${label}. ${why}` : label);
 
 function Group({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 shrink gap-0.5 rounded-lg border bg-card p-0.5">{children}</div>;
+  return (
+    <div className="flex min-w-0 shrink gap-0.5 rounded-lg border bg-card p-0.5">{children}</div>
+  );
 }
 
 /** An icon button whose label and, when it cannot act, the reason show as a tooltip. */
@@ -94,19 +96,27 @@ export function PostActions({
 }) {
   const navigate = useNavigate();
   const blacklist = useBlacklist();
-  const similar = useQuery({ ...similarQuery(post.id), enabled: supported.includes("similar") });
+  const similar = useQuery({
+    ...similarQuery(post.id),
+    enabled: supported.includes("similar"),
+  });
   const [copied, setCopied] = useState(false);
   const [blacklistFailed, setBlacklistFailed] = useState(false);
   const unsupported = m.capability_unsupported({ source: sourceName });
   const artist = post.tags.find((tag) => tag.category === "artist")?.name;
   const alreadyBlacklisted =
     artist !== undefined && blacklist.rows.some((row) => row.term === artist.toLowerCase());
+  const { account } = useAccount();
   const blacklistWhy =
-    artist === undefined
-      ? m.action_blacklist_artist_none()
-      : alreadyBlacklisted
-        ? m.action_blacklist_artist_done({ artist: artist.replaceAll("_", " ") })
-        : undefined;
+    account === null
+      ? m.action_blacklist_artist_login()
+      : artist === undefined
+        ? m.action_blacklist_artist_none()
+        : alreadyBlacklisted
+          ? m.action_blacklist_artist_done({
+              artist: artist.replaceAll("_", " "),
+            })
+          : undefined;
   const findSimilarWhy = !supported.includes("similar")
     ? unsupported
     : (similar.data?.basis.length ?? 0) === 0
@@ -143,7 +153,6 @@ export function PostActions({
     }
   };
 
-  const { account } = useAccount();
   const favorites = useFavorites([post.id]);
   const { actions } = usePostActions(post.id, account !== null);
   const vote = useVote(post.id);
@@ -159,6 +168,7 @@ export function PostActions({
     vote.mutate(current === value ? 0 : value);
   };
 
+  const guest = account === null;
   const favoriteLabel = favorited ? m.favorite_remove() : m.favorite_add();
 
   return (
@@ -167,34 +177,44 @@ export function PostActions({
         <Group>
           <Tool
             label={favoriteLabel}
-            pressed={favorited}
+            why={guest ? m.favorite_need_login() : undefined}
+            pressed={guest ? undefined : favorited}
             onClick={() => void favorites.toggle(post.id)}
           >
             <HeartIcon filled={favorited} />
           </Tool>
-          <Popover.Root>
-            <Popover.Trigger
-              aria-label={m.picker_title()}
-              data-tip={m.picker_title()}
-              className={toolClass}
+          {guest ? (
+            <Tool
+              label={m.picker_title()}
+              why={m.picker_login()}
             >
               <BookmarkIcon />
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner
-                align="start"
-                sideOffset={8}
-                className="z-[60]"
+            </Tool>
+          ) : (
+            <Popover.Root>
+              <Popover.Trigger
+                aria-label={m.picker_title()}
+                data-tip={m.picker_title()}
+                className={toolClass}
               >
-                <Popover.Popup
-                  aria-label={m.picker_menu_label()}
-                  className="w-[220px] rounded-lg border bg-card p-3 text-card-foreground shadow-xl outline-none"
+                <BookmarkIcon />
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner
+                  align="start"
+                  sideOffset={8}
+                  className="z-[60]"
                 >
-                  <CollectionPicker postId={post.id} />
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
+                  <Popover.Popup
+                    aria-label={m.picker_menu_label()}
+                    className="w-[220px] rounded-lg border bg-card p-3 text-card-foreground shadow-xl outline-none"
+                  >
+                    <CollectionPicker postId={post.id} />
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          )}
           {([1, -1] as const).map((value) => (
             <Tool
               key={value}

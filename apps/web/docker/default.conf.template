@@ -22,6 +22,13 @@ map $request_uri $img_path {
   default /;
 }
 
+# The API decides what the browser may keep (private revalidation for viewer-dependent reads, a few minutes for tags,
+# the Source list public). An answer that names nothing (errors, writes, session routes) is never stored.
+map $upstream_http_cache_control $api_cache_control {
+  default $upstream_http_cache_control;
+  "" "no-store";
+}
+
 map $http_x_forwarded_proto $forwarded_proto {
   default $scheme;
   https https;
@@ -83,9 +90,9 @@ server {
     proxy_request_buffering off;
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
-    # Visible to this Viewer only (Safe mode depends on the session): never stored by a shared cache.
+    # The API marks these private (Safe mode depends on the session); its header is relayed, ETag and Range untouched.
     proxy_hide_header Cache-Control;
-    add_header Cache-Control "private, max-age=300" always;
+    add_header Cache-Control $api_cache_control always;
   }
 
   location /api/ {
@@ -93,12 +100,13 @@ server {
     include /etc/nginx/snippets/security.conf;
     client_max_body_size 5m;
     proxy_pass http://$api_upstream$api_path;
-    # Answers depend on the session cookie; nothing here may be cached by the browser or a shared cache.
+    # Answers depend on the session cookie. The API's own Cache-Control (always `private`, filed under Vary: Cookie) is relayed;
+    # anything it did not mark is no-store.
     proxy_hide_header Cache-Control;
-    add_header Cache-Control "no-store" always;
+    add_header Cache-Control $api_cache_control always;
   }
 
-  # Signed Renditions: the signature is the authorization, imagor sets its own long cache headers.
+  # Signed Renditions: the signature is the authorization, imagor sets its own long cache headers. imagor is the cache (result storage on a volume), so nginx keeps no copy and strips nothing.
   location /img/ {
     include /etc/nginx/snippets/proxy.conf;
     include /etc/nginx/snippets/security.conf;

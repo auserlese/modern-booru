@@ -253,13 +253,17 @@ describe("the ephemeral Credential flow", () => {
     expect(limited.status).toBe(429);
     expect(limited.json()).toMatchObject({ code: "upstream_rate_limited", retryAfterSeconds: 7 });
 
+    // A Source that said slow down is left alone for the time it asked, so the next check runs on a fresh server.
+    const fresh = visitor(await boot());
+
     gelbooru.fail({ status: 500 });
-    const down = await connect(v, "gelbooru", GELBOORU.user, GELBOORU.secret);
+    const down = await connect(fresh, "gelbooru", GELBOORU.user, GELBOORU.secret);
 
     expect(down.status).toBe(502);
     expect(down.json()).toMatchObject({ code: "upstream_unavailable" });
 
     expect(v.setCookies).toHaveLength(0);
+    expect(fresh.setCookies).toHaveLength(0);
     expect(credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items).toEqual([]);
 
     const wrongE621 = await connect(v, "e621", E621_A.user, "nope");

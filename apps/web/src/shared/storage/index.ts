@@ -17,3 +17,4 @@ export {
   railPreference,
 } from "./local-personal";
 export { lastSource } from "./last-source";
+export { GRID_STYLES, type GridStyle, gridStyle } from "./grid-style";

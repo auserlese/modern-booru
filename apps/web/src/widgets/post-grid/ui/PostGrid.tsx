@@ -163,14 +163,6 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
             : ""}
         </p>
       ) : null}
-      {hidden > 0 ? (
-        <p
-          data-testid="hidden-count"
-          className="mb-3 text-xs text-muted-foreground"
-        >
-          {m.grid_hidden({ count: hidden })}
-        </p>
-      ) : null}
       <HoverPeek
         posts={posts}
         enabled={preferences.hoverPeek}

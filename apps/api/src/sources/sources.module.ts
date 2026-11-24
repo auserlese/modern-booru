@@ -82,6 +82,6 @@ import { RATE_LIMITER, RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE
     SourcesService,
     ExtrasService,
   ],
-  exports: [SourcesService, SOURCE_REGISTRY],
+  exports: [SourcesService, SOURCE_REGISTRY, UPSTREAM_CACHE],
 })
 export class SourcesModule {}

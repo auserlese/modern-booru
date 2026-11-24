@@ -2,13 +2,16 @@ import { Inject, Injectable } from "@nestjs/common";
 import { type ApiErrorCode, type SourceId, sourceIdSchema, voteValueSchema } from "@nocturne/schemas";
 import { and, eq } from "drizzle-orm";
 
-import { CredentialVault } from "../credentials/credential-vault";
+import { CredentialVault, SHARED_SCOPE } from "../credentials/credential-vault";
 import type { Database } from "../db/db.module";
 import { postActions } from "../db/schema";
 import { DB } from "../db/tokens";
+import type { UpstreamCache } from "../sources/cache";
+import { cacheKeys } from "../sources/cache-keys";
+import { credentialScope } from "../sources/credentials";
 import { SourceError } from "../sources/errors";
 import type { SourceRegistry } from "../sources/registry";
-import { SOURCE_REGISTRY } from "../sources/tokens";
+import { SOURCE_REGISTRY, UPSTREAM_CACHE } from "../sources/tokens";
 import { PushFailed, type WritebackJob } from "./jobs";
 
 /** Failures a later attempt can cure. Everything else (a refused key, a refusal by the Source) is final. */
@@ -24,7 +27,8 @@ export class WritebackRunner {
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(SOURCE_REGISTRY) private readonly registry: SourceRegistry,
-    @Inject(CredentialVault) private readonly vault: CredentialVault
+    @Inject(CredentialVault) private readonly vault: CredentialVault,
+    @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache
   ) {}
 
   async run(job: WritebackJob, { attempt, maxAttempts }: { attempt: number; maxAttempts: number }): Promise<void> {
@@ -72,6 +76,12 @@ export class WritebackRunner {
       throw await this.failed(where, source.data, error, attempt, maxAttempts);
     }
 
+    // The cached Post still carries the old score or favorite count: drop it for this reader and for everyone.
+    const upstream = this.registry.upstreamId(source.data);
+
+    await Promise.all(
+      [credentialScope(credential), SHARED_SCOPE].map((scope) => this.cache.forget(cacheKeys.post(upstream, scope, native)))
+    );
     await this.db.update(postActions).set({ syncedValue: target, syncedAt: new Date(), attempts: attempt }).where(where);
     // Only if the Account has not changed its mind meanwhile: that change has its own job.
     await this.db

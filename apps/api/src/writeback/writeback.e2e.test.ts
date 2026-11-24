@@ -40,6 +40,8 @@ let mail: MailBox;
 let queue: MemoryWritebackQueue;
 let counter = 0;
 
+const upstreamReads = (needle: string) => upstream.requests.filter((path) => path.includes(needle)).length;
+
 beforeAll(async () => {
   database = await createTestDatabase();
   upstream = await startFakeDanbooru();
@@ -349,6 +351,23 @@ describe("Favorites write-back", () => {
     expect((await syncOf(web))?.favorite).toEqual({ on: true, sync: { state: "synced", reason: null } });
   });
 
+  it("drop the cached Post once the Source has them, so the next read sees the new count", async () => {
+    const web = await account(await boot());
+
+    await saveKey(web);
+
+
+    await web.call("GET", `/posts/${POST}`);
+    await web.call("GET", `/posts/${POST}`);
+    expect(upstreamReads("/posts/12607104.json")).toBe(1);
+
+    await favorite(web);
+    await queue.drain();
+    await web.call("GET", `/posts/${POST}`);
+
+    expect(upstreamReads("/posts/12607104.json")).toBe(2);
+  });
+
   it("stay local with needs_credentials until a key is saved, then sync", async () => {
     const web = await account(await boot());
     const item = await favorite(web);
@@ -544,6 +563,26 @@ describe("Comments", () => {
       { id: "1", author: "first_commenter", score: 3, createdAt: "2026-01-02T10:00:00.000Z", body: "Lovely colors." },
     ]);
     expect(upstream.requests.some((path) => path.includes("/comments.json?"))).toBe(true);
+  });
+
+  it("come from the cache on a repeat, and a new comment drops the writer's copy", async () => {
+    const web = await account(await boot());
+
+    await web.call("GET", `/posts/${POST}/comments`);
+    await web.call("GET", `/posts/${POST}/comments`);
+    expect(upstreamReads("/comments.json?")).toBe(1);
+
+    await saveKey(web);
+    const own = async () => commentListSchema.parse((await web.call("GET", `/posts/${POST}/comments`)).json()).items;
+
+    await own();
+    await own();
+    expect(upstreamReads("/comments.json?")).toBe(2);
+
+    await web.call("POST", `/posts/${POST}/comments`, { body: "fresh one" });
+
+    expect((await own()).map((comment) => comment.body)).toContain("fresh one");
+    expect(upstreamReads("/comments.json?")).toBe(3);
   });
 
   it("are posted straight to the Source with the writer's key, and its refusal reaches the caller", async () => {

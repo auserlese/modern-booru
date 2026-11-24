@@ -23,6 +23,7 @@ import {
   tagKnowledgeSchema,
   type TagKnowledge,
 } from "./adapter";
+import { cacheKeys } from "./cache-keys";
 import type { UpstreamCache } from "./cache";
 import type { SourceCredential } from "./credentials";
 import { SourceError } from "./errors";
@@ -198,7 +199,7 @@ export class SourcesService {
     const adapter = this.registry.get(parsed.source);
     const { context, scope } = await this.vault.scopeFor(viewer, parsed.source);
     const post = await this.cache.remember(
-      `post:${this.registry.upstreamId(parsed.source)}:${scope}:${parsed.nativeId}`,
+      cacheKeys.post(this.registry.upstreamId(parsed.source), scope, parsed.nativeId),
       TTL.post,
       sourcePostSchema,
       () => adapter.getPost(parsed.nativeId, context)

@@ -1840,6 +1840,10 @@ export type SetVoteErrors = {
      * unauthorized
      */
     401: ErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ErrorDto;
 };
 
 export type SetVoteError = SetVoteErrors[keyof SetVoteErrors];

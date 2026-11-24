@@ -510,7 +510,7 @@ describe("Favorites write-back", () => {
       postActionsMapSchema.parse((await stranger.call("GET", `/post-actions?postIds=${OTHER_POST}`)).json()).actions
     ).toEqual({});
     expect(credentialListSchema.parse((await stranger.call("GET", "/credentials")).json()).items).toEqual([]);
-    expect((await browser(instance).call("GET", `/post-actions?postIds=${POST}`)).statusCode).toBe(401);
+    expect((await browser(instance).call("GET", `/post-actions?postIds=${POST}`)).json()).toEqual({ actions: {} });
     expect((await stranger.call("POST", `/posts/${OTHER_POST}/sync/retry`)).statusCode).toBe(404);
     expect(upstream.writes).toHaveLength(1);
   });
@@ -551,6 +551,23 @@ describe("Votes", () => {
     expect(
       syncSchema.parse((await web.call("PUT", "/posts/safebooru:5000/vote", { value: 1 })).json())
     ).toEqual({ state: "unsupported", reason: "unsupported_capability" });
+  });
+});
+
+describe("Votes without an Account", () => {
+  it("go straight to the Source with the visitor's own key, and are not stored", async () => {
+    const instance = await boot();
+    const visitor = browser(instance);
+
+    expect((await visitor.call("PUT", `/posts/${POST}/vote`, { value: 1 })).statusCode).toBe(428);
+
+    expect((await visitor.call("POST", "/credentials/danbooru", { ...KEY, save: false })).statusCode).toBe(200);
+    expect(syncSchema.parse((await visitor.call("PUT", `/posts/${POST}/vote`, { value: 1 })).json())).toEqual({
+      state: "synced",
+      reason: null,
+    });
+    expect(upstream.state.votes).toEqual({ "12607104": 1 });
+    expect((await visitor.call("GET", `/post-actions?postIds=${POST}`)).json()).toEqual({ actions: {} });
   });
 });
 

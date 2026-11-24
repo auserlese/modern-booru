@@ -3,6 +3,7 @@ import { useMatch } from "react-router";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAccount, usePreferences } from "@/entities/account";
+import { useHasCredential } from "@/entities/credential";
 import { PostThumb, postsQuery } from "@/entities/post";
 import { postActionsQuery } from "@/entities/post-action";
 import { sourcesQuery } from "@/entities/source";
@@ -103,6 +104,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
   const ids = posts.map((post) => post.id);
   const favorites = useFavorites(ids);
   const { account } = useAccount();
+  const hasKey = useHasCredential(search.source);
   const sources = useQuery(sourcesQuery);
   const canVote =
     sources.data?.items.find((item) => item.id === search.source)?.capabilities.includes("vote") ??
@@ -260,7 +262,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                       favorite={favorites.isFavorite(post.id)}
                       onToggleFavorite={() => void favorites.toggle(post.id)}
                       canVote={canVote}
-                      signedIn={account !== null}
+                      canAct={account !== null || hasKey}
                       vote={voteOf(post.id)}
                     />
                   }

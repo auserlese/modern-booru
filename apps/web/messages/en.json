@@ -393,7 +393,7 @@
   "error_reverse_search_unavailable": "No reverse image search is set up for {source}. The server's owner can add a SauceNAO key to enable it.",
   "vote_up": "Upvote",
   "vote_down": "Downvote",
-  "vote_need_login": "Log in to vote. Your votes are saved on your account.",
+  "vote_need_login": "Log in or connect your key for this source to vote.",
   "vote_failed": "Could not save your vote.",
   "sync_marker": "Not synced",
   "sync_pending": "Syncing...",

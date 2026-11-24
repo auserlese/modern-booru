@@ -14,13 +14,16 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 
 import type { Viewer } from "../auth/viewer";
-import { CredentialVault } from "../credentials/credential-vault";
+import { CredentialVault, SHARED_SCOPE } from "../credentials/credential-vault";
 import type { Database } from "../db/db.module";
 import { postActions } from "../db/schema";
 import { DB } from "../db/tokens";
 import { SourceError } from "../sources/errors";
+import { cacheKeys } from "../sources/cache-keys";
+import { credentialScope } from "../sources/credentials";
+import type { UpstreamCache } from "../sources/cache";
 import type { SourceRegistry } from "../sources/registry";
-import { SOURCE_REGISTRY } from "../sources/tokens";
+import { SOURCE_REGISTRY, UPSTREAM_CACHE } from "../sources/tokens";
 import { WRITEBACK_QUEUE, type WritebackJob, type WritebackQueue } from "./jobs";
 
 type Row = typeof postActions.$inferSelect;
@@ -42,8 +45,50 @@ export class ActionsService {
     @Inject(DB) private readonly db: Database,
     @Inject(SOURCE_REGISTRY) private readonly registry: SourceRegistry,
     @Inject(CredentialVault) private readonly vault: CredentialVault,
-    @Inject(WRITEBACK_QUEUE) private readonly queue: WritebackQueue
+    @Inject(WRITEBACK_QUEUE) private readonly queue: WritebackQueue,
+    @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache
   ) {}
+
+  /**
+   * A visitor with a key for the Source but no Account has nowhere to keep a Favorite or Vote, so it goes straight
+   * to the Source with their key, like a comment. Nothing is stored; an error reaches the caller.
+   */
+  async passThrough(viewer: Viewer, postId: string, kind: ActionKind, value: number): Promise<Sync> {
+    const parsed = parsePostId(postId);
+
+    if (!parsed) {
+      throw new SourceError("not_found", "No such post.");
+    }
+
+    const adapter = this.registry.get(parsed.source);
+    const write = kind === "favorite" ? adapter.writes.favorite : adapter.writes.vote;
+
+    if (!adapter.info.capabilities.includes(CAPABILITY[kind]) || !write) {
+      throw new SourceError("unsupported_capability", `${adapter.info.name} does not take this from here.`);
+    }
+
+    const credential = await this.vault.credentialFor(null, viewer.credentialSession, parsed.source);
+
+    if (!credential) {
+      throw new SourceError("credentials_required", `Connect your ${adapter.info.name} key to do this.`);
+    }
+
+    if (kind === "favorite") {
+      await adapter.writes.favorite?.(parsed.nativeId, value === 1, credential);
+    } else {
+      await adapter.writes.vote?.(parsed.nativeId, voteValueSchema.parse(value), credential);
+    }
+
+    const upstream = this.registry.upstreamId(parsed.source);
+
+    await Promise.all(
+      [credentialScope(credential), SHARED_SCOPE].map((scope) =>
+        this.cache.forget(cacheKeys.post(upstream, scope, parsed.nativeId))
+      )
+    );
+
+    return { state: "synced", reason: null };
+  }
 
   /** Stores the wanted value and decides its first sync state: unsupported, needs a key, nothing to do, or pending and queued. */
   async record(

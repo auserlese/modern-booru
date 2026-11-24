@@ -20,7 +20,7 @@ export function QuickActions({
   favorite,
   onToggleFavorite,
   canVote,
-  signedIn,
+  canAct,
   vote,
 }: {
   post: Post;
@@ -30,7 +30,8 @@ export function QuickActions({
   onToggleFavorite: () => void;
   /** Whether the Source takes votes at all. */
   canVote: boolean;
-  signedIn: boolean;
+  /** An Account, or a key for this Source: either one can vote. */
+  canAct: boolean;
   vote: VoteValue;
 }) {
   const navigate = useNavigate();
@@ -38,7 +39,7 @@ export function QuickActions({
   const artist = post.tags.find((tag) => tag.category === "artist")?.name;
   const whyNoVote = !canVote
     ? m.capability_unsupported({ source: sourceName })
-    : signedIn
+    : canAct
       ? undefined
       : m.vote_need_login();
 

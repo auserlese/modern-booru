@@ -63,26 +63,33 @@ export class WritebackController {
   ) {}
 
   @Get("post-actions")
-  @RequireSession()
   @ApiOperation({
     operationId: "getPostActions",
     summary: "The Account's Favorite and Vote, with their sync state, for up to 100 Posts (comma separated ids)",
   })
   @ZodResponse({ status: 200, type: PostActionsMapDto })
   list(@CurrentViewer() viewer: Viewer, @Query() query: ActionsQueryDto) {
+    // Without an Account nothing is kept here: there is no Favorite or Vote to show.
+    if (!viewer.account) {
+      return { actions: {} };
+    }
+
     return this.actions.forPosts(accountIdOf(viewer), query.postIds);
   }
 
   @Put("posts/:id/vote")
-  @RequireSession()
-  @UserRateLimit(WRITE_LIMIT)
+  @UseGuards(TrustedOriginGuard)
+  @UserRateLimit({ ...WRITE_LIMIT, by: "viewer" })
   @ApiOperation({
     operationId: "setVote",
-    summary: "Vote up (1), down (-1) or clear (0). Saved here at once, pushed to the Source by a job; the answer says where the push stands.",
+    summary: "Vote up (1), down (-1) or clear (0). An Account keeps it here and a job pushes it; a visitor with only a key for the Source writes straight to it.",
   })
   @ZodResponse({ status: 200, type: SyncDto })
+  @ApiResponse({ status: 428, type: ErrorDto, description: "credentials_required" })
   vote(@CurrentViewer() viewer: Viewer, @Param() { id }: PostIdParamsDto, @Body() { value }: SetVoteDto) {
-    return this.actions.record(viewer, accountIdOf(viewer), id, "vote", value);
+    return viewer.account
+      ? this.actions.record(viewer, accountIdOf(viewer), id, "vote", value)
+      : this.actions.passThrough(viewer, id, "vote", value);
   }
 
   @Post("posts/:id/sync/retry")

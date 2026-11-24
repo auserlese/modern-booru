@@ -96,9 +96,9 @@ export type ListPostsParams = {
  * only when it is implemented and tested, and `capabilitiesOf` turns the members into the Capabilities we report.
  */
 export type SourceWrites = {
-  favorite?(nativeId: string, on: boolean, credential: SourceCredential): Promise<void>;
-  vote?(nativeId: string, value: VoteValue, credential: SourceCredential): Promise<void>;
-  comment?(nativeId: string, body: string, credential: SourceCredential): Promise<void>;
+  favorite?(this: void, nativeId: string, on: boolean, credential: SourceCredential): Promise<void>;
+  vote?(this: void, nativeId: string, value: VoteValue, credential: SourceCredential): Promise<void>;
+  comment?(this: void, nativeId: string, body: string, credential: SourceCredential): Promise<void>;
 };
 
 /** Read endpoints a Source offers beyond Posts and Tags. A member is present only when it is implemented and tested. */

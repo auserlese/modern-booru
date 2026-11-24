@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useAccount } from "@/entities/account";
+import { useHasCredential } from "@/entities/credential";
 import { SyncBadge, usePostActions, useVote } from "@/entities/post-action";
 import { downloadHref, similarQuery } from "@/entities/post";
 import { CollectionPicker } from "@/features/collection-picker";
@@ -158,10 +159,11 @@ export function PostActions({
   const vote = useVote(post.id);
   const favorited = favorites.isFavorite(post.id);
   const current: VoteValue = actions?.vote?.value ?? 0;
-  const canVote = supported.includes("vote") && account !== null;
+  const hasKey = useHasCredential(post.source);
+  const canVote = supported.includes("vote") && (account !== null || hasKey);
   const whyNoVote = !supported.includes("vote")
     ? m.capability_unsupported({ source: sourceName })
-    : account === null
+    : account === null && !hasKey
       ? m.vote_need_login()
       : undefined;
   const cast = (value: VoteValue) => {

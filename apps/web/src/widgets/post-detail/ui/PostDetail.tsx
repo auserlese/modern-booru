@@ -88,7 +88,7 @@ export function PostDetail({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
         <Dialog.Popup
           data-post-detail=""
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background outline-none lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:overflow-hidden"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto outline-none lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:overflow-hidden"
         >
           <Dialog.Title className="sr-only">
             {post ? m.post_alt({ id: post.sourceId }) : m.detail_loading()}

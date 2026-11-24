@@ -29,7 +29,8 @@ The browser only ever talks to the web container, so cookies are first-party and
 | `/api/*` | `api:3000`, prefix removed | `Cache-Control: no-store`. Better Auth is `/api/auth/*` (there is no separate `/auth`) |
 | `/api/media/*`, `/api/posts/:id/download` | `api:3000` | `proxy_buffering off`, `Range` passed through, 5 minute timeouts, `Cache-Control: private` |
 | `/img/*` | `imagor:8000`, prefix removed | The signature is the authorization; imagor's own cache headers stay |
-| `/healthz` | nginx | For the container healthcheck. The API's is `/api/health` |
+| `/healthz` | nginx | For the container healthcheck. The API's own are `/api/health/live` (container healthcheck, no dependencies) and `/api/health/ready` (503 when Postgres, Redis, imagor or a queue is down) |
+| `/api/metrics` | nothing | nginx answers 404. Prometheus scrapes `api:3000/metrics` on the compose network with `METRICS_TOKEN` (see docs/api-platform.md) |
 
 `AUTH_PUBLIC_URL` is that origin plus `/api` (`https://booru.example.com/api`). Emails link there; the API derives the Secure flag and cookie path from it.
 
@@ -83,7 +84,7 @@ SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs
 SMOKE_KEEP=1 node scripts/smoke-prod.mjs # leave it running (web on 127.0.0.1:18080, Mailpit on 18025)
 ```
 
-It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health route through the proxy, the OpenAPI document, the page and its headers, SPA fallback, asset caching and gzip, a signed `/img` rendition and a forged one, a video `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p nocturne-smoke down -v` is the only volume removal it does, and the project name is fixed.
+It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health routes through the proxy (liveness and readiness, imagor included), that `/api/metrics` and the OpenAPI document are not reachable, the page and its headers, SPA fallback, asset caching and gzip, a signed `/img` rendition and a forged one, a video `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p nocturne-smoke down -v` is the only volume removal it does, and the project name is fixed.
 
 ## Upgrades and migrations
 
@@ -123,6 +124,10 @@ Account verification and password recovery need working mail; without it nobody 
 - URL-encode special characters in the user and password (`@` is `%40`).
 - `MAIL_FROM` must be an address the provider lets you send as; set SPF and DKIM for that domain or the links land in spam.
 - Check with: sign up, then `docker compose ... logs api | grep -i "mail delivery"` shows a failed send. The sign-up response does not (it must not reveal whether an address exists).
+
+## Logs and monitoring
+
+The API writes one JSON object per line to stdout: `docker compose -f docker-compose.prod.yml logs -f api`. Docker keeps five 10 MB files per container. Every request line has `reqId`, which is also the `X-Request-Id` the browser got back, and an error answer carries the same id in its body, so a report that quotes it leads to the lines. `docker compose ... logs api | jq 'select(.reqId == "...")'` follows one request, including the write-back job it queued. Levels, slow requests, redaction, readiness, metrics and shutdown are in `docs/api-platform.md`.
 
 ## Resource sizing
 

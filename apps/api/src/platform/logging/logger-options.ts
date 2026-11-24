@@ -9,7 +9,7 @@ import { REDACT_PATHS, redact } from "./redact";
 
 type LoggingEnv = Pick<Env, "LOG_FORMAT" | "LOG_LEVEL" | "NODE_ENV" | "SLOW_REQUEST_MS">;
 
-/** Routes whose every call would drown the log: probes and the metrics scrape. A failure on them is still logged. */
+/** Routes whose every call would drown the log: probes and the metrics scrape. The health and metrics counters show their failures. */
 const QUIET_PATH = /^\/(?:health\/(?:live|ready)|metrics)(?:\?|$)/;
 
 export const isPretty = (env: Pick<Env, "LOG_FORMAT" | "NODE_ENV">, stdoutIsTty = isatty(1)) =>

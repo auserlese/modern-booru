@@ -1,10 +1,13 @@
 import { Logger } from "@nestjs/common";
 import type { Redis } from "ioredis";
-import type { z } from "zod";
+import { z } from "zod";
+
+import { SourceError } from "./errors";
 
 export type CacheStore = {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
+  delete(key: string): Promise<void>;
 };
 
 export class RedisCacheStore implements CacheStore {
@@ -16,6 +19,10 @@ export class RedisCacheStore implements CacheStore {
 
   async set(key: string, value: string, ttlSeconds: number) {
     await this.redis.set(`cache:${key}`, value, "EX", ttlSeconds);
+  }
+
+  async delete(key: string) {
+    await this.redis.del(`cache:${key}`);
   }
 }
 
@@ -38,16 +45,54 @@ export class MemoryCacheStore implements CacheStore {
     this.entries.set(key, { value, expiresAt: this.now() + ttlSeconds * 1000 });
     return Promise.resolve();
   }
+
+  delete(key: string) {
+    this.entries.delete(key);
+    return Promise.resolve();
+  }
 }
+
+export type UpstreamCacheOptions = {
+  /** How long past its TTL an entry is still served (while a refresh runs in the background). 0 turns stale serving off. */
+  staleSeconds?: number;
+  /** How long a "not found" answer is remembered. 0 turns negative caching off. */
+  negativeSeconds?: number;
+  now?: () => number;
+};
+
+export const DEFAULT_STALE_SECONDS = 600;
+export const DEFAULT_NEGATIVE_SECONDS = 30;
+
+/** What the store holds: the value or a remembered "not found", and when it stops being fresh. */
+const entrySchema = z.union([
+  z.object({ fresh: z.number(), data: z.unknown() }),
+  z.object({ fresh: z.number(), missing: z.string() }),
+]);
 
 /**
  * Upstream response cache. Values are re-validated on read (the store is a boundary), and a cache failure
  * is never a request failure: Redis down means every call goes upstream, still rate limited.
+ *
+ * - Concurrent misses on one key share one upstream call (single flight, per process).
+ * - A past-TTL entry is served at once and refreshed in the background (stale-while-revalidate), so a rate
+ *   limited or failing Source costs readers nothing until the stale window ends.
+ * - An upstream failure is never stored as an answer. Only `not_found` is remembered, briefly.
  */
 export class UpstreamCache {
   private readonly logger = new Logger("UpstreamCache");
+  private readonly flights = new Map<string, Promise<unknown>>();
+  private readonly staleSeconds: number;
+  private readonly negativeSeconds: number;
+  private readonly now: () => number;
 
-  constructor(private readonly store: CacheStore) {}
+  constructor(
+    private readonly store: CacheStore,
+    options: UpstreamCacheOptions = {}
+  ) {
+    this.staleSeconds = options.staleSeconds ?? DEFAULT_STALE_SECONDS;
+    this.negativeSeconds = options.negativeSeconds ?? DEFAULT_NEGATIVE_SECONDS;
+    this.now = options.now ?? (() => Date.now());
+  }
 
   async remember<TSchema extends z.ZodType>(
     key: string,
@@ -55,25 +100,95 @@ export class UpstreamCache {
     schema: TSchema,
     load: () => Promise<z.input<TSchema>>
   ): Promise<z.output<TSchema>> {
-    const cached = await this.read(key, schema);
+    const entry = await this.read(key);
+    const fresh = entry !== undefined && entry.fresh > this.now();
 
-    if (cached !== undefined) {
-      return cached;
+    if (entry && "missing" in entry) {
+      if (fresh) {
+        throw new SourceError("not_found", entry.missing);
+      }
+    } else if (entry) {
+      const parsed = schema.safeParse(entry.data);
+
+      if (parsed.success) {
+        if (!fresh) {
+          void this.fill(key, ttlSeconds, schema, load).catch((error: unknown) => {
+            this.logger.warn(`Background refresh of ${key} failed: ${String(error)}`);
+          });
+        }
+
+        return parsed.data;
+      }
     }
 
-    const fresh = schema.parse(await load());
+    return this.fill(key, ttlSeconds, schema, load);
+  }
 
-    await this.store.set(key, JSON.stringify(fresh), ttlSeconds).catch((error: unknown) => {
-      this.logger.warn(`Cache write failed: ${String(error)}`);
+  /** Drops an entry that a write has made untrue. */
+  async forget(key: string): Promise<void> {
+    await this.store.delete(key).catch((error: unknown) => {
+      this.logger.warn(`Cache delete failed: ${String(error)}`);
     });
+  }
+
+  private fill<TSchema extends z.ZodType>(
+    key: string,
+    ttlSeconds: number,
+    schema: TSchema,
+    load: () => Promise<z.input<TSchema>>
+  ): Promise<z.output<TSchema>> {
+    const running = this.flights.get(key);
+
+    if (running) {
+      return running.then((value) => schema.parse(value));
+    }
+
+    const flight = this.load(key, ttlSeconds, schema, load).finally(() => {
+      this.flights.delete(key);
+    });
+
+    this.flights.set(key, flight);
+
+    return flight;
+  }
+
+  private async load<TSchema extends z.ZodType>(
+    key: string,
+    ttlSeconds: number,
+    schema: TSchema,
+    load: () => Promise<z.input<TSchema>>
+  ): Promise<z.output<TSchema>> {
+    let fresh: z.output<TSchema>;
+
+    try {
+      fresh = schema.parse(await load());
+    } catch (error) {
+      if (error instanceof SourceError && error.code === "not_found" && this.negativeSeconds > 0) {
+        await this.write(key, this.negativeSeconds, { missing: error.message }, this.negativeSeconds);
+      }
+
+      throw error;
+    }
+
+    await this.write(key, ttlSeconds, { data: fresh }, ttlSeconds + this.staleSeconds);
 
     return fresh;
   }
 
-  private async read<TSchema extends z.ZodType>(
+  private async write(
     key: string,
-    schema: TSchema
-  ): Promise<z.output<TSchema> | undefined> {
+    freshSeconds: number,
+    outcome: { data: unknown } | { missing: string },
+    keepSeconds: number
+  ): Promise<void> {
+    await this.store
+      .set(key, JSON.stringify({ fresh: this.now() + freshSeconds * 1000, ...outcome }), keepSeconds)
+      .catch((error: unknown) => {
+        this.logger.warn(`Cache write failed: ${String(error)}`);
+      });
+  }
+
+  private async read(key: string): Promise<z.infer<typeof entrySchema> | undefined> {
     try {
       const raw = await this.store.get(key);
 
@@ -81,7 +196,7 @@ export class UpstreamCache {
         return undefined;
       }
 
-      const parsed = schema.safeParse(JSON.parse(raw));
+      const parsed = entrySchema.safeParse(JSON.parse(raw));
 
       return parsed.success ? parsed.data : undefined;
     } catch (error) {

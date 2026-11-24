@@ -34,8 +34,12 @@ import { RATE_LIMITER, RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE
     },
     {
       provide: UPSTREAM_CACHE,
-      inject: [REDIS],
-      useFactory: (redis: Redis) => new UpstreamCache(new RedisCacheStore(redis)),
+      inject: [REDIS, ENV],
+      useFactory: (redis: Redis, env: Env) =>
+        new UpstreamCache(new RedisCacheStore(redis), {
+          staleSeconds: env.UPSTREAM_CACHE_STALE_SECONDS,
+          negativeSeconds: env.UPSTREAM_NEGATIVE_TTL_SECONDS,
+        }),
     },
     {
       provide: SOURCE_REGISTRY,

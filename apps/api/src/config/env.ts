@@ -89,6 +89,10 @@ const envSchema = z.object({
   ALLOW_FAKE_UPSTREAM: flag("false"),
   /** Per-Source ceiling over every per-Credential bucket together: the Source's own budget times this factor is all this server sends it, however many readers bring a key. 0 turns the ceiling off. For e621, whose 2 requests per second limit is per address, use 1. */
   SOURCE_GLOBAL_RATE_FACTOR: z.coerce.number().min(0).max(100).default(2),
+  /** How long past its TTL a cached upstream answer is still served while a refresh runs behind the reader (and while the Source is failing). 0 turns it off. */
+  UPSTREAM_CACHE_STALE_SECONDS: z.coerce.number().int().min(0).max(86_400).default(600),
+  /** How long a "no such post, tag or pool" answer is remembered, so a dead link does not reach the Source on every view. 0 turns it off. */
+  UPSTREAM_NEGATIVE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),

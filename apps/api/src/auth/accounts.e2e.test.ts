@@ -129,7 +129,8 @@ async function logIn(
   instance: NestFastifyApplication,
   person: Person,
   by: "username" | "email",
-  origin = WEB
+  origin = WEB,
+  extra: { rememberMe?: boolean } = {}
 ) {
   const web = browser(instance, origin);
   const response =
@@ -137,10 +138,12 @@ async function logIn(
       ? await web.call("POST", "/auth/sign-in/email", {
           email: person.email,
           password: person.password,
+          ...extra,
         })
       : await web.call("POST", "/auth/sign-in/username", {
           username: person.username,
           password: person.password,
+          ...extra,
         });
 
   return { web, response };
@@ -255,6 +258,28 @@ describe("sign up, verification and log in", () => {
 
     expect(second).toMatchObject({ httpOnly: true, sameSite: "Lax", secure: true });
     expect(second?.name).toMatch(/^__Secure-/);
+  });
+
+  it("keeps the session for as long as the person asked: a session cookie without Keep me logged in", async () => {
+    const person = newPerson();
+    const instance = await boot();
+
+    await verified(instance, person);
+
+    for (const by of ["username", "email"] as const) {
+      const kept = await logIn(instance, person, by, WEB, { rememberMe: true });
+      const dropped = await logIn(instance, person, by, WEB, { rememberMe: false });
+      const plain = await logIn(instance, person, by);
+      const session = (response: typeof kept.response) =>
+        response.cookies.find((cookie) => cookie.name.endsWith("session_token"));
+
+      expect(session(kept.response)?.maxAge).toBeGreaterThan(24 * 3600);
+      expect(session(plain.response)?.maxAge).toBeGreaterThan(24 * 3600);
+      expect(session(dropped.response)).toBeDefined();
+      expect(session(dropped.response)?.maxAge).toBeUndefined();
+      expect(session(dropped.response)?.expires).toBeUndefined();
+      expect(await me(dropped.web)).toMatchObject({ username: person.username });
+    }
   });
 
   it("refuses a cookie-carrying write from an origin it does not trust", async () => {

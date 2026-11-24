@@ -61,6 +61,9 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |
 | `SAUCENAO_API_KEY` | no | Turns on SauceNAO reverse search |
 | `IMAGOR_RESULT_MAX_AGE_HOURS` | no | Result cache age limit, default 720 |
+| `IMAGOR_ORIGINAL_MAX_AGE_HOURS` | no | How long imagor keeps the originals it fetched from a Source (so a second Rendition does not fetch again), default 24 |
+| `IMAGOR_BROWSER_CACHE_HOURS` | no | `max-age` imagor puts on a Rendition, default 720 |
+| `UPSTREAM_CACHE_STALE_SECONDS`, `UPSTREAM_NEGATIVE_TTL_SECONDS` | no | Stale window of the upstream cache (600) and how long a not-found is remembered (30). See `docs/caching.md` |
 
 A blank `NAME=` counts as unset everywhere.
 
@@ -99,7 +102,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 
 ### The imagor result cache
 
-imagor writes each rendition to `imagor-result` and, as far as its documented options go, offers expiry but not deletion: `FILE_RESULT_STORAGE_EXPIRATION` makes it stop serving (and re-render) a file older than that, and nothing removes the file. The stack therefore sets expiry from `IMAGOR_RESULT_MAX_AGE_HOURS` (default 720 hours) and runs `imagor-prune`, which once a day deletes files older than the same age and empty directories. There is no size cap in imagor; budget disk for roughly one month of what your readers browse (typically a few hundred megabytes to a few gigabytes) and shorten the age if the volume grows too much (`docker system df -v` shows it). A wiped volume is harmless.
+imagor writes each rendition to `imagor-result` and, as far as its documented options go, offers expiry but not deletion: `FILE_RESULT_STORAGE_EXPIRATION` makes it stop serving (and re-render) a file older than that, and nothing removes the file. The stack therefore sets expiry from `IMAGOR_RESULT_MAX_AGE_HOURS` (default 720 hours) and runs `imagor-prune`, which every six hours deletes files older than the same age and empty directories. The same sidecar prunes `imagor-storage`, where imagor keeps the original of each image it loaded for `IMAGOR_ORIGINAL_MAX_AGE_HOURS` (24 by default); budget that volume at one day of browsing times the originals' size (a few hundred megabytes to a few gigabytes). There is no size cap in imagor; budget disk for roughly one month of what your readers browse (typically a few hundred megabytes to a few gigabytes) and shorten the age if the volume grows too much (`docker system df -v` shows it). A wiped volume is harmless.
 
 ## Rotating CREDENTIAL_MASTER_KEY
 

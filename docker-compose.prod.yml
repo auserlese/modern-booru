@@ -77,9 +77,10 @@ services:
   imagor-init:
     image: shumc/imagor:1.10.5
     user: root
-    entrypoint: ["chown", "65534:65534", "/data/result"]
+    entrypoint: ["chown", "65534:65534", "/data/result", "/data/storage"]
     volumes:
       - imagor-result:/data/result
+      - imagor-storage:/data/storage
     networks: [edge]
     restart: "no"
 
@@ -98,6 +99,14 @@ services:
       HTTP_LOADER_ALLOWED_SOURCES: ${IMAGOR_ALLOWED_SOURCES:-*.donmai.us,gelbooru.com,*.gelbooru.com,e621.net,*.e621.net,yande.re,*.yande.re,safebooru.org,*.safebooru.org,konachan.net,*.konachan.net,konachan.com,*.konachan.com,api:3000}
       VIPS_MAX_ANIMATION_FRAMES: ${IMAGOR_MAX_ANIMATION_FRAMES:-300}
       FILE_RESULT_STORAGE_BASE_DIR: /data/result
+      # imagor keeps the originals it loaded from a Source here, so a second Rendition of a Post (another width, AVIF, the
+      # placeholder) is cut from the file instead of fetched again. Read as missing after this age; the prune job frees the disk.
+      FILE_STORAGE_BASE_DIR: /data/storage
+      FILE_STORAGE_EXPIRATION: ${IMAGOR_ORIGINAL_MAX_AGE_HOURS:-24}h
+      # Browser cache lifetime of a Rendition. The URL is signed and names the original by its Source URL (content addressed),
+      # so it never changes under its name; keep this no longer than the result cache age.
+      IMAGOR_CACHE_HEADER_TTL: ${IMAGOR_BROWSER_CACHE_HOURS:-720}h
+      IMAGOR_CACHE_HEADER_SWR: 24h
       # A result older than this is rendered again instead of served; imagor-prune below frees the disk.
       FILE_RESULT_STORAGE_EXPIRATION: ${IMAGOR_RESULT_MAX_AGE_HOURS:-720}h
     # imagor spools bodies it cannot hold in memory (large originals, animated gifs) to /tmp.
@@ -105,6 +114,7 @@ services:
       - /tmp
     volumes:
       - imagor-result:/data/result
+      - imagor-storage:/data/storage
     networks: [edge]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/healthcheck"]
@@ -114,7 +124,7 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
-  # imagor expires results on read but never deletes them; this removes what has aged out, once a day.
+  # imagor expires results and stored originals on read but never deletes them; this removes what has aged out, every six hours.
   imagor-prune:
     image: alpine:3.22
     entrypoint: ["sh", "-c"]
@@ -123,10 +133,13 @@ services:
         while true; do
           find /data/result -type f -mmin +$$((${IMAGOR_RESULT_MAX_AGE_HOURS:-720} * 60)) -delete
           find /data/result -mindepth 1 -type d -empty -delete
-          sleep 86400
+          find /data/storage -type f -mmin +$$((${IMAGOR_ORIGINAL_MAX_AGE_HOURS:-24} * 60)) -delete
+          find /data/storage -mindepth 1 -type d -empty -delete
+          sleep 21600
         done
     volumes:
       - imagor-result:/data/result
+      - imagor-storage:/data/storage
     networks: [edge]
     depends_on:
       imagor-init:
@@ -205,3 +218,4 @@ volumes:
   postgres-data:
   redis-data:
   imagor-result:
+  imagor-storage:

@@ -38,9 +38,10 @@ services:
   imagor-init:
     image: shumc/imagor:1.10.5
     user: root
-    entrypoint: ["chown", "65534:65534", "/data/result"]
+    entrypoint: ["chown", "65534:65534", "/data/result", "/data/storage"]
     volumes:
       - imagor-result:/data/result
+      - imagor-storage:/data/storage
     restart: "no"
 
   imagor:
@@ -58,6 +59,14 @@ services:
       # Animated gifs keep animating in a Rendition (imagor loads a single frame by default). Caps memory per image.
       VIPS_MAX_ANIMATION_FRAMES: ${IMAGOR_MAX_ANIMATION_FRAMES:-300}
       FILE_RESULT_STORAGE_BASE_DIR: /data/result
+      # imagor keeps the originals it loaded from a Source here, so a second Rendition of a Post (another width, AVIF, the
+      # placeholder) is cut from the file instead of fetched again. Read as missing after this age; the prune job frees the disk.
+      FILE_STORAGE_BASE_DIR: /data/storage
+      FILE_STORAGE_EXPIRATION: ${IMAGOR_ORIGINAL_MAX_AGE_HOURS:-24}h
+      # Browser cache lifetime of a Rendition. The URL is signed and names the original by its Source URL (content addressed),
+      # so it never changes under its name; keep this no longer than the result cache age.
+      IMAGOR_CACHE_HEADER_TTL: ${IMAGOR_BROWSER_CACHE_HOURS:-168}h
+      IMAGOR_CACHE_HEADER_SWR: 24h
       # A result older than a week is rendered again instead of served. imagor never deletes files; see docs/deploy.md.
       FILE_RESULT_STORAGE_EXPIRATION: 168h
     # Lets imagor reach a host-side server when IMAGOR_ALLOWED_SOURCES includes host.docker.internal.
@@ -70,6 +79,7 @@ services:
       - /tmp
     volumes:
       - imagor-result:/data/result
+      - imagor-storage:/data/storage
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/healthcheck"]
       interval: 5s
@@ -93,3 +103,4 @@ volumes:
   postgres-data:
   redis-data:
   imagor-result:
+  imagor-storage:

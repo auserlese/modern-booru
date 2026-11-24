@@ -81,3 +81,10 @@
 [data-morph-image] {
   view-transition-name: post-morph;
 }
+
+/* The bottom tab bar of a narrow screen is fixed over the page: leave room for it. */
+@media (max-width: 720px) {
+  body {
+    padding-bottom: 3.5rem;
+  }
+}

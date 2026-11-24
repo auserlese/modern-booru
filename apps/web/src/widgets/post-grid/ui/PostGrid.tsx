@@ -193,7 +193,6 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     return <EmptyResults search={search} />;
   }
 
-  const applied = query.data.pages[0]?.applied;
   const from = view.top - offsetTop - LOOKAHEAD_PX;
   const to = view.top - offsetTop + view.height + 2 * LOOKAHEAD_PX;
   const mounted = placement.tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
@@ -206,22 +205,6 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
 
   return (
     <div>
-      {applied && search.q.trim() !== "" ? (
-        <p
-          data-testid="applied-query"
-          className="mb-3 font-mono text-xs text-muted-foreground"
-        >
-          {applied.raw
-            ? m.grid_applied_raw({ source: sourceName, query: applied.upstream })
-            : m.grid_applied_upstream({
-                source: sourceName,
-                query: applied.upstream || m.grid_applied_latest(),
-              })}
-          {applied.local.length > 0
-            ? ` · ${m.grid_applied_local({ terms: applied.local.join(" ") })}`
-            : ""}
-        </p>
-      ) : null}
       <RefineStrip
         posts={posts}
         search={search}

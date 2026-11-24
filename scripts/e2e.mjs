@@ -1,21 +1,29 @@
-// Runs the web e2e scripts against the real stack on a fake Danbooru, starting what is missing and
-// stopping only what it started.
+// Runs the web e2e scripts against the real stack on a fake Danbooru, on its own ports, its own Postgres database and
+// its own Redis db, so a `pnpm dev` stack and the dev data are never touched. It starts everything itself (it
+// refuses to reuse a server already listening) and stops all of it, on failure and on Ctrl-C too.
 //
 //   pnpm e2e                       every script
 //   pnpm e2e browse personal       only these (apps/web/e2e/<name>.e2e.mjs)
-//   E2E_KEEP=1 pnpm e2e auth       leave the fake upstream, API and web server running afterwards
+//   E2E_KEEP=1 pnpm e2e auth       leave the fakes, API and web server running; `pnpm e2e:stop` ends them
 //
 // Needs `.env` (cp .env.example .env), Docker Compose with its services pulled, and Chromium for Playwright.
-import { spawn, spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
-import { connect } from "node:net";
-import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { readdirSync, rmSync } from "node:fs";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-const FAKE_PORT = 8897;
-const FAKE_GELBOORU_PORT = 8898;
-const API_PORT = 3000;
-const WEB_PORT = 5173;
+import {
+  assertPortsFree,
+  isolatedUrls,
+  LOG_FILE,
+  logTail,
+  PORTS,
+  resetIsolatedData,
+  root,
+  startTracked,
+  stopOwn,
+  stopOwnAndWait,
+} from "./e2e-stack.mjs";
+
+const { api: API_PORT, web: WEB_PORT, fakeDanbooru: FAKE_PORT, fakeGelbooru: FAKE_GELBOORU_PORT } = PORTS;
 // The fake CDN must be one host that both imagor (in Docker) and the API (on the host) can resolve. On Linux
 // host.docker.internal only resolves inside containers, so use the bridge gateway, which is what it maps to.
 const gateway = spawnSync(
@@ -27,40 +35,31 @@ const CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_PORT}`;
 // imagor loads Renditions from the fake CDN and the origin route of the API, both on the host.
 const GELBOORU_CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_GELBOORU_PORT}`;
 const IMAGOR_SOURCES = `*.donmai.us,${CDN_HOST},${GELBOORU_CDN_HOST},host.docker.internal:${API_PORT}`;
-const children = [];
-
-const fail = (message) => {
-  process.stderr.write(`e2e: ${message}\n`);
-  stop();
-  process.exit(1);
-};
-
+const BASE_URL = `http://localhost:${WEB_PORT}`;
+const keep = Boolean(process.env.E2E_KEEP);
 let stopping = false;
 
 const stop = () => {
-  if (process.env.E2E_KEEP) {
-    return;
-  }
-
   stopping = true;
 
-  // Each child leads its own process group, so `pnpm`, the shell and the dev server under it all get the signal,
-  // not just the process we spawned (killing only that one left Vite running).
-  for (const child of children) {
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      /* already gone */
-    }
+  if (!keep) {
+    stopOwn();
   }
 };
 
-const listening = (port) =>
-  new Promise((resolve) => {
-    const socket = connect({ port, host: "127.0.0.1" });
+const fail = (message) => {
+  process.stderr.write(`e2e: ${message}\n${logTail()}\n`);
+  process.exit(1);
+};
 
-    socket.once("connect", () => (socket.destroy(), resolve(true)));
-    socket.once("error", () => resolve(false));
+const start = (label, command, args, options) =>
+  startTracked(command, args, {
+    ...options,
+    onExit: (code) => {
+      if (code && !stopping) {
+        fail(`${label} exited with ${code}`);
+      }
+    },
   });
 
 async function waitFor(url, label, ms = 240_000) {
@@ -91,26 +90,11 @@ function run(command, args, options = {}) {
   }
 }
 
-function start(label, command, args, env, cwd = root) {
-  const child = spawn(command, args, {
-    cwd,
-    env: { ...process.env, ...env },
-    stdio: ["ignore", "ignore", "inherit"],
-    detached: true,
-  });
-
-  child.once("exit", (code) => {
-    if (code && !stopping) {
-      fail(`${label} exited with ${code}`);
-    }
-  });
-  children.push(child);
-}
-
+// Whatever ends this process (Ctrl-C, a crash, a failed step), the servers it started go with it.
+process.once("exit", stop);
 process.once("SIGINT", () => process.exit(130));
 process.once("SIGTERM", () => process.exit(143));
-// Whatever ends this process (a crash included), the servers it started go with it.
-process.once("exit", stop);
+process.once("SIGHUP", () => process.exit(129));
 
 const available = readdirSync(`${root}apps/web/e2e`)
   .filter((name) => name.endsWith(".e2e.mjs"))
@@ -125,6 +109,14 @@ for (const name of names) {
   }
 }
 
+try {
+  await assertPortsFree(Object.values(PORTS));
+} catch (error) {
+  fail(error.message);
+}
+
+rmSync(LOG_FILE, { force: true });
+
 const docker = spawnSync("docker", ["compose", "up", "-d", "--wait"], {
   cwd: root,
   env: { ...process.env, IMAGOR_ALLOWED_SOURCES: IMAGOR_SOURCES },
@@ -138,25 +130,44 @@ if (docker.status !== 0) {
   );
 }
 
-if (!(await listening(FAKE_PORT))) {
-  start(
-    "fake danbooru",
-    "pnpm",
-    ["exec", "tsx", "scripts/fake-danbooru.ts"],
-    { FAKE_EXTRA_POSTS: "90", FAKE_CDN_ORIGIN: `http://${CDN_HOST}` },
-    `${root}apps/api`
-  );
+// The compose servers are shared with the dev stack; the data inside is not: another database, another Redis db.
+let isolated;
+
+try {
+  isolated = isolatedUrls();
+  resetIsolatedData();
+} catch (error) {
+  fail(error.message);
 }
 
-if (!(await listening(FAKE_GELBOORU_PORT))) {
-  start(
-    "fake gelbooru",
-    "pnpm",
-    ["exec", "tsx", "scripts/fake-gelbooru.ts"],
-    { FAKE_CDN_ORIGIN: `http://${GELBOORU_CDN_HOST}` },
-    `${root}apps/api`
-  );
-}
+const apiEnv = {
+  ...isolated,
+  API_PORT: String(API_PORT),
+  CORS_ORIGINS: BASE_URL,
+  AUTH_PUBLIC_URL: `${BASE_URL}/api`,
+  DANBOORU_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
+  GELBOORU_BASE_URL: `http://127.0.0.1:${FAKE_GELBOORU_PORT}`,
+  MEDIA_ORIGIN_BASE_URL: `http://host.docker.internal:${API_PORT}/media/origin`,
+  CREDENTIAL_TTL_SECONDS: "600",
+  // A fixed throwaway key so "Remember on this account" works; the fake write routes want short retries.
+  CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
+  WRITEBACK_MAX_ATTEMPTS: "3",
+  WRITEBACK_BACKOFF_MS: "200",
+  // Polling is driven by the test-only endpoint, not by waiting an interval.
+  FOLLOW_TEST_ENDPOINT: "true",
+  UPSTREAM_RATE_SCALE: "100",
+  AUTH_RATE_LIMIT: "false",
+  MEDIA_EXTRA_HOSTS: `${CDN_HOST},${GELBOORU_CDN_HOST}`,
+};
+
+start("fake danbooru", "pnpm", ["exec", "tsx", "scripts/fake-danbooru.ts"], {
+  cwd: `${root}apps/api`,
+  env: { FAKE_EXTRA_POSTS: "90", FAKE_CDN_ORIGIN: `http://${CDN_HOST}`, FAKE_DANBOORU_PORT: String(FAKE_PORT) },
+});
+start("fake gelbooru", "pnpm", ["exec", "tsx", "scripts/fake-gelbooru.ts"], {
+  cwd: `${root}apps/api`,
+  env: { FAKE_CDN_ORIGIN: `http://${GELBOORU_CDN_HOST}`, FAKE_GELBOORU_PORT: String(FAKE_GELBOORU_PORT) },
+});
 
 await waitFor(`http://127.0.0.1:${FAKE_PORT}/posts.json`, "the fake Danbooru");
 await waitFor(
@@ -165,43 +176,26 @@ await waitFor(
 );
 
 run("pnpm", ["--filter", "@nocturne/api", "build"], { stdio: ["ignore", "ignore", "inherit"] });
-run("pnpm", ["--filter", "@nocturne/api", "db:migrate"], { stdio: ["ignore", "ignore", "inherit"] });
+run("pnpm", ["--filter", "@nocturne/api", "db:migrate"], {
+  stdio: ["ignore", "ignore", "inherit"],
+  env: { ...process.env, ...isolated },
+});
 
-if (await listening(API_PORT)) {
-  process.stdout.write(`e2e: reusing the API already on :${API_PORT}\n`);
-} else {
-  start(
-    "api",
-    "node",
-    ["--env-file=.env", "apps/api/dist/main.cjs"],
-    {
-      DANBOORU_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
-      GELBOORU_BASE_URL: `http://127.0.0.1:${FAKE_GELBOORU_PORT}`,
-      CREDENTIAL_TTL_SECONDS: "600",
-      // A fixed throwaway key so "Remember on this account" works; the fake write routes want short retries.
-      CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
-      WRITEBACK_MAX_ATTEMPTS: "3",
-      WRITEBACK_BACKOFF_MS: "200",
-      // Polling is driven by the test-only endpoint, not by waiting an interval.
-      FOLLOW_TEST_ENDPOINT: "true",
-      UPSTREAM_RATE_SCALE: "100",
-      AUTH_RATE_LIMIT: "false",
-      MEDIA_EXTRA_HOSTS: `${CDN_HOST},${GELBOORU_CDN_HOST}`,
-    }
-  );
-}
-
+start("api", "node", ["--env-file=.env", "apps/api/dist/main.cjs"], { env: apiEnv });
 await waitFor(`http://127.0.0.1:${API_PORT}/health`, "the API");
 
-if (await listening(WEB_PORT)) {
-  process.stdout.write(`e2e: reusing the web server already on :${WEB_PORT}\n`);
-} else {
-  start("web", "pnpm", ["--filter", "@nocturne/web", "dev"], {});
-}
+start("web", "pnpm", ["--filter", "@nocturne/web", "dev", "--port", String(WEB_PORT), "--strictPort"], {
+  env: { API_PROXY_TARGET: `http://localhost:${API_PORT}` },
+});
+await waitFor(`${BASE_URL}/`, "the web server");
 
-await waitFor(`http://localhost:${WEB_PORT}/`, "the web server");
+const scriptEnv = {
+  ...process.env,
+  E2E_BASE_URL: BASE_URL,
+  E2E_FAKE_DANBOORU: `http://127.0.0.1:${FAKE_PORT}`,
+};
 
-run("node", ["e2e/warmup.mjs"], { cwd: `${root}apps/web` });
+run("node", ["e2e/warmup.mjs"], { cwd: `${root}apps/web`, env: scriptEnv });
 
 const results = [];
 
@@ -211,12 +205,22 @@ for (const name of names) {
   const result = spawnSync("node", [`e2e/${name}.e2e.mjs`], {
     cwd: `${root}apps/web`,
     stdio: "inherit",
-    env: process.env,
+    env: scriptEnv,
   });
 
   results.push([name, result.status === 0]);
 }
 
-stop();
+stopping = true;
+
+if (!keep) {
+  await stopOwnAndWait(Object.values(PORTS));
+}
+
 process.stdout.write(`\n${results.map(([name, ok]) => `${ok ? "PASS" : "FAIL"} ${name}`).join("\n")}\n`);
+
+if (keep) {
+  process.stdout.write(`\ne2e: left running on :${API_PORT} (API) and :${WEB_PORT} (web); \`pnpm e2e:stop\` ends it\n`);
+}
+
 process.exit(results.every(([, ok]) => ok) ? 0 : 1);

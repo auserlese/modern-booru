@@ -2,7 +2,7 @@
 //
 //   node --env-file=.env scripts/prove-media.mjs
 //
-// What it does: starts the fake Danbooru (:8897) and the built API (:3000, `MEDIA_ORIGIN_SOURCES=danbooru`), recreates
+// What it does: starts the fake Danbooru (:8897) and the built API (:3300, on the isolated e2e database and Redis db, `MEDIA_ORIGIN_SOURCES=danbooru`), recreates
 // the compose `imagor` service with `IMAGOR_ALLOWED_SOURCES` widened to the fake CDN and the API (an env override, volumes
 // untouched), checks every claim below against the real answers, then recreates imagor with the default env again.
 //
@@ -16,13 +16,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
+import { isolatedUrls, listening, PORTS, resetIsolatedData } from "./e2e-stack.mjs";
+
 const root = fileURLToPath(new URL("..", import.meta.url));
-const FAKE_PORT = 8897;
-const API_PORT = 3000;
+const FAKE_PORT = PORTS.fakeDanbooru;
+const API_PORT = PORTS.api;
 const secret = process.env.IMAGOR_SECRET;
 const imagor = `http://127.0.0.1:${process.env.IMAGOR_PORT ?? 8095}`;
 const api = `http://127.0.0.1:${API_PORT}`;
@@ -35,14 +36,6 @@ const gateway = spawnSync("docker", ["network", "inspect", "bridge", "-f", "{{(i
   encoding: "utf8",
 }).stdout.trim();
 const CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_PORT}`;
-
-const listening = (port) =>
-  new Promise((resolve) => {
-    const socket = connect({ port, host: "127.0.0.1" });
-
-    socket.once("connect", () => (socket.destroy(), resolve(true)));
-    socket.once("error", () => resolve(false));
-  });
 
 function compose(env) {
   const result = spawnSync("docker", ["compose", "up", "-d", "--force-recreate", "--wait", "imagor"], {
@@ -182,7 +175,19 @@ try {
   imagorOverridden = true;
   compose({ ...process.env, IMAGOR_ALLOWED_SOURCES: `${CDN_HOST},host.docker.internal:${API_PORT}` });
   start("pnpm", ["exec", "tsx", "scripts/fake-danbooru.ts"], { FAKE_CDN_ORIGIN: `http://${CDN_HOST}` }, `${root}apps/api`);
+  // Its own database and Redis db, like `pnpm e2e`: the dev data is never read or written.
+  resetIsolatedData();
+
+  const migrated = spawnSync("pnpm", ["--filter", "@nocturne/api", "db:migrate"], {
+    cwd: root,
+    env: { ...process.env, ...isolatedUrls() },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+
+  assert.equal(migrated.status, 0, "migrating the isolated database failed");
   start("node", ["--env-file=.env", "apps/api/dist/main.cjs"], {
+    ...isolatedUrls(),
+    API_PORT: String(API_PORT),
     DANBOORU_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
     UPSTREAM_RATE_SCALE: "100",
     AUTH_RATE_LIMIT: "false",

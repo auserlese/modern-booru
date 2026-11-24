@@ -7,6 +7,7 @@ import { commentsKey, commentsQuery, createComment } from "@/entities/post-actio
 import type { SourceInfo } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { describeError } from "@/shared/ui/components/describe-error";
+import { SectionHead } from "@/shared/ui/components/SectionHead";
 import { Spinner } from "@/shared/ui/components/Spinner";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -36,7 +37,11 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
   const blocked = !canPost ? m.comments_unsupported_post({ source: source.name }) : !hasKey ? m.comments_need_key({ source: source.name }) : null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <section className="flex flex-col">
+      <SectionHead
+        title={m.comments_heading()}
+        aside={canRead && comments.data ? comments.data.items.length : undefined}
+      />
       {!canRead ? (
         <p className="text-sm text-muted-foreground">{m.comments_unsupported({ source: source.name })}</p>
       ) : comments.isPending ? (
@@ -51,7 +56,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
       ) : comments.data.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m.comments_empty()}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-3.5">
           {comments.data.items.map((comment) => (
             <li
               key={comment.id}
@@ -62,16 +67,21 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
                 className="size-7 text-xs"
               />
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                <p className="flex items-baseline gap-2 text-[12.5px]">
                   <span className="font-medium text-foreground">{comment.author ?? m.comments_unknown_author()}</span>
-                  <span>{timeText(comment.createdAt)}</span>
+                  <span className="font-mono text-[10.5px] text-subtle">{timeText(comment.createdAt)}</span>
                   {comment.score === null ? null : (
-                    <span aria-label={m.comments_score({ score: comment.score })}>
+                    <span
+                      aria-label={m.comments_score({ score: comment.score })}
+                      className="ml-auto font-mono text-[10.5px] text-subtle"
+                    >
                       {comment.score > 0 ? `+${comment.score}` : comment.score}
                     </span>
                   )}
                 </p>
-                <p className="text-sm break-words whitespace-pre-wrap">{comment.body}</p>
+                <p className="mt-[3px] text-[13px] leading-normal break-words whitespace-pre-wrap text-muted-foreground">
+                  {comment.body}
+                </p>
               </div>
             </li>
           ))}
@@ -79,7 +89,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
       )}
 
       <form
-        className="flex flex-col gap-2"
+        className="mt-3.5 flex flex-col gap-2 border-t pt-3"
         onSubmit={(event) => {
           event.preventDefault();
           send.mutate();
@@ -87,7 +97,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
       >
         <label
           htmlFor={fieldId}
-          className="text-sm font-medium"
+          className="sr-only"
         >
           {m.comments_label()}
         </label>
@@ -99,10 +109,11 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
               setBody(event.target.value);
             }}
             rows={3}
+            placeholder={m.comments_placeholder()}
             maxLength={2000}
             disabled={blocked !== null}
             aria-describedby={`${fieldId}-note`}
-            className="w-full resize-y rounded-lg border bg-background px-2.5 py-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="block min-h-[60px] w-full resize-y rounded-xs border bg-card px-2.5 py-2 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </span>
         <p
@@ -132,6 +143,6 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
           </Button>
         </span>
       </form>
-    </div>
+    </section>
   );
 }

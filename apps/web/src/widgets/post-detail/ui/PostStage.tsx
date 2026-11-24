@@ -6,11 +6,13 @@ import { ZoomStage } from "@/features/zoom-stage";
 import type { Note, Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
+import { tip } from "@/shared/ui/components/tip";
+
+import { ChevronIcon, CloseIcon } from "./icons";
 
 export type Neighbors = { previous: string | null; next: string | null };
 
-const hudButton =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background/80 px-2.5 text-xs outline-none backdrop-blur transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-background/80";
+const glass = "border bg-background/60 backdrop-blur-lg";
 
 function Arrow({
   side,
@@ -28,18 +30,20 @@ function Arrow({
       type="button"
       aria-label={label}
       aria-disabled={target === null}
-      title={target === null ? m.detail_no_neighbor() : label}
+      data-tip={target === null ? m.detail_no_neighbor() : label}
       onClick={() => {
         if (target !== null) {
           onNavigate(target);
         }
       }}
       className={cn(
-        "absolute top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full border bg-background/80 text-lg outline-none backdrop-blur hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-background/80",
-        side === "previous" ? "left-3" : "right-3"
+        tip,
+        side === "previous" ? "col-start-1 after:left-0" : "col-start-3 after:right-0 after:left-auto",
+        glass,
+        "row-start-2 inline-flex h-18 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-background/60 aria-disabled:hover:text-muted-foreground motion-safe:animate-di-fade"
       )}
     >
-      <span aria-hidden>{side === "previous" ? "‹" : "›"}</span>
+      <ChevronIcon dir={side === "previous" ? "left" : "right"} />
     </button>
   );
 }
@@ -74,31 +78,40 @@ export function PostStage({
       : undefined;
 
   return (
-    <div className="relative min-h-0 min-w-0 flex-1">
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
-        <div className="pointer-events-auto flex items-center gap-2">
-          <Dialog.Close className={hudButton}>{m.detail_close()}</Dialog.Close>
-          <span className="rounded-lg border bg-background/80 px-2.5 py-1.5 font-mono text-xs backdrop-blur">
-            {`#${post.sourceId}`}
-          </span>
-          <span className="rounded-lg border bg-background/80 px-2.5 py-1.5 font-mono text-xs backdrop-blur">
-            {m.detail_info_size_value({ width: post.width, height: post.height })}
-          </span>
-        </div>
-        <span
-          title={notesTitle}
-          className="pointer-events-auto"
+    <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[52px_minmax(0,1fr)_52px] grid-rows-[auto_minmax(0,1fr)] items-center justify-items-center gap-x-2 gap-y-3 bg-stage px-3.5 pt-3.5 pb-5">
+      <div className="col-span-full flex h-8 items-center gap-2 justify-self-stretch font-mono text-[11px] text-muted-foreground motion-safe:animate-di-fade">
+        <Dialog.Close
+          aria-label={m.detail_close()}
+          data-tip={m.detail_close()}
+          className={cn(
+            tip,
+            glass,
+            "inline-flex size-8 items-center justify-center rounded-md text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          )}
         >
-          <button
-            type="button"
-            aria-pressed={notesOn}
-            disabled={!notesSupported || notes.length === 0}
-            onClick={onToggleNotes}
-            className={cn(hudButton, "aria-pressed:border-primary aria-pressed:text-primary")}
-          >
-            {m.notes_toggle({ count: notes.length })}
-          </button>
-        </span>
+          <CloseIcon />
+        </Dialog.Close>
+        <span>{`#${post.sourceId}`}</span>
+        <span aria-hidden>·</span>
+        <span>{m.detail_info_size_value({ width: post.width, height: post.height })}</span>
+        <button
+          type="button"
+          aria-pressed={notesOn}
+          aria-disabled={!notesSupported || notes.length === 0}
+          data-tip={notesTitle ?? m.notes_tip()}
+          onClick={() => {
+            if (notesSupported && notes.length > 0) {
+              onToggleNotes();
+            }
+          }}
+          className={cn(
+            tip,
+            glass,
+            "ml-1 rounded-xs px-[7px] py-[3px] font-mono text-[10px] tracking-[0.04em] text-subtle outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-pressed:border-[rgb(255_245_210/0.5)] aria-pressed:bg-[rgb(255_245_210/0.12)] aria-pressed:text-[#f0ead8]"
+          )}
+        >
+          {m.notes_toggle({ count: notes.length })}
+        </button>
       </div>
 
       <Arrow
@@ -111,6 +124,7 @@ export function PostStage({
         target={neighbors.next}
         onNavigate={onNavigate}
       />
+      <div className="col-start-2 row-start-2 flex size-full min-h-0 items-center justify-center">
       <BlurCover term={post.blacklistedBy}>
         {post.kind === "image" ? (
           <ZoomStage
@@ -148,6 +162,7 @@ export function PostStage({
           </div>
         )}
       </BlurCover>
+      </div>
     </div>
   );
 }

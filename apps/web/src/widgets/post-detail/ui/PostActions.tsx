@@ -1,32 +1,75 @@
+import { Popover } from "@base-ui/react/popover";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import { SyncBadge, usePostActions, useVote } from "@/entities/post-action";
 import { HeartIcon, downloadHref, similarQuery } from "@/entities/post";
+import { CollectionPicker } from "@/features/collection-picker";
 import { useBlacklist } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
 import type { Capability, Post, VoteValue } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { browseHref, poolsHref, postHref } from "@/shared/lib/routes";
-import { Button, buttonVariants } from "@/shared/ui/primitives/button";
+import { browseHref, postHref } from "@/shared/lib/routes";
+import { tip, tipEnd } from "@/shared/ui/components/tip";
 
-function ArrowIcon({ down }: { down: boolean }) {
+import {
+  BanIcon,
+  CheckIcon,
+  DownloadIcon,
+  FolderPlusIcon,
+  LayersIcon,
+  LinkIcon,
+  ScanIcon,
+  ThumbIcon,
+} from "./icons";
+
+const toolClass = cn(
+  tip,
+  "inline-flex size-8 min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
+);
+
+const tipText = (label: string, why?: string) => (why ? `${label}\n${why}` : label);
+const ariaText = (label: string, why?: string) => (why ? `${label}. ${why}` : label);
+
+function Group({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-w-0 shrink gap-0.5 rounded-lg border bg-card p-0.5">{children}</div>;
+}
+
+/** An icon button whose label and, when it cannot act, the reason show as a tooltip. */
+function Tool({
+  label,
+  why,
+  end = false,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  why?: string;
+  end?: boolean;
+  pressed?: boolean;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className={cn("size-4", down && "rotate-180")}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
+    <button
+      type="button"
+      aria-label={ariaText(label, why)}
+      aria-pressed={pressed}
+      aria-disabled={why !== undefined}
+      data-tip={tipText(label, why)}
+      className={cn(toolClass, end && tipEnd)}
+      onClick={() => {
+        if (why === undefined) {
+          onClick?.();
+        }
+      }}
     >
-      <path d="M12 19V5M5 12l7-7 7 7" />
-    </svg>
+      {children}
+    </button>
   );
 }
 
@@ -115,94 +158,84 @@ export function PostActions({
     vote.mutate(current === value ? 0 : value);
   };
 
+  const favoriteLabel = favorited ? m.favorite_remove() : m.favorite_add();
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          aria-pressed={favorited}
-          className="gap-1.5 aria-pressed:border-primary aria-pressed:text-primary"
-          onClick={() => void favorites.toggle(post.id)}
-        >
-          <HeartIcon filled={favorited} />
-          {favorited ? m.favorite_remove() : m.favorite_add()}
-        </Button>
-        {([1, -1] as const).map((value) => (
-          <span
-            key={value}
-            title={whyNoVote}
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <Group>
+          <Tool
+            label={favoriteLabel}
+            pressed={favorited}
+            onClick={() => void favorites.toggle(post.id)}
           >
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!canVote}
-              aria-pressed={current === value}
-              className="gap-1.5 aria-pressed:border-primary aria-pressed:text-primary"
+            <HeartIcon filled={favorited} />
+          </Tool>
+          <Popover.Root>
+            <Popover.Trigger
+              aria-label={m.picker_title()}
+              data-tip={m.picker_title()}
+              className={toolClass}
+            >
+              <FolderPlusIcon />
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner
+                align="start"
+                sideOffset={8}
+                className="z-[60]"
+              >
+                <Popover.Popup
+                  aria-label={m.picker_menu_label()}
+                  className="w-[220px] rounded-lg border bg-card p-3 text-card-foreground shadow-xl outline-none"
+                >
+                  <CollectionPicker postId={post.id} />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          {([1, -1] as const).map((value) => (
+            <Tool
+              key={value}
+              label={value === 1 ? m.vote_up() : m.vote_down()}
+              why={whyNoVote}
+              pressed={canVote ? current === value : undefined}
               onClick={() => {
                 cast(value);
               }}
             >
-              <ArrowIcon down={value === -1} />
-              {value === 1 ? m.vote_up() : m.vote_down()}
-            </Button>
-          </span>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1">
-        {favorited || actions?.favorite ? (
-          <SyncBadge
-            sync={actions?.favorite?.sync}
-            source={sourceName}
-            postId={post.id}
-            label={m.capability_favorite()}
-          />
-        ) : null}
-        <SyncBadge
-          sync={actions?.vote?.sync}
-          source={sourceName}
-          postId={post.id}
-          label={m.capability_vote()}
-        />
-        {vote.isError ? (
-          <p
-            role="alert"
-            className="text-xs text-destructive"
-          >
-            {m.vote_failed()}
-          </p>
-        ) : null}
-      </div>
-      <ul className="flex flex-wrap gap-2">
-        <li>
+              <ThumbIcon down={value === -1} />
+            </Tool>
+          ))}
+        </Group>
+        <Group>
           <a
             href={downloadHref(post.id)}
             download
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            aria-label={m.action_download()}
+            data-tip={m.action_download()}
+            className={toolClass}
           >
-            {m.action_download()}
+            <DownloadIcon />
           </a>
-        </li>
-        <li>
-          <Button
-            variant="outline"
-            size="sm"
+          <Tool
+            label={copied ? m.action_copied() : m.action_copy_link()}
             onClick={() => void copyLink()}
           >
-            {copied ? m.action_copied() : m.action_copy_link()}
-          </Button>
+            {copied ? <CheckIcon /> : <LinkIcon />}
+          </Tool>
           <span
             role="status"
             className="sr-only"
           >
             {copied ? m.action_copied() : ""}
           </span>
-        </li>
-        <li title={findSimilarWhy}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={findSimilarWhy !== undefined}
+        </Group>
+        <Group>
+          <Tool
+            label={m.action_find_similar()}
+            why={findSimilarWhy}
+            end
             onClick={() => {
               void navigate(
                 browseHref({
@@ -212,50 +245,49 @@ export function PostActions({
               );
             }}
           >
-            {m.action_find_similar()}
-          </Button>
-        </li>
-        <li title={supported.includes("reverse_search") ? undefined : unsupported}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!supported.includes("reverse_search")}
-            aria-pressed={reverseOpen}
-            className="aria-pressed:border-primary aria-pressed:text-primary"
+            <LayersIcon />
+          </Tool>
+          <Tool
+            label={m.action_reverse_search()}
+            end
+            why={supported.includes("reverse_search") ? undefined : unsupported}
+            pressed={supported.includes("reverse_search") ? reverseOpen : undefined}
             onClick={onToggleReverse}
           >
-            {m.action_reverse_search()}
-          </Button>
-        </li>
-        <li title={blacklistWhy}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={blacklistWhy !== undefined}
+            <ScanIcon />
+          </Tool>
+          <Tool
+            label={m.action_blacklist_artist()}
+            why={blacklistWhy}
+            end
             onClick={() => void blacklistArtist()}
           >
-            {m.action_blacklist_artist()}
-          </Button>
-        </li>
-        <li title={supported.includes("pools") ? undefined : unsupported}>
-          {supported.includes("pools") ? (
-            <Link
-              to={poolsHref(post.source)}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              {m.action_browse_pools()}
-            </Link>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled
-            >
-              {m.action_browse_pools()}
-            </Button>
-          )}
-        </li>
-      </ul>
+            <BanIcon />
+          </Tool>
+        </Group>
+      </div>
+      {favorited || actions?.favorite ? (
+        <SyncBadge
+          sync={actions?.favorite?.sync}
+          source={sourceName}
+          postId={post.id}
+          label={m.capability_favorite()}
+        />
+      ) : null}
+      <SyncBadge
+        sync={actions?.vote?.sync}
+        source={sourceName}
+        postId={post.id}
+        label={m.capability_vote()}
+      />
+      {vote.isError ? (
+        <p
+          role="alert"
+          className="text-xs text-destructive"
+        >
+          {m.vote_failed()}
+        </p>
+      ) : null}
       {blacklistFailed ? (
         <p
           role="alert"

@@ -34,6 +34,7 @@
   --tag-copyright: oklch(0.72 0.13 330);
   --tag-meta: oklch(0.7 0.05 240);
   --tag-general: #a6a49e;
+  --stage: #05050a;
 }
 
 /* Dim: a lifted slate ground. */
@@ -62,6 +63,7 @@
   --tag-copyright: oklch(0.78 0.11 330);
   --tag-meta: oklch(0.76 0.06 240);
   --tag-general: oklch(0.82 0.01 85);
+  --stage: oklch(0.18 0.012 265);
 }
 
 /* Catppuccin Mocha. */
@@ -90,6 +92,7 @@
   --tag-copyright: #f5c2e7;
   --tag-meta: #74c7ec;
   --tag-general: #bac2de;
+  --stage: #11111b;
 }
 
 /* Material Design dark: #121212 surface, white elevation overlays, 87/60/38% text, 4px corners. */
@@ -119,6 +122,7 @@
   --tag-copyright: #f48fb1;
   --tag-meta: #90caf9;
   --tag-general: rgb(255 255 255 / 0.74);
+  --stage: #000000;
 }
 
 /* Light: warm paper. The accent is deepened so text in it keeps its contrast on the light ground. */
@@ -147,6 +151,7 @@
   --tag-copyright: oklch(0.47 0.14 330);
   --tag-meta: oklch(0.46 0.07 240);
   --tag-general: #4a4944;
+  --stage: #e2ded4;
 }
 
 @theme inline {
@@ -172,10 +177,34 @@
   --color-tag-copyright: var(--tag-copyright);
   --color-tag-meta: var(--tag-meta);
   --color-tag-general: var(--tag-general);
+  --color-stage: var(--stage);
 
   --radius-md: var(--radius);
   --radius-lg: var(--radius-large);
   --radius-xl: calc(var(--radius-large) + 4px);
+
+  --animate-di-panel: di-panel 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  --animate-di-item: di-item 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  --animate-di-fade: di-fade 0.4s ease 0.25s both;
+
+  @keyframes di-panel {
+    from {
+      transform: translateX(40px);
+    }
+  }
+
+  @keyframes di-item {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes di-fade {
+    from {
+      opacity: 0;
+    }
+  }
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;

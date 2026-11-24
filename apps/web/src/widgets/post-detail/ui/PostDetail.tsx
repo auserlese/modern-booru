@@ -6,33 +6,19 @@ import { usePreferences } from "@/entities/account";
 import { notesQuery } from "@/entities/note";
 import { postQuery } from "@/entities/post";
 import { sourcesQuery } from "@/entities/source";
-import { CollectionPicker } from "@/features/collection-picker";
 import { Comments } from "@/features/comments";
 import { useFavorites } from "@/features/favorites";
 import { m } from "@/shared/i18n";
-import { formatCompact, formatDate } from "@/shared/lib/format";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
 import { PostActions } from "./PostActions";
+import { DetailsList, StatsStrip, TitleBlock } from "./PostInfo";
 import { PostStage, type Neighbors } from "./PostStage";
 import { MoreFromArtist, SimilarPosts } from "./RelatedPosts";
 import { ReversePanel } from "./ReversePanel";
 import { TagRail } from "./TagRail";
-import { cn } from "@/shared/lib/cn";
-import { sectionTitle } from "@/shared/ui/components/section-title";
-
-const ratingLabel = { g: m.rating_g, s: m.rating_s, q: m.rating_q, e: m.rating_e };
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-mono text-xs">{children}</dd>
-    </div>
-  );
-}
 
 /**
  * The detail view: a dialog over the grid, so the grid keeps its place behind it. Focus is trapped and Escape
@@ -102,7 +88,7 @@ export function PostDetail({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
         <Dialog.Popup
           data-post-detail=""
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background outline-none lg:flex-row lg:overflow-hidden"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background outline-none lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:overflow-hidden"
         >
           <Dialog.Title className="sr-only">
             {post ? m.post_alt({ id: post.sourceId }) : m.detail_loading()}
@@ -133,88 +119,37 @@ export function PostDetail({
             )}
           </div>
 
-          <aside className="flex w-full flex-none flex-col gap-5 border-t bg-card p-4 lg:w-[360px] lg:overflow-y-auto lg:border-t-0 lg:border-l">
-            <h2 className={sectionTitle}>{m.detail_info_heading()}</h2>
-
+          <aside className="flex w-full flex-none flex-col gap-[22px] border-t bg-background px-[18px] pt-5 pb-[60px] lg:w-[340px] lg:overflow-y-auto lg:border-t-0 lg:border-l motion-safe:lg:animate-di-panel motion-safe:*:animate-di-item motion-safe:[&>:nth-child(1)]:[animation-delay:0.08s] motion-safe:[&>:nth-child(2)]:[animation-delay:0.12s] motion-safe:[&>:nth-child(3)]:[animation-delay:0.16s] motion-safe:[&>:nth-child(4)]:[animation-delay:0.2s] motion-safe:[&>:nth-child(5)]:[animation-delay:0.24s] motion-safe:[&>:nth-child(6)]:[animation-delay:0.28s] motion-safe:[&>:nth-child(n+7)]:[animation-delay:0.32s]">
             {post ? (
               <>
-                <dl className="space-y-1.5 text-sm">
-                  <Fact label={m.detail_info_source()}>{sourceName}</Fact>
-                  <Fact label={m.detail_info_rating()}>{ratingLabel[post.rating]()}</Fact>
-                  <Fact label={m.detail_info_score()}>{formatCompact(post.score)}</Fact>
-                  {post.favCount === null ? null : (
-                    <Fact label={m.detail_info_favorites()}>{formatCompact(post.favCount)}</Fact>
-                  )}
-                  <Fact label={m.detail_info_size()}>
-                    {m.detail_info_size_value({ width: post.width, height: post.height })}
-                  </Fact>
-                  <Fact label={m.detail_info_posted()}>{formatDate(post.createdAt)}</Fact>
-                </dl>
-
-                <div className="flex flex-col gap-1 text-sm">
-                  <a
-                    href={post.pageUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="text-primary hover:underline"
-                  >
-                    {m.detail_open_on_source({ source: sourceName })}
-                  </a>
-                  {post.originUrl ? (
-                    <a
-                      href={post.originUrl}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="text-primary hover:underline"
-                    >
-                      {m.detail_open_origin()}
-                    </a>
-                  ) : null}
-                </div>
-
-                <section className="flex flex-col gap-3">
-                  <h3 className={sectionTitle}>{m.picker_open()}</h3>
-                  <CollectionPicker postId={post.id} />
-                </section>
-
-                <section>
-                  <h3 className={cn(sectionTitle, "mb-2")}>{m.detail_actions_heading()}</h3>
-                  <PostActions
-                    post={post}
-                    supported={source?.capabilities ?? []}
-                    sourceName={sourceName}
-                    reverseOpen={reverseOpen}
-                    onToggleReverse={() => {
-                      setReverseOpen(!reverseOpen);
-                    }}
-                  />
-                </section>
-
+                <TitleBlock post={post} />
+                <StatsStrip
+                  post={post}
+                  notes={notesSupported ? (notes.data?.items ?? []) : null}
+                />
+                <PostActions
+                  post={post}
+                  supported={source?.capabilities ?? []}
+                  sourceName={sourceName}
+                  reverseOpen={reverseOpen}
+                  onToggleReverse={() => {
+                    setReverseOpen(!reverseOpen);
+                  }}
+                />
                 {reverseOpen ? <ReversePanel postId={post.id} /> : null}
-
-                {source ? (
-                  <section>
-                    <h3 className={cn(sectionTitle, "mb-2")}>{m.comments_heading()}</h3>
-                    <Comments
-                      postId={post.id}
-                      source={source}
-                    />
-                  </section>
-                ) : null}
-
-                <section>
-                  <h3 className={cn(sectionTitle, "mb-2")}>{m.detail_tags_heading()}</h3>
-                  {post.tags.length === 0 ? (
-                    <p className="text-muted-foreground">{m.detail_tags_none()}</p>
-                  ) : (
-                    <TagRail
-                      source={post.source}
-                      sourceName={sourceName}
-                      tags={post.tags}
-                    />
-                  )}
-                </section>
-
+                {post.tags.length === 0 ? (
+                  <p className="text-muted-foreground">{m.detail_tags_none()}</p>
+                ) : (
+                  <TagRail
+                    source={post.source}
+                    sourceName={sourceName}
+                    tags={post.tags}
+                  />
+                )}
+                <DetailsList
+                  post={post}
+                  sourceName={sourceName}
+                />
                 <SimilarPosts
                   post={post}
                   supported={source?.capabilities.includes("similar") ?? false}
@@ -226,6 +161,12 @@ export function PostDetail({
                   sourceName={sourceName}
                   search={search}
                 />
+                {source ? (
+                  <Comments
+                    postId={post.id}
+                    source={source}
+                  />
+                ) : null}
               </>
             ) : null}
           </aside>

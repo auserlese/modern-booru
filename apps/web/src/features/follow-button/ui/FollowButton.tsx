@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { FollowTarget } from "@/entities/follow";
 import { ApiError } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { cn } from "@/shared/lib/cn";
+import { tip, tipEnd } from "@/shared/ui/components/tip";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -16,10 +18,13 @@ export function FollowButton({
   target,
   sourceName,
   size = "sm",
+  variant = "outline",
 }: {
   target: FollowTarget | null;
   sourceName: string;
   size?: "sm" | "default";
+  /** `ctx` is the quiet text control that sits in a section head. */
+  variant?: "outline" | "ctx";
 }) {
   const follow = useFollow(target);
   const [busy, setBusy] = useState(false);
@@ -29,6 +34,70 @@ export function FollowButton({
 
   if (!target) {
     return null;
+  }
+
+  const toggle = async () => {
+    setBusy(true);
+    setError(null);
+
+    try {
+      await follow.toggle();
+    } catch (failure) {
+      // Already followed from another tab: the list refresh shows it, nothing to report.
+      if (!(failure instanceof ApiError && failure.body?.code === "conflict")) {
+        setError(describeError(failure, sourceName));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (variant === "ctx") {
+    const disabled = !follow.available || busy || follow.isLoading;
+
+    return (
+      <span className="inline-flex flex-col items-end gap-1">
+        <button
+          type="button"
+          aria-pressed={follow.available ? follow.isFollowed : undefined}
+          aria-disabled={disabled}
+          aria-label={
+            follow.isFollowed
+              ? m.follow_remove_label({ name })
+              : isSearch
+                ? m.follow_search_label({ query: name })
+                : m.follow_tag_label({ name })
+          }
+          data-tip={
+            !follow.available
+              ? m.follow_login_tooltip()
+              : follow.isFollowed
+                ? m.follow_unfollow_hint()
+                : m.follow_tag_label({ name })
+          }
+          onClick={() => {
+            if (!disabled) {
+              void toggle();
+            }
+          }}
+          className={cn(
+            tip,
+            tipEnd,
+            "inline-flex items-center gap-[5px] rounded-sm px-[7px] py-[3px] font-sans text-[11px] tracking-normal text-subtle normal-case outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:text-primary"
+          )}
+        >
+          {follow.isFollowed ? m.follow_following() : isSearch ? m.follow_search() : m.follow_add()}
+        </button>
+        {error ? (
+          <span
+            role="alert"
+            className="text-xs text-destructive"
+          >
+            {error}
+          </span>
+        ) : null}
+      </span>
+    );
   }
 
   if (!follow.available) {
@@ -51,22 +120,6 @@ export function FollowButton({
     : isSearch
       ? m.follow_search_label({ query: name })
       : m.follow_tag_label({ name });
-
-  const toggle = async () => {
-    setBusy(true);
-    setError(null);
-
-    try {
-      await follow.toggle();
-    } catch (failure) {
-      // Already followed from another tab: the list refresh shows it, nothing to report.
-      if (!(failure instanceof ApiError && failure.body?.code === "conflict")) {
-        setError(describeError(failure, sourceName));
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <span className="inline-flex flex-col items-start gap-1">

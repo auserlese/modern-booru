@@ -5,12 +5,12 @@ import { Link } from "react-router";
 
 import type { SourceId, Tag } from "@/shared/api";
 import { m } from "@/shared/i18n";
-import { formatCompact, formatCount, tagLabel } from "@/shared/lib/format";
+import { formatCount, tagLabel } from "@/shared/lib/format";
 import { browseHref } from "@/shared/lib/routes";
 import { cn } from "@/shared/lib/cn";
 
 import { tagQuery } from "../api/tag-query";
-import { categoryDot, categoryLabel, categoryText } from "../model/category";
+import { categoryLabel, categoryText } from "../model/category";
 
 function TagCard({
   source,
@@ -51,7 +51,7 @@ function TagCard({
   );
 }
 
-/** A tag as a link into a search, with a hover card of its data. */
+/** A tag as a chip linking into a search, with a hover card of its data. */
 export function TagChip({
   source,
   tag,
@@ -73,22 +73,14 @@ export function TagChip({
         render={
           <Link
             to={browseHref({ source, q: tag.name })}
-            className="flex min-h-[22px] items-center gap-2 rounded-xs px-2 py-0.5 text-[13px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
+            className={cn(
+              "inline-flex max-w-full items-center rounded-xs border bg-card px-2 py-[3px] text-[12.5px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60",
+              categoryText[tag.category]
+            )}
           />
         }
       >
-        <span
-          aria-hidden
-          className={cn("size-1.5 shrink-0 rounded-full", categoryDot[tag.category])}
-        />
-        <span className={cn("min-w-0 flex-1 break-words", categoryText[tag.category])}>
-          {tagLabel(tag.name)}
-        </span>
-        {tag.postCount === null ? null : (
-          <span className="shrink-0 font-mono text-[10.5px] text-subtle">
-            {formatCompact(tag.postCount)}
-          </span>
-        )}
+        <span className="min-w-0 break-words">{tagLabel(tag.name)}</span>
       </PreviewCard.Trigger>
       <PreviewCard.Portal>
         <PreviewCard.Positioner

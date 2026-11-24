@@ -6,7 +6,6 @@ import { m } from "@/shared/i18n";
 import { Spinner } from "@/shared/ui/components/Spinner";
 
 import { matchId } from "../model/match-id";
-import { cn } from "@/shared/lib/cn";
 import { sectionTitle } from "@/shared/ui/components/section-title";
 
 function Row({ match }: { match: ReverseMatch }) {
@@ -23,30 +22,30 @@ function Row({ match }: { match: ReverseMatch }) {
           source: match.sourceName,
           similarity: Math.round(match.similarity),
         })}
-        className="flex items-center gap-2.5 rounded-lg border p-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex items-center gap-2.5 rounded-xs p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <span className="size-12 shrink-0 overflow-hidden rounded-md bg-muted">
+        <span className="size-10 shrink-0 overflow-hidden rounded-md bg-muted">
           {match.thumbnail ? (
             <PostImage
               alt=""
               renditions={[match.thumbnail]}
               placeholder={match.thumbnail}
-              sizes="48px"
+              sizes="40px"
               className="size-full"
               imgClassName="size-full object-cover"
             />
           ) : null}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col text-xs">
-          <span className="truncate text-sm">{match.sourceName}</span>
-          <span className="flex gap-2 font-mono text-muted-foreground">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-xs text-foreground">{match.sourceName}</span>
+          <span className="flex gap-2 font-mono text-[10.5px] text-subtle">
             {id ? <span>{m.reverse_post_id({ id })}</span> : null}
             {match.width && match.height ? (
               <span>{m.detail_info_size_value({ width: match.width, height: match.height })}</span>
             ) : null}
           </span>
         </span>
-        <span className="font-mono text-xs text-primary tabular-nums">{similarity}</span>
+        <span className="font-mono text-xs text-tag-character tabular-nums">{similarity}</span>
       </a>
     </li>
   );
@@ -62,13 +61,21 @@ export function ReversePanel({ postId }: { postId: string }) {
     <section
       aria-labelledby="reverse-heading"
       data-testid="reverse-panel"
+      className="flex flex-col gap-2 rounded-xs border p-2.5"
     >
-      <h3
-        id="reverse-heading"
-        className={cn(sectionTitle, "mb-2")}
-      >
-        {m.reverse_heading()}
-      </h3>
+      <div className="flex items-baseline justify-between">
+        <h3
+          id="reverse-heading"
+          className={sectionTitle}
+        >
+          {m.reverse_heading()}
+        </h3>
+        {result.data && result.data.items.length > 0 ? (
+          <span className="font-mono text-[10.5px] text-subtle">
+            {m.reverse_found({ count: result.data.items.length })}
+          </span>
+        ) : null}
+      </div>
       {result.isPending ? (
         <Spinner label={m.reverse_loading()} />
       ) : result.isError ? (
@@ -81,7 +88,7 @@ export function ReversePanel({ postId }: { postId: string }) {
       ) : result.data.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m.reverse_none()}</p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-0.5">
           {result.data.items.map((match) => (
             <Row
               key={match.url}

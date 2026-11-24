@@ -26,11 +26,11 @@ export const categoryLabel: Record<TagCategory, () => string> = {
   general: m.tag_category_general,
 };
 
-/** Who made it, what it is from, who is in it, then the rest. */
+/** Who made it, who is in it, what it is from, then the rest. */
 export const categoryOrder: readonly TagCategory[] = [
   "artist",
-  "copyright",
   "character",
+  "copyright",
   "general",
   "meta",
 ];

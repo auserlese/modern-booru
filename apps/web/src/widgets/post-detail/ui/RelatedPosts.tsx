@@ -6,8 +6,7 @@ import { m } from "@/shared/i18n";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
-import { cn } from "@/shared/lib/cn";
-import { sectionTitle } from "@/shared/ui/components/section-title";
+import { SectionHead } from "@/shared/ui/components/SectionHead";
 
 function Grid({
   posts,
@@ -21,7 +20,7 @@ function Grid({
   return (
     <ul
       data-testid={testId}
-      className="grid grid-cols-3 gap-1.5"
+      className="grid grid-cols-4 gap-1"
     >
       {posts.map((post) => (
         <li
@@ -31,7 +30,7 @@ function Grid({
           <PostThumb
             post={post}
             search={search}
-            tileWidth={110}
+            tileWidth={72}
             replace
           />
         </li>
@@ -39,8 +38,6 @@ function Grid({
     </ul>
   );
 }
-
-const heading = cn(sectionTitle, "mb-2");
 
 /** Posts that share the rarest tags of this one. Disabled, with the reason, on a Source that cannot. */
 export function SimilarPosts({
@@ -58,12 +55,11 @@ export function SimilarPosts({
 
   return (
     <section aria-labelledby="similar-heading">
-      <h3
+      <SectionHead
         id="similar-heading"
-        className={heading}
-      >
-        {m.similar_heading()}
-      </h3>
+        title={m.similar_heading()}
+        aside={supported && (similar.data?.items.length ?? 0) > 0 ? m.similar_by_tags() : undefined}
+      />
       {!supported ? (
         <p className="text-sm text-muted-foreground">
           {m.capability_unsupported({ source: sourceName })}
@@ -80,7 +76,6 @@ export function SimilarPosts({
         <p className="text-sm text-muted-foreground">{m.similar_none()}</p>
       ) : (
         <>
-          <p className="mb-2 text-xs text-muted-foreground">{m.similar_by_tags()}</p>
           <Grid
             posts={similar.data.items.map((item) => item.post)}
             search={search}
@@ -106,14 +101,15 @@ export function MoreFromArtist({
 
   return (
     <section aria-labelledby="more-heading">
-      <h3
+      <SectionHead
         id="more-heading"
-        className={heading}
-      >
-        {artist
-          ? m.more_from_artist({ artist: artist.replaceAll("_", " ") })
-          : m.more_from_artist_none_heading()}
-      </h3>
+        title={
+          artist
+            ? m.more_from_artist({ artist: artist.replaceAll("_", " ") })
+            : m.more_from_artist_none_heading()
+        }
+        aside={more.data && more.data.items.length > 0 ? more.data.items.length : undefined}
+      />
       {more.isPending ? (
         <Spinner label={m.similar_loading()} />
       ) : more.isError ? (

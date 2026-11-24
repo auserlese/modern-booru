@@ -74,7 +74,7 @@ export function AuthArt() {
       className="relative hidden overflow-hidden bg-[#05050a] min-[821px]:block"
     >
       {wide ? <Mosaic posts={data ?? []} /> : null}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent_40%,var(--background)_100%),linear-gradient(0deg,rgba(5,5,10,.9)_0%,transparent_35%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(5,5,10,.9)_0%,transparent_35%),linear-gradient(90deg,transparent_40%,var(--background)_100%)]" />
       <div className="absolute right-8 bottom-7 left-8 flex items-end justify-between gap-3 text-[#e8e6e0]">
         <div className="flex items-center gap-2.5 text-[17px] font-semibold tracking-[0.02em] lowercase">
           <span className="size-5 shrink-0 rounded-full border border-border-strong bg-[radial-gradient(circle_at_35%_35%,var(--foreground)_0%,var(--foreground)_35%,transparent_40%),conic-gradient(from_220deg,var(--primary),var(--secondary),var(--primary))]" />

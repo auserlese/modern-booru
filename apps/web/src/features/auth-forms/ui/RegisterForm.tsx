@@ -75,7 +75,9 @@ export function RegisterForm() {
 
     try {
       await authApi.signUp({ username, email: email.trim(), password });
-      await navigate(`/verify?email=${encodeURIComponent(email.trim())}`);
+      await navigate(
+        `/verify?email=${encodeURIComponent(email.trim())}&username=${encodeURIComponent(username)}`
+      );
     } catch (failure: unknown) {
       setError(describeAuthError(failure));
     } finally {

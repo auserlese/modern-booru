@@ -1,80 +1,82 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
-import { Button } from "@/shared/ui/primitives/button";
 
 import { describeAuthError } from "../model/describe-auth-error";
+import { maskEmail } from "../model/mask-email";
+import { useCountdown } from "../model/use-countdown";
+import { AuthButton, AuthFoot, AuthIntro } from "./AuthParts";
+import { Emphasis } from "./Emphasis";
 import { FormError } from "./FormError";
 
-export const RESEND_SECONDS = 30;
-
-/** Waits for the emailed link. Resending is allowed again after a countdown, so it cannot be spammed. */
-export function VerifyInbox({ email }: { email: string }) {
-  const [wait, setWait] = useState(RESEND_SECONDS);
+/**
+ * Waits for the emailed link. Resending is allowed again after a countdown, so it cannot be spammed. The address
+ * is shown masked, and the username (when the sign up passed it along) says which Account the link finishes.
+ */
+export function VerifyInbox({ email, username }: { email: string; username: string }) {
+  const { seconds, restart } = useCountdown();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    if (wait <= 0) {
-      return undefined;
-    }
-
-    const timer = setTimeout(() => {
-      setWait((seconds) => seconds - 1);
-    }, 1000);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [wait]);
+  const [busy, setBusy] = useState(false);
 
   const resend = async () => {
     setError(undefined);
+    setBusy(true);
 
     try {
       await authApi.resendVerification(email);
       setSent(true);
-      setWait(RESEND_SECONDS);
+      restart();
     } catch (failure: unknown) {
       setError(describeAuthError(failure));
+    } finally {
+      setBusy(false);
     }
   };
 
+  const masked = maskEmail(email);
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{m.auth_verify_title()}</h1>
-        <p className="text-muted-foreground">
-          {email ? m.auth_verify_lead({ email }) : m.auth_verify_lead_generic()}
-        </p>
-      </div>
+      <AuthIntro
+        title={m.auth_verify_title()}
+        step={m.auth_verify_step()}
+      >
+        <Emphasis
+          text={
+            !email
+              ? m.auth_verify_lead_generic()
+              : username
+                ? m.auth_verify_lead({ email: masked, username })
+                : m.auth_verify_lead_account({ email: masked })
+          }
+        />
+      </AuthIntro>
       <FormError message={error} />
       {sent ? (
         <p
           role="status"
-          className="text-sm text-success"
+          className="text-[13px] text-success"
         >
           {m.auth_verify_resent()}
         </p>
       ) : null}
       {email ? (
-        <Button
-          variant="outline"
-          className="h-10"
-          disabled={wait > 0}
+        <AuthButton
+          type="button"
+          variant="ghost"
+          busy={busy}
+          disabled={seconds > 0}
           onClick={() => void resend()}
         >
-          {wait > 0 ? m.auth_resend_in({ seconds: wait }) : m.auth_resend()}
-        </Button>
+          {seconds > 0 ? m.auth_resend_in({ seconds }) : m.auth_resend()}
+        </AuthButton>
       ) : null}
-      <Link
-        to="/login"
-        className="text-sm text-primary hover:underline"
-      >
-        {m.auth_back_to_login()}
-      </Link>
+      <AuthFoot>
+        {m.auth_verify_wrong()} <Link to="/register">{m.auth_verify_edit()}</Link>
+      </AuthFoot>
     </div>
   );
 }

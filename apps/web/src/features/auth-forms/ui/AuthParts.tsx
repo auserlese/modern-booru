@@ -214,3 +214,15 @@ export function AuthFoot({ children }: { children: React.ReactNode }) {
     </p>
   );
 }
+
+/** The check in a circle that closes a flow: the password is updated, the email is verified. */
+export function AuthDone() {
+  return (
+    <div
+      aria-hidden
+      className="flex size-12 items-center justify-center rounded-full bg-success/15 text-[22px] text-success"
+    >
+      ✓
+    </div>
+  );
+}

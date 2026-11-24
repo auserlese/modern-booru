@@ -9,8 +9,8 @@ import {
   ResetForm,
   VerifyInbox,
 } from "@/features/auth-forms";
+import { AuthDone, AuthIntro, authButton } from "@/features/auth-forms";
 import { m } from "@/shared/i18n";
-import { buttonVariants } from "@/shared/ui/primitives/button";
 
 import { AuthShell } from "./AuthShell";
 
@@ -62,7 +62,10 @@ export function VerifyPage() {
 
   return (
     <AuthShell>
-      <VerifyInbox email={params.get("email") ?? ""} />
+      <VerifyInbox
+        email={params.get("email") ?? ""}
+        username={params.get("username") ?? ""}
+      />
     </AuthShell>
   );
 }
@@ -110,13 +113,11 @@ export function VerifiedPage() {
   return (
     <AuthShell>
       <div className="flex flex-col gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{m.auth_verified_title()}</h1>
-          <p className="text-muted-foreground">{m.auth_verified_lead()}</p>
-        </div>
+        <AuthDone />
+        <AuthIntro title={m.auth_verified_title()}>{m.auth_verified_lead()}</AuthIntro>
         <Link
           to="/"
-          className={buttonVariants({ className: "h-10" })}
+          className={authButton()}
         >
           {m.auth_verified_continue()}
         </Link>

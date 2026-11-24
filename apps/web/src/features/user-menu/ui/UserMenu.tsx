@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 
 import { Avatar, useAccount, useAuthActions } from "@/entities/account";
 import { m } from "@/shared/i18n";
-import { buttonVariants } from "@/shared/ui/primitives/button";
+import { SlidersIcon } from "@/shared/ui/components/icons";
 import {
   Menu,
   MenuContent,
@@ -23,12 +23,29 @@ export function UserMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   if (!account) {
     return (
-      <Link
-        to="/login"
-        className={buttonVariants({ variant: "outline" })}
-      >
-        {m.user_login()}
-      </Link>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label={m.settings_open()}
+          title={m.settings_open()}
+          className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <SlidersIcon size={16} />
+        </button>
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {m.user_login()}
+        </Link>
+        <Link
+          to="/register"
+          className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50 max-[720px]:hidden"
+        >
+          {m.user_signup()}
+        </Link>
+      </div>
     );
   }
 

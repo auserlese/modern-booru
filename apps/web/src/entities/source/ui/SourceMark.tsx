@@ -10,11 +10,24 @@ const HUES: Record<SourceId, number> = {
   konachan: 30,
 };
 
-export function SourceMark({ id, name }: { id: SourceId; name: string }) {
+/** `compact` is the round 20 px mark of the top bar's Source switch. */
+export function SourceMark({
+  id,
+  name,
+  compact = false,
+}: {
+  id: SourceId;
+  name: string;
+  compact?: boolean;
+}) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md font-mono text-xs font-semibold text-white"
+      className={
+        compact
+          ? "inline-flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold text-white"
+          : "inline-flex size-7 shrink-0 items-center justify-center rounded-md font-mono text-xs font-semibold text-white"
+      }
       style={{ backgroundColor: `oklch(0.52 0.13 ${HUES[id]})` }}
     >
       {name.slice(0, 1).toUpperCase()}

@@ -2,18 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { Outlet, useNavigate, useSearchParams } from "react-router";
 
-import { followTargetOf } from "@/entities/follow";
 import { sourcesQuery } from "@/entities/source";
-import { FollowButton } from "@/features/follow-button";
-import { m } from "@/shared/i18n";
 import { useBrowseParams } from "@/shared/lib/browse-params";
 import { browseHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
 import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
 import { lastSource, railPreference } from "@/shared/storage";
-import { Button } from "@/shared/ui/primitives/button";
 import { AppHeader } from "@/widgets/app-header";
 import { BrowseRail } from "@/widgets/browse-rail";
 import { PostGrid } from "@/widgets/post-grid";
+
+import { MainHead } from "./MainHead";
 
 const WIDE = "(min-width: 1024px)";
 
@@ -83,25 +81,12 @@ export function BrowsePage() {
       <div className={rail.open ? "-mx-4 lg:grid lg:grid-cols-[260px_minmax(0,1fr)]" : "-mx-4"}>
         {rail.open ? <BrowseRail search={search} /> : null}
         <main className="min-w-0 px-4 py-4 lg:px-6 lg:py-5">
-          <div className="mb-3 flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-pressed={rail.open}
-              onClick={rail.toggle}
-            >
-              {m.rail_toggle()}
-            </Button>
-            <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-foreground">
-              {search.q ? m.browse_results_for({ query: search.q }) : m.browse_latest()}
-            </h1>
-            <span className="ml-auto">
-              <FollowButton
-                target={followTargetOf(search.source, search.q, search.raw)}
-                sourceName={sourceName}
-              />
-            </span>
-          </div>
+          <MainHead
+            search={search}
+            sourceName={sourceName}
+            railOpen={rail.open}
+            onToggleRail={rail.toggle}
+          />
           <PostGrid
             // A new search is a new grid: its own scroll position, its own pages.
             key={`${search.source}:${search.raw}:${search.q}`}

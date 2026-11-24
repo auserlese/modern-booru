@@ -10,7 +10,7 @@ import {
   tagTerm,
 } from "@nocturne/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { autocompleteQuery, categoryDot, tagQuery } from "@/entities/tag";
@@ -22,7 +22,7 @@ import { cn } from "@/shared/lib/cn";
 import { formatCompact, tagLabel } from "@/shared/lib/format";
 import { browseHref } from "@/shared/lib/routes";
 import { useDebounced } from "@/shared/lib/use-debounced";
-import { Button } from "@/shared/ui/primitives/button";
+import { CloseIcon, SearchIcon } from "@/shared/ui/components/icons";
 
 import { invalidMessage } from "../model/describe-term";
 import { TermChip } from "./TermChip";
@@ -37,13 +37,24 @@ function autocompleteText(draft: string): { text: string; mode: Mode } | null {
 }
 
 const FIELD =
-  "flex min-h-10 w-full min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-full border bg-card px-3.5 py-1 focus-within:border-border-strong focus-within:bg-muted focus-within:ring-1 focus-within:ring-ring/40";
+  "flex h-10 w-full min-w-0 flex-1 items-center gap-1.5 rounded-full border bg-card px-3.5 focus-within:border-border-strong focus-within:bg-muted";
+
+const ROUND_BUTTON =
+  "relative flex size-7 shrink-0 items-center justify-center rounded-full text-subtle outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60";
 
 /**
  * The search field. The URL holds the Query text (and whether it is raw), so reloads, sharing and Back
  * all work; every change here is a navigation. In raw mode the field is a plain text box and nothing is parsed.
  */
-export function SearchBox() {
+export function SearchBox({
+  leading,
+  trailing,
+}: {
+  /** At the pill's left end (the Source switch); owned by a feature this one may not import. */
+  leading?: ReactNode;
+  /** Before the clear button (the save-search button). */
+  trailing?: ReactNode;
+}) {
   const { source, q, raw } = useBrowseParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -95,13 +106,26 @@ export function SearchBox() {
     setActive(-1);
   };
 
+  const clear =
+    q === "" ? null : (
+      <button
+        type="button"
+        aria-label={m.browse_search_clear()}
+        title={m.browse_search_clear()}
+        onClick={() => void navigate(browseHref({ source, raw }))}
+        className={cn(ROUND_BUTTON, "-mr-1.5")}
+      >
+        <CloseIcon />
+      </button>
+    );
+
   if (raw) {
     return (
-      <div className="mx-auto flex w-full max-w-[640px] min-w-60 flex-1 items-center gap-2">
+      <div className="relative mx-auto flex w-full max-w-[640px] min-w-0 flex-1 items-center">
         <form
           role="search"
           key={q}
-          className="flex min-w-0 flex-1"
+          className="min-w-0 flex-1"
           onSubmit={(event) => {
             event.preventDefault();
             const text = new FormData(event.currentTarget).get("q");
@@ -111,28 +135,36 @@ export function SearchBox() {
             );
           }}
         >
-          <input
-            ref={inputRef}
-            type="search"
-            name="q"
-            defaultValue={q}
-            aria-label={m.search_label_raw()}
-            placeholder={m.search_placeholder_raw()}
-            autoComplete="off"
-            spellCheck={false}
-            className="h-10 min-w-0 flex-1 rounded-full border bg-card px-3.5 font-mono text-sm outline-none placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:bg-muted focus-visible:ring-1 focus-visible:ring-ring/40"
-          />
+          <div className={FIELD}>
+            {leading}
+            <span className="shrink-0 text-subtle">
+              <SearchIcon />
+            </span>
+            <input
+              ref={inputRef}
+              type="search"
+              name="q"
+              defaultValue={q}
+              aria-label={m.search_label_raw()}
+              placeholder={m.search_placeholder_raw()}
+              autoComplete="off"
+              spellCheck={false}
+              className="h-7 min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
+            />
+            <RawToggle
+              pressed
+              onToggle={() => void navigate(browseHref({ source, q, raw: false }))}
+            />
+            {trailing}
+            {clear}
+          </div>
         </form>
-        <RawToggle
-          pressed
-          onToggle={() => void navigate(browseHref({ source, q, raw: false }))}
-        />
       </div>
     );
   }
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[640px] min-w-60 flex-1 items-center gap-2">
+    <div className="relative mx-auto flex w-full max-w-[640px] min-w-0 flex-1 items-center">
       <form
         role="search"
         className="relative min-w-0 flex-1"
@@ -151,9 +183,13 @@ export function SearchBox() {
           className={FIELD}
           onClick={() => inputRef.current?.focus()}
         >
+          {leading}
+          <span className="shrink-0 text-subtle">
+            <SearchIcon />
+          </span>
           <ul
             aria-label={m.search_chips_label()}
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex max-w-[360px] min-w-0 shrink items-center gap-[5px] overflow-x-auto [scrollbar-width:none]"
           >
             {query.terms.map((term, index) => (
               <TermChip
@@ -185,7 +221,7 @@ export function SearchBox() {
             autoComplete="off"
             spellCheck={false}
             className={cn(
-              "h-7 min-w-24 flex-1 bg-transparent px-1 font-mono text-sm outline-none placeholder:text-muted-foreground",
+              "h-7 min-w-24 flex-1 bg-transparent px-1 font-mono text-sm outline-none placeholder:text-subtle",
               draftIssues.length > 0 && "text-destructive"
             )}
             onChange={(event) => {
@@ -221,6 +257,20 @@ export function SearchBox() {
               }
             }}
           />
+          {q === "" && draft === "" ? (
+            <kbd
+              aria-hidden
+              className="shrink-0 rounded-xs border bg-background px-1.5 font-mono text-[10.5px] text-subtle max-[720px]:hidden"
+            >
+              /
+            </kbd>
+          ) : null}
+          <RawToggle
+            pressed={false}
+            onToggle={() => void navigate(browseHref({ source, q, raw: true }))}
+          />
+          {trailing}
+          {clear}
         </div>
         {options.length > 0 ? (
           <ul
@@ -270,33 +320,25 @@ export function SearchBox() {
           </p>
         ) : null}
       </form>
-      <RawToggle
-        pressed={false}
-        onToggle={() => void navigate(browseHref({ source, q, raw: true }))}
-      />
-      {query.terms.length > 0 ? (
-        <Button
-          variant="ghost"
-          aria-label={m.browse_search_clear()}
-          title={m.browse_search_clear()}
-          onClick={() => void navigate(browseHref({ source, raw }))}
-        >
-          <span aria-hidden>{"×"}</span>
-        </Button>
-      ) : null}
     </div>
   );
 }
 
 function RawToggle({ pressed, onToggle }: { pressed: boolean; onToggle: () => void }) {
   return (
-    <Button
-      variant={pressed ? "default" : "outline"}
+    <button
+      type="button"
       aria-pressed={pressed}
       title={m.search_raw_hint()}
       onClick={onToggle}
+      className={cn(
+        "h-6 shrink-0 rounded-full px-2 font-mono text-[10.5px] tracking-wide uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        pressed
+          ? "bg-primary text-primary-foreground"
+          : "text-subtle hover:bg-secondary hover:text-foreground max-[720px]:hidden"
+      )}
     >
       {m.search_raw_label()}
-    </Button>
+    </button>
   );
 }

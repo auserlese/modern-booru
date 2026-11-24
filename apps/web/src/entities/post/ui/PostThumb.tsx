@@ -3,12 +3,16 @@ import { Link, useNavigate } from "react-router";
 
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { cn } from "@/shared/lib/cn";
 import { formatCompact, formatDuration, tagLabel } from "@/shared/lib/format";
 import { canMorph, withMorph } from "@/shared/lib/morph";
 import { type BrowseParams, postHref } from "@/shared/lib/routes";
+import { LoopIcon, PlayIcon } from "@/shared/ui/components/icons";
 
 import { BlurCover } from "./BlurCover";
 import { PostMedia } from "./PostMedia";
+
+const ratingLabel = { s: m.rating_s, q: m.rating_q, e: m.rating_e } as const;
 
 /** One grid tile. It links to the detail route and tells the router to leave the grid's scroll alone. */
 export function PostThumb({
@@ -19,6 +23,8 @@ export function PostThumb({
   isNew = false,
   onOpen,
   corner,
+  quick,
+  cursor = false,
   animateGifs = false,
   replace = false,
   to,
@@ -32,8 +38,12 @@ export function PostThumb({
   isNew?: boolean;
   /** The tile was clicked to open the Post. */
   onOpen?: () => void;
-  /** A button over the tile's top-right corner (the quick heart, or Remove). Use `TileButton`. */
+  /** A button over the tile's top-right corner (Remove, in a Collection). Use `TileButton`. */
   corner?: React.ReactNode;
+  /** The glass buttons of the hover overlay's top-right row. Use `QuickButton`. */
+  quick?: React.ReactNode;
+  /** The keyboard cursor is on this tile. */
+  cursor?: boolean;
   /** The Preference that lets a gif tile move under a mouse pointer. */
   animateGifs?: boolean;
   /** Opening replaces the current history entry, so a tile inside the detail view does not stack Back steps. */
@@ -42,14 +52,21 @@ export function PostThumb({
   to?: string;
 }) {
   const [hovered, setHovered] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const navigate = useNavigate();
   const href = to ?? postHref(post.id, search);
   const artist = post.tags.find((tag) => tag.category === "artist")?.name;
   const character = post.tags.find((tag) => tag.category === "character")?.name;
+  const covered = post.blacklistedBy !== null && !revealed;
+  // Marks sit in the corners and step aside for the overlay, unless a cover is up: it has no overlay.
+  const marks = cn("transition-opacity", !covered && "group-hover:opacity-0");
 
   return (
     <div
-      className="group relative size-full"
+      className={cn(
+        "group relative size-full",
+        cursor && "rounded-[7px] outline-2 outline-offset-2 outline-primary"
+      )}
       data-post-id={post.id}
     >
       <Link
@@ -84,11 +101,13 @@ export function PostThumb({
         data-visited={visited ? "true" : undefined}
         onPointerEnter={(event) => setHovered(animateGifs && event.pointerType === "mouse")}
         onPointerLeave={() => setHovered(false)}
-        className="relative block size-full overflow-hidden rounded-[6px] border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-45 data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
+        className="relative block size-full overflow-hidden rounded-[6px] border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-[.62] data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
       >
         <BlurCover
           term={post.blacklistedBy}
           compact
+          revealed={revealed}
+          onReveal={() => setRevealed(true)}
         >
           <PostMedia
             post={post}
@@ -97,32 +116,63 @@ export function PostThumb({
             animate={hovered}
           />
         </BlurCover>
-        {post.kind === "image" && !isNew ? null : (
-          <span className="absolute top-2 left-2 flex items-center gap-1">
-            {isNew ? (
-              <span
-                data-testid="new-badge"
-                className="rounded-xs bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-primary-foreground uppercase"
-              >
-                {m.following_new_badge()}
-              </span>
-            ) : null}
-            {post.kind === "image" ? null : (
-              <span className="flex items-center gap-1.5 rounded-xs bg-black/66 px-1.5 py-0.5 font-mono text-[10.5px] tracking-wider text-[#e8e6e0] uppercase backdrop-blur-[6px]">
-                {post.kind === "video" ? m.post_kind_video() : m.post_kind_gif()}
-                {post.duration === null ? null : (
-                  <span
-                    title={m.post_duration({ time: formatDuration(post.duration) })}
-                    className="tracking-normal normal-case tabular-nums"
-                  >
-                    {formatDuration(post.duration)}
-                  </span>
-                )}
-              </span>
+        {post.kind === "image" ? null : (
+          <span
+            className={cn(
+              "absolute top-[7px] left-[7px] inline-flex items-center gap-1 rounded-[3px] bg-black/76 px-[7px] py-[3px] font-mono text-[10px] backdrop-blur-[4px]",
+              post.kind === "video" ? "text-[#ff8a8a]" : "text-[#7fdcb0]",
+              marks
+            )}
+          >
+            {post.kind === "video" ? <PlayIcon size={10} /> : <LoopIcon size={10} />}
+            {post.kind === "video" ? (
+              post.duration === null ? (
+                m.post_kind_video()
+              ) : (
+                <span title={m.post_duration({ time: formatDuration(post.duration) })}>
+                  {formatDuration(post.duration)}
+                </span>
+              )
+            ) : (
+              m.post_kind_gif()
             )}
           </span>
         )}
-        <span className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-[linear-gradient(180deg,rgba(0,0,0,0.62)_0%,transparent_28%,transparent_54%,rgba(0,0,0,0.84)_100%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+        {isNew ? (
+          <span
+            data-testid="new-badge"
+            className={cn(
+              "pointer-events-none absolute top-[7px] right-[7px] z-[2] rounded-[3px] bg-primary px-[7px] py-[3px] font-mono text-[10px] font-semibold tracking-[0.05em] text-[#0a0a0b] uppercase",
+              marks
+            )}
+          >
+            {m.following_new_badge()}
+          </span>
+        ) : visited ? (
+          <span
+            className={cn(
+              "pointer-events-none absolute top-[7px] right-[7px] z-[2] rounded-[2px] bg-[rgba(8,8,10,0.7)] px-[5px] py-[2px] font-mono text-[9px] tracking-[0.08em] text-[rgba(232,230,224,0.7)] uppercase",
+              marks
+            )}
+          >
+            {m.post_seen()}
+          </span>
+        ) : null}
+        {post.rating === "g" ? null : (
+          <span
+            title={ratingLabel[post.rating]()}
+            className={cn(
+              "pointer-events-none absolute right-[7px] bottom-[7px] z-[2] rounded-[3px] bg-black/66 px-1.5 py-0.5 font-mono text-[10.5px] text-warning backdrop-blur-[6px]",
+              marks
+            )}
+          >
+            {post.rating.toUpperCase()}
+          </span>
+        )}
+      </Link>
+      {covered ? null : (
+        <span className="pointer-events-none absolute inset-0 flex flex-col justify-between rounded-[6px] bg-[linear-gradient(180deg,rgba(0,0,0,0.62)_0%,transparent_28%,transparent_54%,rgba(0,0,0,0.84)_100%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+          <span className="flex justify-end gap-[3px]">{quick}</span>
           <span className="flex items-end justify-between gap-1.5 pb-2">
             <span className="flex min-w-0 flex-col">
               {artist ? (
@@ -152,7 +202,7 @@ export function PostThumb({
             </span>
           </span>
         </span>
-      </Link>
+      )}
       {corner}
     </div>
   );

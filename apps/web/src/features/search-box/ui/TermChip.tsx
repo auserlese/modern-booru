@@ -55,7 +55,7 @@ export function TermChip({
       title={describe}
       data-invalid={term.kind === "invalid" ? "" : undefined}
       className={cn(
-        "flex h-7 items-center rounded-xs border text-[12.5px]",
+        "flex h-7 shrink-0 items-center rounded-xs border text-[12.5px] whitespace-nowrap",
         term.kind === "invalid"
           ? "border-destructive bg-destructive/15 text-destructive"
           : modeStyle[mode ?? "and"],
@@ -94,7 +94,7 @@ export function TermChip({
           </span>
         )}
         <span
-          className={cn("break-all", mode === "not" && "line-through decoration-destructive/70")}
+          className={cn(mode === "not" && "line-through decoration-destructive/70")}
         >
           {label}
         </span>

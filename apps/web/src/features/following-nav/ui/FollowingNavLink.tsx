@@ -4,10 +4,10 @@ import { NavLink } from "react-router";
 import { useAccount } from "@/entities/account";
 import { feedSummaryQuery } from "@/entities/follow";
 import { m } from "@/shared/i18n";
-import { navPill } from "@/shared/ui/components/nav-pill";
+import { navPill, tabLink } from "@/shared/ui/components/nav-pill";
 
 /** The Following tab of the top bar, with the count of new Posts. The count refreshes on its own and when the tab regains focus. */
-export function FollowingNavLink() {
+export function FollowingNavLink({ variant = "pill" }: { variant?: "pill" | "tab" }) {
   const { account } = useAccount();
   const summary = useQuery({ ...feedSummaryQuery, enabled: account !== null });
   const count = summary.data?.newCount ?? 0;
@@ -15,14 +15,14 @@ export function FollowingNavLink() {
   return (
     <NavLink
       to="/following"
-      className={navPill}
+      className={variant === "pill" ? navPill : tabLink}
     >
       {m.nav_following()}
       {count > 0 ? (
         <span
           data-testid="following-badge"
           title={m.nav_following_new({ count: count > 99 ? "99+" : count })}
-          className="rounded-full bg-primary px-1.5 font-mono text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums"
+          className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-[5px] font-mono text-[10.5px] text-[#0a0a0b] tabular-nums"
         >
           {count > 99 ? "99+" : count}
           <span className="sr-only"> {m.nav_following_new({ count: count > 99 ? "99+" : count })}</span>

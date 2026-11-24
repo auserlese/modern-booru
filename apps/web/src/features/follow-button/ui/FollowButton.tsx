@@ -25,8 +25,8 @@ export function FollowButton({
   target: FollowTarget | null;
   sourceName: string;
   size?: "sm" | "default";
-  /** `ctx` is the quiet text control that sits in a section head; `card` is a button of the tag hover card's action row. */
-  variant?: "outline" | "ctx" | "card";
+  /** `ctx` is the quiet text control that sits in a section head; `card` is a button of the tag hover card's action row; `head` is the solid button of the main head. */
+  variant?: "outline" | "ctx" | "card" | "head";
 }) {
   const follow = useFollow(target);
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export function FollowButton({
     }
   };
 
-  if (variant === "ctx") {
+  if (variant === "ctx" || variant === "head") {
     const disabled = !follow.available || busy || follow.isLoading;
 
     return (
@@ -85,7 +85,9 @@ export function FollowButton({
           className={cn(
             tip,
             tipEnd,
-            "inline-flex items-center gap-[5px] rounded-sm px-[7px] py-[3px] font-sans text-[11px] tracking-normal text-subtle normal-case outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:text-primary"
+            variant === "head"
+              ? "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-foreground px-3.5 font-sans text-[12.5px] font-semibold tracking-normal whitespace-nowrap text-background normal-case outline-none hover:brightness-90 focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:border aria-pressed:bg-transparent aria-pressed:font-medium aria-pressed:text-muted-foreground aria-pressed:hover:bg-muted aria-pressed:hover:text-foreground aria-pressed:hover:brightness-100"
+              : "inline-flex items-center gap-[5px] rounded-sm px-[7px] py-[3px] font-sans text-[11px] tracking-normal text-subtle normal-case outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:text-primary"
           )}
         >
           {follow.isFollowed ? m.follow_following() : isSearch ? m.follow_search() : m.follow_add()}

@@ -1,10 +1,12 @@
 import { useNavigate } from "react-router";
 
-import { describeStatus, SourceMark } from "@/entities/source";
+import { describeStatus, SourceMark, type SourceStatus } from "@/entities/source";
 import type { SourceId } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { cn } from "@/shared/lib/cn";
 import { browseHref } from "@/shared/lib/routes";
 import { lastSource } from "@/shared/storage";
+import { ChevronDownIcon } from "@/shared/ui/components/icons";
 import {
   Menu,
   MenuContent,
@@ -15,7 +17,18 @@ import {
 
 import { useSourceRows } from "../model/use-source-statuses";
 
-/** The top bar's "Browse from" menu: every Source with where it stands, and the way to manage keys. */
+const statusTone: Record<SourceStatus["kind"], string> = {
+  connected: "bg-success",
+  server: "bg-success",
+  none: "bg-subtle",
+  required: "bg-destructive",
+  anonymous: "bg-primary",
+};
+
+/**
+ * The top bar's "Browse from" menu, sitting at the left end of the search pill: every Source with where it
+ * stands, and the way to manage keys. A red mark says the current Source needs a key.
+ */
 export function SourceSwitch({
   current,
   onManage,
@@ -26,6 +39,7 @@ export function SourceSwitch({
   const { rows } = useSourceRows();
   const navigate = useNavigate();
   const here = rows.find((row) => row.source.id === current);
+  const name = here?.source.name ?? current;
 
   const choose = (id: SourceId) => {
     lastSource.write(id);
@@ -35,21 +49,35 @@ export function SourceSwitch({
   return (
     <Menu>
       <MenuTrigger
-        aria-label={`${m.source_switch_label()}: ${here?.source.name ?? current}`}
-        className="inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 font-mono text-xs text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        aria-label={`${m.source_switch_label()}: ${name}`}
+        className="mr-1 -ml-2 flex h-[30px] shrink-0 items-center gap-[7px] rounded-l-full border-r py-0 pr-2.5 pl-[5px] text-[12.5px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted data-[popup-open]:text-foreground"
       >
         <SourceMark
           id={current}
-          name={here?.source.name ?? current}
+          name={name}
+          compact
         />
-        <span>{here?.source.name ?? current}</span>
-        <span aria-hidden>{"▾"}</span>
+        <span className="max-[720px]:hidden">{name}</span>
+        {here?.status.kind === "required" ? (
+          <span
+            role="img"
+            aria-label={m.source_status_required()}
+            className="flex size-[15px] items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-background"
+          >
+            !
+          </span>
+        ) : null}
+        <span className="text-subtle">
+          <ChevronDownIcon size={11} />
+        </span>
       </MenuTrigger>
       <MenuContent
         align="start"
-        className="min-w-72"
+        className="w-[300px]"
       >
-        <p className="px-2.5 py-1.5 text-xs text-muted-foreground">{m.source_switch_label()}</p>
+        <p className="px-2.5 py-1.5 text-[10.5px] tracking-[0.1em] text-subtle uppercase">
+          {m.source_switch_label()}
+        </p>
         {rows.map(({ source, status }) => (
           <MenuItem
             key={source.id}
@@ -57,17 +85,35 @@ export function SourceSwitch({
             onClick={() => {
               choose(source.id);
             }}
-            className="gap-3"
+            className="items-center gap-2.5"
           >
             <SourceMark
               id={source.id}
               name={source.name}
             />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-medium">{source.name}</span>
-              <span className="text-xs text-muted-foreground">{describeStatus(status)}</span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[13px] font-medium">{source.name}</span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-[5px] text-[11px] text-subtle",
+                  status.kind === "required" && "text-destructive"
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn("size-1.5 rounded-full", statusTone[status.kind])}
+                />
+                {describeStatus(status)}
+              </span>
             </span>
-            {source.id === current ? <span aria-hidden>{"✓"}</span> : null}
+            {source.id === current ? (
+              <span
+                aria-hidden
+                className="text-xs text-primary"
+              >
+                {"✓"}
+              </span>
+            ) : null}
           </MenuItem>
         ))}
         <MenuSeparator />

@@ -58,7 +58,12 @@ export type UpstreamCacheOptions = {
   /** How long a "not found" answer is remembered. 0 turns negative caching off. */
   negativeSeconds?: number;
   now?: () => number;
+  /** Told what happened to every read, for metrics: `resource` is the key's first segment (`post`, `comments`, ...). */
+  observer?: CacheObserver;
 };
+
+export type CacheResult = "hit" | "stale" | "negative" | "miss" | "coalesced";
+export type CacheObserver = (event: { resource: string; result: CacheResult }) => void;
 
 export const DEFAULT_STALE_SECONDS = 600;
 export const DEFAULT_NEGATIVE_SECONDS = 30;
@@ -84,6 +89,7 @@ export class UpstreamCache {
   private readonly staleSeconds: number;
   private readonly negativeSeconds: number;
   private readonly now: () => number;
+  private readonly observer: CacheObserver | undefined;
 
   constructor(
     private readonly store: CacheStore,
@@ -92,6 +98,11 @@ export class UpstreamCache {
     this.staleSeconds = options.staleSeconds ?? DEFAULT_STALE_SECONDS;
     this.negativeSeconds = options.negativeSeconds ?? DEFAULT_NEGATIVE_SECONDS;
     this.now = options.now ?? (() => Date.now());
+    this.observer = options.observer;
+  }
+
+  private observe(key: string, result: CacheResult) {
+    this.observer?.({ resource: key.slice(0, key.indexOf(":")) || key, result });
   }
 
   async remember<TSchema extends z.ZodType>(
@@ -105,12 +116,15 @@ export class UpstreamCache {
 
     if (entry && "missing" in entry) {
       if (fresh) {
+        this.observe(key, "negative");
         throw new SourceError("not_found", entry.missing);
       }
     } else if (entry) {
       const parsed = schema.safeParse(entry.data);
 
       if (parsed.success) {
+        this.observe(key, fresh ? "hit" : "stale");
+
         if (!fresh) {
           void this.fill(key, ttlSeconds, schema, load).catch((error: unknown) => {
             this.logger.warn(`Background refresh of ${key} failed: ${String(error)}`);
@@ -120,6 +134,8 @@ export class UpstreamCache {
         return parsed.data;
       }
     }
+
+    this.observe(key, this.flights.has(key) ? "coalesced" : "miss");
 
     return this.fill(key, ttlSeconds, schema, load);
   }

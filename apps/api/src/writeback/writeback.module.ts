@@ -4,6 +4,8 @@ import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { CredentialVaultModule } from "../credentials/credential-vault.module";
 import { TrustedOriginGuard } from "../credentials/trusted-origin.guard";
+import { QueueMonitor } from "../platform/queue-monitor";
+import { RequestContext } from "../platform/request-context";
 import { SourcesModule } from "../sources/sources.module";
 import { ActionsService } from "./actions.service";
 import { CommentsService } from "./comments.service";
@@ -20,14 +22,16 @@ import { WritebackRunner } from "./writeback-runner";
     WritebackRunner,
     {
       provide: WRITEBACK_QUEUE,
-      inject: [ENV, WritebackRunner],
-      useFactory: (env: Env, runner: WritebackRunner) =>
+      inject: [ENV, WritebackRunner, RequestContext, QueueMonitor],
+      useFactory: (env: Env, runner: WritebackRunner, context: RequestContext, monitor: QueueMonitor) =>
         new BullWritebackQueue(
           {
             redisUrl: env.REDIS_URL,
             worker: env.WRITEBACK_WORKER,
             maxAttempts: env.WRITEBACK_MAX_ATTEMPTS,
             backoffMs: env.WRITEBACK_BACKOFF_MS,
+            context,
+            monitor,
           },
           runner
         ),

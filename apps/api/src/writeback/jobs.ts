@@ -11,6 +11,8 @@ export type WritebackJob = {
   postId: string;
   kind: ActionKind;
   credentialSession: string | null;
+  /** The id of the request that queued the push (`X-Request-Id`), so the job's log lines tie back to it. Set by the queue, never by callers. */
+  requestId?: string;
 };
 
 export type WritebackQueue = {

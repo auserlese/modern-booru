@@ -2,6 +2,16 @@ import type { Env } from "../src/config/env";
 
 export function testEnv(overrides: Partial<Env> = {}): Env {
   return {
+    NODE_ENV: "test",
+    LOG_LEVEL: "silent",
+    LOG_FORMAT: "json",
+    SLOW_REQUEST_MS: 1000,
+    TRUST_PROXY: "false",
+    BODY_LIMIT_BYTES: 1_048_576,
+    REQUEST_TIMEOUT_MS: 30_000,
+    SHUTDOWN_TIMEOUT_SECONDS: 25,
+    GLOBAL_RATE_LIMIT_PER_MINUTE: 0,
+    OPENAPI_ENABLED: true,
     API_HOST: "127.0.0.1",
     API_PORT: 0,
     SAUCENAO_BASE_URL: "https://saucenao.com",

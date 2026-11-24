@@ -2,9 +2,12 @@ import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
+import { Logger } from "nestjs-pino";
+import type { DestinationStream } from "pino";
 
 import { MAILER } from "../src/auth/tokens";
 import { AppModule } from "../src/app.module";
+import { LOG_STREAM } from "../src/platform/logging/logging.module";
 import type { Env } from "../src/config/env";
 import { ENV } from "../src/config/tokens";
 import { configureApp, createAdapter } from "../src/configure-app";
@@ -35,13 +38,16 @@ export async function createTestApp(
     databaseUrl,
     credentialNow,
     cacheStore,
-  }: { databaseUrl?: string; credentialNow?: () => number; cacheStore?: CacheStore } = {}
+    logStream,
+  }: { databaseUrl?: string; credentialNow?: () => number; cacheStore?: CacheStore; logStream?: DestinationStream } = {}
 ): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox; queue: MemoryWritebackQueue; follows: MemoryFollowScheduler }> {
   const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
   const mail = new MailBox();
   const queue = new MemoryWritebackQueue(env.WRITEBACK_MAX_ATTEMPTS);
   const follows = new MemoryFollowScheduler();
   const builder = Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(LOG_STREAM)
+    .useValue(logStream)
     .overrideProvider(ENV)
     .useValue(env)
     .overrideProvider(MAILER)
@@ -71,9 +77,10 @@ export async function createTestApp(
       })
     )
     .compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter());
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(env));
 
-  configureApp(app, env);
+  app.useLogger(app.get(Logger));
+  await configureApp(app, env);
   await app.init();
   queue.attach(app.get(WritebackRunner));
   follows.attach(app.get(FollowPoller));

@@ -17,7 +17,21 @@ export class UpstreamStatusError extends Error {
   }
 }
 
+/** One request to a Source and how it went. Never carries a URL or a key: the host is enough to tell mirrors apart. */
+export type UpstreamCall = {
+  source: SourceId;
+  host: string;
+  method: string;
+  /** The HTTP status, or what stopped the request before there was one. */
+  status: number | "timeout" | "unreachable";
+  durationMs: number;
+};
+
+export type UpstreamObserver = (call: UpstreamCall) => void;
+
 export type UpstreamClientOptions = {
+  /** Told after every request to the Source, for logs and metrics. */
+  observer?: UpstreamObserver;
   source: SourceId;
   baseUrl: string;
   userAgent: string;
@@ -188,6 +202,15 @@ export class UpstreamClient {
     }
 
     let response: Response;
+    const startedAt = performance.now();
+    const observe = (status: UpstreamCall["status"]) =>
+      this.options.observer?.({
+        source: this.options.source,
+        host: url.host,
+        method: write?.method ?? "GET",
+        status,
+        durationMs: Math.round(performance.now() - startedAt),
+      });
 
     try {
       response = await this.fetchImpl(url, {
@@ -202,15 +225,19 @@ export class UpstreamClient {
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "TimeoutError") {
+        observe("timeout");
         throw new SourceError("upstream_timeout", "The Source took too long to answer.", {
           cause: error,
         });
       }
 
+      observe("unreachable");
       throw new SourceError("upstream_unavailable", "The Source could not be reached.", {
         cause: error,
       });
     }
+
+    observe(response.status);
 
     if (response.ok) {
       return response;

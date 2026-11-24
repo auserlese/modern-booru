@@ -1,6 +1,6 @@
 import "reflect-metadata";
 
-import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import {
   postPageSchema,
@@ -19,7 +19,7 @@ import { testEnv } from "../../test/test-env";
 import { AppModule } from "../app.module";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
-import { configureApp } from "../configure-app";
+import { configureApp, createAdapter } from "../configure-app";
 import { PG_POOL } from "../db/tokens";
 import { REDIS } from "../redis/tokens";
 import { MemoryCacheStore, UpstreamCache } from "./cache";
@@ -74,8 +74,8 @@ async function createApp(overrides: Partial<Env> = {}) {
     )
     .compile();
 
-  app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-  configureApp(app, env);
+  app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(env));
+  await configureApp(app, env);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 

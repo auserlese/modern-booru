@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { redact } from "./redact";
-import { RedactingLogger } from "./redacting-logger";
 
 const SECRET = "s3cr3t-value-123";
 
@@ -21,28 +20,5 @@ describe("redact", () => {
 
   it("leaves ordinary text alone", () => {
     expect(redact("Cache read failed: ECONNRESET on danbooru")).toBe("Cache read failed: ECONNRESET on danbooru");
-  });
-});
-
-describe("RedactingLogger", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("never writes a secret, in a message or in a stack trace", () => {
-    const written: string[] = [];
-
-    vi.spyOn(process.stdout, "write").mockImplementation((chunk) => (written.push(String(chunk)), true));
-    vi.spyOn(process.stderr, "write").mockImplementation((chunk) => (written.push(String(chunk)), true));
-
-    const logger = new RedactingLogger("Test");
-    const failure = new Error(`fetch failed https://gelbooru.com/index.php?api_key=${SECRET}`);
-
-    logger.log(`calling https://gelbooru.com/index.php?api_key=${SECRET}`);
-    logger.warn({ headers: { cookie: `nocturne_cred=${SECRET}` } });
-    logger.error(failure.message, failure.stack);
-
-    expect(written.length).toBeGreaterThan(0);
-    expect(written.join("")).not.toContain(SECRET);
   });
 });

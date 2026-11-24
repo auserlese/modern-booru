@@ -24,7 +24,7 @@ async function dump() {
   });
 
   try {
-    configureApp(app, { CORS_ORIGINS: [] });
+    await configureApp(app, { CORS_ORIGINS: [], NODE_ENV: "development", OPENAPI_ENABLED: true });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
 

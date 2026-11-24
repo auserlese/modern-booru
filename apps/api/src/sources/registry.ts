@@ -13,7 +13,7 @@ import { createGelbooruAdapter, GELBOORU_BUCKET } from "./gelbooru/gelbooru.adap
 import type { RateLimiter } from "./limits/rate-limiter";
 import type { BucketConfig } from "./limits/token-bucket";
 import { createYandereAdapter, MOEBOORU_RATE_LIMITED, YANDERE_BUCKET } from "./yandere/yandere.adapter";
-import { UpstreamClient } from "./upstream-client";
+import { UpstreamClient, type UpstreamObserver } from "./upstream-client";
 
 export type RegistryOptions = {
   limiter: RateLimiter;
@@ -28,6 +28,7 @@ export type RegistryOptions = {
   /** Server-level Credentials from the environment, used when a request brings none. */
   credentials?: Partial<Record<SourceId, SourceCredential>>;
   fetch?: typeof fetch;
+  observer?: UpstreamObserver;
 };
 
 /** Typed by SourceId, so adding a Source to the shared enum fails to compile until it has an adapter. */
@@ -62,6 +63,7 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
       limiter: options.limiter,
       ...extra,
       ...(options.fetch ? { fetch: options.fetch } : {}),
+      ...(options.observer ? { observer: options.observer } : {}),
     });
 
   const adapters: Record<SourceId, SourceAdapter> = {

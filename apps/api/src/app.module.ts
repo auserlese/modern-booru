@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ZodSerializerInterceptor, ZodValidationPipe } from "nestjs-zod";
 
 import { AuthModule } from "./auth/auth.module";
@@ -7,10 +7,14 @@ import { ConfigModule } from "./config/config.module";
 import { CredentialsModule } from "./credentials/credentials.module";
 import { DbModule } from "./db/db.module";
 import { FollowsModule } from "./follows/follows.module";
-import { HealthModule } from "./health/health.module";
 import { MediaModule } from "./media/media.module";
 import { BlacklistModule } from "./personal/blacklist.module";
 import { PersonalModule } from "./personal/personal.module";
+import { AllExceptionsFilter } from "./platform/errors/all-exceptions.filter";
+import { HealthModule } from "./platform/health/health.module";
+import { LoggingModule } from "./platform/logging/logging.module";
+import { MetricsModule } from "./platform/metrics/metrics.module";
+import { SecurityModule } from "./platform/security/security.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { RedisModule } from "./redis/redis.module";
 import { SourcesModule } from "./sources/sources.module";
@@ -19,6 +23,9 @@ import { WritebackModule } from "./writeback/writeback.module";
 @Module({
   imports: [
     ConfigModule,
+    LoggingModule,
+    MetricsModule,
+    SecurityModule,
     DbModule,
     RedisModule,
     AuthModule,
@@ -33,6 +40,7 @@ import { WritebackModule } from "./writeback/writeback.module";
     FollowsModule,
   ],
   providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },
   ],

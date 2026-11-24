@@ -3,6 +3,8 @@ import { type Job, Queue, UnrecoverableError, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
 import { PushFailed, type WritebackJob, type WritebackQueue } from "./jobs";
+import type { JobRequestContext } from "../platform/request-context";
+import type { QueueMonitor } from "../platform/queue-monitor";
 import type { WritebackRunner } from "./writeback-runner";
 
 export type WritebackQueueOptions = {
@@ -13,6 +15,10 @@ export type WritebackQueueOptions = {
   backoffMs: number;
   /** Namespaces the queue's keys in Redis; tests use their own. */
   prefix?: string;
+  /** Stamps each job with the request that made it, and re-enters that request's id while the job runs. */
+  context?: JobRequestContext;
+  /** Told about this queue so metrics and readiness can read its depth. */
+  monitor?: Pick<QueueMonitor, "watch">;
 };
 
 const QUEUE = "writeback";
@@ -33,7 +39,12 @@ export class BullWritebackQueue implements WritebackQueue, OnApplicationBootstra
   constructor(
     private readonly options: WritebackQueueOptions,
     private readonly runner: Pick<WritebackRunner, "run">
-  ) {}
+  ) {
+    options.monitor?.watch({
+      name: QUEUE,
+      counts: () => this.jobs.getJobCounts("waiting", "active", "delayed", "failed"),
+    });
+  }
 
   private connect(): Redis {
     // BullMQ needs connections that wait for Redis instead of failing the command.
@@ -55,7 +66,9 @@ export class BullWritebackQueue implements WritebackQueue, OnApplicationBootstra
   }
 
   async enqueue(job: WritebackJob): Promise<void> {
-    await this.jobs.add("push", job, {
+    const requestId = this.options.context?.currentId();
+
+    await this.jobs.add("push", requestId === undefined ? job : { ...job, requestId }, {
       attempts: this.options.maxAttempts,
       backoff: { type: "exponential", delay: this.options.backoffMs },
       removeOnComplete: true,
@@ -74,14 +87,23 @@ export class BullWritebackQueue implements WritebackQueue, OnApplicationBootstra
       ...(this.options.prefix ? { prefix: this.options.prefix } : {}),
     });
     this.worker.on("error", (error) => this.log.warn(error.message));
+    // The worker emits this outside the job's own context, so the request is entered by hand.
     this.worker.on("failed", (job, error) =>
-      this.log.warn(`push ${job?.data.kind} ${job?.data.postId} failed: ${error.message}`)
+      void this.inRequest(job?.data.requestId, () => {
+        this.log.warn(`push ${job?.data.kind} ${job?.data.postId} failed: ${error.message}`);
+
+        return Promise.resolve();
+      })
     );
   }
 
   private async process(job: Job<WritebackJob>): Promise<void> {
+    const { requestId, ...data } = job.data;
+
     try {
-      await this.runner.run(job.data, { attempt: job.attemptsMade + 1, maxAttempts: this.options.maxAttempts });
+      await this.inRequest(requestId, () =>
+        this.runner.run(data, { attempt: job.attemptsMade + 1, maxAttempts: this.options.maxAttempts })
+      );
     } catch (error) {
       if (error instanceof PushFailed && !error.retryable) {
         throw new UnrecoverableError(error.message);
@@ -89,6 +111,10 @@ export class BullWritebackQueue implements WritebackQueue, OnApplicationBootstra
 
       throw error;
     }
+  }
+
+  private inRequest(requestId: string | undefined, work: () => Promise<void>): Promise<void> {
+    return this.options.context ? this.options.context.runAs(requestId, work) : work();
   }
 
   /** Jobs that ran out of attempts or failed for good, newest first. */

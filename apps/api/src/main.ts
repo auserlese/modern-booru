@@ -1,33 +1,48 @@
 import "reflect-metadata";
 
-import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
 import { ENV } from "./config/tokens";
-import type { Env } from "./config/env";
+import { type Env, parseEnv } from "./config/env";
 import { configureApp, createAdapter } from "./configure-app";
-import { RedactingLogger } from "./logging/redacting-logger";
+import { armShutdownDeadline, logProcessFailures } from "./platform/shutdown";
 import { nonDefaultUpstreams } from "./sources/server-config";
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createAdapter(), {
-    logger: new RedactingLogger(),
-  });
-  const env = app.get<Env>(ENV);
-  const logger = new Logger("Upstreams");
+  // Read before Nest starts, so a bad variable is one readable message and an exit code, not a stack trace from inside the container.
+  let early: Env;
 
-  configureApp(app, env);
+  try {
+    early = parseEnv(process.env);
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(1);
+  }
+
+  // bufferLogs holds Nest's startup lines until pino is the logger, so they come out as JSON like the rest.
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, createAdapter(early), { bufferLogs: true });
+  const logger = app.get(Logger);
+
+  app.useLogger(logger);
+  logProcessFailures(logger);
+  armShutdownDeadline(early.SHUTDOWN_TIMEOUT_SECONDS, logger);
+
+  const env = app.get<Env>(ENV);
+
+  await configureApp(app, env);
 
   // Their images are synthetic and their posts are not real: loud, so nobody mistakes this server for the real one.
-  if (process.env.NODE_ENV !== "production") {
+  if (env.NODE_ENV !== "production") {
     for (const { source, url } of nonDefaultUpstreams(env)) {
-      logger.warn(`${source} is NOT the real site: its base URL is ${url}. Posts and images here are not real.`);
+      logger.warn(`${source} is NOT the real site: its base URL is ${url}. Posts and images here are not real.`, "Upstreams");
     }
   }
 
   await app.listen(env.API_PORT, env.API_HOST);
+  logger.log(`listening on ${env.API_HOST}:${env.API_PORT} (${env.NODE_ENV})`, "Bootstrap");
 }
 
 void bootstrap();

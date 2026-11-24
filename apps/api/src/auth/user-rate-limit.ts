@@ -44,11 +44,25 @@ export function clientAddress(request: FastifyRequest, ipHeader: string): string
 /** Marks a route as limited per Account: `@UserRateLimit({ name: "preferences", max: 30, windowSeconds: 60 })`. */
 export const UserRateLimit = (rule: RateRule) => SetMetadata(RATE_RULE, rule);
 
+/** Opts a route or controller out of every limit, including the per-address baseline: probes, the metrics scrape, media streams (a Range seek is many requests). */
+export const SkipRateLimit = () => SetMetadata(RATE_RULE, null);
+
+const PRUNE_AT = 5000;
+
 export class MemoryUserRateStore implements UserRateStore {
   private readonly windows = new Map<string, { resetAt: number; count: number }>();
 
   hit(key: string, rule: RateRule, now: number): Promise<number> {
     const current = this.windows.get(key);
+
+    // Per-address rules mean one key per visitor: drop the windows that have closed before the map grows without bound.
+    if (this.windows.size >= PRUNE_AT) {
+      for (const [name, window] of this.windows) {
+        if (window.resetAt <= now) {
+          this.windows.delete(name);
+        }
+      }
+    }
 
     if (!current || current.resetAt <= now) {
       this.windows.set(key, { resetAt: now + rule.windowSeconds * 1000, count: 1 });
@@ -69,11 +83,19 @@ export class UserRateLimitGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(USER_RATE_STORE) private readonly store: UserRateStore,
-    @Inject(ENV) private readonly env: Pick<Env, "AUTH_IP_HEADER">
+    @Inject(ENV) private readonly env: Pick<Env, "AUTH_IP_HEADER" | "GLOBAL_RATE_LIMIT_PER_MINUTE">
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const rule = this.reflector.get<RateRule | undefined>(RATE_RULE, context.getHandler());
+    const marked = this.reflector.getAllAndOverride<RateRule | null | undefined>(RATE_RULE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    // A route with no rule of its own still answers to the baseline per address, so no route is unmetered by accident.
+    const rule =
+      marked === undefined && this.env.GLOBAL_RATE_LIMIT_PER_MINUTE > 0
+        ? ({ name: "global", max: this.env.GLOBAL_RATE_LIMIT_PER_MINUTE, windowSeconds: 60, by: "client" } satisfies RateRule)
+        : (marked ?? undefined);
     const request = context.switchToHttp().getRequest<ViewerRequest>();
     const address = () => clientAddress(request, this.env.AUTH_IP_HEADER);
     const account = request.viewer?.account?.id;

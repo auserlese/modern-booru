@@ -3,8 +3,8 @@ import type { HealthResponse } from "@nocturne/schemas";
 import type { Redis } from "ioredis";
 import type { Pool } from "pg";
 
-import { PG_POOL } from "../db/tokens";
-import { REDIS } from "../redis/tokens";
+import { PG_POOL } from "../../db/tokens";
+import { REDIS } from "../../redis/tokens";
 
 type ServiceStatus = HealthResponse["services"]["postgres"];
 

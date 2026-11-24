@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
+import { QueueMonitor } from "../platform/queue-monitor";
+import { RequestContext } from "../platform/request-context";
 import { SourcesModule } from "../sources/sources.module";
 import { FeedService } from "./feed.service";
 import { FollowPoller } from "./follow-poller";
@@ -18,10 +20,10 @@ import { FOLLOW_SCHEDULER } from "./tokens";
     FollowPoller,
     {
       provide: FOLLOW_SCHEDULER,
-      inject: [ENV, FollowPoller],
-      useFactory: (env: Env, poller: FollowPoller) =>
+      inject: [ENV, FollowPoller, RequestContext, QueueMonitor],
+      useFactory: (env: Env, poller: FollowPoller, context: RequestContext, monitor: QueueMonitor) =>
         new BullFollowScheduler(
-          { redisUrl: env.REDIS_URL, worker: env.FOLLOW_WORKER, tickSeconds: env.FOLLOW_TICK_SECONDS },
+          { redisUrl: env.REDIS_URL, worker: env.FOLLOW_WORKER, tickSeconds: env.FOLLOW_TICK_SECONDS, context, monitor },
           poller
         ),
     },

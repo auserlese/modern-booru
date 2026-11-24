@@ -2,6 +2,8 @@ import { Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from 
 import { type Job, Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
+import type { QueueMonitor } from "../platform/queue-monitor";
+import type { JobRequestContext } from "../platform/request-context";
 import type { FollowPoller } from "./follow-poller";
 
 export type FollowScheduler = {
@@ -9,7 +11,8 @@ export type FollowScheduler = {
   requestPoll(targetId: string): Promise<void>;
 };
 
-export type FollowJob = { targetId: string } | Record<string, never>;
+/** `requestId` names the request that asked for a poll, so the poll's log lines tie back to it. The tick has none. */
+export type FollowJob = { targetId: string; requestId?: string } | Record<string, never>;
 
 export type FollowSchedulerOptions = {
   redisUrl: string;
@@ -18,6 +21,8 @@ export type FollowSchedulerOptions = {
   tickSeconds: number;
   /** Namespaces the queue's keys in Redis; tests use their own. */
   prefix?: string;
+  context?: JobRequestContext;
+  monitor?: Pick<QueueMonitor, "watch">;
 };
 
 const QUEUE = "follows";
@@ -36,7 +41,12 @@ export class BullFollowScheduler implements FollowScheduler, OnApplicationBootst
   constructor(
     private readonly options: FollowSchedulerOptions,
     private readonly poller: Pick<FollowPoller, "runDue" | "pollTarget">
-  ) {}
+  ) {
+    options.monitor?.watch({
+      name: QUEUE,
+      counts: () => this.jobs.getJobCounts("waiting", "active", "delayed", "failed"),
+    });
+  }
 
   private connect(): Redis {
     const connection = new Redis(this.options.redisUrl, { maxRetriesPerRequest: null });
@@ -57,7 +67,9 @@ export class BullFollowScheduler implements FollowScheduler, OnApplicationBootst
   }
 
   async requestPoll(targetId: string): Promise<void> {
-    await this.jobs.add("poll", { targetId }, { jobId: `poll-${targetId}`, removeOnComplete: true, removeOnFail: true });
+    const requestId = this.options.context?.currentId();
+
+    await this.jobs.add("poll", { targetId, ...(requestId === undefined ? {} : { requestId }) }, { jobId: `poll-${targetId}`, removeOnComplete: true, removeOnFail: true });
   }
 
   async onApplicationBootstrap() {
@@ -82,11 +94,10 @@ export class BullFollowScheduler implements FollowScheduler, OnApplicationBootst
   }
 
   private async process(job: Job<FollowJob>): Promise<void> {
-    if ("targetId" in job.data) {
-      await this.poller.pollTarget(job.data.targetId);
-    } else {
-      await this.poller.runDue();
-    }
+    const work = () => ("targetId" in job.data ? this.poller.pollTarget(job.data.targetId) : this.poller.runDue());
+    const requestId = "requestId" in job.data ? job.data.requestId : undefined;
+
+    await (this.options.context ? this.options.context.runAs(requestId, async () => void (await work())) : work());
   }
 
   async onApplicationShutdown() {

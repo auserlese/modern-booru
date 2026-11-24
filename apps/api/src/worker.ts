@@ -1,9 +1,11 @@
 import "reflect-metadata";
 
 import { NestFactory } from "@nestjs/core";
+import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
-import { RedactingLogger } from "./logging/redacting-logger";
+import { parseEnv } from "./config/env";
+import { armShutdownDeadline, logProcessFailures } from "./platform/shutdown";
 
 // The write-back and Follow workers on their own, for deployments that run it apart from the API (set WRITEBACK_WORKER=false and
 // FOLLOW_WORKER=false on the API then). It boots the same modules but never listens on a port.
@@ -11,9 +13,23 @@ process.env.WRITEBACK_WORKER = "true";
 process.env.FOLLOW_WORKER = "true";
 
 async function bootstrap() {
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: new RedactingLogger() });
+  let env;
 
+  try {
+    env = parseEnv(process.env);
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(1);
+  }
+
+  const app = await NestFactory.createApplicationContext(AppModule, { bufferLogs: true });
+  const logger = app.get(Logger);
+
+  app.useLogger(logger);
+  logProcessFailures(logger);
+  armShutdownDeadline(env.SHUTDOWN_TIMEOUT_SECONDS, logger);
   app.enableShutdownHooks();
+  logger.log("workers running", "Worker");
 }
 
 void bootstrap();

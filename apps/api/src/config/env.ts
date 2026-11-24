@@ -20,7 +20,35 @@ const flag = (fallback: "true" | "false") =>
     .default(fallback)
     .transform((value) => value === "true");
 
+const positiveInt = (fallback: number, min = 1) => z.coerce.number().int().min(min).default(fallback);
+
 const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** The lowest level that is written. `debug` adds one line per Source call; `silent` writes nothing. */
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  /** `auto` is pretty colored lines in a terminal outside production and JSON everywhere else. `pretty` needs the dev dependency pino-pretty and is refused in production. */
+  LOG_FORMAT: z.enum(["auto", "json", "pretty"]).default("auto"),
+  /** A request that takes longer than this is logged at warn as slow. 0 turns it off. */
+  SLOW_REQUEST_MS: positiveInt(1000, 0),
+  /** Which hops' X-Forwarded-For is believed for `request.ip` and the logs: `false`, `true`, a hop count or a comma separated CIDR list (nginx's address in the compose network). */
+  TRUST_PROXY: z.string().default("false"),
+  /** Largest request body, in bytes. nginx allows 5 MB on /api; the API itself needs far less. */
+  BODY_LIMIT_BYTES: positiveInt(1_048_576, 1024),
+  /** A request that has not answered after this long gets a 503. Media streams and downloads are exempt. 0 turns it off. */
+  REQUEST_TIMEOUT_MS: positiveInt(30_000, 0),
+  /** After SIGTERM the API stops listening and lets requests finish; whatever is still running after this many seconds is cut and the process exits 1. */
+  SHUTDOWN_TIMEOUT_SECONDS: positiveInt(25),
+  /** Requests per minute and client address that any route without its own limit may make. 0 turns it off. */
+  GLOBAL_RATE_LIMIT_PER_MINUTE: positiveInt(600, 0),
+  /** Serves /openapi.json. Defaults to on outside production. */
+  OPENAPI_ENABLED: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === "true")),
+  /** Bearer token for GET /metrics. Without it /metrics answers 404 (metrics off). At least 16 characters. */
+  METRICS_TOKEN: z.string().min(16).optional(),
+  /** Where the API reaches imagor's health route (for example http://imagor:8000/healthcheck). Without it /health/ready does not check imagor. */
+  IMAGOR_HEALTH_URL: z.url().optional(),
   API_HOST: z.string().min(1).default("0.0.0.0"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z.string().min(1),
@@ -196,6 +224,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 
   if (result.success) {
     const problems = source.NODE_ENV === "production" ? productionProblems(result.data) : [];
+
+    if (result.data.LOG_FORMAT === "pretty" && source.NODE_ENV === "production") {
+      problems.push("LOG_FORMAT: pretty is for development; production logs are JSON");
+    }
 
     if (result.data.FOLLOW_TEST_ENDPOINT && source.NODE_ENV === "production") {
       problems.push("FOLLOW_TEST_ENDPOINT: must be off in production");

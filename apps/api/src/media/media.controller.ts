@@ -1,3 +1,5 @@
+import { SkipRateLimit } from "../auth/user-rate-limit";
+import { NoRequestTimeout } from "../platform/security/request-timeout";
 import { Controller, Get, Head, Headers, Inject, Param, Req, Res } from "@nestjs/common";
 import { ApiOperation, ApiParam, ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -56,6 +58,8 @@ export async function serve(req: FastifyRequest, reply: FastifyReply, handler: H
 
 /** `GET /posts/:id/download`: the original as an attachment named `<source>-<id>.<ext>`. */
 @ApiTags("posts")
+@NoRequestTimeout()
+@SkipRateLimit()
 @Controller("posts")
 export class PostDownloadController {
   constructor(@Inject(MediaService) private readonly media: MediaService) {}
@@ -84,6 +88,8 @@ export class PostDownloadController {
 }
 
 @ApiTags("media")
+@NoRequestTimeout()
+@SkipRateLimit()
 @Controller("media")
 export class MediaController {
   constructor(@Inject(MediaService) private readonly media: MediaService) {}

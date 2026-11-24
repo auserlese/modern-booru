@@ -4,7 +4,7 @@ export type Point = { x: number; y: number };
 export type View = { scale: number; x: number; y: number };
 
 export const MIN_SCALE = 1;
-export const MAX_SCALE = 8;
+export const MAX_SCALE = 6;
 /** The scale a Post with no more pixels than the stage still zooms to on a double click. */
 export const FALLBACK_ZOOM = 2;
 

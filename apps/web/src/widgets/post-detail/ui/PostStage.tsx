@@ -8,7 +8,7 @@ import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { tip } from "@/shared/ui/components/tip";
 
-import { ChevronIcon, CloseIcon } from "./icons";
+import { ChevronIcon, CloseIcon } from "@/shared/ui/components/icons";
 
 export type Neighbors = { previous: string | null; next: string | null };
 

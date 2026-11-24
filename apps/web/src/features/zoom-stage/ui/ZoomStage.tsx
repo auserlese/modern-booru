@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { m } from "@/shared/i18n";
+import { isTypingTarget } from "@/shared/lib/shortcuts/registry";
+import { CloseIcon, MinusIcon, PlusIcon } from "@/shared/ui/components/icons";
 
 import {
   clampView,
@@ -27,6 +29,8 @@ type Props = {
 };
 
 const ZOOM_STEP = 1.25;
+const hudButton =
+  "inline-flex size-7 items-center justify-center rounded-full text-[rgba(232,230,224,0.75)] outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60";
 
 /**
  * An image zooms with the wheel (anchored at the cursor) or two fingers, pans by dragging while zoomed, toggles
@@ -112,12 +116,38 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) {
+        return;
+      }
+
+      const { fit: box, stage: area } = geometry.current;
+      const origin = { x: 0, y: 0 };
+
+      if (event.key === "+" || event.key === "=") {
+        setView((current) => zoomAt(current, current.scale * ZOOM_STEP, origin, box, area));
+      } else if (event.key === "-") {
+        setView((current) => zoomAt(current, current.scale / ZOOM_STEP, origin, box, area));
+      } else if (event.key === "0") {
+        setView(fitView);
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
   const distance = () => {
     const [a, b] = [...pointers.current.values()];
 
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   };
 
+  const zoomed = view.scale > 1.01;
   const box = fit;
   const contentStyle: CSSProperties & { "--zoom": number } = {
     width: box.width,
@@ -132,8 +162,8 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
       ref={stageRef}
       data-testid="zoom-stage"
       data-scale={view.scale.toFixed(2)}
-      className="relative flex size-full touch-none items-center justify-center overflow-hidden"
-      style={{ cursor: view.scale > 1 ? (dragging ? "grabbing" : "grab") : undefined }}
+      className="group relative flex size-full touch-none items-center justify-center overflow-hidden"
+      style={{ cursor: zoomed ? (dragging ? "grabbing" : "grab") : "zoom-in" }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -221,7 +251,9 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
       <div
         role="group"
         aria-label={m.zoom_controls()}
-        className="absolute right-3 bottom-3 flex overflow-hidden rounded-lg border bg-background/80 backdrop-blur"
+        data-testid="zoom-hud"
+        data-zoomed={zoomed}
+        className="absolute bottom-2.5 left-1/2 z-[2] flex -translate-x-1/2 cursor-default items-center gap-0.5 rounded-full border border-white/10 bg-[rgba(14,14,16,0.82)] p-[3px] opacity-0 backdrop-blur-[10px] transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 data-[zoomed=true]:opacity-100"
         // Pressing a zoom button must not begin a pan, and a double click on it must not toggle the image.
         onPointerDown={(event) => {
           event.stopPropagation();
@@ -230,34 +262,47 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
           event.stopPropagation();
         }}
       >
-        {(
-          [
-            [
-              m.zoom_out(),
-              "−",
-              () => zoomAt(view, view.scale / ZOOM_STEP, { x: 0, y: 0 }, fit, stage),
-            ],
-            [m.zoom_fit(), m.zoom_fit_short(), () => fitView],
-            [
-              m.zoom_in(),
-              "+",
-              () => zoomAt(view, view.scale * ZOOM_STEP, { x: 0, y: 0 }, fit, stage),
-            ],
-          ] as const
-        ).map(([label, text, next]) => (
+        <button
+          type="button"
+          aria-label={m.zoom_out()}
+          title={m.zoom_out()}
+          onClick={() => {
+            setView(zoomAt(view, view.scale / ZOOM_STEP, { x: 0, y: 0 }, fit, stage));
+          }}
+          className={hudButton}
+        >
+          <MinusIcon />
+        </button>
+        <span
+          data-testid="zoom-percent"
+          className="min-w-[46px] text-center font-mono text-[11px] text-[#e8e6e0]"
+        >
+          {Math.round(view.scale * 100)}%
+        </span>
+        <button
+          type="button"
+          aria-label={m.zoom_in()}
+          title={m.zoom_in()}
+          onClick={() => {
+            setView(zoomAt(view, view.scale * ZOOM_STEP, { x: 0, y: 0 }, fit, stage));
+          }}
+          className={hudButton}
+        >
+          <PlusIcon />
+        </button>
+        {zoomed ? (
           <button
-            key={label}
             type="button"
-            aria-label={label}
-            title={label}
+            aria-label={m.zoom_fit()}
+            title={m.zoom_fit()}
             onClick={() => {
-              setView(next());
+              setView(fitView);
             }}
-            className="h-8 min-w-8 px-2 font-mono text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className={hudButton}
           >
-            {text}
+            <CloseIcon />
           </button>
-        ))}
+        ) : null}
       </div>
     </div>
   );

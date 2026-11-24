@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import { SyncBadge, usePostActions, useVote } from "@/entities/post-action";
-import { HeartIcon, downloadHref, similarQuery } from "@/entities/post";
+import { downloadHref, similarQuery } from "@/entities/post";
 import { CollectionPicker } from "@/features/collection-picker";
 import { useBlacklist } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
@@ -17,18 +17,19 @@ import { tip, tipEnd } from "@/shared/ui/components/tip";
 
 import {
   BanIcon,
+  BookmarkIcon,
   CheckIcon,
   DownloadIcon,
-  FolderPlusIcon,
+  HeartIcon,
   LayersIcon,
-  LinkIcon,
   ScanIcon,
-  ThumbIcon,
-} from "./icons";
+  ShareIcon,
+  VoteIcon,
+} from "@/shared/ui/components/icons";
 
 const toolClass = cn(
   tip,
-  "inline-flex size-8 min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
+  "inline-flex size-[30px] min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
 );
 
 const tipText = (label: string, why?: string) => (why ? `${label}\n${why}` : label);
@@ -177,7 +178,7 @@ export function PostActions({
               data-tip={m.picker_title()}
               className={toolClass}
             >
-              <FolderPlusIcon />
+              <BookmarkIcon />
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Positioner
@@ -204,7 +205,7 @@ export function PostActions({
                 cast(value);
               }}
             >
-              <ThumbIcon down={value === -1} />
+              <VoteIcon down={value === -1} />
             </Tool>
           ))}
         </Group>
@@ -222,7 +223,7 @@ export function PostActions({
             label={copied ? m.action_copied() : m.action_copy_link()}
             onClick={() => void copyLink()}
           >
-            {copied ? <CheckIcon /> : <LinkIcon />}
+            {copied ? <CheckIcon /> : <ShareIcon />}
           </Tool>
           <span
             role="status"

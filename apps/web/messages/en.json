@@ -51,7 +51,6 @@
   "browse_heading": "Posts",
   "grid_loading": "Loading posts...",
   "grid_loading_more": "Loading more...",
-  "grid_end": "You reached the end.",
   "grid_empty_title": "Nothing here",
   "grid_empty_body": "No posts match this search. Check the spelling, or remove a tag.",
   "grid_retry": "Try again",
@@ -660,5 +659,7 @@
   "head_filters_active": "Filters are active",
   "head_results": "results",
   "head_hidden": "blacklisted",
-  "browse_all_posts": "All posts"
+  "browse_all_posts": "All posts",
+  "grid_end_count": "End · {count} posts",
+  "grid_top": "Top"
 }

@@ -661,5 +661,14 @@
   "head_hidden": "blacklisted",
   "browse_all_posts": "All posts",
   "grid_end_count": "End · {count} posts",
-  "grid_top": "Top"
+  "grid_top": "Top",
+  "post_blacklisted_label": "blacklisted",
+  "post_cover_hint": "click to reveal",
+  "post_seen": "seen",
+  "quick_favorite": "Favorite (F)",
+  "quick_upvote": "Like",
+  "quick_filter_artist": "Filter by {artist}",
+  "quick_no_artist": "This post has no artist tag.",
+  "quick_download": "Download",
+  "quick_vote_failed": "Could not save your vote."
 }

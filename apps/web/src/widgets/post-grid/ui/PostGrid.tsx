@@ -1,8 +1,10 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { usePreferences } from "@/entities/account";
-import { HeartIcon, PostThumb, TileButton, postsQuery } from "@/entities/post";
+import { useAccount, usePreferences } from "@/entities/account";
+import { PostThumb, postsQuery } from "@/entities/post";
+import { postActionsQuery } from "@/entities/post-action";
+import { sourcesQuery } from "@/entities/source";
 import { useBlacklistFilter } from "@/features/blacklist";
 import { useFavorites } from "@/features/favorites";
 import { HoverPeek } from "@/features/hover-peek";
@@ -22,6 +24,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { gridMetrics, NARROW_PX, placeTiles } from "../model/layout";
 import { useGridStyle } from "../model/use-grid-style";
 import { useScrollWindow } from "../model/use-scroll-window";
+import { QuickActions } from "./QuickActions";
 
 /** How far past the viewport the next page is asked for, and how far tiles stay mounted. */
 const LOOKAHEAD_PX = 900;
@@ -29,6 +32,9 @@ const LOOKAHEAD_PX = 900;
 const PILL_AFTER_PX = 700;
 /** The end marker's rules only show on a list long enough to have a bottom worth marking. */
 const END_RULES_AFTER = 12;
+
+/** Post ids asked of the actions endpoint at once; earlier groups keep their cache entries as the list grows. */
+const ACTIONS_CHUNK = 40;
 
 /** Read synchronously so the first render already has the final height; Back restores scroll against that height. */
 function initialWidth(): number {
@@ -90,7 +96,20 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
 
   const metrics = gridMetrics(width, preferences.density, narrow);
   const { posts, hidden } = useBlacklistFilter(query.data?.pages, search.source);
-  const favorites = useFavorites(posts.map((post) => post.id));
+  const ids = posts.map((post) => post.id);
+  const favorites = useFavorites(ids);
+  const { account } = useAccount();
+  const sources = useQuery(sourcesQuery);
+  const canVote =
+    sources.data?.items.find((item) => item.id === search.source)?.capabilities.includes("vote") ??
+    false;
+  const votes = useQueries({
+    queries: Array.from({ length: Math.ceil(ids.length / ACTIONS_CHUNK) }, (_, chunk) =>
+      postActionsQuery(ids.slice(chunk * ACTIONS_CHUNK, (chunk + 1) * ACTIONS_CHUNK), account !== null)
+    ),
+  });
+  const voteOf = (id: string) =>
+    votes.map((result) => result.data?.actions[id]?.vote?.value).find((value) => value !== undefined) ?? 0;
   const placement = placeTiles(posts, style, metrics);
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const loaded = posts.length;
@@ -219,14 +238,17 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                   tileWidth={tile.width}
                   animateGifs={preferences.animateGifsOnHover}
                   visited={preferences.visitedMarks && visited.includes(post.id)}
-                  corner={
-                    <TileButton
-                      label={favorites.isFavorite(post.id) ? m.favorite_remove() : m.favorite_add()}
-                      pressed={favorites.isFavorite(post.id)}
-                      onClick={() => void favorites.toggle(post.id)}
-                    >
-                      <HeartIcon filled={favorites.isFavorite(post.id)} />
-                    </TileButton>
+                  quick={
+                    <QuickActions
+                      post={post}
+                      search={search}
+                      sourceName={sourceName}
+                      favorite={favorites.isFavorite(post.id)}
+                      onToggleFavorite={() => void favorites.toggle(post.id)}
+                      canVote={canVote}
+                      signedIn={account !== null}
+                      vote={voteOf(post.id)}
+                    />
                   }
                 />
               </div>

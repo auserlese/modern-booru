@@ -150,7 +150,6 @@
   "detail_video_unsupported": "This browser cannot play the video.",
   "detail_gif_play": "Play animation",
   "detail_gif_pause": "Pause animation",
-  "auth_art_tagline": "Your favorites, blacklist and saved searches sync across devices.",
   "auth_tabs_label": "Account",
   "auth_tab_login": "Log in",
   "auth_tab_register": "Create account",
@@ -575,5 +574,6 @@
   "reverse_post_id": "#{id}",
   "grid_position": "{shown} of {loaded}",
   "zoom_fit_short": "Fit",
-  "toast_dismiss": "Dismiss"
+  "toast_dismiss": "Dismiss",
+  "auth_back_to_browsing": "Back to browsing"
 }

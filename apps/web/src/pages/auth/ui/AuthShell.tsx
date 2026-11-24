@@ -1,81 +1,32 @@
-import { Link } from "react-router";
+import { useEffect } from "react";
+import { Link, useNavigate } from "react-router";
 
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 
-const TILES = [
-  "bg-tag-artist/50",
-  "bg-tag-character/35",
-  "bg-secondary",
-  "bg-tag-copyright/45",
-  "bg-muted",
-  "bg-tag-meta/40",
-  "bg-tag-artist/25",
-  "bg-secondary",
-  "bg-tag-character/50",
-  "bg-tag-copyright/25",
-  "bg-tag-meta/25",
-  "bg-tag-artist/60",
-  "bg-muted",
-  "bg-tag-copyright/55",
-  "bg-tag-character/25",
-  "bg-secondary",
-  "bg-tag-meta/55",
-  "bg-tag-artist/35",
-] as const;
+import { AuthArt } from "./AuthArt";
 
-/** Spans give the mosaic its uneven, collage rhythm; the tile colours come from the theme's tag palette. */
-const SPANS = [
-  "row-span-2",
-  "",
-  "",
-  "col-span-2",
-  "row-span-2",
-  "",
-  "",
-  "",
-  "col-span-2",
-  "",
-  "",
-  "row-span-2",
-  "",
-  "",
-  "",
-  "col-span-2",
-  "",
-  "",
-] as const;
+/** Back through history when this visit came from inside the app, else to the grid: an auth page is never a dead end. */
+function useBackToBrowsing() {
+  const navigate = useNavigate();
 
-/** Decorative art, so it is hidden from assistive technology and below the large breakpoint. */
-function Mosaic() {
-  return (
-    <div
-      aria-hidden
-      className="relative hidden overflow-hidden border-r bg-card lg:block"
-    >
-      <div className="absolute inset-0 grid auto-rows-[7rem] grid-cols-4 gap-2 p-2">
-        {TILES.map((tone, index) => (
-          <span
-            key={tone + String(index)}
-            className={cn("rounded-md", tone, SPANS[index])}
-          />
-        ))}
-      </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-10">
-        <p className="font-mono text-sm tracking-[0.2em] text-primary uppercase">{m.app_name()}</p>
-        <p className="mt-3 max-w-sm text-2xl font-semibold tracking-tight text-balance">
-          {m.auth_art_tagline()}
-        </p>
-      </div>
-    </div>
-  );
+  return () => {
+    const state: unknown = window.history.state;
+    const inApp =
+      typeof state === "object" && state !== null && "idx" in state && typeof state.idx === "number" && state.idx > 0;
+    const fromHere = document.referrer !== "" && new URL(document.referrer).origin === window.location.origin;
+
+    void (inApp || fromHere ? navigate(-1) : navigate("/"));
+  };
 }
 
 const TAB =
-  "flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-secondary aria-[current=page]:text-foreground";
+  "flex h-8 flex-1 items-center justify-center rounded-lg text-[13px] text-subtle transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-secondary aria-[current=page]:text-foreground";
 
-/** The split screen every auth step lives in: art on the left, one form on the right. */
+/**
+ * The full-screen split every auth step lives in: art on the left, and on the right a top row with the way back
+ * and the step's form, centred. Escape is the same way back.
+ */
 export function AuthShell({
   tab,
   children,
@@ -83,41 +34,65 @@ export function AuthShell({
   tab?: "login" | "register";
   children: React.ReactNode;
 }) {
+  const back = useBackToBrowsing();
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        back();
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  });
+
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
-      <Mosaic />
-      <main className="flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm">
-          <Link
-            to="/"
-            className="mb-8 inline-block font-mono text-sm font-semibold tracking-[0.2em] text-primary uppercase"
+    <div className="grid h-dvh grid-cols-1 bg-background min-[821px]:grid-cols-[minmax(0,1fr)_minmax(380px,520px)]">
+      <AuthArt />
+      <div className="flex flex-col overflow-y-auto px-6 pt-4 pb-8 min-[821px]:border-l">
+        <div className="flex">
+          <button
+            type="button"
+            onClick={back}
+            className="inline-flex items-center gap-2 rounded-md border bg-transparent px-2.5 py-[5px] text-[12.5px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {m.app_name()}
-          </Link>
-          {tab ? (
-            <nav
-              aria-label={m.auth_tabs_label()}
-              className="mb-6 flex gap-1 rounded-lg border bg-card p-1"
-            >
-              <Link
-                to="/login"
-                aria-current={tab === "login" ? "page" : undefined}
-                className={TAB}
-              >
-                {m.auth_tab_login()}
-              </Link>
-              <Link
-                to="/register"
-                aria-current={tab === "register" ? "page" : undefined}
-                className={TAB}
-              >
-                {m.auth_tab_register()}
-              </Link>
-            </nav>
-          ) : null}
-          {children}
+            <span aria-hidden>‹</span>
+            {m.auth_back_to_browsing()}
+          </button>
         </div>
-      </main>
+        <main className="flex flex-1 items-center justify-center px-4 py-8 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+          <div className="flex w-full max-w-[360px] flex-col gap-4">
+            {tab ? (
+              <nav
+                aria-label={m.auth_tabs_label()}
+                className="flex gap-0.5 rounded-[6px] border bg-card p-[3px]"
+              >
+                <Link
+                  to="/login"
+                  replace
+                  aria-current={tab === "login" ? "page" : undefined}
+                  className={cn(TAB)}
+                >
+                  {m.auth_tab_login()}
+                </Link>
+                <Link
+                  to="/register"
+                  replace
+                  aria-current={tab === "register" ? "page" : undefined}
+                  className={cn(TAB)}
+                >
+                  {m.auth_tab_register()}
+                </Link>
+              </nav>
+            ) : null}
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

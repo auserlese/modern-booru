@@ -28,8 +28,14 @@ export type UpstreamClientOptions = {
   timeoutMs?: number;
   /** Statuses this Source uses to say "slow down". 429 always counts; e621 adds 503 for its 2 requests per second cap. */
   rateLimitedStatuses?: readonly number[];
+  /** Seconds to stop sending after a "slow down" that names no Retry-After. */
+  cooldownSeconds?: number;
+  now?: () => number;
   fetch?: typeof fetch;
 };
+
+/** A Source that asks for longer than this is not waited out; callers see the error again after it. */
+const MAX_COOLDOWN_SECONDS = 300;
 
 export type GetJsonOptions = {
   /** Credential parts for this request only. */
@@ -56,6 +62,8 @@ export class UpstreamClient {
   private readonly timeoutMs: number;
   /** Buckets are per upstream host: a fake or a mirror has its own budget, not the real site's. */
   private readonly upstream: string;
+  /** Bucket key to the time (ms) before which nothing is sent for it: what a "slow down" answer asked for. */
+  private readonly coolingUntil = new Map<string, number>();
 
   constructor(private readonly options: UpstreamClientOptions) {
     this.upstream = upstreamIdOf(options.source, options.baseUrl);
@@ -65,6 +73,27 @@ export class UpstreamClient {
 
   private bucketKey(auth: RequestAuth | undefined): string {
     return auth?.scope ? `${this.upstream}:${auth.scope}` : this.upstream;
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
+  }
+
+  private coolingSeconds(bucketKey: string): number {
+    const until = this.coolingUntil.get(bucketKey);
+
+    if (until === undefined) {
+      return 0;
+    }
+
+    const remainingMs = until - this.now();
+
+    if (remainingMs <= 0) {
+      this.coolingUntil.delete(bucketKey);
+      return 0;
+    }
+
+    return Math.ceil(remainingMs / 1000);
   }
 
   async getJson(
@@ -140,7 +169,19 @@ export class UpstreamClient {
       }
     }
 
-    await this.options.limiter.acquire(this.bucketKey(options.auth), this.options.bucket);
+    const bucketKey = this.bucketKey(options.auth);
+    const waitSeconds = this.coolingSeconds(bucketKey);
+
+    // A Source that just said "slow down" is not asked again until it said we may, whoever asks.
+    if (waitSeconds > 0) {
+      throw new SourceError(
+        "upstream_rate_limited",
+        "The Source asked us to slow down; try again shortly.",
+        { retryAfterSeconds: waitSeconds }
+      );
+    }
+
+    await this.options.limiter.acquire(bucketKey, this.options.bucket);
 
     if (this.options.ceiling) {
       await this.options.limiter.acquire(`${this.upstream}:ceiling`, this.options.ceiling);
@@ -177,6 +218,10 @@ export class UpstreamClient {
 
     if (response.status === 429 || this.options.rateLimitedStatuses?.includes(response.status)) {
       const retryAfter = Number(response.headers.get("retry-after"));
+      const cooldown = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : (this.options.cooldownSeconds ?? 5);
+
+      this.coolingUntil.set(bucketKey, this.now() + Math.min(cooldown, MAX_COOLDOWN_SECONDS) * 1000);
+      await response.body?.cancel();
 
       throw new SourceError(
         "upstream_rate_limited",

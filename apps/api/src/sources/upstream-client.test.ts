@@ -109,3 +109,49 @@ describe("UpstreamClient buckets", () => {
     expect(clock.elapsedMs()).toBe(before);
   });
 });
+
+function slowedClient() {
+  const clock = { now: 1_000_000 };
+  let status = 429;
+  const sent: number[] = [];
+  const client = new UpstreamClient({
+    source: "danbooru",
+    baseUrl: "https://upstream.test",
+    userAgent: "test",
+    bucket: { capacity: 100, refillPerSecond: 100 },
+    limiter: new RateLimiter(new MemoryBucketStore(), fakeClock()),
+    now: () => clock.now,
+    fetch: () => {
+      sent.push(clock.now);
+      return Promise.resolve(
+        status === 429 ? new Response("", { status, headers: { "retry-after": "30" } }) : new Response("[]")
+      );
+    },
+  });
+
+  return { client, clock, sent, recover: () => (status = 200) };
+}
+
+describe("UpstreamClient slow down", () => {
+  it("sends nothing to a Source for the time it asked after a 429", async () => {
+    const { client, clock, sent, recover } = slowedClient();
+
+    await expect(client.getJson("/posts.json", {})).rejects.toMatchObject({ code: "upstream_rate_limited", retryAfterSeconds: 30 });
+    clock.now += 10_000;
+    await expect(client.getJson("/posts.json", {})).rejects.toMatchObject({ code: "upstream_rate_limited", retryAfterSeconds: 20 });
+    expect(sent).toHaveLength(1);
+
+    recover();
+    clock.now += 20_000;
+    await expect(client.getJson("/posts.json", {})).resolves.toEqual([]);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("keeps a reader's own Credential apart from the shared budget it was not told about", async () => {
+    const { client, sent } = slowedClient();
+
+    await expect(client.getJson("/posts.json", {})).rejects.toThrow();
+    await expect(client.getJson("/posts.json", {}, as("k1"))).rejects.toThrow();
+    expect(sent).toHaveLength(2);
+  });
+});

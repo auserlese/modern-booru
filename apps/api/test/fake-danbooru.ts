@@ -721,8 +721,11 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     const width = Math.max(1, Math.round((post?.image_width ?? box) * scale));
     const height = Math.max(1, Math.round((post?.image_height ?? box) * scale));
 
-    res.writeHead(200, { "content-type": "image/png" });
-    res.end(png(width, height, Number.parseInt((md5 ?? "0").slice(0, 4), 16)));
+    const bytes = png(width, height, Number.parseInt((md5 ?? "0").slice(0, 4), 16));
+
+    // A real CDN states the length; imagor reads a body of unknown length twice before it keeps it.
+    res.writeHead(200, { "content-type": "image/png", "content-length": bytes.length });
+    res.end(bytes);
   };
 
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {

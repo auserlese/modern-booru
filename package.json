@@ -12,6 +12,8 @@
     "e2e": "node scripts/e2e.mjs",
     "e2e:stop": "node scripts/e2e-stop.mjs",
     "prove:media": "node --env-file=.env scripts/prove-media.mjs",
+    "prove:cache": "node --env-file=.env scripts/prove-upstream-cache.mjs",
+    "prove:media-cache": "node --env-file=.env scripts/prove-media-cache.mjs",
     "gen:api": "pnpm --filter @nocturne/api openapi:dump && pnpm --filter @nocturne/api-client generate",
     "prepare": "husky",
     "format": "vp fmt"

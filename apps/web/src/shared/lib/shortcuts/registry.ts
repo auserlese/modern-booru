@@ -10,6 +10,12 @@ export type ShortcutId =
   | "help"
   | "rail"
   | "open"
+  | "cursorNext"
+  | "cursorPrevious"
+  | "cursorDown"
+  | "cursorUp"
+  | "cursorFavorite"
+  | "cursorClear"
   | "next"
   | "previous"
   | "notes"
@@ -49,11 +55,53 @@ export const shortcuts: readonly Shortcut[] = [
     description: m.shortcut_rail,
   },
   {
+    id: "cursorNext",
+    scope: "grid",
+    combos: [{ key: "j" }, { key: "ArrowRight" }],
+    display: ["J", "→"],
+    description: m.shortcut_cursor_next,
+  },
+  {
+    id: "cursorPrevious",
+    scope: "grid",
+    combos: [{ key: "k" }, { key: "ArrowLeft" }],
+    display: ["K", "←"],
+    description: m.shortcut_cursor_previous,
+  },
+  {
+    id: "cursorDown",
+    scope: "grid",
+    combos: [{ key: "ArrowDown" }],
+    display: ["↓"],
+    description: m.shortcut_cursor_down,
+  },
+  {
+    id: "cursorUp",
+    scope: "grid",
+    combos: [{ key: "ArrowUp" }],
+    display: ["↑"],
+    description: m.shortcut_cursor_up,
+  },
+  {
     id: "open",
     scope: "grid",
-    combos: [{ key: "Enter" }],
-    display: ["Enter"],
+    combos: [{ key: "Enter" }, { key: "o" }],
+    display: ["Enter", "O"],
     description: m.shortcut_open,
+  },
+  {
+    id: "cursorFavorite",
+    scope: "grid",
+    combos: [{ key: "f" }],
+    display: ["F"],
+    description: m.shortcut_cursor_favorite,
+  },
+  {
+    id: "cursorClear",
+    scope: "grid",
+    combos: [{ key: "Escape" }],
+    display: ["Esc"],
+    description: m.shortcut_cursor_clear,
   },
   {
     id: "next",

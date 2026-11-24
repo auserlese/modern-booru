@@ -525,7 +525,7 @@
   "shortcut_search": "Focus the search",
   "shortcut_help": "Show this sheet",
   "shortcut_rail": "Show or hide the sidebar",
-  "shortcut_open": "Open the focused post",
+  "shortcut_open": "Open the post under the cursor",
   "shortcut_next": "Next post",
   "shortcut_previous": "Previous post",
   "shortcut_notes": "Show or hide translation notes",
@@ -670,5 +670,11 @@
   "quick_filter_artist": "Filter by {artist}",
   "quick_no_artist": "This post has no artist tag.",
   "quick_download": "Download",
-  "quick_vote_failed": "Could not save your vote."
+  "quick_vote_failed": "Could not save your vote.",
+  "shortcut_cursor_next": "Move the cursor to the next post",
+  "shortcut_cursor_previous": "Move the cursor to the previous post",
+  "shortcut_cursor_down": "Move the cursor down a row",
+  "shortcut_cursor_up": "Move the cursor up a row",
+  "shortcut_cursor_favorite": "Favorite the post under the cursor",
+  "shortcut_cursor_clear": "Clear the cursor"
 }

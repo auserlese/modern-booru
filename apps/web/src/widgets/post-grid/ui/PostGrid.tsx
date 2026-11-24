@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { useMatch } from "react-router";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAccount, usePreferences } from "@/entities/account";
@@ -22,6 +23,7 @@ import { visitedPosts } from "@/shared/storage";
 import { Button } from "@/shared/ui/primitives/button";
 
 import { gridMetrics, NARROW_PX, placeTiles } from "../model/layout";
+import { useGridCursor } from "../model/use-grid-cursor";
 import { useGridStyle } from "../model/use-grid-style";
 import { useScrollWindow } from "../model/use-scroll-window";
 import { QuickActions } from "./QuickActions";
@@ -111,6 +113,16 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
   const voteOf = (id: string) =>
     votes.map((result) => result.data?.actions[id]?.vote?.value).find((value) => value !== undefined) ?? 0;
   const placement = placeTiles(posts, style, metrics);
+  // A post's detail renders over the grid through the route: the keys belong to it then.
+  const detailOpen = useMatch("/posts/:postId") !== null;
+  const cursor = useGridCursor({
+    posts,
+    placement,
+    offsetTop,
+    search,
+    enabled: !detailOpen,
+    onFavorite: (postId) => void favorites.toggle(postId),
+  });
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const loaded = posts.length;
 
@@ -236,6 +248,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                   post={post}
                   search={search}
                   tileWidth={tile.width}
+                  cursor={post.id === cursor}
                   animateGifs={preferences.animateGifsOnHover}
                   visited={preferences.visitedMarks && visited.includes(post.id)}
                   quick={

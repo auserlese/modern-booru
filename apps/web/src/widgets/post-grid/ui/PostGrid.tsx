@@ -26,7 +26,9 @@ import { gridMetrics, NARROW_PX, placeTiles } from "../model/layout";
 import { useGridCursor } from "../model/use-grid-cursor";
 import { useGridStyle } from "../model/use-grid-style";
 import { useScrollWindow } from "../model/use-scroll-window";
+import { EmptyResults } from "./EmptyResults";
 import { QuickActions } from "./QuickActions";
+import { RefineStrip } from "./RefineStrip";
 
 /** How far past the viewport the next page is asked for, and how far tiles stay mounted. */
 const LOOKAHEAD_PX = 900;
@@ -186,12 +188,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
   }
 
   if (posts.length === 0) {
-    return (
-      <EmptyState
-        title={m.grid_empty_title()}
-        body={m.grid_empty_body()}
-      />
-    );
+    return <EmptyResults search={search} />;
   }
 
   const applied = query.data.pages[0]?.applied;
@@ -223,6 +220,10 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
             : ""}
         </p>
       ) : null}
+      <RefineStrip
+        posts={posts}
+        search={search}
+      />
       <HoverPeek
         posts={posts}
         enabled={preferences.hoverPeek}

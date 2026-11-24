@@ -51,7 +51,6 @@
   "browse_heading": "Posts",
   "grid_loading": "Loading posts...",
   "grid_loading_more": "Loading more...",
-  "grid_empty_title": "Nothing here",
   "grid_empty_body": "No posts match this search. Check the spelling, or remove a tag.",
   "grid_retry": "Try again",
   "grid_retry_more": "Could not load more. Try again",
@@ -669,12 +668,17 @@
   "quick_upvote": "Like",
   "quick_filter_artist": "Filter by {artist}",
   "quick_no_artist": "This post has no artist tag.",
-  "quick_download": "Download",
-  "quick_vote_failed": "Could not save your vote.",
   "shortcut_cursor_next": "Move the cursor to the next post",
   "shortcut_cursor_previous": "Move the cursor to the previous post",
   "shortcut_cursor_down": "Move the cursor down a row",
   "shortcut_cursor_up": "Move the cursor up a row",
   "shortcut_cursor_favorite": "Favorite the post under the cursor",
-  "shortcut_cursor_clear": "Clear the cursor"
+  "shortcut_cursor_clear": "Clear the cursor",
+  "refine_label": "Refine",
+  "refine_exclude": "Exclude {tag}",
+  "empty_title": "No posts match",
+  "empty_did_you_mean": "Did you mean",
+  "empty_closest": "Closest results",
+  "empty_remove": "Remove",
+  "empty_nothing_close": "Nothing close either, try a broader search."
 }

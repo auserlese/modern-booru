@@ -7,6 +7,8 @@ export default [
   route("verified", "../pages/auth/verified.ts"),
   route("recover", "../pages/auth/recover.ts"),
   route("reset", "../pages/auth/reset.ts"),
+  route("terms", "../pages/legal/terms.ts"),
+  route("rules", "../pages/legal/rules.ts"),
   route("following", "../pages/following/index.ts"),
   route("pools", "../pages/pools/index.ts", [route(":poolId", "../pages/pools/reader.ts")]),
   route("collections", "../pages/collections/index.ts"),

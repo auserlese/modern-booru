@@ -59,9 +59,17 @@ async function chooseSource(name) {
   await page.getByRole("menuitem", { name: new RegExp(`^\\S?\\s*${name}`) }).click();
 }
 
+async function leaveSettings(pages = 1) {
+  for (let hop = 0; hop < pages; hop += 1) {
+    await page.goBack();
+  }
+
+  await page.waitForURL((url) => !url.pathname.startsWith("/settings"));
+}
+
 async function openSourcesTab() {
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("tab", { name: "Sources and API keys" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Sources and API keys" }).click();
 }
 
 async function addKey(key) {
@@ -136,7 +144,7 @@ try {
   step("a reload within the TTL is still connected");
 
   await openSourcesTab();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("main");
   await dialog.getByText(`Connected as ${USER}`).waitFor();
   assert.ok(await dialog.getByText("Kept until", { exact: false }).isVisible());
   assert.ok(await dialog.getByText("No key needed").first().isVisible());
@@ -177,7 +185,7 @@ try {
   await dialog.getByRole("button", { name: "Forget key: Gelbooru" }).click();
   await dialog.getByText("API key required").waitFor();
   assert.ok(!(await dialog.getByText(`Connected as ${USER}`).isVisible().catch(() => false)));
-  await page.keyboard.press("Escape");
+  await leaveSettings(2);
   await page.getByRole("heading", { name: "Gelbooru needs an API key" }).waitFor();
   assert.equal(await tiles().count(), 0);
   step("removing the key brings the needs-a-key state back");

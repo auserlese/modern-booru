@@ -30,17 +30,17 @@ export function QuickActions({
   onToggleFavorite: () => void;
   /** Whether the Source takes votes at all. */
   canVote: boolean;
-  /** An Account, or a key for this Source: either one can vote. */
+  /** An Account (it keeps the vote even where the Source cannot take it) or a key for a Source that takes votes. */
   canAct: boolean;
   vote: VoteValue;
 }) {
   const navigate = useNavigate();
   const castVote = useVote(post.id);
   const artist = post.tags.find((tag) => tag.category === "artist")?.name;
-  const whyNoVote = !canVote
-    ? m.capability_unsupported({ source: sourceName })
-    : canAct
-      ? undefined
+  const whyNoVote = canAct
+    ? undefined
+    : !canVote
+      ? m.capability_unsupported({ source: sourceName })
       : m.vote_need_login();
 
   return (

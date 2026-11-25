@@ -16,6 +16,7 @@ import {
 } from "@/shared/ui/primitives/menu";
 
 import { useSourceRows } from "../model/use-source-statuses";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 const statusTone: Record<SourceStatus["kind"], string> = {
   connected: "bg-success",
@@ -29,13 +30,7 @@ const statusTone: Record<SourceStatus["kind"], string> = {
  * The top bar's "Browse from" menu, sitting at the left end of the search pill: every Source with where it
  * stands, and the way to manage keys. A red mark says the current Source needs a key.
  */
-export function SourceSwitch({
-  current,
-  onManage,
-}: {
-  current: SourceId;
-  onManage: () => void;
-}) {
+export function SourceSwitch({ current }: { current: SourceId }) {
   const { rows } = useSourceRows();
   const navigate = useNavigate();
   const here = rows.find((row) => row.source.id === current);
@@ -117,7 +112,7 @@ export function SourceSwitch({
           </MenuItem>
         ))}
         <MenuSeparator />
-        <MenuItem onClick={onManage}>{m.source_switch_manage()}</MenuItem>
+        <MenuItem render={<AppLink to="/settings/sources" />}>{m.source_switch_manage()}</MenuItem>
       </MenuContent>
     </Menu>
   );

@@ -215,14 +215,14 @@ try {
   assert.ok(blurred > 0, "the imported entry blurs matching tiles for the Account");
   await covers(page).first().getByRole("button", { name: "Show anyway" }).click();
   assert.equal(await covers(page).count(), blurred - 1, "Show anyway reveals one tile");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Hide", exact: true }).click();
   await page.waitForResponse(
     (response) =>
       response.request().method() === "PUT" &&
       new URL(response.url()).pathname === "/api/preferences"
   );
-  await page.keyboard.press("Escape");
+  await page.goBack();
   await page.getByTestId("hidden-count").waitFor();
   assert.equal(await covers(page).count(), 0, "hide removes the tiles instead of blurring");
   assert.match((await page.getByTestId("hidden-count").textContent()) ?? "", /\d+ hidden/);

@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 
 import { wasConnectedHere } from "@/entities/credential";
 import { sourcesQuery } from "@/entities/source";
@@ -11,6 +10,7 @@ import { lastSource } from "@/shared/storage";
 import { buttonVariants, Button } from "@/shared/ui/primitives/button";
 
 import { KeyForm } from "./KeyForm";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** The grid's place when the Source wants a key the visitor has not given. Offers the form, or another Source. */
 export function KeyRequired({ source: id }: { source: SourceId }) {
@@ -53,7 +53,7 @@ export function KeyRequired({ source: id }: { source: SourceId }) {
           {m.source_key_add()}
         </Button>
         {fallback ? (
-          <Link
+          <AppLink
             to={browseHref({ source: fallback.id })}
             onClick={() => {
               lastSource.write(fallback.id);
@@ -61,7 +61,7 @@ export function KeyRequired({ source: id }: { source: SourceId }) {
             className={buttonVariants({ variant: "outline" })}
           >
             {m.key_required_other({ source: fallback.name })}
-          </Link>
+          </AppLink>
         ) : null}
       </div>
       {adding && source ? (

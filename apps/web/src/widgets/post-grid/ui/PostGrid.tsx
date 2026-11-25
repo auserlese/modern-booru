@@ -245,7 +245,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                       favorite={favorites.isFavorite(post.id)}
                       onToggleFavorite={() => void favorites.toggle(post.id)}
                       canVote={canVote}
-                      canAct={account !== null || hasKey}
+                      canAct={account !== null || (canVote && hasKey)}
                       vote={voteOf(post.id)}
                     />
                   }

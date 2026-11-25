@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 
 import { useAccount, useAuthActions } from "@/entities/account";
 import {
@@ -13,6 +13,7 @@ import { AuthDone, AuthIntro, authButton } from "@/features/auth-forms";
 import { m } from "@/shared/i18n";
 
 import { AuthShell } from "./AuthShell";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** Someone who is already signed in has no use for the log in and sign up forms. */
 function useBounceIfSignedIn() {
@@ -115,12 +116,12 @@ export function VerifiedPage() {
       <div className="flex flex-col gap-4">
         <AuthDone />
         <AuthIntro title={m.auth_verified_title()}>{m.auth_verified_lead()}</AuthIntro>
-        <Link
+        <AppLink
           to="/"
           className={authButton()}
         >
           {m.auth_verified_continue()}
-        </Link>
+        </AppLink>
       </div>
     </AuthShell>
   );

@@ -8,3 +8,6 @@ export const tip =
 
 export const tipEnd = "after:right-0 after:left-auto";
 export const tipCenter = "after:left-1/2 after:-translate-x-1/2";
+
+/** Opens the tooltip above the control instead of below it, for controls at the foot of a surface. */
+export const tipAbove = "after:top-auto after:bottom-[calc(100%+8px)]";

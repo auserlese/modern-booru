@@ -105,13 +105,7 @@ function Row({
 }
 
 /** The "Sources and API keys" tab: every Source, where it stands, and the form to give it a key for this session or for the Account. */
-export function SourcesTab({
-  initialEditing,
-  onBrowsed,
-}: {
-  initialEditing?: SourceId | undefined;
-  onBrowsed: () => void;
-}) {
+export function SourcesTab({ initialEditing }: { initialEditing?: SourceId | undefined }) {
   const { rows, isPending } = useSourceRows();
   const [editing, setEditing] = useState<SourceId | undefined>(initialEditing);
   const navigate = useNavigate();
@@ -136,7 +130,6 @@ export function SourcesTab({
           onBrowse={() => {
             lastSource.write(row.source.id);
             void navigate(browseHref({ source: row.source.id }));
-            onBrowsed();
           }}
         />
       ))}

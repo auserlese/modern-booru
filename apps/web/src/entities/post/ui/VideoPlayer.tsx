@@ -1,0 +1,372 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import type { Post } from "@/shared/api";
+import { m } from "@/shared/i18n";
+import { cn } from "@/shared/lib/cn";
+import { formatDuration } from "@/shared/lib/format";
+import { videoLoop, videoSound } from "@/shared/storage";
+import { FullscreenIcon, LoopIcon, PlayPauseIcon, VolumeIcon } from "@/shared/ui/components/icons";
+import { tip, tipAbove, tipCenter } from "@/shared/ui/components/tip";
+
+import { fallbackOf } from "../model/srcset";
+import { videoSrc } from "../model/video-src";
+
+const PREVIEW_WIDTH = 168;
+const SEEK_STEP_SECONDS = 5;
+
+const buttonClass = cn(
+  tip,
+  tipAbove,
+  tipCenter,
+  "inline-flex size-8 items-center justify-center rounded text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
+);
+
+/** An icon button whose label shows as a tooltip and names it for a screen reader. */
+function Control({
+  label,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  pressed?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      data-tip={label}
+      onClick={onClick}
+      className={buttonClass}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** What the scrub preview shows: a second, silent video parked on the second under the pointer. */
+function ScrubPreview({
+  src,
+  at,
+  duration,
+  x,
+  aspect,
+}: {
+  src: string;
+  at: number;
+  duration: number;
+  x: number;
+  aspect: number;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const seeking = useRef(false);
+  const wanted = useRef(at);
+
+  const seekToWanted = () => {
+    const element = video.current;
+
+    if (element && !seeking.current && Math.abs(element.currentTime - wanted.current) > 0.05) {
+      seeking.current = true;
+      element.currentTime = wanted.current;
+    }
+  };
+
+  useEffect(() => {
+    wanted.current = at;
+    seekToWanted();
+  });
+
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute bottom-full mb-3 flex -translate-x-1/2 flex-col items-center gap-1"
+      style={{ left: x, width: PREVIEW_WIDTH }}
+    >
+      <video
+        ref={video}
+        src={src}
+        muted
+        playsInline
+        preload="auto"
+        width={PREVIEW_WIDTH}
+        onSeeked={() => {
+          seeking.current = false;
+          seekToWanted();
+        }}
+        className="w-full rounded-md border border-white/30 bg-black object-cover shadow-lg"
+        style={{ aspectRatio: aspect }}
+      />
+      <span className="rounded bg-black/80 px-1.5 py-0.5 font-mono text-[11px] text-white">
+        {formatDuration(Math.min(at, duration))}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The detail view's video: our own controls instead of the browser's, because only these can show a preview of
+ * the frame under the pointer on the seek bar. It loops until the person turns that off, and remembers the choice.
+ */
+export function VideoPlayer({ post }: { post: Post }) {
+  const poster = post.renditions.poster ? fallbackOf(post.renditions.poster) : null;
+  const loop = useSyncExternalStore(videoLoop.subscribe, videoLoop.read, () => true);
+  const frame = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const sound = useSyncExternalStore(videoSound.subscribe, videoSound.read, () => ({
+    volume: 1,
+    muted: false,
+  }));
+  const silent = sound.muted || sound.volume === 0;
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    const sync = () => {
+      setFullscreen(document.fullscreenElement === frame.current);
+    };
+
+    document.addEventListener("fullscreenchange", sync);
+
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+    };
+  }, []);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(post.duration ?? 0);
+  const [hover, setHover] = useState<{ fraction: number; x: number } | null>(null);
+  const src = videoSrc(post.id);
+  const aspect = post.width / post.height;
+
+  const toggle = () => {
+    const element = video.current;
+
+    if (!element) {
+      return;
+    }
+
+    void (element.paused ? element.play() : Promise.resolve(element.pause()));
+  };
+
+  const seekBy = (seconds: number) => {
+    const element = video.current;
+
+    if (element) {
+      element.currentTime = Math.min(
+        Math.max(0, element.currentTime + seconds),
+        duration || element.duration
+      );
+    }
+  };
+
+  const fractionAt = (clientX: number) => {
+    const rect = bar.current?.getBoundingClientRect();
+
+    return rect && rect.width > 0
+      ? {
+          fraction: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
+          x: Math.min(
+            Math.max(clientX - rect.left, PREVIEW_WIDTH / 2),
+            rect.width - PREVIEW_WIDTH / 2
+          ),
+        }
+      : null;
+  };
+
+  useEffect(() => {
+    if (video.current) {
+      video.current.volume = sound.volume;
+    }
+  }, [sound.volume]);
+
+  const progress = duration > 0 ? current / duration : 0;
+
+  return (
+    <div
+      className="flex size-full min-h-0 min-w-0 items-center justify-center"
+      style={{ containerType: "size" }}
+    >
+      <div
+        ref={frame}
+        role="group"
+        aria-label={m.detail_video_label({ id: post.sourceId })}
+        className="group/player relative rounded-lg bg-black"
+        style={{
+          aspectRatio: aspect,
+          width: `min(100cqw, calc(100cqh * ${aspect}))`,
+        }}
+        onKeyDown={(event) => {
+          if (event.target instanceof HTMLButtonElement) {
+            return;
+          }
+
+          if (event.key === " " || event.key === "k") {
+            event.preventDefault();
+            toggle();
+          } else if (!(event.target instanceof HTMLInputElement)) {
+            // The seek slider already steps on the arrow keys.
+            if (event.key === "ArrowLeft") {
+              seekBy(-SEEK_STEP_SECONDS);
+            } else if (event.key === "ArrowRight") {
+              seekBy(SEEK_STEP_SECONDS);
+            }
+          }
+        }}
+      >
+        <video
+          ref={video}
+          src={src}
+          poster={poster?.url}
+          loop={loop}
+          muted={silent}
+          preload="metadata"
+          playsInline
+          tabIndex={0}
+          onClick={toggle}
+          onPlay={() => {
+            setPlaying(true);
+          }}
+          onPause={() => {
+            setPlaying(false);
+          }}
+          onTimeUpdate={(event) => {
+            setCurrent(event.currentTarget.currentTime);
+          }}
+          onLoadedMetadata={(event) => {
+            setDuration(event.currentTarget.duration);
+          }}
+          className="size-full rounded-lg object-contain outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {m.detail_video_unsupported()}
+        </video>
+        <div
+          className={cn(
+            "absolute inset-x-0 bottom-0 flex flex-col gap-1 rounded-b-lg bg-gradient-to-t from-black/80 to-transparent px-3 pt-8 pb-2 transition-opacity",
+            playing &&
+              "opacity-0 group-focus-within/player:opacity-100 group-hover/player:opacity-100"
+          )}
+        >
+          <div
+            ref={bar}
+            className="relative flex h-4 items-center"
+            onPointerMove={(event) => {
+              setHover(fractionAt(event.clientX));
+            }}
+            onPointerLeave={() => {
+              setHover(null);
+            }}
+          >
+            <div className="relative h-1 w-full rounded-full bg-white/30 group-hover/player:h-1.5">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-primary"
+                style={{ width: `${progress * 100}%` }}
+              />
+              {hover ? (
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-white/40"
+                  style={{ width: `${hover.fraction * 100}%` }}
+                />
+              ) : null}
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={duration || 0}
+              step="any"
+              value={current}
+              aria-label={m.detail_video_seek()}
+              aria-valuetext={`${formatDuration(current)} / ${formatDuration(duration)}`}
+              onChange={(event) => {
+                const element = video.current;
+
+                if (element) {
+                  element.currentTime = Number(event.target.value);
+                }
+              }}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            />
+            {hover && duration > 0 ? (
+              <ScrubPreview
+                src={src}
+                at={hover.fraction * duration}
+                aspect={aspect}
+                duration={duration}
+                x={hover.x}
+              />
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1">
+            <Control
+              label={playing ? m.detail_video_pause() : m.detail_video_play()}
+              onClick={toggle}
+            >
+              <PlayPauseIcon playing={playing} />
+            </Control>
+            <span className="px-1 font-mono text-xs text-white tabular-nums">
+              {formatDuration(current)} / {formatDuration(duration)}
+            </span>
+            <span className="flex-1" />
+            <div className="group/volume relative flex items-center">
+              <div className="absolute bottom-full left-1/2 hidden -translate-x-1/2 pb-2 group-has-[:focus-visible]/volume:block group-hover/volume:block">
+                <div className="flex h-28 w-8 items-center justify-center rounded-md border border-white/20 bg-black/85 py-2 backdrop-blur">
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    value={silent ? 0 : sound.volume}
+                    aria-label={m.detail_video_volume()}
+                    onChange={(event) => {
+                      const volume = Number(event.target.value);
+
+                      videoSound.write({ volume, muted: volume === 0 });
+                    }}
+                    className="h-full w-1.5 cursor-pointer accent-primary [direction:rtl] [writing-mode:vertical-lr]"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label={silent ? m.detail_video_unmute() : m.detail_video_mute()}
+                aria-pressed={silent}
+                onClick={() => {
+                  videoSound.write({
+                    volume: sound.volume === 0 ? 1 : sound.volume,
+                    muted: !silent,
+                  });
+                }}
+                className={cn(buttonClass, "after:hidden")}
+              >
+                <VolumeIcon muted={silent} />
+              </button>
+            </div>
+            <Control
+              label={loop ? m.detail_video_loop_on() : m.detail_video_loop_off()}
+              pressed={loop}
+              onClick={() => {
+                videoLoop.write(!loop);
+              }}
+            >
+              <LoopIcon size={16} />
+            </Control>
+            <Control
+              label={m.detail_video_fullscreen()}
+              onClick={() => {
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen();
+                } else {
+                  void frame.current?.requestFullscreen();
+                }
+              }}
+            >
+              <FullscreenIcon on={fullscreen} />
+            </Control>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

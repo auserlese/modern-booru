@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
@@ -10,6 +9,7 @@ import { useCountdown } from "../model/use-countdown";
 import { AuthBack, AuthButton, AuthField, AuthFoot, AuthIntro } from "./AuthParts";
 import { Emphasis } from "./Emphasis";
 import { FormError } from "./FormError";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** Asks for the address, then says the same thing whether or not an Account has it. */
 export function RecoverForm() {
@@ -66,7 +66,7 @@ export function RecoverForm() {
           {seconds > 0 ? m.auth_resend_in({ seconds }) : m.auth_resend()}
         </AuthButton>
         <AuthFoot>
-          {m.auth_recover_remembered()} <Link to="/login">{m.auth_back_to_login()}</Link>
+          {m.auth_recover_remembered()} <AppLink to="/login">{m.auth_back_to_login()}</AppLink>
         </AuthFoot>
       </div>
     );

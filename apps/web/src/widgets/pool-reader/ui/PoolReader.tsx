@@ -1,7 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 
 import { poolPostsQuery, poolQuery, positionLabel, progressPercent, stepIndex } from "@/entities/pool";
 import { BlurCover, PostImage, PostMedia } from "@/entities/post";
@@ -12,6 +11,7 @@ import { postHref } from "@/shared/lib/routes";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
 import { buttonVariants, Button } from "@/shared/ui/primitives/button";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** Posts still ahead when the next page of the Pool is asked for. */
 const PREFETCH_AHEAD = 4;
@@ -100,13 +100,13 @@ export function PoolReader({ poolId, onClose }: { poolId: string; onClose: () =>
             </span>
             <span className="ml-auto flex items-center gap-2">
               {current ? (
-                <Link
+                <AppLink
                   to={postHref(current.id, { source: current.source })}
                   state={{ overlay: true }}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   {m.pool_open_post({ id: current.sourceId })}
-                </Link>
+                </AppLink>
               ) : null}
               <Dialog.Close
                 render={

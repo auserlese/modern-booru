@@ -1,7 +1,6 @@
 import { PreviewCard } from "@base-ui/react/preview-card";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 
 import type { SourceId, Tag } from "@/shared/api";
 import { m } from "@/shared/i18n";
@@ -13,6 +12,7 @@ import { cn } from "@/shared/lib/cn";
 
 import { tagQuery } from "../api/tag-query";
 import { categoryDot, categoryLabel, categoryText } from "../model/category";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** The equal-width bordered icon buttons of the hover card's action row; their label is a tooltip. */
 export const tagCardButton = `${tip} ${tipCenter} flex w-full min-w-0 flex-1 items-center justify-center rounded-xs border bg-card px-1.5 py-[5px] text-[11px] text-muted-foreground outline-none hover:border-border-strong hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-primary`;
@@ -68,22 +68,22 @@ function TagCard({
         </span>
       </div>
       <div className="mt-[11px] flex gap-1">
-        <Link
+        <AppLink
           to={browseHref({ source, q: current.name })}
           className={tagCardButton}
           aria-label={m.tag_card_search()}
           data-tip={m.tag_card_search()}
         >
           <SearchIcon />
-        </Link>
-        <Link
+        </AppLink>
+        <AppLink
           to={browseHref({ source, q: `-${current.name}` })}
           className={tagCardButton}
           aria-label={m.tag_card_exclude()}
           data-tip={m.tag_card_exclude()}
         >
           <MinusIcon />
-        </Link>
+        </AppLink>
         {actions}
       </div>
     </div>
@@ -110,7 +110,7 @@ export function TagChip({
     >
       <PreviewCard.Trigger
         render={
-          <Link
+          <AppLink
             to={browseHref({ source, q: tag.name })}
             className={cn(
               "inline-flex max-w-full items-center rounded-xs border bg-card px-2 py-[3px] text-[12.5px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60",

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
@@ -10,6 +9,7 @@ import { AuthButton, AuthDone, AuthField, AuthIntro } from "./AuthParts";
 import { authButton } from "./auth-styles";
 import { FormError } from "./FormError";
 import { StrengthMeter } from "./StrengthMeter";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 export function ResetForm({ token }: { token: string | null }) {
   const [password, setPassword] = useState("");
@@ -23,12 +23,12 @@ export function ResetForm({ token }: { token: string | null }) {
     return (
       <div className="flex flex-col gap-4">
         <AuthIntro title={m.auth_reset_invalid_title()}>{m.auth_error_invalid_token()}</AuthIntro>
-        <Link
+        <AppLink
           to="/recover"
           className={authButton()}
         >
           {m.auth_reset_ask_again()}
-        </Link>
+        </AppLink>
       </div>
     );
   }
@@ -38,12 +38,12 @@ export function ResetForm({ token }: { token: string | null }) {
       <div className="flex flex-col gap-4">
         <AuthDone />
         <AuthIntro title={m.auth_reset_done_title()}>{m.auth_reset_done_lead()}</AuthIntro>
-        <Link
+        <AppLink
           to="/login"
           className={authButton()}
         >
           {m.auth_continue_login()}
-        </Link>
+        </AppLink>
       </div>
     );
   }

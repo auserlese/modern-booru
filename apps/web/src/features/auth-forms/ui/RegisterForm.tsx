@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
@@ -9,6 +9,7 @@ import { MIN_PASSWORD_LENGTH } from "../model/password-strength";
 import { AuthButton, AuthCheck, AuthField, AuthIntro } from "./AuthParts";
 import { FormError } from "./FormError";
 import { StrengthMeter } from "./StrengthMeter";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 const USERNAME = /^[a-z0-9_.]{3,24}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -149,21 +150,21 @@ export function RegisterForm() {
         }}
       >
         {m.auth_adult_prefix()}
-        <Link
+        <AppLink
           to="/terms"
           target="_blank"
           className="text-foreground underline underline-offset-2"
         >
           {m.auth_terms_link()}
-        </Link>
+        </AppLink>
         {m.auth_adult_and()}
-        <Link
+        <AppLink
           to="/rules"
           target="_blank"
           className="text-foreground underline underline-offset-2"
         >
           {m.auth_rules_link()}
-        </Link>
+        </AppLink>
       </AuthCheck>
       <AuthButton busy={busy}>{m.auth_register_submit()}</AuthButton>
     </form>

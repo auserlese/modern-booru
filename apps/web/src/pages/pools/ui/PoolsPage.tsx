@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, Outlet, useSearchParams } from "react-router";
+import { Outlet, useSearchParams } from "react-router";
 
 import { poolsQuery } from "@/entities/pool";
 import { PostImage } from "@/entities/post";
@@ -17,6 +17,7 @@ import { Spinner } from "@/shared/ui/components/Spinner";
 import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { AppHeader } from "@/widgets/app-header";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** A stable colour per name, for a pool that has no cover. */
 function swatch(name: string): string {
@@ -34,7 +35,7 @@ function PoolCard({ pool }: { pool: Pool }) {
 
   return (
     <li className="min-w-0">
-      <Link
+      <AppLink
         to={poolHref(pool.id, pool.source)}
         state={{ overlay: true }}
         aria-label={m.pools_open({ name })}
@@ -67,7 +68,7 @@ function PoolCard({ pool }: { pool: Pool }) {
             {pool.creator ? <span className="truncate">{m.pools_curator({ name: pool.creator })}</span> : null}
           </span>
         </span>
-      </Link>
+      </AppLink>
     </li>
   );
 }

@@ -1,5 +1,3 @@
-import { Link } from "react-router";
-
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { type BrowseParams, browseHref } from "@/shared/lib/routes";
@@ -15,6 +13,7 @@ import {
 } from "@/shared/ui/primitives/menu";
 
 import { useSavedSearches } from "../model/use-current-saved";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /**
  * The top bar's saved-searches menu: this Source's saved searches (a link each) and a row that saves the search on
@@ -53,7 +52,7 @@ export function SavedMenu({
         </div>
         {!saved.available ? (
           <MenuItem
-            render={<Link to="/login" />}
+            render={<AppLink to="/login" />}
             className="text-primary"
           >
             {m.saved_login()}
@@ -64,7 +63,9 @@ export function SavedMenu({
           saved.items.map((item) => (
             <MenuItem
               key={item.id}
-              render={<Link to={browseHref({ source: item.source, q: item.q, raw: item.raw })} />}
+              render={
+                <AppLink to={browseHref({ source: item.source, q: item.q, raw: item.raw })} />
+              }
               title={item.name === item.q ? undefined : item.name}
               className="justify-between"
             >

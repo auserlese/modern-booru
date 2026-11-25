@@ -1,6 +1,5 @@
-import { Link } from "react-router";
-
 import { m } from "@/shared/i18n";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 type Section = { title: string; body: string };
 
@@ -34,12 +33,12 @@ export function LegalPage({ page }: { page: keyof typeof PAGES }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-8 px-6 py-8">
       <div className="flex items-center">
-        <Link
+        <AppLink
           to="/"
           className="text-[15px] font-semibold tracking-[0.02em] lowercase"
         >
           {m.app_name()}
-        </Link>
+        </AppLink>
       </div>
       <main className="flex flex-col gap-6">
         <div>

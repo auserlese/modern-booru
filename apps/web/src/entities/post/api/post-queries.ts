@@ -3,7 +3,7 @@ import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/
 
 import { http, request, type Post, type PostPage, type SourceId } from "@/shared/api";
 
-export const PAGE_SIZE = 30;
+export const PAGE_SIZE = 50;
 
 /** The first page has no cursor. */
 const firstPage = (): string | undefined => undefined;

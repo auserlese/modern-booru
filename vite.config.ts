@@ -8,10 +8,20 @@ const web = "apps/web/src";
 // imports stay relative).
 type Pattern = { group: string[]; message: string };
 
+// Every in-app link goes through AppLink, which prefetches the destination when ForesightJS predicts the click.
+const routerLinks = {
+  name: "react-router",
+  importNames: ["Link", "NavLink"],
+  message:
+    "Use AppLink or AppNavLink from @/shared/ui/components/app-link: they prefetch the route when the visitor heads for it.",
+};
+
 const layerRule = (
   patterns: Pattern[]
-): { "no-restricted-imports": ["error", { patterns: Pattern[] }] } => ({
-  "no-restricted-imports": ["error", { patterns }],
+): {
+  "no-restricted-imports": ["error", { patterns: Pattern[]; paths: (typeof routerLinks)[] }];
+} => ({
+  "no-restricted-imports": ["error", { patterns, paths: [routerLinks] }],
 });
 
 export default defineConfig({
@@ -235,6 +245,10 @@ export default defineConfig({
             message: "FSD: shared is the bottom layer, so it must not import upwards.",
           },
         ]),
+      },
+      {
+        files: [`${web}/shared/ui/components/app-link.tsx`],
+        rules: { "no-restricted-imports": "off" },
       },
     ],
     options: {

@@ -1,10 +1,11 @@
 import { useId, useState } from "react";
-import { Link } from "react-router";
 
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
+import { EyeIcon } from "@/shared/ui/components/icons";
 
 import { authButton } from "./auth-styles";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** The title and the sentence under it that open every auth step. `step` adds the small "Step 2 of 2" line above. */
 export function AuthIntro({
@@ -28,42 +29,6 @@ export function AuthIntro({
     </div>
   );
 }
-
-const EYE = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-    className="size-4"
-  >
-    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-    <circle
-      cx="12"
-      cy="12"
-      r="3"
-    />
-  </svg>
-);
-
-const EYE_OFF = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-    className="size-4"
-  >
-    <path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5.5 19 2 12 2 12a18 18 0 0 1 5.1-5.9M9.9 5.2A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.2M2 2l20 20" />
-    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-  </svg>
-);
 
 type FieldProps = Omit<React.ComponentProps<"input">, "id" | "aria-invalid"> & {
   label: string;
@@ -107,7 +72,7 @@ export function AuthField({ label, aside, error, hint, type = "text", className,
             aria-label={shown ? m.auth_hide_password() : m.auth_show_password()}
             className="flex size-[34px] shrink-0 items-center justify-center rounded-[3px] text-subtle outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            {shown ? EYE_OFF : EYE}
+            <EyeIcon off={shown} />
           </button>
         ) : null}
       </div>
@@ -196,13 +161,13 @@ export function AuthButton({
 /** The quiet link above a form that leads back one step. */
 export function AuthBack({ to, children }: { to: string; children: React.ReactNode }) {
   return (
-    <Link
+    <AppLink
       to={to}
       className="inline-flex items-center gap-1 self-start rounded-md text-[12.5px] text-subtle outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <span aria-hidden>‹</span>
       {children}
-    </Link>
+    </AppLink>
   );
 }
 

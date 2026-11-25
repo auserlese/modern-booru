@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import { collectionsKey, createCollection, useCollections } from "@/entities/collection";
@@ -16,6 +15,7 @@ import { AppHeader } from "@/widgets/app-header";
 
 import { collectionTitle } from "../model/collection-title";
 import { LoginNeeded } from "./LoginNeeded";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 function Cover({ collection }: { collection: Collection }) {
   return (
@@ -132,7 +132,7 @@ export function CollectionsPage() {
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {collections.data.items.map((collection) => (
                   <li key={collection.id}>
-                    <Link
+                    <AppLink
                       to={`/collections/${collection.kind === "favorites" ? "favorites" : collection.id}`}
                       className="flex flex-col gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -143,7 +143,7 @@ export function CollectionsPage() {
                       <span className="font-mono text-xs text-muted-foreground">
                         {m.collection_count({ count: collection.itemCount })}
                       </span>
-                    </Link>
+                    </AppLink>
                   </li>
                 ))}
               </ul>

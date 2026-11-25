@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link, Outlet, useNavigate, useParams } from "react-router";
+import { Outlet, useNavigate, useParams } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import {
@@ -20,6 +20,7 @@ import type { CollectionItem } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { collectionPostHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
 import { describeError } from "@/shared/ui/components/describe-error";
+import { CloseIcon } from "@/shared/ui/components/icons";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
@@ -35,22 +36,7 @@ import { Input } from "@/shared/ui/primitives/input";
 import { AppHeader } from "@/widgets/app-header";
 
 import { LoginNeeded } from "./LoginNeeded";
-
-function RemoveIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden
-    >
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  );
-}
+import { AppLink } from "@/shared/ui/components/app-link";
 
 function Item({
   item,
@@ -68,7 +54,7 @@ function Item({
       label={m.collection_remove_item()}
       onClick={onRemove}
     >
-      <RemoveIcon />
+      <CloseIcon size={16} />
     </TileButton>
   );
 
@@ -146,12 +132,12 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Link
+      <AppLink
         to="/collections"
         className="text-sm text-primary hover:underline"
       >
         {m.collection_back()}
-      </Link>
+      </AppLink>
       {renaming ? (
         <form
           className="flex items-center gap-2"

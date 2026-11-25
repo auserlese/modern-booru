@@ -3,9 +3,9 @@ import { useState, useSyncExternalStore } from "react";
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
 
-import { fallbackOf } from "../model/srcset";
 import { videoSrc } from "../model/video-src";
 import { PostImage } from "./PostImage";
+import { VideoPlayer } from "./VideoPlayer";
 
 const DETAIL_SIZES = "(min-width: 1024px) calc(100vw - 408px), 100vw";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -51,26 +51,6 @@ function AnimatedGif({ post }: { post: Post }) {
   );
 }
 
-function VideoPlayer({ post }: { post: Post }) {
-  const poster = post.renditions.poster ? fallbackOf(post.renditions.poster) : null;
-
-  return (
-    <video
-      src={videoSrc(post.id)}
-      poster={poster?.url}
-      width={post.width}
-      height={post.height}
-      controls
-      preload="metadata"
-      playsInline
-      aria-label={m.detail_video_label({ id: post.sourceId })}
-      className="max-h-full max-w-full min-h-0 rounded-lg bg-black object-contain outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {m.detail_video_unsupported()}
-    </video>
-  );
-}
-
 /**
  * One Post's media for the grid or the detail view. The grid always shows a still (gifs and videos
  * included, a Preference may later let a gif move on hover); the detail view plays a gif and streams a video.
@@ -92,14 +72,28 @@ export function PostMedia({
 
   if (variant === "grid") {
     return (
-      <PostImage
-        alt={m.post_alt({ id: post.sourceId })}
-        renditions={animate && post.kind === "gif" ? display : thumb}
-        placeholder={placeholder}
-        sizes={sizes ?? "200px"}
-        className="size-full"
-        imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-      />
+      <>
+        <PostImage
+          alt={m.post_alt({ id: post.sourceId })}
+          renditions={animate && post.kind === "gif" ? display : thumb}
+          placeholder={placeholder}
+          sizes={sizes ?? "200px"}
+          className="size-full"
+          imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+        {animate && post.kind === "video" && post.video ? (
+          <video
+            src={videoSrc(post.id)}
+            autoPlay
+            muted
+            loop
+            playsInline
+            aria-hidden
+            tabIndex={-1}
+            className="pointer-events-none absolute inset-0 size-full object-cover"
+          />
+        ) : null}
+      </>
     );
   }
 

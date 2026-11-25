@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { NavLink } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import { feedSummaryQuery } from "@/entities/follow";
 import { m } from "@/shared/i18n";
 import { navPill, tabLink } from "@/shared/ui/components/nav-pill";
+import { AppNavLink } from "@/shared/ui/components/app-link";
 
 /** The Following tab of the top bar, with the count of new Posts. The count refreshes on its own and when the tab regains focus. */
 export function FollowingNavLink({ variant = "pill" }: { variant?: "pill" | "tab" }) {
@@ -13,7 +13,7 @@ export function FollowingNavLink({ variant = "pill" }: { variant?: "pill" | "tab
   const count = summary.data?.newCount ?? 0;
 
   return (
-    <NavLink
+    <AppNavLink
       to="/following"
       className={variant === "pill" ? navPill : tabLink}
     >
@@ -28,6 +28,6 @@ export function FollowingNavLink({ variant = "pill" }: { variant?: "pill" | "tab
           <span className="sr-only"> {m.nav_following_new({ count: count > 99 ? "99+" : count })}</span>
         </span>
       ) : null}
-    </NavLink>
+    </AppNavLink>
   );
 }

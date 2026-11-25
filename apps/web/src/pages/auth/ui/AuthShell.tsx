@@ -1,10 +1,11 @@
 import { useEffect } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 
 import { AuthArt } from "./AuthArt";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** Back through history when this visit came from inside the app, else to the grid: an auth page is never a dead end. */
 function useBackToBrowsing() {
@@ -71,22 +72,22 @@ export function AuthShell({
                 aria-label={m.auth_tabs_label()}
                 className="flex gap-0.5 rounded-[6px] border bg-card p-[3px]"
               >
-                <Link
+                <AppLink
                   to="/login"
                   replace
                   aria-current={tab === "login" ? "page" : undefined}
                   className={cn(TAB)}
                 >
                   {m.auth_tab_login()}
-                </Link>
-                <Link
+                </AppLink>
+                <AppLink
                   to="/register"
                   replace
                   aria-current={tab === "register" ? "page" : undefined}
                   className={cn(TAB)}
                 >
                   {m.auth_tab_register()}
-                </Link>
+                </AppLink>
               </nav>
             ) : null}
             {children}

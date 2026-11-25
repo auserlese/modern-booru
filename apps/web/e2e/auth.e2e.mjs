@@ -123,9 +123,17 @@ async function logIn(page, identifier, password = PASSWORD) {
   await page.getByRole("button", { name: "Log in" }).last().click();
 }
 
+async function leaveSettings(page, pages = 1) {
+  for (let hop = 0; hop < pages; hop += 1) {
+    await page.goBack();
+  }
+
+  await page.waitForURL((url) => !url.pathname.startsWith("/settings"));
+}
+
 async function openSettings(page) {
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("dialog").waitFor();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.waitForURL(/\/settings$/);
 }
 
 const preferencesSaved = (page) =>
@@ -271,7 +279,7 @@ try {
       response.request().method() === "PUT" &&
       new URL(response.url()).pathname === "/api/preferences"
   );
-  await page.keyboard.press("Escape");
+  await leaveSettings(page);
   assert.ok((await firstRowColumns(page)) > before, "a higher density fits more tiles in a row");
   step("changing density, theme and toggles updates the page at once and saves to the Account");
 
@@ -330,7 +338,7 @@ try {
   );
   assert.ok((await ratingsOf(page)).has("e"), "with Safe mode off the Account sees every rating");
   assert.ok(!(await ratingsOf(anonymous.page)).has("e"), "the anonymous visitor still does not");
-  await page.keyboard.press("Escape");
+  await leaveSettings(page);
   await anonymous.ctx.close();
   step("Safe mode off needs the explicit confirmation, then only that Account sees every rating");
 
@@ -358,7 +366,7 @@ try {
     await shot(page, `theme-${theme}-settings`);
   }
 
-  await page.keyboard.press("Escape");
+  await leaveSettings(page);
 
   for (const theme of THEMES) {
     await page.evaluate((value) => {
@@ -408,7 +416,7 @@ try {
   await openSettings(visitor.page);
   await visitor.page.getByRole("button", { name: "Light", exact: true }).click();
   await visitor.page.getByRole("slider").press("Home");
-  await visitor.page.keyboard.press("Escape");
+  await leaveSettings(visitor.page);
   await visitor.page.reload();
   assert.equal(
     await htmlClass(visitor.page),

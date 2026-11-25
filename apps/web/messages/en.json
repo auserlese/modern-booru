@@ -248,8 +248,8 @@
   "settings_visited_label": "Visited marks",
   "settings_visited_hint": "Dim posts you already opened.",
   "settings_peek_label": "Hover peek",
-  "settings_gif_hover_label": "Animate gifs on hover",
-  "settings_gif_hover_hint": "Gif tiles move while the pointer is over them. Off keeps the grid still.",
+  "settings_gif_hover_label": "Animate gifs and videos on hover",
+  "settings_gif_hover_hint": "Gif tiles move and video tiles play muted while the pointer is over them. Off keeps the grid still.",
   "settings_peek_hint": "Preview a post when you rest the pointer on it.",
   "error_conflict": "That name is already taken.",
   "error_limit_reached": "You have reached the limit for this.",
@@ -686,5 +686,14 @@
   "empty_did_you_mean": "Did you mean",
   "empty_closest": "Closest results",
   "empty_remove": "Remove",
-  "empty_nothing_close": "Nothing close either, try a broader search."
+  "empty_nothing_close": "Nothing close either, try a broader search.",
+  "detail_video_loop_on": "Loop on",
+  "detail_video_loop_off": "Loop off",
+  "detail_video_seek": "Seek",
+  "detail_video_play": "Play",
+  "detail_video_pause": "Pause",
+  "detail_video_mute": "Mute",
+  "detail_video_unmute": "Unmute",
+  "detail_video_fullscreen": "Fullscreen",
+  "detail_video_volume": "Volume"
 }

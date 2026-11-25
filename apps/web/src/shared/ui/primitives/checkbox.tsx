@@ -1,5 +1,7 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 
+import { LuCheck } from "react-icons/lu";
+
 import { cn } from "@/shared/lib/cn";
 
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
@@ -13,16 +15,11 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
       {...props}
     >
       <CheckboxPrimitive.Indicator className="text-primary-foreground">
-        <svg
-          viewBox="0 0 12 12"
+        <LuCheck
           className="size-3"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
+          strokeWidth={3}
           aria-hidden
-        >
-          <path d="M2.5 6.5 5 9l4.5-5.5" />
-        </svg>
+        />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

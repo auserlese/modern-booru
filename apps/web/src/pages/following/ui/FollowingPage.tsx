@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
-import { Link } from "react-router";
 
 import { useAccount, usePreferences } from "@/entities/account";
 import {
@@ -25,6 +24,7 @@ import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
 import { Button, buttonVariants } from "@/shared/ui/primitives/button";
 import { AppHeader } from "@/widgets/app-header";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 const stateText = (follow: Follow, sourceName: string) =>
   ({
@@ -108,12 +108,12 @@ function LoginNeeded() {
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
       <p className="text-base font-medium">{m.following_login_title()}</p>
       <p className="text-muted-foreground">{m.following_login_body()}</p>
-      <Link
+      <AppLink
         to="/login"
         className={buttonVariants()}
       >
         {m.user_login()}
-      </Link>
+      </AppLink>
     </div>
   );
 }

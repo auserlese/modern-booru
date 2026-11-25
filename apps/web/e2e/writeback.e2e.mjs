@@ -108,9 +108,17 @@ async function closeDetail() {
   await detail().waitFor({ state: "detached" });
 }
 
+async function leaveSettings(pages = 1) {
+  for (let hop = 0; hop < pages; hop += 1) {
+    await page.goBack();
+  }
+
+  await page.waitForURL((url) => !url.pathname.startsWith("/settings"));
+}
+
 async function openSources() {
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("tab", { name: "Sources and API keys" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Sources and API keys" }).click();
 }
 
 try {
@@ -164,9 +172,9 @@ try {
   await shot("remember-form");
   await form.getByRole("button", { name: "Save and test" }).click();
   await page.getByText("Connected as e2e-user").waitFor();
-  assert.match((await page.getByRole("dialog").textContent()) ?? "", /Saved on your account/);
+  assert.match((await page.getByRole("main").textContent()) ?? "", /Saved on your account/);
   await shot("saved-key");
-  await page.keyboard.press("Escape");
+  await leaveSettings(2);
   await until(async () => (await state()).favorites.includes(nativeId), "the favorite reached the Source");
 
   const pushed = (await state()).writes.find((write) => write.path === "/favorites.json" && write.authorization);
@@ -239,7 +247,7 @@ try {
   await page.getByRole("button", { name: "Forget key: Danbooru" }).click();
   await page.getByText("Connected as e2e-user").waitFor({ state: "detached" });
   assert.deepEqual((await (await page.request.get(`${baseUrl}/api/credentials`)).json()).items, []);
-  await page.keyboard.press("Escape");
+  await leaveSettings(2);
   await tiles().first().click();
   await detail().waitFor();
   await detail().getByText(/Add your Danbooru key under Settings/).first().waitFor();

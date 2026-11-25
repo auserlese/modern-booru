@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import {
@@ -17,6 +16,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { Input } from "@/shared/ui/primitives/input";
 import { cn } from "@/shared/lib/cn";
 import { sectionTitle } from "@/shared/ui/components/section-title";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** The Account's saved searches for this Source, and a way to keep the search on screen. */
 export function SavedSearches({ search }: { search: BrowseParams }) {
@@ -72,12 +72,12 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
 
       {!account ? (
         <p className="text-sm text-muted-foreground">
-          <Link
+          <AppLink
             to="/login"
             className="text-primary hover:underline"
           >
             {m.saved_login()}
-          </Link>
+          </AppLink>
         </p>
       ) : (
         <>
@@ -93,7 +93,7 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
                   key={item.id}
                   className="flex items-center gap-1"
                 >
-                  <Link
+                  <AppLink
                     to={browseHref({ source: item.source, q: item.q, raw: item.raw })}
                     title={item.q}
                     className="min-w-0 flex-1 truncate rounded-md px-2 py-1 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
@@ -104,7 +104,7 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
                         {m.saved_raw_badge()}
                       </span>
                     ) : null}
-                  </Link>
+                  </AppLink>
                   <button
                     type="button"
                     aria-label={m.saved_remove({ name: item.name })}

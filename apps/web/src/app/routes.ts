@@ -1,4 +1,4 @@
-import { type RouteConfig, route } from "@react-router/dev/routes";
+import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
   route("login", "../pages/auth/login.ts"),
@@ -11,6 +11,10 @@ export default [
   route("rules", "../pages/legal/rules.ts"),
   route("following", "../pages/following/index.ts"),
   route("pools", "../pages/pools/index.ts", [route(":poolId", "../pages/pools/reader.ts")]),
+  route("settings", "../pages/settings/index.ts", [
+    index("../pages/settings/general.ts"),
+    route("sources", "../pages/settings/sources.ts"),
+  ]),
   route("collections", "../pages/collections/index.ts"),
   route("collections/:id", "../pages/collections/collection.ts", [
     route("posts/:postId", "../pages/collections/post.ts"),

@@ -8,32 +8,10 @@ import { ApiError, type CredentialStatus, type SourceInfo } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Field } from "@/shared/ui/components/Field";
+import { EyeIcon } from "@/shared/ui/components/icons";
 import { Button } from "@/shared/ui/primitives/button";
 import { Checkbox } from "@/shared/ui/primitives/checkbox";
 import { Input } from "@/shared/ui/primitives/input";
-
-function EyeIcon({ off }: { off: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-      <circle
-        cx="12"
-        cy="12"
-        r="3"
-      />
-      {off ? <path d="M3 3l18 18" /> : null}
-    </svg>
-  );
-}
 
 function failureText(error: unknown, source: SourceInfo): string {
   if (error instanceof ApiError && error.code === "forbidden") {

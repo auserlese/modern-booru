@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 
 import { authApi } from "@/entities/account";
 import { m } from "@/shared/i18n";
@@ -10,6 +9,7 @@ import { useCountdown } from "../model/use-countdown";
 import { AuthButton, AuthFoot, AuthIntro } from "./AuthParts";
 import { Emphasis } from "./Emphasis";
 import { FormError } from "./FormError";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /**
  * Waits for the emailed link. Resending is allowed again after a countdown, so it cannot be spammed. The address
@@ -75,7 +75,7 @@ export function VerifyInbox({ email, username }: { email: string; username: stri
         </AuthButton>
       ) : null}
       <AuthFoot>
-        {m.auth_verify_wrong()} <Link to="/register">{m.auth_verify_edit()}</Link>
+        {m.auth_verify_wrong()} <AppLink to="/register">{m.auth_verify_edit()}</AppLink>
       </AuthFoot>
     </div>
   );

@@ -7,11 +7,9 @@ import { THEMES } from "@/shared/storage";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Button } from "@/shared/ui/primitives/button";
 import { Checkbox } from "@/shared/ui/primitives/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/shared/ui/primitives/dialog";
 import { Segmented } from "@/shared/ui/primitives/segmented";
 import { Slider } from "@/shared/ui/primitives/slider";
 import { Switch } from "@/shared/ui/primitives/switch";
-import { Tab, Tabs, TabsList, TabsPanel } from "@/shared/ui/primitives/tabs";
 
 function Row({
   label,
@@ -174,7 +172,8 @@ function SafeModeRow() {
   );
 }
 
-function GeneralTab() {
+/** Every Preference of the Account (or of this browser), one row each. */
+export function PreferencesForm() {
   const { preferences, update } = usePreferences();
   const labels = themeLabels();
   const themeId = useId();
@@ -271,59 +270,5 @@ function GeneralTab() {
         }}
       />
     </div>
-  );
-}
-
-export type SettingsTab = "general" | "sources";
-
-export function SettingsDialog({
-  open,
-  onOpenChange,
-  tab,
-  onTabChange,
-  sourcesPanel,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  tab: SettingsTab;
-  onTabChange: (tab: SettingsTab) => void;
-  /** The "Sources and API keys" tab's content, composed by the page so this feature stays independent of the Source features. */
-  sourcesPanel: React.ReactNode;
-}) {
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      <DialogContent className="max-w-xl">
-        <div className="flex items-center justify-between px-5 pt-4">
-          <DialogTitle className="text-base font-semibold">{m.settings_title()}</DialogTitle>
-          <DialogClose
-            aria-label={m.detail_close()}
-            className="rounded-md px-2 py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <span aria-hidden>{"×"}</span>
-          </DialogClose>
-        </div>
-        <Tabs
-          value={tab}
-          onValueChange={(value) => {
-            onTabChange(value === "sources" ? "sources" : "general");
-          }}
-          className="px-5 pb-4"
-        >
-          <TabsList>
-            <Tab value="general">{m.settings_tab_general()}</Tab>
-            <Tab value="sources">{m.settings_tab_sources()}</Tab>
-          </TabsList>
-          <TabsPanel value="general">
-            <GeneralTab />
-          </TabsPanel>
-          <TabsPanel value="sources">
-            {sourcesPanel}
-          </TabsPanel>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
   );
 }

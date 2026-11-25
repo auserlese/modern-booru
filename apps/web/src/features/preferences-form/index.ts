@@ -1,1 +1,1 @@
-export { SettingsDialog, type SettingsTab } from "./ui/SettingsDialog";
+export { PreferencesForm } from "./ui/PreferencesForm";

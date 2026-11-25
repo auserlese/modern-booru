@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
@@ -11,6 +11,9 @@ import { LoopIcon, PlayIcon } from "@/shared/ui/components/icons";
 
 import { BlurCover } from "./BlurCover";
 import { PostMedia } from "./PostMedia";
+import { AppLink } from "@/shared/ui/components/app-link";
+
+const VIDEO_PEEK_DELAY_MS = 300;
 
 const ratingLabel = { s: m.rating_s, q: m.rating_q, e: m.rating_e } as const;
 
@@ -44,7 +47,7 @@ export function PostThumb({
   quick?: React.ReactNode;
   /** The keyboard cursor is on this tile. */
   cursor?: boolean;
-  /** The Preference that lets a gif tile move under a mouse pointer. */
+  /** The Preference that lets a gif or video tile move under a mouse pointer. */
   animateGifs?: boolean;
   /** Opening replaces the current history entry, so a tile inside the detail view does not stack Back steps. */
   replace?: boolean;
@@ -52,6 +55,9 @@ export function PostThumb({
   to?: string;
 }) {
   const [hovered, setHovered] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
   const [revealed, setRevealed] = useState(false);
   const navigate = useNavigate();
   const href = to ?? postHref(post.id, search);
@@ -69,7 +75,7 @@ export function PostThumb({
       )}
       data-post-id={post.id}
     >
-      <Link
+      <AppLink
         to={href}
         state={{ overlay: true }}
         replace={replace}
@@ -99,8 +105,26 @@ export function PostThumb({
           });
         }}
         data-visited={visited ? "true" : undefined}
-        onPointerEnter={(event) => setHovered(animateGifs && event.pointerType === "mouse")}
-        onPointerLeave={() => setHovered(false)}
+        onPointerEnter={(event) => {
+          clearTimeout(peekTimer.current);
+
+          if (!animateGifs || event.pointerType !== "mouse") {
+            return;
+          }
+
+          // A video streams from the API, so a pointer passing over many tiles must not start a download for each.
+          if (post.kind === "video") {
+            peekTimer.current = setTimeout(() => {
+              setHovered(true);
+            }, VIDEO_PEEK_DELAY_MS);
+          } else {
+            setHovered(true);
+          }
+        }}
+        onPointerLeave={() => {
+          clearTimeout(peekTimer.current);
+          setHovered(false);
+        }}
         className="relative block size-full overflow-hidden rounded-[6px] border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-[.62] data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
       >
         <BlurCover
@@ -169,7 +193,7 @@ export function PostThumb({
             {post.rating.toUpperCase()}
           </span>
         )}
-      </Link>
+      </AppLink>
       {covered ? null : (
         <span className="pointer-events-none absolute inset-0 flex flex-col justify-between rounded-[6px] bg-[linear-gradient(180deg,rgba(0,0,0,0.62)_0%,transparent_28%,transparent_54%,rgba(0,0,0,0.84)_100%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
           <span className="flex justify-end gap-[3px]">{quick}</span>

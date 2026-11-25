@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link } from "react-router";
 
 import { useAccount } from "@/entities/account";
 import {
@@ -14,6 +13,7 @@ import { m } from "@/shared/i18n";
 import { Button } from "@/shared/ui/primitives/button";
 import { Checkbox } from "@/shared/ui/primitives/checkbox";
 import { Input } from "@/shared/ui/primitives/input";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 /** Which of the Account's Collections hold this Post, with a box for each and a field for a new one. */
 export function CollectionPicker({ postId }: { postId: string }) {
@@ -29,12 +29,12 @@ export function CollectionPicker({ postId }: { postId: string }) {
   if (!account) {
     return (
       <p className="text-sm text-muted-foreground">
-        <Link
+        <AppLink
           to="/login"
           className="text-primary hover:underline"
         >
           {m.picker_login()}
-        </Link>
+        </AppLink>
       </p>
     );
   }

@@ -160,12 +160,13 @@ export function PostActions({
   const favorited = favorites.isFavorite(post.id);
   const current: VoteValue = actions?.vote?.value ?? 0;
   const hasKey = useHasCredential(post.source);
-  const canVote = supported.includes("vote") && (account !== null || hasKey);
-  const whyNoVote = !supported.includes("vote")
-    ? m.capability_unsupported({ source: sourceName })
-    : account === null && !hasKey
-      ? m.vote_need_login()
-      : undefined;
+  // An Account keeps its vote even where the Source cannot take it (the badge says so); without one it needs a key and a Source that votes.
+  const canVote = account !== null || (supported.includes("vote") && hasKey);
+  const whyNoVote = canVote
+    ? undefined
+    : !supported.includes("vote")
+      ? m.capability_unsupported({ source: sourceName })
+      : m.vote_need_login();
   const cast = (value: VoteValue) => {
     vote.mutate(current === value ? 0 : value);
   };

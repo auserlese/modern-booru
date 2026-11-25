@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { useAuthActions } from "@/entities/account";
 import { m } from "@/shared/i18n";
@@ -8,6 +8,7 @@ import { describeAuthError, isUnverified } from "../model/describe-auth-error";
 import { AuthButton, AuthCheck, AuthField, AuthIntro } from "./AuthParts";
 import { authLink } from "./auth-styles";
 import { FormError } from "./FormError";
+import { AppLink } from "@/shared/ui/components/app-link";
 
 export function LoginForm({ verified }: { verified: boolean }) {
   const { logIn } = useAuthActions();
@@ -72,12 +73,12 @@ export function LoginForm({ verified }: { verified: boolean }) {
         autoComplete="current-password"
         required
         aside={
-          <Link
+          <AppLink
             to="/recover"
             className={authLink}
           >
             {m.auth_forgot_link()}
-          </Link>
+          </AppLink>
         }
         value={password}
         onChange={(event) => {

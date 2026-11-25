@@ -34,7 +34,7 @@ const browser = await launchGuarded({
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 const run = Date.now().toString(36);
 const PASSWORD = "correct horse battery";
-const THEMES = ["dark", "dim", "mocha", "material", "light"];
+const THEMES = ["dark", "dim", "mocha", "light"];
 
 const shot = async (page, name) => {
   if (shots) {
@@ -202,7 +202,7 @@ try {
 
   await go(page, baseUrl);
   await userMenu(page, alice).click();
-  for (const label of ["Favorites", "Collections", "Following"]) {
+  for (const label of ["Favorites", "Collections"]) {
     assert.equal(
       await page.getByRole("menuitem", { name: new RegExp(label) }).getAttribute("aria-disabled"),
       null
@@ -211,7 +211,7 @@ try {
   await shot(page, "user-menu");
   await page.keyboard.press("Escape");
   step(
-    "the user menu lists Favorites, Collections, Following, Settings and Log out"
+    "the user menu lists Favorites, Collections, Settings and Log out"
   );
 
   const cookies = await aliceCtx.cookies();

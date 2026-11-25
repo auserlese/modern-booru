@@ -1,12 +1,21 @@
+import { useMemo } from "react";
+
 import type { SourceId } from "@/shared/api";
 import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { ChevronDownIcon } from "@/shared/ui/components/icons";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/shared/ui/primitives/menu";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/shared/ui/primitives/combobox";
+import { InputGroupAddon, InputGroupText } from "@/shared/ui/primitives/input-group";
 
 import { SORTS, type SortId, sortOf, sortSupported } from "../model/sort";
 
-/** The main head's sort menu. It edits the `order:` term of the Query, so the choice lives in the URL. */
+type SortItem = { value: SortId; label: string; supported: boolean };
+
+/** The main head's sort. It edits the `order:` term of the Query, so the choice lives in the URL. */
 export function SortMenu({
   q,
   source,
@@ -19,47 +28,56 @@ export function SortMenu({
   onChoose: (id: SortId) => void;
 }) {
   const current = sortOf(q);
-  const label = SORTS.find((sort) => sort.id === current)?.label() ?? m.sort_custom();
+  const items = useMemo<SortItem[]>(
+    () =>
+      SORTS.map((sort) => ({
+        value: sort.id,
+        label: sort.label(),
+        supported: sortSupported(sort, source),
+      })),
+    [source]
+  );
+  const selected = items.find((item) => item.value === current) ?? null;
 
   return (
-    <Menu>
-      <MenuTrigger
-        aria-label={`${m.sort_menu_label()}: ${label}`}
-        className="group flex h-[34px] shrink-0 items-center gap-1.5 rounded-lg border py-0 pr-2.5 pl-3 text-[12.5px] whitespace-nowrap outline-none hover:border-border-strong hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:border-border-strong data-[popup-open]:bg-muted"
+    <Combobox
+      items={items}
+      value={selected}
+      isItemEqualToValue={(item, value) => item.value === value.value}
+      onValueChange={(next) => {
+        if (next) {
+          onChoose(next.value);
+        }
+      }}
+    >
+      <ComboboxInput
+        aria-label={`${m.sort_menu_label()}: ${selected?.label ?? m.sort_custom()}`}
+        placeholder={m.sort_custom()}
+        readOnly
+        className="h-[34px] w-[200px] **:data-[slot=input-group-control]:cursor-pointer **:data-[slot=input-group-control]:caret-transparent shrink-0 rounded-lg text-[12.5px] max-[720px]:w-[150px]"
       >
-        <span className="text-subtle max-[720px]:hidden">{m.sort_label()}</span>
-        <span>{label}</span>
-        <span className="text-subtle">
-          <ChevronDownIcon size={12} />
-        </span>
-      </MenuTrigger>
-      <MenuContent className="w-[190px]">
-        {SORTS.map((sort) => {
-          const supported = sortSupported(sort, source);
-
-          return (
-            <MenuItem
-              key={sort.id}
-              disabled={!supported}
-              title={supported ? undefined : m.sort_unsupported({ source: sourceLabel })}
-              onClick={() => {
-                onChoose(sort.id);
-              }}
-              className={cn("text-[13px]", sort.id === current && "text-foreground")}
+        <InputGroupAddon
+          align="inline-start"
+          className="max-[720px]:hidden"
+        >
+          <InputGroupText className="text-[12.5px] text-subtle">{m.sort_label()}</InputGroupText>
+        </InputGroupAddon>
+      </ComboboxInput>
+      <ComboboxContent align="end">
+        <ComboboxList>
+          {(item: SortItem) => (
+            <ComboboxItem
+              key={item.value}
+              value={item}
+              disabled={!item.supported}
+              title={item.supported ? undefined : m.sort_unsupported({ source: sourceLabel })}
+              className="text-[13px]"
             >
-              {sort.label()}
-              {sort.id === current ? (
-                <span
-                  aria-hidden
-                  className="ml-auto text-xs text-primary"
-                >
-                  {"✓"}
-                </span>
-              ) : null}
-            </MenuItem>
-          );
-        })}
-      </MenuContent>
-    </Menu>
+              {item.label}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }

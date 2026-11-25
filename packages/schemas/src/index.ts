@@ -9,3 +9,4 @@ export * from "./personal";
 export * from "./actions";
 export * from "./follows";
 export * from "./extras";
+export * from "./post-detail";

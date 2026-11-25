@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { LuPlay, LuRepeat } from "react-icons/lu";
 
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
@@ -7,7 +8,6 @@ import { cn } from "@/shared/lib/cn";
 import { formatCompact, formatDuration, tagLabel } from "@/shared/lib/format";
 import { canMorph, withMorph } from "@/shared/lib/morph";
 import { type BrowseParams, postHref } from "@/shared/lib/routes";
-import { LoopIcon, PlayIcon } from "@/shared/ui/components/icons";
 
 import { BlurCover } from "./BlurCover";
 import { PostMedia } from "./PostMedia";
@@ -148,7 +148,7 @@ export function PostThumb({
               marks
             )}
           >
-            {post.kind === "video" ? <PlayIcon size={10} /> : <LoopIcon size={10} />}
+            {post.kind === "video" ? <LuPlay size={10} /> : <LuRepeat size={10} />}
             {post.kind === "video" ? (
               post.duration === null ? (
                 m.post_kind_video()

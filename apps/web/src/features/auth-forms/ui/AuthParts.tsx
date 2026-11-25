@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 
-import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { EyeIcon } from "@/shared/ui/components/icons";
+import { Field } from "@/shared/ui/components/Field";
+import { Checkbox } from "@/shared/ui/primitives/checkbox";
 
 import { authButton } from "./auth-styles";
 import { AppLink } from "@/shared/ui/components/app-link";
@@ -30,73 +30,25 @@ export function AuthIntro({
   );
 }
 
-type FieldProps = Omit<React.ComponentProps<"input">, "id" | "aria-invalid"> & {
-  label: string;
-  /** Sits at the right end of the label row: a link, or a note about the value. */
-  aside?: React.ReactNode;
-  error?: string | undefined;
-  hint?: string | undefined;
-};
-
-/** A label row (label left, aside right), the input box with the eye toggle for passwords, and the error or hint under it. */
-export function AuthField({ label, aside, error, hint, type = "text", className, ...props }: FieldProps) {
-  const id = useId();
-  const [shown, setShown] = useState(false);
-  const isPassword = type === "password";
-  const note = error ?? hint;
-
+/** The shared field in the auth pages' skin: a quiet label row, a taller box on the card colour. */
+export function AuthField(props: React.ComponentProps<typeof Field>) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <div className="flex items-baseline justify-between gap-2 text-[12.5px] text-muted-foreground">
-        <label htmlFor={id}>{label}</label>
-        {aside}
-      </div>
-      <div
-        data-invalid={error ? "" : undefined}
-        className="flex h-[42px] items-center rounded-lg border bg-card pr-1 pl-3 transition-colors focus-within:border-border-strong focus-within:bg-muted focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:border-destructive"
-      >
-        <input
-          id={id}
-          type={isPassword && shown ? "text" : type}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={note ? `${id}-note` : undefined}
-          className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-subtle"
-          {...props}
-        />
-        {isPassword ? (
-          <button
-            type="button"
-            onClick={() => {
-              setShown((value) => !value);
-            }}
-            aria-label={shown ? m.auth_hide_password() : m.auth_show_password()}
-            className="flex size-[34px] shrink-0 items-center justify-center rounded-[3px] text-subtle outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            <EyeIcon off={shown} />
-          </button>
-        ) : null}
-      </div>
-      <div
-        aria-live="polite"
-        id={`${id}-note`}
-      >
-        {error ? (
-          <p className="text-xs text-destructive">{error}</p>
-        ) : hint ? (
-          <p className="text-xs text-subtle">{hint}</p>
-        ) : null}
-      </div>
-    </div>
+    <Field
+      labelClassName="text-[12.5px] font-normal text-muted-foreground"
+      {...props}
+      groupClassName={cn("h-[42px] bg-card dark:bg-card", props.groupClassName)}
+    />
   );
 }
 
-/** A native checkbox with its sentence, which may hold links. `error` colours the sentence and is read out. */
+/** A checkbox with its sentence, which may hold links. `error` colours the sentence and is read out. */
 export function AuthCheck({
   error,
   children,
   ...props
-}: Omit<React.ComponentProps<"input">, "type" | "aria-invalid"> & {
+}: Omit<React.ComponentProps<typeof Checkbox>, "aria-invalid" | "children"> & {
   error?: string | undefined;
+  children: React.ReactNode;
 }) {
   const id = useId();
 
@@ -108,11 +60,10 @@ export function AuthCheck({
           error ? "text-destructive" : "text-muted-foreground"
         )}
       >
-        <input
-          type="checkbox"
+        <Checkbox
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? id : undefined}
-          className="mt-0.5 size-[15px] shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
           {...props}
         />
         <span>{children}</span>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const themeSchema = z.enum(["dark", "dim", "mocha", "material", "light"]);
+export const themeSchema = z.enum(["dark", "dim", "mocha", "light"]);
 export type Theme = z.infer<typeof themeSchema>;
 export const themes = themeSchema.options;
 

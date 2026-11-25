@@ -1,3 +1,4 @@
+import { LuBan } from "react-icons/lu";
 import { useAccount } from "@/entities/account";
 import { tagTarget } from "@/entities/follow";
 import { categoryDot, categoryOrder, TagChip, tagCardButton, tagCardDanger } from "@/entities/tag";
@@ -6,8 +7,9 @@ import { FollowButton } from "@/features/follow-button";
 import type { SourceId, Tag, TagCategory } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { BanIcon } from "@/shared/ui/components/icons";
 import { SectionHead } from "@/shared/ui/components/SectionHead";
+import { Tip } from "@/shared/ui/components/Tip";
+import { Button } from "@/shared/ui/primitives/button";
 
 const groupTitle: Record<TagCategory, () => string> = {
   artist: m.detail_group_artist,
@@ -27,23 +29,31 @@ function BlacklistTagButton({ source, tag }: { source: SourceId; tag: Tag }) {
   const label = row ? m.tag_card_blacklisted() : m.tag_card_blacklist();
 
   return (
-    <button
-      type="button"
-      aria-pressed={account ? row !== undefined : undefined}
-      aria-disabled={account === null}
-      aria-label={label}
-      data-tip={account ? label : m.tag_card_blacklist_login()}
-      onClick={() => {
-        if (!account) {
-          return;
-        }
-
-        void (row ? blacklist.remove(row) : blacklist.add(tag.name, source)).catch(() => undefined);
-      }}
-      className={cn(tagCardButton, tagCardDanger)}
+    <Tip
+      label={account ? label : m.tag_card_blacklist_login()}
+      align="center"
     >
-      <BanIcon />
-    </button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-pressed={account ? row !== undefined : undefined}
+        aria-disabled={account === null}
+        aria-label={label}
+        onClick={() => {
+          if (!account) {
+            return;
+          }
+
+          void (row ? blacklist.remove(row) : blacklist.add(tag.name, source)).catch(
+            () => undefined
+          );
+        }}
+        className={cn(tagCardButton, tagCardDanger)}
+      >
+        <LuBan />
+      </Button>
+    </Tip>
   );
 }
 

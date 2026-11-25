@@ -9,6 +9,7 @@ import {
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 export const collectionsKey = ["collections"] as const;
 export const membershipKey = ["membership"] as const;
@@ -21,7 +22,7 @@ export const collectionsQuery = queryOptions({
   queryKey: collectionsKey,
   queryFn: ({ signal }) =>
     request(zListCollectionsResponse, http.options({ signal }).get("/collections")),
-  staleTime: 60 * 1000,
+  staleTime: inMilliseconds(1, TIME_UNIT.MINUTE),
 });
 
 /** Which Collections hold each of these Posts (at most 100 ids). */
@@ -36,7 +37,7 @@ export const membershipQuery = (postIds: readonly string[], enabled: boolean) =>
           .query({ postIds: postIds.join(",") })
           .get("/collections/membership")
       ),
-    staleTime: 60 * 1000,
+    staleTime: inMilliseconds(1, TIME_UNIT.MINUTE),
     enabled,
   });
 

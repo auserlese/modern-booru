@@ -1,7 +1,18 @@
-import { Popover } from "@base-ui/react/popover";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import {
+  LuBan,
+  LuBookmark,
+  LuCheck,
+  LuDownload,
+  LuHeart,
+  LuLayers,
+  LuScanSearch,
+  LuShare2,
+  LuThumbsDown,
+  LuThumbsUp,
+} from "react-icons/lu";
 
 import { useAccount } from "@/entities/account";
 import { useHasCredential } from "@/entities/credential";
@@ -14,23 +25,12 @@ import type { Capability, Post, VoteValue } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { browseHref, postHref } from "@/shared/lib/routes";
-import { tip, tipEnd } from "@/shared/ui/components/tip";
-
-import {
-  BanIcon,
-  BookmarkIcon,
-  CheckIcon,
-  DownloadIcon,
-  HeartIcon,
-  LayersIcon,
-  ScanIcon,
-  ShareIcon,
-  VoteIcon,
-} from "@/shared/ui/components/icons";
+import { Tip } from "@/shared/ui/components/Tip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/primitives/popover";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 const toolClass = cn(
-  tip,
-  "inline-flex size-[30px] min-w-0 shrink after:max-w-52 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
+  "inline-flex size-[30px] min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
 );
 
 const tipText = (label: string, why?: string) => (why ? `${label}\n${why}` : label);
@@ -59,21 +59,25 @@ function Tool({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={ariaText(label, why)}
-      aria-pressed={pressed}
-      aria-disabled={why !== undefined}
-      data-tip={tipText(label, why)}
-      className={cn(toolClass, end && tipEnd)}
-      onClick={() => {
-        if (why === undefined) {
-          onClick?.();
-        }
-      }}
+    <Tip
+      label={tipText(label, why)}
+      align={end ? "end" : "start"}
     >
-      {children}
-    </button>
+      <button
+        type="button"
+        aria-label={ariaText(label, why)}
+        aria-pressed={pressed}
+        aria-disabled={why !== undefined}
+        className={toolClass}
+        onClick={() => {
+          if (why === undefined) {
+            onClick?.();
+          }
+        }}
+      >
+        {children}
+      </button>
+    </Tip>
   );
 }
 
@@ -88,12 +92,15 @@ export function PostActions({
   sourceName,
   reverseOpen,
   onToggleReverse,
+  ready,
 }: {
   post: Post;
   supported: readonly Capability[];
   sourceName: string;
   reverseOpen: boolean;
   onToggleReverse: () => void;
+  /** False while the Post is only the grid's copy: the Favorite, Vote and Collections come with the real answer. */
+  ready: boolean;
 }) {
   const navigate = useNavigate();
   const blacklist = useBlacklist();
@@ -134,7 +141,7 @@ export function PostActions({
       setCopied(true);
       setTimeout(() => {
         setCopied(false);
-      }, 2000);
+      }, inMilliseconds(2, TIME_UNIT.SECOND));
     } catch {
       setCopied(false);
     }
@@ -154,8 +161,8 @@ export function PostActions({
     }
   };
 
-  const favorites = useFavorites([post.id]);
-  const { actions } = usePostActions(post.id, account !== null);
+  const favorites = useFavorites(ready ? [post.id] : []);
+  const { actions } = usePostActions(post.id, account !== null && ready);
   const vote = useVote(post.id);
   const favorited = favorites.isFavorite(post.id);
   const current: VoteValue = actions?.vote?.value ?? 0;
@@ -184,39 +191,37 @@ export function PostActions({
             pressed={guest ? undefined : favorited}
             onClick={() => void favorites.toggle(post.id)}
           >
-            <HeartIcon filled={favorited} />
+            <LuHeart fill={favorited ? "currentColor" : "none"} />
           </Tool>
           {guest ? (
             <Tool
               label={m.picker_title()}
               why={m.picker_login()}
             >
-              <BookmarkIcon />
+              <LuBookmark />
             </Tool>
           ) : (
-            <Popover.Root>
-              <Popover.Trigger
-                aria-label={m.picker_title()}
-                data-tip={m.picker_title()}
-                className={toolClass}
-              >
-                <BookmarkIcon />
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Positioner
-                  align="start"
-                  sideOffset={8}
-                  className="z-[60]"
+            <Popover>
+              <Tip label={m.picker_title()}>
+                <PopoverTrigger
+                  aria-label={m.picker_title()}
+                  className={toolClass}
                 >
-                  <Popover.Popup
-                    aria-label={m.picker_menu_label()}
-                    className="w-[220px] rounded-lg border bg-card p-3 text-card-foreground shadow-xl outline-none"
-                  >
-                    <CollectionPicker postId={post.id} />
-                  </Popover.Popup>
-                </Popover.Positioner>
-              </Popover.Portal>
-            </Popover.Root>
+                  <LuBookmark />
+                </PopoverTrigger>
+              </Tip>
+              <PopoverContent
+                align="start"
+                sideOffset={8}
+                aria-label={m.picker_menu_label()}
+                className="w-[220px] p-3"
+              >
+                <CollectionPicker
+                  postId={post.id}
+                  ready={ready}
+                />
+              </PopoverContent>
+            </Popover>
           )}
           {([1, -1] as const).map((value) => (
             <Tool
@@ -228,25 +233,26 @@ export function PostActions({
                 cast(value);
               }}
             >
-              <VoteIcon down={value === -1} />
+              {value === -1 ? <LuThumbsDown /> : <LuThumbsUp />}
             </Tool>
           ))}
         </Group>
         <Group>
-          <a
-            href={downloadHref(post.id)}
-            download
-            aria-label={m.action_download()}
-            data-tip={m.action_download()}
-            className={toolClass}
-          >
-            <DownloadIcon />
-          </a>
+          <Tip label={m.action_download()}>
+            <a
+              href={downloadHref(post.id)}
+              download
+              aria-label={m.action_download()}
+              className={toolClass}
+            >
+              <LuDownload />
+            </a>
+          </Tip>
           <Tool
             label={copied ? m.action_copied() : m.action_copy_link()}
             onClick={() => void copyLink()}
           >
-            {copied ? <CheckIcon /> : <ShareIcon />}
+            {copied ? <LuCheck /> : <LuShare2 />}
           </Tool>
           <span
             role="status"
@@ -269,7 +275,7 @@ export function PostActions({
               );
             }}
           >
-            <LayersIcon />
+            <LuLayers />
           </Tool>
           <Tool
             label={m.action_reverse_search()}
@@ -278,7 +284,7 @@ export function PostActions({
             pressed={supported.includes("reverse_search") ? reverseOpen : undefined}
             onClick={onToggleReverse}
           >
-            <ScanIcon />
+            <LuScanSearch />
           </Tool>
           <Tool
             label={m.action_blacklist_artist()}
@@ -286,7 +292,7 @@ export function PostActions({
             end
             onClick={() => void blacklistArtist()}
           >
-            <BanIcon />
+            <LuBan />
           </Tool>
         </Group>
       </div>

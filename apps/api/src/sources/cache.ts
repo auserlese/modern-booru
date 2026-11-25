@@ -3,6 +3,7 @@ import type { Redis } from "ioredis";
 import { z } from "zod";
 
 import { SourceError } from "./errors";
+import { inMilliseconds, inSeconds, TIME_UNIT } from "../platform/duration";
 
 export type CacheStore = {
   get(key: string): Promise<string | null>;
@@ -42,7 +43,7 @@ export class MemoryCacheStore implements CacheStore {
   }
 
   set(key: string, value: string, ttlSeconds: number) {
-    this.entries.set(key, { value, expiresAt: this.now() + ttlSeconds * 1000 });
+    this.entries.set(key, { value, expiresAt: this.now() + inMilliseconds(ttlSeconds, TIME_UNIT.SECOND) });
     return Promise.resolve();
   }
 
@@ -65,7 +66,7 @@ export type UpstreamCacheOptions = {
 export type CacheResult = "hit" | "stale" | "negative" | "miss" | "coalesced";
 export type CacheObserver = (event: { resource: string; result: CacheResult }) => void;
 
-export const DEFAULT_STALE_SECONDS = 600;
+export const DEFAULT_STALE_SECONDS = inSeconds(10, TIME_UNIT.MINUTE);
 export const DEFAULT_NEGATIVE_SECONDS = 30;
 
 /** What the store holds: the value or a remembered "not found", and when it stops being fresh. */
@@ -198,7 +199,7 @@ export class UpstreamCache {
     keepSeconds: number
   ): Promise<void> {
     await this.store
-      .set(key, JSON.stringify({ fresh: this.now() + freshSeconds * 1000, ...outcome }), keepSeconds)
+      .set(key, JSON.stringify({ fresh: this.now() + inMilliseconds(freshSeconds, TIME_UNIT.SECOND), ...outcome }), keepSeconds)
       .catch((error: unknown) => {
         this.logger.warn(`Cache write failed: ${String(error)}`);
       });

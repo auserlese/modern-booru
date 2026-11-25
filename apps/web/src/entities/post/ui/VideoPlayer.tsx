@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  LuMaximize,
+  LuMinimize,
+  LuPause,
+  LuPlay,
+  LuRepeat,
+  LuVolume2,
+  LuVolumeX,
+} from "react-icons/lu";
 
 import type { Post } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { formatDuration } from "@/shared/lib/format";
 import { videoLoop, videoSound } from "@/shared/storage";
-import { FullscreenIcon, LoopIcon, PlayPauseIcon, VolumeIcon } from "@/shared/ui/components/icons";
-import { tip, tipAbove, tipCenter } from "@/shared/ui/components/tip";
+import { Slider } from "@/shared/ui/primitives/slider";
+import { Tip } from "@/shared/ui/components/Tip";
 
 import { fallbackOf } from "../model/srcset";
 import { videoSrc } from "../model/video-src";
@@ -15,9 +24,6 @@ const PREVIEW_WIDTH = 168;
 const SEEK_STEP_SECONDS = 5;
 
 const buttonClass = cn(
-  tip,
-  tipAbove,
-  tipCenter,
   "inline-flex size-8 items-center justify-center rounded text-white outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary"
 );
 
@@ -34,16 +40,21 @@ function Control({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      data-tip={label}
-      onClick={onClick}
-      className={buttonClass}
+    <Tip
+      label={label}
+      side="top"
+      align="center"
     >
-      {children}
-    </button>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={pressed}
+        onClick={onClick}
+        className={buttonClass}
+      >
+        {children}
+      </button>
+    </Tip>
   );
 }
 
@@ -303,7 +314,7 @@ export function VideoPlayer({ post }: { post: Post }) {
               label={playing ? m.detail_video_pause() : m.detail_video_play()}
               onClick={toggle}
             >
-              <PlayPauseIcon playing={playing} />
+              {playing ? <LuPause size={16} /> : <LuPlay size={16} />}
             </Control>
             <span className="px-1 font-mono text-xs text-white tabular-nums">
               {formatDuration(current)} / {formatDuration(duration)}
@@ -311,20 +322,18 @@ export function VideoPlayer({ post }: { post: Post }) {
             <span className="flex-1" />
             <div className="group/volume relative flex items-center">
               <div className="absolute bottom-full left-1/2 hidden -translate-x-1/2 pb-2 group-has-[:focus-visible]/volume:block group-hover/volume:block">
-                <div className="flex h-28 w-8 items-center justify-center rounded-md border border-white/20 bg-black/85 py-2 backdrop-blur">
-                  <input
-                    type="range"
+                <div className="flex h-28 w-8 items-center justify-center rounded-md border border-white/20 bg-black/85 py-3 backdrop-blur">
+                  <Slider
+                    orientation="vertical"
                     min={0}
                     max={1}
                     step={0.02}
                     value={silent ? 0 : sound.volume}
                     aria-label={m.detail_video_volume()}
-                    onChange={(event) => {
-                      const volume = Number(event.target.value);
-
+                    onValueChange={(volume) => {
                       videoSound.write({ volume, muted: volume === 0 });
                     }}
-                    className="h-full w-1.5 cursor-pointer accent-primary [direction:rtl] [writing-mode:vertical-lr]"
+                    className="h-full w-4"
                   />
                 </div>
               </div>
@@ -338,9 +347,9 @@ export function VideoPlayer({ post }: { post: Post }) {
                     muted: !silent,
                   });
                 }}
-                className={cn(buttonClass, "after:hidden")}
+                className={buttonClass}
               >
-                <VolumeIcon muted={silent} />
+                {silent ? <LuVolumeX size={16} /> : <LuVolume2 size={16} />}
               </button>
             </div>
             <Control
@@ -350,7 +359,7 @@ export function VideoPlayer({ post }: { post: Post }) {
                 videoLoop.write(!loop);
               }}
             >
-              <LoopIcon size={16} />
+              <LuRepeat size={16} />
             </Control>
             <Control
               label={m.detail_video_fullscreen()}
@@ -362,7 +371,7 @@ export function VideoPlayer({ post }: { post: Post }) {
                 }
               }}
             >
-              <FullscreenIcon on={fullscreen} />
+              {fullscreen ? <LuMinimize size={16} /> : <LuMaximize size={16} />}
             </Control>
           </div>
         </div>

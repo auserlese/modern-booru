@@ -8,6 +8,7 @@ const fixtureDir = new URL("./fixtures/danbooru/", import.meta.url);
 const mediaDir = new URL("./fixtures/media/", import.meta.url);
 
 /** A real, playable clip and a real animated gif, so a browser and imagor can decode what the fake serves. */
+const VIDEO_EXTENSIONS = new Set(["mp4", "webm"]);
 const clip = readFileSync(new URL("clip.webm", mediaDir));
 const animatedGif = readFileSync(new URL("anim.gif", mediaDir));
 const CLIP_DURATION = 4;
@@ -114,7 +115,16 @@ function buildDataset(extraPosts: number): RawPost[] {
     return rawPostSchema.parse(JSON.parse(text));
   });
 
-  return [...recorded, ...unsafe, ...clones, gifPost(template)].toSorted((a, b) => b.id - a.id);
+  // Well liked general-rated images, oldest in the feed, for the login art (`rating:g score:>150`).
+  const popular = Array.from({ length: 6 }, (_, index) => {
+    const source = recorded.find((post) => post.rating === "g" && !VIDEO_EXTENSIONS.has(String(post.file_ext))) ?? template;
+    const md5 = (0xf000 + index).toString(16).padStart(32, "0");
+    const text = JSON.stringify({ ...source, id: lowest - extraPosts - index - 1, score: 200 + index, fav_count: 0, tag_string: "showcase absurdres", tag_string_general: "showcase absurdres", tag_string_artist: "", tag_string_character: "", tag_string_copyright: "", tag_string_meta: "" }).replaceAll(source.md5, md5);
+
+    return rawPostSchema.parse(JSON.parse(text));
+  });
+
+  return [...recorded, ...unsafe, ...clones, ...popular, gifPost(template)].toSorted((a, b) => b.id - a.id);
 }
 
 function chunk(type: string, data: Buffer) {
@@ -483,7 +493,9 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
   };
 
   const addPost: FakeDanbooru["addPost"] = ({ tags, rating = "g", score = 5 }) => {
-    const template = dataset.find((post) => !post.tag_string.includes(GIF_TAG) && post.rating === "g");
+    const template = dataset.find(
+      (post) => !post.tag_string.includes(GIF_TAG) && post.rating === "g" && !VIDEO_EXTENSIONS.has(String(post.file_ext))
+    );
 
     if (!template) {
       throw new Error("fixtures are empty");

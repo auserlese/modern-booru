@@ -10,6 +10,7 @@ import {
   postPageSchema,
   postSchema,
   sourceIdSchema,
+  showcaseSchema,
   sourceListSchema,
   tagListSchema,
   tagSchema,
@@ -23,6 +24,7 @@ export const MAX_PAGE_SIZE = 100;
 export class SourceListDto extends createZodDto(sourceListSchema) {}
 export class PostDto extends createZodDto(postSchema) {}
 export class PostPageDto extends createZodDto(postPageSchema) {}
+export class ShowcaseDto extends createZodDto(showcaseSchema) {}
 export class TagDto extends createZodDto(tagSchema) {}
 export class TagListDto extends createZodDto(tagListSchema) {}
 export class ApiErrorDto extends createZodDto(apiErrorSchema) {}
@@ -36,6 +38,10 @@ export class ListPostsQueryDto extends createZodDto(
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
   })
+) {}
+
+export class ShowcaseQueryDto extends createZodDto(
+  z.object({ source: sourceIdSchema.default("danbooru") })
 ) {}
 
 export class PostParamsDto extends createZodDto(z.object({ id: z.string().min(1).max(100) })) {}

@@ -1,7 +1,5 @@
-import { Toggle } from "@base-ui/react/toggle";
-import { ToggleGroup } from "@base-ui/react/toggle-group";
-
 import { cn } from "@/shared/lib/cn";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/primitives/toggle-group";
 
 export type SegmentedOption<T extends string> = { value: T; label: string };
 
@@ -25,6 +23,7 @@ export function Segmented<T extends string>({
   return (
     <ToggleGroup
       aria-label={label}
+      spacing={variant === "bar" ? 0 : 1}
       value={[value]}
       onValueChange={(next) => {
         const chosen = options.find((option) => option.value === next[0]);
@@ -35,23 +34,23 @@ export function Segmented<T extends string>({
       }}
       className={cn(
         variant === "bar"
-          ? "flex gap-px overflow-hidden rounded-xs border bg-border"
-          : "inline-flex flex-wrap gap-1 rounded-lg border bg-background p-0.5",
+          ? "w-full gap-px overflow-hidden rounded-xs border bg-border"
+          : "flex-wrap rounded-lg border bg-background p-0.5",
         className
       )}
     >
       {options.map((option) => (
-        <Toggle
+        <ToggleGroupItem
           key={option.value}
           value={option.value}
           className={
             variant === "bar"
-              ? "flex-1 bg-card py-1.5 font-mono text-[11px] tracking-[0.06em] text-subtle uppercase outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[pressed]:bg-muted data-[pressed]:text-foreground"
-              : "rounded-md px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[pressed]:bg-primary data-[pressed]:text-primary-foreground"
+              ? "h-auto flex-1 bg-card py-1.5 font-mono text-[11px] font-normal tracking-[0.06em] text-subtle uppercase hover:bg-card hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+              : "h-auto rounded-md px-3 py-1 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary aria-pressed:hover:text-primary-foreground"
           }
         >
           {option.label}
-        </Toggle>
+        </ToggleGroupItem>
       ))}
     </ToggleGroup>
   );

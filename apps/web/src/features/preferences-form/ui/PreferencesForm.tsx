@@ -7,7 +7,13 @@ import { THEMES } from "@/shared/storage";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Button } from "@/shared/ui/primitives/button";
 import { Checkbox } from "@/shared/ui/primitives/checkbox";
-import { Segmented } from "@/shared/ui/primitives/segmented";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldTitle,
+} from "@/shared/ui/primitives/field";
+import { Segmented } from "@/shared/ui/components/Segmented";
 import { Slider } from "@/shared/ui/primitives/slider";
 import { Switch } from "@/shared/ui/primitives/switch";
 
@@ -23,18 +29,16 @@ function Row({
   labelId: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 py-3">
-      <div className="min-w-0">
-        <p
-          id={labelId}
-          className="text-sm font-medium"
-        >
-          {label}
-        </p>
-        {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
-      </div>
+    <Field
+      orientation="horizontal"
+      className="justify-between gap-6 py-3"
+    >
+      <FieldContent>
+        <FieldTitle id={labelId}>{label}</FieldTitle>
+        {hint ? <FieldDescription className="text-xs">{hint}</FieldDescription> : null}
+      </FieldContent>
       {children}
-    </div>
+    </Field>
   );
 }
 
@@ -73,7 +77,6 @@ const themeLabels = (): Record<Theme, string> => ({
   dark: m.settings_theme_dark(),
   dim: m.settings_theme_dim(),
   mocha: m.settings_theme_mocha(),
-  material: m.settings_theme_material(),
   light: m.settings_theme_light(),
 });
 

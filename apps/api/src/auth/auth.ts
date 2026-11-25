@@ -14,6 +14,7 @@ import * as schema from "../db/schema";
 import type { Mailer } from "./mailer";
 import { hashPassword, verifyPassword } from "./password";
 import { resetPasswordMessage, verifyEmailMessage } from "./templates";
+import { inSeconds, TIME_UNIT } from "../platform/duration";
 
 const logger = new Logger("Auth");
 
@@ -75,7 +76,7 @@ export function createAuth(env: AuthEnv, db: Database, mailer: Mailer) {
       minPasswordLength: 8,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
-      resetPasswordTokenExpiresIn: 3600,
+      resetPasswordTokenExpiresIn: inSeconds(1, TIME_UNIT.HOUR),
       password: { hash: hashPassword, verify: verifyPassword },
       sendResetPassword: ({ user, url }) => {
         deliver(mailer.send(resetPasswordMessage(user.email, user.name, url)));
@@ -146,11 +147,11 @@ export function createAuth(env: AuthEnv, db: Database, mailer: Mailer) {
       window: 60,
       max: 120,
       customRules: {
-        "/sign-in/email": { window: 60, max: 10 },
-        "/sign-in/username": { window: 60, max: 10 },
-        "/sign-up/email": { window: 3600, max: 10 },
-        "/request-password-reset": { window: 3600, max: 5 },
-        "/send-verification-email": { window: 3600, max: 5 },
+        "/sign-in/email": { window: inSeconds(1, TIME_UNIT.MINUTE), max: 10 },
+        "/sign-in/username": { window: inSeconds(1, TIME_UNIT.MINUTE), max: 10 },
+        "/sign-up/email": { window: inSeconds(1, TIME_UNIT.HOUR), max: 10 },
+        "/request-password-reset": { window: inSeconds(1, TIME_UNIT.HOUR), max: 5 },
+        "/send-verification-email": { window: inSeconds(1, TIME_UNIT.HOUR), max: 5 },
         "/get-session": false,
       },
     },

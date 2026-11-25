@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { LuBan } from "react-icons/lu";
 
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
-import { BanIcon } from "@/shared/ui/components/icons";
 
 /**
  * Hides a Post the Blacklist matched (blur mode) behind a blur and a cover that names the entry. Pressing the
@@ -62,7 +62,7 @@ export function BlurCover({
           aria-hidden
           className="flex size-[26px] items-center justify-center rounded-full border border-destructive text-destructive"
         >
-          <BanIcon />
+          <LuBan />
         </span>
         <span className="text-[11px] tracking-[0.1em] text-destructive uppercase">
           {m.post_blacklisted_label()}

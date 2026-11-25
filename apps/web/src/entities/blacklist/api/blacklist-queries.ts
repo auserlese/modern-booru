@@ -2,6 +2,7 @@ import { zAddBlacklistEntryResponse, zListBlacklistResponse } from "@nocturne/ap
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type SourceId } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 export const blacklistKey = ["blacklist"] as const;
 
@@ -9,7 +10,7 @@ export const blacklistQuery = queryOptions({
   queryKey: blacklistKey,
   queryFn: ({ signal }) =>
     request(zListBlacklistResponse, http.options({ signal }).get("/blacklist")),
-  staleTime: 5 * 60 * 1000,
+  staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
 });
 
 export const addBlacklistEntry = (term: string, source: SourceId | null) =>

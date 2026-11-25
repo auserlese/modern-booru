@@ -2,13 +2,14 @@ import { zConnectCredentialResponse, zListCredentialsResponse } from "@nocturne/
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type SourceId } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 /** What the visitor has connected for this session. The API never sends the keys, only who and until when. */
 export const credentialsQuery = queryOptions({
   queryKey: ["credentials"],
   queryFn: ({ signal }) =>
     request(zListCredentialsResponse, http.options({ signal }).get("/credentials")),
-  staleTime: 30 * 1000,
+  staleTime: inMilliseconds(30, TIME_UNIT.SECOND),
 });
 
 /** `save` keeps the key encrypted on the Account; without it the key lives for this session only. */

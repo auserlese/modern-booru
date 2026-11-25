@@ -144,7 +144,7 @@ export default defineConfig({
           "react/exhaustive-deps": "error",
           "react/only-export-components": [
             "error",
-            { allowConstantExport: true, allowExportNames: ["buttonVariants"] },
+            { allowConstantExport: true, allowExportNames: ["buttonVariants", "buttonGroupVariants", "toggleVariants"] },
           ],
           "no-restricted-globals": [
             "error",

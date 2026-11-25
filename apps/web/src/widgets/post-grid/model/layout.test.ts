@@ -49,15 +49,6 @@ describe("placeTiles", () => {
     expect(height).toBe(210);
   });
 
-  it("covers 2 by 2 with the first feature tile and flows the rest around it", () => {
-    const { tiles } = placeTiles(square(6), "feature", metrics);
-
-    expect(tiles[0]).toMatchObject({ x: 0, y: 0, width: 210, height: 210, span: 2 });
-    expect(tiles[1]).toMatchObject({ x: 220, y: 0 });
-    expect(tiles[2]).toMatchObject({ x: 220, y: 110 });
-    expect(tiles[3]).toMatchObject({ x: 0, y: 220 });
-  });
-
   it("drops each masonry tile in the shortest column", () => {
     const shapes = [
       { width: 100, height: 200 },

@@ -145,9 +145,7 @@ export function RegisterForm() {
         name="adult"
         checked={adult}
         error={problems.adult}
-        onChange={(event) => {
-          setAdult(event.target.checked);
-        }}
+        onCheckedChange={setAdult}
       >
         {m.auth_adult_prefix()}
         <AppLink

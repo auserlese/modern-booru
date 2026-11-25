@@ -3,6 +3,7 @@ import type { MediaKind, Rating, Tag, TagCategory, VideoMimeType } from "@noctur
 import { SourceError } from "../errors";
 import { UpstreamStatusError } from "../upstream-client";
 import type { UpstreamImage } from "../adapter";
+import { inMilliseconds, inMinutes, TIME_UNIT } from "../../platform/duration";
 
 export const VIDEO_MIME: Record<string, VideoMimeType> = { mp4: "video/mp4", webm: "video/webm" };
 
@@ -78,7 +79,7 @@ export function isoOf(value: number | string | null | undefined): string | null 
     return null;
   }
 
-  const date = typeof value === "number" ? new Date(value * 1000) : new Date(value);
+  const date = typeof value === "number" ? new Date(inMilliseconds(value, TIME_UNIT.SECOND)) : new Date(value);
 
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
@@ -100,7 +101,7 @@ export function parseGelbooruDate(text: string): string | null {
     return null;
   }
 
-  const offset = (sign === "-" ? -1 : 1) * (Number(zh) * 60 + Number(zm));
+  const offset = (sign === "-" ? -1 : 1) * (inMinutes(Number(zh), TIME_UNIT.HOUR) + Number(zm));
   const utc = Date.UTC(Number(year), monthIndex, Number(day), Number(hour), Number(minute) - offset, Number(second));
 
   return new Date(utc).toISOString();
@@ -185,7 +186,7 @@ export async function attemptWrite(
 /** A Source's time in any of its spellings (ISO, unix seconds, Gelbooru's `Mon Feb 01 12:00:00 -0600 2021`), as ISO UTC or null. */
 export function loosely(value: unknown): string | null {
   if (typeof value === "number") {
-    return new Date(value * 1000).toISOString();
+    return new Date(inMilliseconds(value, TIME_UNIT.SECOND)).toISOString();
   }
 
   if (typeof value !== "string" || value === "") {

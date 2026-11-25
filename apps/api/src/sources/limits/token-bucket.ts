@@ -1,3 +1,4 @@
+import { inMilliseconds, inSeconds, TIME_UNIT } from "../../platform/duration";
 export type BucketConfig = {
   /** Burst size: how many requests may go at once. */
   capacity: number;
@@ -26,12 +27,12 @@ export function reserve(
   nowMs: number,
   maxWaitMs: number
 ): Computation {
-  const elapsedSeconds = previous ? Math.max(0, nowMs - previous.updatedAtMs) / 1000 : 0;
+  const elapsedSeconds = previous ? inSeconds(Math.max(0, nowMs - previous.updatedAtMs), TIME_UNIT.MILLISECOND) : 0;
   const available = previous
     ? Math.min(config.capacity, previous.tokens + elapsedSeconds * config.refillPerSecond)
     : config.capacity;
   const remaining = available - 1;
-  const waitMs = remaining >= 0 ? 0 : Math.ceil((-remaining / config.refillPerSecond) * 1000);
+  const waitMs = remaining >= 0 ? 0 : Math.ceil(inMilliseconds(-remaining / config.refillPerSecond, TIME_UNIT.SECOND));
 
   if (waitMs > maxWaitMs) {
     return { granted: false, retryAfterMs: waitMs };

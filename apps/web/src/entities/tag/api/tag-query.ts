@@ -2,6 +2,7 @@ import { zGetTagResponse } from "@nocturne/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, type SourceId } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 export const tagQuery = (source: SourceId, name: string) =>
   queryOptions({
@@ -14,5 +15,5 @@ export const tagQuery = (source: SourceId, name: string) =>
           .query({ source })
           .get(`/tags/${encodeURIComponent(name)}`)
       ),
-    staleTime: 60 * 60 * 1000,
+    staleTime: inMilliseconds(1, TIME_UNIT.HOUR),
   });

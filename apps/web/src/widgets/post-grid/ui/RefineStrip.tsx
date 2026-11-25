@@ -1,5 +1,6 @@
 import { addTerm, parse, serialize, tagTerm } from "@nocturne/query";
 import { useNavigate } from "react-router";
+import { LuMinus } from "react-icons/lu";
 
 import { categoryDot } from "@/entities/tag";
 import type { Post } from "@/shared/api";
@@ -7,7 +8,6 @@ import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { tagLabel } from "@/shared/lib/format";
 import { type BrowseParams, browseHref } from "@/shared/lib/routes";
-import { MinusIcon } from "@/shared/ui/components/icons";
 
 import { refineChips } from "../model/refine";
 
@@ -72,7 +72,7 @@ export function RefineStrip({ posts, search }: { posts: readonly Post[]; search:
               }}
               className="flex w-0 items-center justify-center overflow-hidden border-l text-muted-foreground opacity-0 transition-[width,opacity] outline-none group-focus-within/chip:w-7 group-focus-within/chip:opacity-100 group-hover/chip:w-7 group-hover/chip:opacity-100 hover:bg-muted hover:text-destructive"
             >
-              <MinusIcon />
+              <LuMinus />
             </button>
           </li>
         ))}

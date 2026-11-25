@@ -37,4 +37,13 @@ export function parseEnv(source: Record<string, unknown>): Env {
   throw new Error(`Invalid environment variables:\n${problems.join("\n")}`);
 }
 
-export const env = parseEnv({ ...import.meta.env });
+/**
+ * Vite swaps each `import.meta.env.VITE_*` reference for its value at build time, so a variable must be written out
+ * here, one by one. Spreading `import.meta.env` does not reliably carry them into a built SPA. The `satisfies`
+ * makes a schema key without a line here a type error.
+ */
+const raw = {
+  VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+} satisfies Record<`${typeof PREFIX}${keyof Env}`, unknown>;
+
+export const env = parseEnv(raw);

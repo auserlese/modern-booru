@@ -9,8 +9,9 @@ import { SourceError } from "../sources/errors";
 import { type SourceCredential, sourceCredentialSchema } from "../sources/credentials";
 import type { SecretBox } from "./secret-box";
 import { SECRET_BOX } from "./tokens";
+import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 
-const TOUCH_AFTER_MS = 60 * 60 * 1000;
+const TOUCH_AFTER_MS = inMilliseconds(1, TIME_UNIT.HOUR);
 
 const contextOf = (accountId: string, source: SourceId) => `credential:${accountId}:${source}`;
 

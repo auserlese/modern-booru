@@ -22,7 +22,7 @@ export type AccountErrorDto = {
 
 export type PreferencesStateDtoOutput = {
     preferences: {
-        theme: 'dark' | 'dim' | 'mocha' | 'material' | 'light';
+        theme: 'dark' | 'dim' | 'mocha' | 'light';
         density: number;
         safeMode: boolean;
         blacklistMode: 'blur' | 'hide' | 'show';
@@ -35,7 +35,7 @@ export type PreferencesStateDtoOutput = {
 };
 
 export type PreferencesDto = {
-    theme?: 'dark' | 'dim' | 'mocha' | 'material' | 'light';
+    theme?: 'dark' | 'dim' | 'mocha' | 'light';
     density?: number;
     safeMode?: boolean;
     blacklistMode?: 'blur' | 'hide' | 'show';
@@ -313,6 +313,60 @@ export type PostPageDtoOutput = {
         safe: boolean;
     };
     hidden: number;
+};
+
+export type ShowcaseDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    }>;
 };
 
 export type PostDtoOutput = {
@@ -926,6 +980,93 @@ export type ImportResultDtoOutput = {
     blacklistSkipped: number;
 };
 
+export type PostDetailDtoOutput = {
+    post: {
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    };
+    capabilities: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
+    notes: {
+        postId: string;
+        items: Array<{
+            id: string;
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+            body: string;
+            version: number | null;
+            updatedAt: string | null;
+        }>;
+    } | null;
+    mine: {
+        actions: {
+            favorite: {
+                on: boolean;
+                sync: {
+                    state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+                };
+            } | null;
+            vote: {
+                value: -1 | 0 | 1;
+                sync: {
+                    state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+                };
+            } | null;
+        };
+        collectionIds: Array<string>;
+    } | null;
+};
+
 export type FollowListDtoOutput = {
     items: Array<{
         id: string;
@@ -1457,6 +1598,38 @@ export type ListPostsResponses = {
 };
 
 export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
+
+export type GetShowcaseData = {
+    body?: never;
+    path?: never;
+    query?: {
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    url: '/posts/showcase';
+};
+
+export type GetShowcaseErrors = {
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type GetShowcaseError = GetShowcaseErrors[keyof GetShowcaseErrors];
+
+export type GetShowcaseResponses = {
+    200: ShowcaseDtoOutput;
+};
+
+export type GetShowcaseResponse = GetShowcaseResponses[keyof GetShowcaseResponses];
 
 export type GetPostData = {
     body?: never;
@@ -2383,6 +2556,50 @@ export type ImportLocalDataResponses = {
 };
 
 export type ImportLocalDataResponse = ImportLocalDataResponses[keyof ImportLocalDataResponses];
+
+export type GetPostDetailData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/detail';
+};
+
+export type GetPostDetailErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type GetPostDetailError = GetPostDetailErrors[keyof GetPostDetailErrors];
+
+export type GetPostDetailResponses = {
+    200: PostDetailDtoOutput;
+};
+
+export type GetPostDetailResponse = GetPostDetailResponses[keyof GetPostDetailResponses];
 
 export type ListFollowsData = {
     body?: never;

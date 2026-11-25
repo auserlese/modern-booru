@@ -46,7 +46,6 @@ export const zPreferencesStateDtoOutput = z.object({
             'dark',
             'dim',
             'mocha',
-            'material',
             'light'
         ]).default('dark'),
         density: z.int().gte(1).lte(10).default(7),
@@ -69,7 +68,6 @@ export const zPreferencesDto = z.object({
         'dark',
         'dim',
         'mocha',
-        'material',
         'light'
     ]).optional().default('dark'),
     density: z.int().gte(1).lte(10).optional().default(7),
@@ -513,6 +511,82 @@ export const zPostPageDtoOutput = z.object({
         safe: z.boolean()
     }),
     hidden: z.int().gte(0).lte(9007199254740991)
+});
+
+export const zShowcaseDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        sourceId: z.string(),
+        rating: z.enum([
+            'g',
+            's',
+            'q',
+            'e'
+        ]),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991),
+        favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        width: z.int().gt(0).lte(9007199254740991),
+        height: z.int().gt(0).lte(9007199254740991),
+        kind: z.enum([
+            'image',
+            'gif',
+            'video'
+        ]),
+        tags: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            postCount: z.int().gte(0).lte(9007199254740991).nullable()
+        })),
+        originUrl: z.string().nullable(),
+        pageUrl: z.string(),
+        duration: z.number().gte(0).nullable(),
+        video: z.object({
+            mimeType: z.enum(['video/mp4', 'video/webm'])
+        }).nullable(),
+        blacklistedBy: z.string().nullable(),
+        renditions: z.object({
+            thumb: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            display: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            displayAvif: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            poster: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            placeholder: z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })
+        })
+    }))
 });
 
 export const zPostDtoOutput = z.object({
@@ -1521,6 +1595,184 @@ export const zImportResultDtoOutput = z.object({
     blacklistSkipped: z.int().gte(0).lte(9007199254740991)
 });
 
+export const zPostDetailDtoOutput = z.object({
+    post: z.object({
+        id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        sourceId: z.string(),
+        rating: z.enum([
+            'g',
+            's',
+            'q',
+            'e'
+        ]),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991),
+        favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        width: z.int().gt(0).lte(9007199254740991),
+        height: z.int().gt(0).lte(9007199254740991),
+        kind: z.enum([
+            'image',
+            'gif',
+            'video'
+        ]),
+        tags: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            postCount: z.int().gte(0).lte(9007199254740991).nullable()
+        })),
+        originUrl: z.string().nullable(),
+        pageUrl: z.string(),
+        duration: z.number().gte(0).nullable(),
+        video: z.object({
+            mimeType: z.enum(['video/mp4', 'video/webm'])
+        }).nullable(),
+        blacklistedBy: z.string().nullable(),
+        renditions: z.object({
+            thumb: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            display: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            displayAvif: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            poster: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            placeholder: z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })
+        })
+    }),
+    capabilities: z.array(z.enum([
+        'favorite',
+        'vote',
+        'comment',
+        'comment_read',
+        'notes',
+        'pools',
+        'similar',
+        'reverse_search'
+    ])),
+    notes: z.object({
+        postId: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        items: z.array(z.object({
+            id: z.string(),
+            x: z.number().gte(0).lte(100),
+            y: z.number().gte(0).lte(100),
+            width: z.number().gte(0).lte(100),
+            height: z.number().gte(0).lte(100),
+            body: z.string(),
+            version: z.int().gte(0).lte(9007199254740991).nullable(),
+            updatedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable()
+        }))
+    }).nullable(),
+    mine: z.object({
+        actions: z.object({
+            favorite: z.object({
+                on: z.boolean(),
+                sync: z.object({
+                    state: z.enum([
+                        'synced',
+                        'pending',
+                        'failed',
+                        'unsupported',
+                        'needs_credentials'
+                    ]),
+                    reason: z.enum([
+                        'upstream_rate_limited',
+                        'upstream_unavailable',
+                        'upstream_timeout',
+                        'tag_limit_exceeded',
+                        'invalid_query',
+                        'unsupported_query',
+                        'not_found',
+                        'invalid_cursor',
+                        'unknown_source',
+                        'credentials_required',
+                        'credentials_unsupported',
+                        'forbidden',
+                        'unauthorized',
+                        'adult_confirmation_required',
+                        'too_many_requests',
+                        'conflict',
+                        'limit_reached',
+                        'unsupported_capability',
+                        'saving_unavailable',
+                        'upstream_rejected',
+                        'reverse_search_unavailable'
+                    ]).nullable()
+                })
+            }).nullable(),
+            vote: z.object({
+                value: z.union([
+                    z.literal(-1),
+                    z.literal(0),
+                    z.literal(1)
+                ]),
+                sync: z.object({
+                    state: z.enum([
+                        'synced',
+                        'pending',
+                        'failed',
+                        'unsupported',
+                        'needs_credentials'
+                    ]),
+                    reason: z.enum([
+                        'upstream_rate_limited',
+                        'upstream_unavailable',
+                        'upstream_timeout',
+                        'tag_limit_exceeded',
+                        'invalid_query',
+                        'unsupported_query',
+                        'not_found',
+                        'invalid_cursor',
+                        'unknown_source',
+                        'credentials_required',
+                        'credentials_unsupported',
+                        'forbidden',
+                        'unauthorized',
+                        'adult_confirmation_required',
+                        'too_many_requests',
+                        'conflict',
+                        'limit_reached',
+                        'unsupported_capability',
+                        'saving_unavailable',
+                        'upstream_rejected',
+                        'reverse_search_unavailable'
+                    ]).nullable()
+                })
+            }).nullable()
+        }),
+        collectionIds: z.array(z.string())
+    }).nullable()
+});
+
 export const zFollowListDtoOutput = z.object({
     items: z.array(z.object({
         id: z.string(),
@@ -1749,6 +2001,19 @@ export const zListPostsQuery = z.object({
 });
 
 export const zListPostsResponse = zPostPageDtoOutput;
+
+export const zGetShowcaseQuery = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]).optional().default('danbooru')
+});
+
+export const zGetShowcaseResponse = zShowcaseDtoOutput;
 
 export const zGetPostPath = z.object({
     id: z.string().min(1).max(100)
@@ -1999,6 +2264,12 @@ export const zRenameSavedSearchResponse = zSavedSearchDtoOutput;
 export const zImportLocalDataBody = zImportLocalDto;
 
 export const zImportLocalDataResponse = zImportResultDtoOutput;
+
+export const zGetPostDetailPath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zGetPostDetailResponse = zPostDetailDtoOutput;
 
 export const zListFollowsResponse = zFollowListDtoOutput;
 

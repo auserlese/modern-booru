@@ -1,5 +1,7 @@
 import { m } from "@/shared/i18n";
+import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/primitives/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/shared/ui/primitives/empty";
 
 import { describeError } from "./describe-error";
 
@@ -17,19 +19,25 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div
+    <Empty
       role="alert"
-      className={className ?? "mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center"}
+      className={cn("mx-auto max-w-md py-16", className)}
     >
-      <p className="text-destructive">{describeError(error, sourceName)}</p>
+      <EmptyHeader>
+        <EmptyDescription className="text-destructive">
+          {describeError(error, sourceName)}
+        </EmptyDescription>
+      </EmptyHeader>
       {onRetry ? (
-        <Button
-          variant="outline"
-          onClick={onRetry}
-        >
-          {retryLabel}
-        </Button>
+        <EmptyContent>
+          <Button
+            variant="outline"
+            onClick={onRetry}
+          >
+            {retryLabel}
+          </Button>
+        </EmptyContent>
       ) : null}
-    </div>
+    </Empty>
   );
 }

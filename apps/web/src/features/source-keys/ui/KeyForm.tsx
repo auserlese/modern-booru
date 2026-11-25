@@ -8,10 +8,8 @@ import { ApiError, type CredentialStatus, type SourceInfo } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { Field } from "@/shared/ui/components/Field";
-import { EyeIcon } from "@/shared/ui/components/icons";
 import { Button } from "@/shared/ui/primitives/button";
 import { Checkbox } from "@/shared/ui/primitives/checkbox";
-import { Input } from "@/shared/ui/primitives/input";
 
 function failureText(error: unknown, source: SourceInfo): string {
   if (error instanceof ApiError && error.code === "forbidden") {
@@ -40,13 +38,10 @@ export function KeyForm({
   const connect = useConnectCredential();
   const [user, setUser] = useState(existing?.user ?? "");
   const [key, setKey] = useState("");
-  const [shown, setShown] = useState(false);
   const { account } = useAccount();
   const savingEnabled = useQuery(credentialsQuery).data?.savingEnabled ?? false;
   const [remember, setRemember] = useState(existing?.storage === "saved");
   const rememberId = useId();
-  const keyId = useId();
-  const noteId = useId();
 
   const submit = (event: React.SyntheticEvent) => {
     event.preventDefault();
@@ -83,49 +78,23 @@ export function KeyForm({
         autoComplete="off"
         required
       />
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor={keyId}
-          className="text-sm font-medium"
-        >
-          {m.source_key_field_key()}
-        </label>
-        <div className="relative">
-          <Input
-            id={keyId}
-            type={shown ? "text" : "password"}
-            value={key}
-            onChange={(event) => {
-              setKey(event.target.value);
-            }}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            required
-            aria-describedby={noteId}
-            aria-invalid={connect.isError ? true : undefined}
-            className="pr-10"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setShown((value) => !value);
-            }}
-            aria-pressed={shown}
-            aria-label={shown ? m.source_key_hide() : m.source_key_show()}
-            title={shown ? m.source_key_hide() : m.source_key_show()}
-            className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <EyeIcon off={shown} />
-          </button>
-        </div>
-        <p
-          id={noteId}
-          className="text-xs text-muted-foreground"
-        >
-          {remember ? m.source_key_remember_hint({ source: source.name }) : m.source_key_session()}
-        </p>
-      </div>
+      <Field
+        label={m.source_key_field_key()}
+        type="password"
+        revealLabels={{ show: m.source_key_show(), hide: m.source_key_hide() }}
+        value={key}
+        onChange={(event) => {
+          setKey(event.target.value);
+        }}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        required
+        aria-invalid={connect.isError ? true : undefined}
+        hint={
+          remember ? m.source_key_remember_hint({ source: source.name }) : m.source_key_session()
+        }
+      />
       {savingEnabled ? (
         account ? (
           <div className="flex items-start gap-2">

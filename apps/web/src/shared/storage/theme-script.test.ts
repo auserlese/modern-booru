@@ -45,7 +45,7 @@ describe("applyStoredTheme", () => {
 describe("themeBootstrapScript", () => {
   it("is one self-invoking call that carries the key, the themes and the function", () => {
     expect(themeBootstrapScript).toContain(JSON.stringify(LOCAL_PREFERENCES_KEY));
-    expect(themeBootstrapScript).toContain('"material"');
+    expect(themeBootstrapScript).toContain('"mocha"');
     expect(themeBootstrapScript).toMatch(/^\(function/);
     expect(themeBootstrapScript).not.toMatch(/\bimport\b|\bexport\b/);
   });

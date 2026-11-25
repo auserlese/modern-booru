@@ -15,6 +15,7 @@ import { planQuery, toMatchable } from "../sources/query-plan";
 import type { SourceRegistry } from "../sources/registry";
 import { SOURCE_REGISTRY } from "../sources/tokens";
 import { nextPollAt, stateAfterFailure } from "./schedule";
+import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 
 type Target = typeof followTargets.$inferSelect;
 
@@ -23,7 +24,7 @@ const PAGE_SIZE = 40;
 const MAX_PAGES = 3;
 const BASELINE_POSTS = 20;
 /** A worker that dies mid-poll leaves its target claimed for this long; then another worker takes it. */
-const LEASE_MS = 5 * 60_000;
+const LEASE_MS = inMilliseconds(5, TIME_UNIT.MINUTE);
 const DUE_BATCH = 25;
 const SEEN_KEEP_DAYS = 90;
 
@@ -88,7 +89,7 @@ export class FollowPoller {
 
     await this.db
       .delete(feedSeen)
-      .where(sql`${feedSeen.seenAt} < ${new Date(now.getTime() - SEEN_KEEP_DAYS * 86_400_000).toISOString()}::timestamptz`);
+      .where(sql`${feedSeen.seenAt} < ${new Date(now.getTime() - inMilliseconds(SEEN_KEEP_DAYS, TIME_UNIT.DAY)).toISOString()}::timestamptz`);
 
     return claimed.length;
   }
@@ -200,13 +201,13 @@ export class FollowPoller {
   private nextAt(now: Date, failures: number, retryAfterSeconds?: number): number {
     const at = nextPollAt({
       now: now.getTime(),
-      intervalMs: this.env.FOLLOW_POLL_INTERVAL_SECONDS * 1000,
+      intervalMs: inMilliseconds(this.env.FOLLOW_POLL_INTERVAL_SECONDS, TIME_UNIT.SECOND),
       failures,
-      backoffMs: this.env.FOLLOW_BACKOFF_SECONDS * 1000,
+      backoffMs: inMilliseconds(this.env.FOLLOW_BACKOFF_SECONDS, TIME_UNIT.SECOND),
       random: Math.random(),
     });
 
-    return retryAfterSeconds ? Math.max(at, now.getTime() + retryAfterSeconds * 1000) : at;
+    return retryAfterSeconds ? Math.max(at, now.getTime() + inMilliseconds(retryAfterSeconds, TIME_UNIT.SECOND)) : at;
   }
 
   private async fail(target: Target, error: unknown, now: Date): Promise<void> {

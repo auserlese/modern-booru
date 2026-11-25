@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
@@ -12,7 +13,6 @@ import {
 import { postActionsKey } from "@/entities/post-action";
 import { m } from "@/shared/i18n";
 import { localFavorites } from "@/shared/storage";
-import { useToast } from "@/shared/ui/components/use-toast";
 
 export type Favorites = {
   isFavorite: (postId: string) => boolean;
@@ -30,7 +30,6 @@ export function useFavorites(postIds: readonly string[]): Favorites {
   const memberships = useMemberships(postIds, account !== null);
   const setMembership = useSetMembership();
   const client = useQueryClient();
-  const toast = useToast();
   const local = useSyncExternalStore(
     localFavorites.subscribe,
     localFavorites.read,
@@ -62,13 +61,13 @@ export function useFavorites(postIds: readonly string[]): Favorites {
       try {
         await setMembership(postId, favoritesId ?? FAVORITES, !isFavorite(postId));
       } catch {
-        toast(m.favorite_failed());
+        toast.error(m.favorite_failed());
       } finally {
         // Where the push to the Source stands changed with it.
         void client.invalidateQueries({ queryKey: postActionsKey });
       }
     },
-    [account, client, favoritesId, isFavorite, setMembership, toast]
+    [account, client, favoritesId, isFavorite, setMembership]
   );
 
   return { isFavorite, toggle };

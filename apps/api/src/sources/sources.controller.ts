@@ -23,6 +23,8 @@ import {
   PostParamsDto,
   RelatedQueryDto,
   ReverseSearchDto,
+  ShowcaseDto,
+  ShowcaseQueryDto,
   SimilarPostsDto,
   SourceListDto,
   TagDto,
@@ -34,7 +36,7 @@ import { ExtrasService } from "./extras.service";
 import { SourcesService } from "./sources.service";
 
 /** Documents each typed failure, so the generated client knows the status and body the UI will see. */
-function ApiSourceErrors(...codes: ApiErrorCode[]) {
+export function ApiSourceErrors(...codes: ApiErrorCode[]) {
   const statuses = [...new Set(codes.map((code) => apiErrorStatus[code]))];
 
   return applyDecorators(
@@ -48,7 +50,7 @@ function ApiSourceErrors(...codes: ApiErrorCode[]) {
   );
 }
 
-const UPSTREAM_ERRORS: ApiErrorCode[] = [
+export const UPSTREAM_ERRORS: ApiErrorCode[] = [
   "upstream_rate_limited",
   "upstream_unavailable",
   "upstream_timeout",
@@ -176,6 +178,18 @@ export class PostsController {
       },
       viewer
     );
+  }
+
+  // Declared before `:id`, which would otherwise swallow "showcase".
+  @Get("showcase")
+  @ApiOperation({
+    operationId: "getShowcase",
+    summary: "Well liked general-rated images for the login art, the same for every visitor and kept for an hour",
+  })
+  @ZodResponse({ status: 200, type: ShowcaseDto })
+  @ApiSourceErrors(...UPSTREAM_ERRORS)
+  showcase(@Query() query: ShowcaseQueryDto) {
+    return this.sources.showcase(query.source);
   }
 
   @Get(":id")

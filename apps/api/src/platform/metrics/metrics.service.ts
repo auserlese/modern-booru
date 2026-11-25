@@ -4,6 +4,7 @@ import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from "@pro
 import type { CacheResult } from "../../sources/cache";
 import type { UpstreamCall } from "../../sources/upstream-client";
 import { QueueMonitor } from "../queue-monitor";
+import { inSeconds, TIME_UNIT } from "../duration";
 
 const HTTP_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 
@@ -75,7 +76,7 @@ export class MetricsService {
 
   observeUpstream(call: UpstreamCall) {
     this.upstreamCalls.inc({ source: call.source, status: String(call.status) });
-    this.upstreamDuration.observe({ source: call.source }, call.durationMs / 1000);
+    this.upstreamDuration.observe({ source: call.source }, inSeconds(call.durationMs, TIME_UNIT.MILLISECOND));
   }
 
   observeCache(event: { resource: string; result: CacheResult }) {

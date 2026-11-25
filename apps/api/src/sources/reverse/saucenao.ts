@@ -4,6 +4,7 @@ import { z } from "zod";
 import { SourceError } from "../errors";
 import type { RateLimiter } from "../limits/rate-limiter";
 import type { BucketConfig } from "../limits/token-bucket";
+import { inMilliseconds, TIME_UNIT } from "../../platform/duration";
 
 /** What a SauceNAO match looks like before it is a `ReverseMatch`: no thumbnail, which only our own Posts have. */
 export type OutsideMatch = Omit<ReverseMatch, "thumbnail" | "provider"> & { provider: "saucenao" };
@@ -93,7 +94,7 @@ export class SauceNaoClient {
     try {
       response = await this.fetchImpl(url, {
         headers: { "user-agent": this.options.userAgent, accept: "application/json" },
-        signal: AbortSignal.timeout(this.options.timeoutMs ?? 15_000),
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? inMilliseconds(15, TIME_UNIT.SECOND)),
       });
     } catch (error) {
       const timeout = error instanceof DOMException && error.name === "TimeoutError";

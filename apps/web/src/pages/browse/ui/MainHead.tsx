@@ -1,6 +1,7 @@
 import { parse, serializeTerm } from "@nocturne/query";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import { LuPanelLeft } from "react-icons/lu";
 
 import { followTargetOf } from "@/entities/follow";
 import { postsQuery } from "@/entities/post";
@@ -10,14 +11,13 @@ import { m } from "@/shared/i18n";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { browseHref } from "@/shared/lib/routes";
 import { shortcuts } from "@/shared/lib/shortcuts/registry";
-import { PanelIcon } from "@/shared/ui/components/icons";
-import { tip } from "@/shared/ui/components/tip";
 import { cn } from "@/shared/lib/cn";
 import { useGridStyle } from "@/widgets/post-grid";
 
 import { type SortId, withSort } from "../model/sort";
 import { SortMenu } from "./SortMenu";
 import { ViewSwitch } from "./ViewSwitch";
+import { Tip } from "@/shared/ui/components/Tip";
 
 const RAIL_KEYS = shortcuts.find((shortcut) => shortcut.id === "rail")?.display[0] ?? "";
 
@@ -49,26 +49,26 @@ export function MainHead({
 
   return (
     <div className="mb-4 flex items-center gap-3">
-      <button
-        type="button"
-        aria-pressed={railOpen}
-        aria-label={toggleLabel}
-        data-tip={`${toggleLabel}  ${RAIL_KEYS}`}
-        onClick={onToggleRail}
-        className={cn(
-          tip,
-          "-ml-2 flex size-[34px] shrink-0 items-center justify-center rounded-lg text-subtle outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-pressed:text-muted-foreground aria-pressed:hover:text-foreground"
-        )}
-      >
-        <PanelIcon size={18} />
-        {!railOpen && filtered ? (
-          <span
-            role="img"
-            aria-label={m.head_filters_active()}
-            className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
-          />
-        ) : null}
-      </button>
+      <Tip label={`${toggleLabel}  ${RAIL_KEYS}`}>
+        <button
+          type="button"
+          aria-pressed={railOpen}
+          aria-label={toggleLabel}
+          onClick={onToggleRail}
+          className={cn(
+            "relative -ml-2 flex size-[34px] shrink-0 items-center justify-center rounded-lg text-subtle outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-pressed:text-muted-foreground aria-pressed:hover:text-foreground"
+          )}
+        >
+          <LuPanelLeft size={18} />
+          {!railOpen && filtered ? (
+            <span
+              role="img"
+              aria-label={m.head_filters_active()}
+              className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
+            />
+          ) : null}
+        </button>
+      </Tip>
       <span
         aria-hidden
         className="h-8 w-px shrink-0 bg-border"
@@ -108,9 +108,7 @@ export function MainHead({
           source={search.source}
           sourceLabel={sourceName}
           onChoose={(id: SortId) => {
-            void navigate(
-              browseHref({ ...search, q: withSort(search.q, id) })
-            );
+            void navigate(browseHref({ ...search, q: withSort(search.q, id) }));
           }}
         />
         <ViewSwitch

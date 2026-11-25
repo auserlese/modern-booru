@@ -5,6 +5,7 @@ import {
   poolPageSchema,
   poolPostsSchema,
   poolSchema,
+  postDetailSchema,
   reverseSearchSchema,
   similarPostsSchema,
   sourceListSchema,
@@ -124,6 +125,29 @@ describe("GET /pools/:id/posts", () => {
   });
 });
 
+describe("GET /posts/:id/detail", () => {
+  it("gives the Post, its capabilities and its notes in one answer, with nothing of an Account for a visitor", async () => {
+    const response = await (await start()).inject({ method: "GET", url: "/posts/danbooru:12607104/detail" });
+    const detail = postDetailSchema.parse(response.json());
+
+    expect(detail.post.id).toBe("danbooru:12607104");
+    expect(detail.capabilities).toContain("notes");
+    expect(detail.notes?.postId).toBe("danbooru:12607104");
+    expect(detail.notes?.items.length).toBeGreaterThan(0);
+    expect(detail.mine).toBeNull();
+  });
+
+  it("leaves notes null for a Source that has none, and answers a missing Post as not_found", async () => {
+    const instance = await start();
+    const safe = postDetailSchema.parse((await instance.inject({ method: "GET", url: "/posts/safebooru:5000/detail" })).json());
+    const missing = await instance.inject({ method: "GET", url: "/posts/danbooru:99999999/detail" });
+
+    expect(safe.capabilities).not.toContain("notes");
+    expect(safe.notes).toBeNull();
+    expect(missing.statusCode).toBe(404);
+  });
+});
+
 describe("GET /posts/:id/notes", () => {
   it("gives boxes in percent of the original size with plain text and no inactive notes", async () => {
     const response = await (await start()).inject({ method: "GET", url: "/posts/danbooru:12607104/notes" });
@@ -162,6 +186,17 @@ describe("similar and more from the artist", () => {
     for (const entry of found.items) {
       expect(entry.post.tags.some((tag) => found.basis.includes(tag.name))).toBe(true);
     }
+  });
+
+  it("starts at the number of tags the Source takes, so Danbooru is asked once with two", async () => {
+    const instance = await start();
+    const found = similarPostsSchema.parse(
+      (await instance.inject({ method: "GET", url: "/posts/danbooru:12606686/similar?limit=5" })).json()
+    );
+    const searches = upstream.requests.filter((path) => path.includes("/posts.json"));
+
+    expect(found.basis).toHaveLength(2);
+    expect(searches).toHaveLength(1);
   });
 
   it("lists the artist's other Posts", async () => {

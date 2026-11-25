@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/primitives/button";
 import { shortcutsSheet, useShortcutsSheetOpen } from "../model/sheet";
 import { cn } from "@/shared/lib/cn";
 import { sectionTitle } from "@/shared/ui/components/section-title";
+import { Kbd } from "@/shared/ui/primitives/kbd";
 
 const scopes: readonly [ShortcutScope, () => string][] = [
   ["global", m.shortcuts_scope_global],
@@ -56,12 +57,7 @@ export function ShortcutsHost() {
                     <dt>{shortcut.description()}</dt>
                     <dd className="flex gap-1">
                       {shortcut.display.map((keys) => (
-                        <kbd
-                          key={keys}
-                          className="rounded-md border bg-muted px-1.5 py-0.5 font-mono text-xs"
-                        >
-                          {keys}
-                        </kbd>
+                        <Kbd key={keys}>{keys}</Kbd>
                       ))}
                     </dd>
                   </div>

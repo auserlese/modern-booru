@@ -1,4 +1,5 @@
 import { cn } from "@/shared/lib/cn";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/primitives/empty";
 
 /** `compact` fits a narrow rail: less padding, a smaller title, and the body is optional. */
 export function EmptyState({
@@ -11,14 +12,11 @@ export function EmptyState({
   compact?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "mx-auto flex flex-col items-center text-center",
-        compact ? "gap-1 py-5" : "max-w-md gap-2 py-16"
-      )}
-    >
-      <p className={cn("font-medium", compact ? "text-sm" : "text-base")}>{title}</p>
-      {body ? <p className="text-muted-foreground">{body}</p> : null}
-    </div>
+    <Empty className={cn("mx-auto", compact ? "gap-1 p-0 py-5" : "max-w-md py-16")}>
+      <EmptyHeader className={compact ? "gap-1" : undefined}>
+        <EmptyTitle className={compact ? "text-sm" : "text-base"}>{title}</EmptyTitle>
+        {body ? <EmptyDescription>{body}</EmptyDescription> : null}
+      </EmptyHeader>
+    </Empty>
   );
 }

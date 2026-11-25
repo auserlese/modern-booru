@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { LuMinus, LuPlus, LuX } from "react-icons/lu";
 
 import { m } from "@/shared/i18n";
 import { isTypingTarget } from "@/shared/lib/shortcuts/registry";
-import { CloseIcon, MinusIcon, PlusIcon } from "@/shared/ui/components/icons";
 
 import {
   clampView,
@@ -271,7 +271,7 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
           }}
           className={hudButton}
         >
-          <MinusIcon />
+          <LuMinus />
         </button>
         <span
           data-testid="zoom-percent"
@@ -288,7 +288,7 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
           }}
           className={hudButton}
         >
-          <PlusIcon />
+          <LuPlus />
         </button>
         {zoomed ? (
           <button
@@ -300,7 +300,7 @@ export function ZoomStage({ natural, children, overlay, onSwipe }: Props) {
             }}
             className={hudButton}
           >
-            <CloseIcon />
+            <LuX />
           </button>
         ) : null}
       </div>

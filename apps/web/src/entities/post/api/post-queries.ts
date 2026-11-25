@@ -1,7 +1,7 @@
-import { zGetPostResponse, zListPostsResponse } from "@nocturne/api-client";
+import { zGetPostDetailResponse, zListPostsResponse } from "@nocturne/api-client";
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { http, request, type Post, type PostPage, type SourceId } from "@/shared/api";
+import { http, request, type Post, type PostDetail, type PostPage, type SourceId } from "@/shared/api";
 
 export const PAGE_SIZE = 50;
 
@@ -46,10 +46,31 @@ function findLoadedPost(client: QueryClient, id: string): Post | undefined {
   return undefined;
 }
 
-export const postQuery = (client: QueryClient, id: string) =>
+/**
+ * The Post with its notes, the Source's capabilities and the viewer's own state on it, in one request. The grid's
+ * copy of the Post stands in until it answers, with nothing else known yet. `onLoaded` runs before the answer is
+ * stored, so whatever it fills is ready when the view first renders from it.
+ */
+export const postDetailQuery = (
+  client: QueryClient,
+  id: string,
+  onLoaded?: (detail: PostDetail) => void
+) =>
   queryOptions({
-    queryKey: ["post", id],
-    queryFn: ({ signal }) =>
-      request(zGetPostResponse, http.options({ signal }).get(`/posts/${encodeURIComponent(id)}`)),
-    placeholderData: () => findLoadedPost(client, id),
+    queryKey: ["post", id, "detail"],
+    queryFn: async ({ signal }) => {
+      const detail = await request(
+        zGetPostDetailResponse,
+        http.options({ signal }).get(`/posts/${encodeURIComponent(id)}/detail`)
+      );
+
+      onLoaded?.(detail);
+
+      return detail;
+    },
+    placeholderData: (): PostDetail | undefined => {
+      const post = findLoadedPost(client, id);
+
+      return post ? { post, capabilities: [], notes: null, mine: null } : undefined;
+    },
   });

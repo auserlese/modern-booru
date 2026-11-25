@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Outlet, useNavigate, useParams } from "react-router";
+import { LuX } from "react-icons/lu";
 
 import { useAccount } from "@/entities/account";
 import {
@@ -20,7 +21,6 @@ import type { CollectionItem } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { collectionPostHref, DEFAULT_SOURCE } from "@/shared/lib/routes";
 import { describeError } from "@/shared/ui/components/describe-error";
-import { CloseIcon } from "@/shared/ui/components/icons";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
@@ -32,11 +32,11 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/shared/ui/primitives/dialog";
-import { Input } from "@/shared/ui/primitives/input";
 import { AppHeader } from "@/widgets/app-header";
 
 import { LoginNeeded } from "./LoginNeeded";
 import { AppLink } from "@/shared/ui/components/app-link";
+import { InputWithAction } from "@/shared/ui/components/InputWithAction";
 
 function Item({
   item,
@@ -54,7 +54,7 @@ function Item({
       label={m.collection_remove_item()}
       onClick={onRemove}
     >
-      <CloseIcon size={16} />
+      <LuX size={16} />
     </TileButton>
   );
 
@@ -109,7 +109,6 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
   const [name, setName] = useState(title);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fieldId = useId();
   const isFavorites = id === FAVORITES;
 
   const save = async () => {
@@ -146,28 +145,18 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
             void save();
           }}
         >
-          <label
-            htmlFor={fieldId}
-            className="sr-only"
-          >
-            {m.collection_rename_label()}
-          </label>
-          <Input
-            id={fieldId}
+          <InputWithAction
+            label={m.collection_rename_label()}
+            action={m.collection_save()}
+            actionDisabled={name.trim() === ""}
+            invalid={error !== null}
             value={name}
             maxLength={60}
             autoFocus
-            aria-invalid={error !== null}
             onChange={(event) => {
               setName(event.target.value);
             }}
           />
-          <Button
-            type="submit"
-            disabled={name.trim() === ""}
-          >
-            {m.collection_save()}
-          </Button>
           {error ? (
             <p
               role="alert"

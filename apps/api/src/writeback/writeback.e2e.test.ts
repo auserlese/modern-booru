@@ -10,6 +10,7 @@ import {
   credentialListSchema,
   credentialStatusSchema,
   postActionsMapSchema,
+  postDetailSchema,
   syncSchema,
 } from "@nocturne/schemas";
 import { Pool } from "pg";
@@ -319,6 +320,21 @@ describe("saved Credentials", () => {
 
     await run('delete from "user" where id = $1', [web.id]);
     expect(await rowsOf(sealed, "select ciphertext, key_version, user_label, account_id from credentials where account_id = $1", [web.id])).toEqual([]);
+  });
+});
+
+describe("GET /posts/:id/detail for an Account", () => {
+  it("carries the Favorite with its sync state and the Collections holding the Post", async () => {
+    const web = await account(await boot());
+    const before = postDetailSchema.parse((await web.call("GET", `/posts/${POST}/detail`)).json());
+
+    expect(before.mine).toEqual({ actions: { favorite: null, vote: null }, collectionIds: [] });
+
+    const item = await favorite(web);
+    const after = postDetailSchema.parse((await web.call("GET", `/posts/${POST}/detail`)).json());
+
+    expect(after.mine?.actions.favorite).toEqual({ on: true, sync: item.sync });
+    expect(after.mine?.collectionIds).toHaveLength(1);
   });
 });
 

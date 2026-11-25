@@ -2,6 +2,7 @@ import type { SourceId } from "@nocturne/schemas";
 
 import { SourceError } from "../sources/errors";
 import { isAllowedMediaUrl, MEDIA_POLICIES } from "./policy";
+import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 
 /** What the fetcher needs of `fetch`, so a test can pass a plain function. */
 export type FetchLike = (url: URL, init: RequestInit) => Promise<Response>;
@@ -32,7 +33,7 @@ export class MediaFetcher {
 
   constructor(private readonly options: MediaFetcherOptions) {
     this.fetchImpl = options.fetch ?? fetch;
-    this.headersTimeoutMs = options.headersTimeoutMs ?? 15_000;
+    this.headersTimeoutMs = options.headersTimeoutMs ?? inMilliseconds(15, TIME_UNIT.SECOND);
   }
 
   allows(source: SourceId, url: URL): boolean {

@@ -7,6 +7,7 @@ import {
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type VoteValue } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 export const postActionsKey = ["post-actions"] as const;
 
@@ -24,7 +25,7 @@ export const postActionsQuery = (postIds: readonly string[], enabled: boolean) =
           .query({ postIds: postIds.join(",") })
           .get("/post-actions")
       ),
-    staleTime: 30 * 1000,
+    staleTime: inMilliseconds(30, TIME_UNIT.SECOND),
     enabled: enabled && postIds.length > 0,
     refetchInterval: (query) =>
       Object.values(query.state.data?.actions ?? {}).some(
@@ -47,7 +48,7 @@ export const commentsQuery = (postId: string, enabled: boolean) =>
     queryKey: [...commentsKey, postId],
     queryFn: ({ signal }) =>
       request(zListCommentsResponse, http.options({ signal }).get(`/posts/${encode(postId)}/comments`)),
-    staleTime: 30 * 1000,
+    staleTime: inMilliseconds(30, TIME_UNIT.SECOND),
     enabled,
   });
 

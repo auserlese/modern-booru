@@ -13,5 +13,6 @@ import { SavedSearchesService } from "./saved-searches.service";
   imports: [SourcesModule, WritebackModule],
   controllers: [CollectionsController, SavedSearchesController, ImportController],
   providers: [CollectionsService, SavedSearchesService],
+  exports: [CollectionsService],
 })
 export class PersonalModule {}

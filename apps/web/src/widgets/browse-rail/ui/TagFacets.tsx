@@ -11,6 +11,11 @@ import { cn } from "@/shared/lib/cn";
 import type { BrowseParams } from "@/shared/lib/routes";
 import { browseHref } from "@/shared/lib/routes";
 import { sectionTitle } from "@/shared/ui/components/section-title";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/shared/ui/primitives/collapsible";
 
 import { type Facet, facetsOf } from "../model/facets";
 import {
@@ -68,18 +73,15 @@ export function TagFacets({ search }: { search: BrowseParams }) {
         const rows: Facet[] = all ? facets : facets.slice(0, VISIBLE);
 
         return (
-          <section
+          <Collapsible
             key={category}
-            className="flex flex-col"
+            open={!isClosed}
+            onOpenChange={() => {
+              setClosed(flip(closed, category));
+            }}
+            render={<section className="flex flex-col" />}
           >
-            <button
-              type="button"
-              aria-expanded={!isClosed}
-              onClick={() => {
-                setClosed(flip(closed, category));
-              }}
-              className="mb-1 flex items-center gap-2 border-b pb-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <CollapsibleTrigger className="mb-1 flex items-center gap-2 border-b pb-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span
                 aria-hidden
                 className={cn("size-1.5 rounded-full", categoryDot[category])}
@@ -92,10 +94,10 @@ export function TagFacets({ search }: { search: BrowseParams }) {
               >
                 {isClosed ? "+" : "−"}
               </span>
-            </button>
+            </CollapsibleTrigger>
 
-            {isClosed ? null : (
-              <ul className="flex flex-col">
+            <CollapsibleContent render={<ul className="flex flex-col" />}>
+              <>
                 {rows.map((facet) => {
                   const state = tagState(query, facet.name);
 
@@ -108,16 +110,24 @@ export function TagFacets({ search }: { search: BrowseParams }) {
                         aria-hidden
                         className={cn("size-1.5 shrink-0 rounded-full", categoryDot[category])}
                       />
-                      <span
-                        title={facet.name}
+                      <button
+                        type="button"
+                        title={
+                          state === "none"
+                            ? m.facet_only({ tag: facet.name })
+                            : m.facet_remove({ tag: facet.name })
+                        }
+                        onClick={() => {
+                          go(state === "none" ? onlyTag(facet.name) : clearTag(query, facet.name));
+                        }}
                         className={cn(
-                          "min-w-0 flex-1 truncate text-muted-foreground group-hover/tag:text-foreground",
+                          "h-full min-w-0 flex-1 truncate text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                           state === "excluded" && "text-muted-foreground line-through",
                           state === "included" && "text-foreground"
                         )}
                       >
                         {facet.name.replaceAll("_", " ")}
-                      </span>
+                      </button>
                       {state === "none" ? (
                         <span className="hidden items-center group-focus-within/tag:flex group-hover/tag:flex">
                           <button
@@ -130,17 +140,6 @@ export function TagFacets({ search }: { search: BrowseParams }) {
                             className={action}
                           >
                             +
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={m.facet_only({ tag: facet.name })}
-                            title={m.facet_only({ tag: facet.name })}
-                            onClick={() => {
-                              go(onlyTag(facet.name));
-                            }}
-                            className={action}
-                          >
-                            {"→"}
                           </button>
                           <button
                             type="button"
@@ -191,9 +190,9 @@ export function TagFacets({ search }: { search: BrowseParams }) {
                     </button>
                   </li>
                 ) : null}
-              </ul>
-            )}
-          </section>
+              </>
+            </CollapsibleContent>
+          </Collapsible>
         );
       })}
     </div>

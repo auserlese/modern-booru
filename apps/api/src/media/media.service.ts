@@ -11,6 +11,7 @@ import type { MediaFetcher } from "./media-fetcher";
 import { decodeTarget, verifyOrigin } from "./origin-signature";
 import { resolveRange } from "./range";
 import { MEDIA_FETCHER } from "./tokens";
+import { inSeconds, TIME_UNIT } from "../platform/duration";
 
 /** A reply the controller writes as is. `body` is null for HEAD and for errors that carry no payload. */
 export type MediaReply = {
@@ -19,8 +20,8 @@ export type MediaReply = {
   body: ReadableStream<Uint8Array> | null;
 };
 
-const VIDEO_CACHE = "private, max-age=86400";
-const ORIGIN_CACHE = "public, max-age=604800";
+const VIDEO_CACHE = `private, max-age=${inSeconds(1, TIME_UNIT.DAY)}`;
+const ORIGIN_CACHE = `public, max-age=${inSeconds(1, TIME_UNIT.WEEK)}`;
 
 export type MediaRequest = { method: "GET" | "HEAD"; signal: AbortSignal };
 

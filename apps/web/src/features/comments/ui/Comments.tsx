@@ -6,16 +6,23 @@ import { credentialsQuery } from "@/entities/credential";
 import { commentsKey, commentsQuery, createComment } from "@/entities/post-action";
 import type { SourceInfo } from "@/shared/api";
 import { m } from "@/shared/i18n";
+import { useNearViewport } from "@/shared/lib/use-near-viewport";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { describeError } from "@/shared/ui/components/describe-error";
 import { SectionHead } from "@/shared/ui/components/SectionHead";
 import { Spinner } from "@/shared/ui/components/Spinner";
-import { tip } from "@/shared/ui/components/tip";
 import { Button } from "@/shared/ui/primitives/button";
-import { cn } from "@/shared/lib/cn";
+import { Textarea } from "@/shared/ui/primitives/textarea";
+import { Tip } from "@/shared/ui/components/Tip";
 
 const timeText = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+  iso
+    ? new Date(iso).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : "";
 
 /**
  * A Post's comments as its Source shows them, and a box to add one. A comment is not saved here: it goes
@@ -25,7 +32,9 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
   const client = useQueryClient();
   const canRead = source.capabilities.includes("comment_read");
   const canPost = source.capabilities.includes("comment");
-  const comments = useQuery(commentsQuery(postId, canRead));
+  // Comments sit at the end of the sidebar: they are asked for when the reader is about to get there.
+  const { ref, near } = useNearViewport<HTMLElement>();
+  const comments = useQuery(commentsQuery(postId, canRead && near));
   const credentials = useQuery(credentialsQuery);
   const hasKey = credentials.data?.items.some((item) => item.source === source.id) ?? false;
   const [body, setBody] = useState("");
@@ -37,16 +46,25 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
       await client.invalidateQueries({ queryKey: commentsKey });
     },
   });
-  const blocked = !canPost ? m.comments_unsupported_post({ source: source.name }) : !hasKey ? m.comments_need_key({ source: source.name }) : null;
+  const blocked = !canPost
+    ? m.comments_unsupported_post({ source: source.name })
+    : !hasKey
+      ? m.comments_need_key({ source: source.name })
+      : null;
 
   return (
-    <section className="flex flex-col">
+    <section
+      ref={ref}
+      className="flex flex-col"
+    >
       <SectionHead
         title={m.comments_heading()}
         aside={canRead && comments.data ? comments.data.items.length : undefined}
       />
       {!canRead ? (
-        <p className="text-sm text-muted-foreground">{m.comments_unsupported({ source: source.name })}</p>
+        <p className="text-sm text-muted-foreground">
+          {m.comments_unsupported({ source: source.name })}
+        </p>
       ) : comments.isPending ? (
         <Spinner label={m.comments_loading()} />
       ) : comments.isError ? (
@@ -74,8 +92,12 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
               />
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline gap-2 text-[12.5px]">
-                  <span className="font-medium text-foreground">{comment.author ?? m.comments_unknown_author()}</span>
-                  <span className="font-mono text-[10.5px] text-subtle">{timeText(comment.createdAt)}</span>
+                  <span className="font-medium text-foreground">
+                    {comment.author ?? m.comments_unknown_author()}
+                  </span>
+                  <span className="font-mono text-[10.5px] text-subtle">
+                    {timeText(comment.createdAt)}
+                  </span>
                   {comment.score === null ? null : (
                     <span
                       aria-label={m.comments_score({ score: comment.score })}
@@ -108,7 +130,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
           {m.comments_label()}
         </label>
         <span title={blocked ?? undefined}>
-          <textarea
+          <Textarea
             id={fieldId}
             value={body}
             onChange={(event) => {
@@ -119,11 +141,13 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
             maxLength={2000}
             disabled={blocked !== null}
             aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
-            className="block min-h-[60px] w-full resize-y rounded-xs border bg-card px-2.5 py-2 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[60px] resize-y text-[13px]"
           />
         </span>
         {blocked === null ? (
-          <p className="text-xs text-muted-foreground">{m.comments_sent_direct({ source: source.name })}</p>
+          <p className="text-xs text-muted-foreground">
+            {m.comments_sent_direct({ source: source.name })}
+          </p>
         ) : null}
         {send.isError ? (
           <p
@@ -133,27 +157,26 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
             {describeError(send.error, source.name)}
           </p>
         ) : null}
-        <span
-          data-tip={blocked ?? undefined}
-          className={cn("w-fit", blocked !== null && tip)}
-        >
-          <Button
-            type="submit"
-            size="sm"
-            disabled={blocked !== null || send.isPending || body.trim() === ""}
-            aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
-          >
-            {send.isPending ? m.comments_posting() : m.comments_post()}
-          </Button>
-          {blocked !== null ? (
-            <span
-              id={`${fieldId}-why`}
-              className="sr-only"
+        <Tip label={blocked}>
+          <span className="w-fit">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={blocked !== null || send.isPending || body.trim() === ""}
+              aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
             >
-              {blocked}
-            </span>
-          ) : null}
-        </span>
+              {send.isPending ? m.comments_posting() : m.comments_post()}
+            </Button>
+            {blocked !== null ? (
+              <span
+                id={`${fieldId}-why`}
+                className="sr-only"
+              >
+                {blocked}
+              </span>
+            ) : null}
+          </span>
+        </Tip>
       </form>
     </section>
   );

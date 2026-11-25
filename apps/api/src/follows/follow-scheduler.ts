@@ -5,6 +5,7 @@ import { Redis } from "ioredis";
 import type { QueueMonitor } from "../platform/queue-monitor";
 import type { JobRequestContext } from "../platform/request-context";
 import type { FollowPoller } from "./follow-poller";
+import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 
 export type FollowScheduler = {
   /** Ask for one search to be read soon, ahead of its turn. Best effort: the tick reads it anyway when it is due. */
@@ -80,7 +81,7 @@ export class BullFollowScheduler implements FollowScheduler, OnApplicationBootst
     // A finished tick is not worth keeping: left alone, BullMQ holds each one as `repeat:tick:<time>`, one key a minute.
     await this.jobs.upsertJobScheduler(
       "tick",
-      { every: this.options.tickSeconds * 1000 },
+      { every: inMilliseconds(this.options.tickSeconds, TIME_UNIT.SECOND) },
       { name: "tick", data: {}, opts: { removeOnComplete: true, removeOnFail: true } }
     );
 

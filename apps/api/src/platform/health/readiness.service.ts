@@ -8,8 +8,9 @@ import { ENV } from "../../config/tokens";
 import { PG_POOL } from "../../db/tokens";
 import { REDIS } from "../../redis/tokens";
 import { QueueMonitor } from "../queue-monitor";
+import { inMilliseconds, TIME_UNIT } from "../../platform/duration";
 
-const PROBE_TIMEOUT_MS = 1500;
+const PROBE_TIMEOUT_MS = inMilliseconds(1.5, TIME_UNIT.SECOND);
 
 /** Runs `check`, giving up after `PROBE_TIMEOUT_MS`, so a hung dependency answers "down" instead of hanging the probe. */
 async function within(check: () => Promise<unknown>): Promise<void> {

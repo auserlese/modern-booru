@@ -26,14 +26,13 @@ export function gridMetrics(
   return { columns, gap, columnWidth: (containerWidth - gap * (columns - 1)) / columns };
 }
 
-/** One tile's box in the list, in px from its top-left corner. `span` is how many columns and rows it covers. */
+/** One tile's box in the list, in px from its top-left corner. */
 export type Tile = {
   index: number;
   x: number;
   y: number;
   width: number;
   height: number;
-  span: number;
 };
 
 export type Placement = { tiles: Tile[]; height: number };
@@ -47,8 +46,8 @@ const ratioOf = (shape: { width: number; height: number }) =>
 const columnX = ({ columnWidth, gap }: Metrics, column: number) => column * (columnWidth + gap);
 
 /**
- * Puts every Post in a box. Uniform is square cells in reading order; feature is the same with the first cell
- * covering 2 by 2; masonry gives each Post its own shape and drops it in the shortest column.
+ * Puts every Post in a box. Uniform is square cells in reading order; masonry gives each Post its own shape and
+ * drops it in the shortest column.
  */
 export function placeTiles(
   shapes: readonly { width: number; height: number }[],
@@ -71,7 +70,6 @@ export function placeTiles(
         y: heights[column] ?? 0,
         width: columnWidth,
         height,
-        span: 1,
       });
       heights[column] = (heights[column] ?? 0) + height + gap;
     }
@@ -79,47 +77,17 @@ export function placeTiles(
     return { tiles, height: Math.max(0, Math.max(...heights) - gap) };
   }
 
-  // Cells taken by the 2 by 2 first tile; the rest fill the free cells in reading order.
-  const featured = style === "feature" && columns >= 3 && shapes.length > 0;
-  const taken = (row: number, column: number) => featured && row < 2 && column < 2;
-  let row = 0;
-  let column = 0;
-  let rows = 0;
-
   for (const index of shapes.keys()) {
-    if (featured && index === 0) {
-      const side = columnWidth * 2 + gap;
-
-      tiles.push({ index, x: 0, y: 0, width: side, height: side, span: 2 });
-      rows = 2;
-      continue;
-    }
-
-    while (taken(row, column)) {
-      column += 1;
-
-      if (column >= columns) {
-        column = 0;
-        row += 1;
-      }
-    }
-
     tiles.push({
       index,
-      x: columnX(metrics, column),
-      y: row * (columnWidth + gap),
+      x: columnX(metrics, index % columns),
+      y: Math.floor(index / columns) * (columnWidth + gap),
       width: columnWidth,
       height: columnWidth,
-      span: 1,
     });
-    rows = Math.max(rows, row + 1);
-    column += 1;
-
-    if (column >= columns) {
-      column = 0;
-      row += 1;
-    }
   }
+
+  const rows = Math.ceil(shapes.length / columns);
 
   return { tiles, height: rows === 0 ? 0 : rows * columnWidth + (rows - 1) * gap };
 }

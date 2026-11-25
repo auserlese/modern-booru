@@ -5,6 +5,7 @@ import type { RequestAuth } from "./credentials";
 import type { RateLimiter } from "./limits/rate-limiter";
 import type { BucketConfig } from "./limits/token-bucket";
 import { upstreamIdOf } from "./upstream-id";
+import { inMilliseconds, inSeconds, TIME_UNIT } from "../platform/duration";
 
 /** A non-2xx answer the shared client does not classify; the adapter knows its Source's meaning for it. */
 export class UpstreamStatusError extends Error {
@@ -49,7 +50,7 @@ export type UpstreamClientOptions = {
 };
 
 /** A Source that asks for longer than this is not waited out; callers see the error again after it. */
-const MAX_COOLDOWN_SECONDS = 300;
+const MAX_COOLDOWN_SECONDS = inSeconds(5, TIME_UNIT.MINUTE);
 
 export type GetJsonOptions = {
   /** Credential parts for this request only. */
@@ -82,7 +83,7 @@ export class UpstreamClient {
   constructor(private readonly options: UpstreamClientOptions) {
     this.upstream = upstreamIdOf(options.source, options.baseUrl);
     this.fetchImpl = options.fetch ?? fetch;
-    this.timeoutMs = options.timeoutMs ?? 10_000;
+    this.timeoutMs = options.timeoutMs ?? inMilliseconds(10, TIME_UNIT.SECOND);
   }
 
   private bucketKey(auth: RequestAuth | undefined): string {
@@ -107,7 +108,7 @@ export class UpstreamClient {
       return 0;
     }
 
-    return Math.ceil(remainingMs / 1000);
+    return Math.ceil(inSeconds(remainingMs, TIME_UNIT.MILLISECOND));
   }
 
   async getJson(
@@ -247,7 +248,7 @@ export class UpstreamClient {
       const retryAfter = Number(response.headers.get("retry-after"));
       const cooldown = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : (this.options.cooldownSeconds ?? 5);
 
-      this.coolingUntil.set(bucketKey, this.now() + Math.min(cooldown, MAX_COOLDOWN_SECONDS) * 1000);
+      this.coolingUntil.set(bucketKey, this.now() + inMilliseconds(Math.min(cooldown, MAX_COOLDOWN_SECONDS), TIME_UNIT.SECOND));
       await response.body?.cancel();
 
       throw new SourceError(

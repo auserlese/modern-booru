@@ -4,6 +4,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { MetricsService } from "./metrics/metrics.service";
 import { REQUEST_ID_HEADER } from "./request-id";
 import { ShutdownState } from "./shutdown";
+import { inSeconds, TIME_UNIT } from "./duration";
 
 /**
  * What belongs on the Fastify instance rather than in a Nest module:
@@ -43,7 +44,7 @@ export async function registerPlatform(app: NestFastifyApplication) {
       method: request.method,
       route: request.routeOptions.url ?? "unmatched",
       status: reply.statusCode,
-      seconds: reply.elapsedTime / 1000,
+      seconds: inSeconds(reply.elapsedTime, TIME_UNIT.MILLISECOND),
     });
     done();
   });

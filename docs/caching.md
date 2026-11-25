@@ -16,6 +16,7 @@ Every Source read goes through `UpstreamCache.remember` (Redis, key prefix `cach
 | Resource | TTL | Notes |
 | --- | --- | --- |
 | Post list page | 60 s | key includes Safe mode |
+| Showcase (`GET /posts/showcase`, the login art) | 3600 s | one entry per Source, read as an anonymous visitor so every viewer shares it; an empty answer is an error, never kept |
 | Post detail | 300 s | Safe mode and Blacklist applied after the cache; dropped when a favorite or vote is pushed |
 | Tag, autocomplete, tag knowledge | 3600 s, 300 s, 3600 s | |
 | Pools, pool, pool posts | 300 s, 300 s, 120 s | |

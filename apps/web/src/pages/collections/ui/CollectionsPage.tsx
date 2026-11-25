@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { useAccount } from "@/entities/account";
 import { collectionsKey, createCollection, useCollections } from "@/entities/collection";
@@ -9,13 +9,12 @@ import { describeError } from "@/shared/ui/components/describe-error";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
-import { Button } from "@/shared/ui/primitives/button";
-import { Input } from "@/shared/ui/primitives/input";
 import { AppHeader } from "@/widgets/app-header";
 
 import { collectionTitle } from "../model/collection-title";
 import { LoginNeeded } from "./LoginNeeded";
 import { AppLink } from "@/shared/ui/components/app-link";
+import { InputWithAction } from "@/shared/ui/components/InputWithAction";
 
 function Cover({ collection }: { collection: Collection }) {
   return (
@@ -37,7 +36,6 @@ function NewCollection() {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const id = useId();
 
   const submit = async () => {
     const trimmed = name.trim();
@@ -65,28 +63,18 @@ function NewCollection() {
         void submit();
       }}
     >
-      <label
-        htmlFor={id}
-        className="sr-only"
-      >
-        {m.collections_new_label()}
-      </label>
-      <Input
-        id={id}
+      <InputWithAction
+        label={m.collections_new_label()}
+        action={m.collections_create()}
+        actionDisabled={name.trim() === ""}
+        invalid={error !== null}
         value={name}
         maxLength={60}
         placeholder={m.collections_new_placeholder()}
-        aria-invalid={error !== null}
         onChange={(event) => {
           setName(event.target.value);
         }}
       />
-      <Button
-        type="submit"
-        disabled={name.trim() === ""}
-      >
-        {m.collections_create()}
-      </Button>
       {error ? (
         <p
           role="alert"

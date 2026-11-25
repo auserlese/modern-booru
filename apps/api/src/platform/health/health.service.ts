@@ -5,10 +5,11 @@ import type { Pool } from "pg";
 
 import { PG_POOL } from "../../db/tokens";
 import { REDIS } from "../../redis/tokens";
+import { inMilliseconds, TIME_UNIT } from "../../platform/duration";
 
 type ServiceStatus = HealthResponse["services"]["postgres"];
 
-const PROBE_TIMEOUT_MS = 1500;
+const PROBE_TIMEOUT_MS = inMilliseconds(1.5, TIME_UNIT.SECOND);
 
 async function probe(check: () => Promise<unknown>): Promise<ServiceStatus> {
   let timer: NodeJS.Timeout | undefined;

@@ -7,6 +7,7 @@ import type {
   zGetFeedSummaryResponse,
   zGetPostActionsResponse,
   zGetPoolResponse,
+  zGetPostDetailResponse,
   zGetPostResponse,
   zGetTagResponse,
   zListCollectionItemsResponse,
@@ -26,6 +27,7 @@ import type { z } from "zod";
 
 // The wire models, named once. They are inferred from the generated schemas, never written by hand.
 export type Post = z.infer<typeof zGetPostResponse>;
+export type PostDetail = z.infer<typeof zGetPostDetailResponse>;
 export type PostPage = z.infer<typeof zListPostsResponse>;
 export type Tag = z.infer<typeof zGetTagResponse>;
 export type TagCategory = Tag["category"];

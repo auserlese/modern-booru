@@ -10,6 +10,7 @@ import { FollowsModule } from "./follows/follows.module";
 import { MediaModule } from "./media/media.module";
 import { BlacklistModule } from "./personal/blacklist.module";
 import { PersonalModule } from "./personal/personal.module";
+import { PostDetailModule } from "./post-detail/post-detail.module";
 import { AllExceptionsFilter } from "./platform/errors/all-exceptions.filter";
 import { HealthModule } from "./platform/health/health.module";
 import { LoggingModule } from "./platform/logging/logging.module";
@@ -36,6 +37,7 @@ import { WritebackModule } from "./writeback/writeback.module";
     CredentialsModule,
     MediaModule,
     PersonalModule,
+    PostDetailModule,
     WritebackModule,
     FollowsModule,
   ],

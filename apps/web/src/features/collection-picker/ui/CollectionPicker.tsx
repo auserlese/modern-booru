@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { useAccount } from "@/entities/account";
 import {
@@ -10,21 +10,20 @@ import {
   useSetMembership,
 } from "@/entities/collection";
 import { m } from "@/shared/i18n";
-import { Button } from "@/shared/ui/primitives/button";
 import { Checkbox } from "@/shared/ui/primitives/checkbox";
-import { Input } from "@/shared/ui/primitives/input";
 import { AppLink } from "@/shared/ui/components/app-link";
+import { InputWithAction } from "@/shared/ui/components/InputWithAction";
 
 /** Which of the Account's Collections hold this Post, with a box for each and a field for a new one. */
-export function CollectionPicker({ postId }: { postId: string }) {
+/** `ready` is false while the Post is only the grid's copy: what the Account holds comes with the real answer. */
+export function CollectionPicker({ postId, ready = true }: { postId: string; ready?: boolean }) {
   const { account } = useAccount();
   const client = useQueryClient();
   const collections = useCollections(account !== null);
-  const memberships = useMemberships([postId], account !== null);
+  const memberships = useMemberships([postId], account !== null && ready);
   const setMembership = useSetMembership();
   const [name, setName] = useState("");
   const [failed, setFailed] = useState(false);
-  const nameId = useId();
 
   if (!account) {
     return (
@@ -103,30 +102,17 @@ export function CollectionPicker({ postId }: { postId: string }) {
           void createAndAdd();
         }}
       >
-        <label
-          htmlFor={nameId}
-          className="sr-only"
-        >
-          {m.picker_new_label()}
-        </label>
-        <Input
-          id={nameId}
+        <InputWithAction
+          label={m.picker_new_label()}
+          action={m.picker_new_create()}
+          actionDisabled={name.trim() === ""}
           value={name}
           maxLength={60}
           placeholder={m.picker_new_placeholder()}
-          className="h-8"
           onChange={(event) => {
             setName(event.target.value);
           }}
         />
-        <Button
-          type="submit"
-          size="sm"
-          variant="outline"
-          disabled={name.trim() === ""}
-        >
-          {m.picker_new_create()}
-        </Button>
       </form>
       {failed ? (
         <p

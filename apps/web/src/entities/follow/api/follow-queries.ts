@@ -7,6 +7,7 @@ import {
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type FollowKind, type SourceId } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 export const followsKey = ["follows"] as const;
 export const feedKey = ["feed"] as const;
@@ -17,7 +18,7 @@ export const FEED_PAGE_SIZE = 30;
 export const followsQuery = queryOptions({
   queryKey: followsKey,
   queryFn: ({ signal }) => request(zListFollowsResponse, http.options({ signal }).get("/follows")),
-  staleTime: 60 * 1000,
+  staleTime: inMilliseconds(1, TIME_UNIT.MINUTE),
 });
 
 /** Polled so the nav badge catches what the background job found, and refetched when the tab regains focus. */
@@ -25,8 +26,8 @@ export const feedSummaryQuery = queryOptions({
   queryKey: feedSummaryKey,
   queryFn: ({ signal }) =>
     request(zGetFeedSummaryResponse, http.options({ signal }).get("/feed/summary")),
-  staleTime: 30 * 1000,
-  refetchInterval: 2 * 60 * 1000,
+  staleTime: inMilliseconds(30, TIME_UNIT.SECOND),
+  refetchInterval: inMilliseconds(2, TIME_UNIT.MINUTE),
   refetchOnWindowFocus: true,
 });
 

@@ -3,14 +3,16 @@ import "@fontsource-variable/jetbrains-mono";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect } from "react";
+import { IconContext } from "react-icons";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import { queryClient } from "@/shared/api";
-import { usePreferencesSync } from "@/entities/account";
+import { usePreferences, usePreferencesSync } from "@/entities/account";
 import { ImportLocalDialog } from "@/features/import-local";
 import { ShortcutsHost } from "@/features/shortcuts";
 import { baseLocale, m } from "@/shared/i18n";
-import { ToastProvider } from "@/shared/ui/components/Toaster";
+import { Toaster } from "@/shared/ui/primitives/sonner";
+import { TooltipProvider } from "@/shared/ui/primitives/tooltip";
 import { themeBootstrapScript } from "@/shared/storage";
 
 import "@/app/styles/global.css";
@@ -61,17 +63,29 @@ function PreferencesSync() {
   return null;
 }
 
+/** Every icon is decorative (its button carries the label) and 14px unless a caller says otherwise. */
+const iconDefaults = { size: "14", attr: { "aria-hidden": true } };
+
+function AppToaster() {
+  const { preferences } = usePreferences();
+
+  return <Toaster theme={preferences.theme === "light" ? "light" : "dark"} />;
+}
+
 export default function Root() {
   return (
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <PreferencesSync />
-          <ImportLocalDialog />
-          <ShortcutsHost />
-          <Outlet />
-        </ToastProvider>
-      </QueryClientProvider>
+      <IconContext.Provider value={iconDefaults}>
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider delay={250}>
+            <PreferencesSync />
+            <ImportLocalDialog />
+            <ShortcutsHost />
+            <Outlet />
+            <AppToaster />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </IconContext.Provider>
     </StrictMode>
   );
 }

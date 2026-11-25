@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { DATA_UNIT, inBytes } from "../platform/bytes";
+import { inMilliseconds, inSeconds, TIME_UNIT } from "../platform/duration";
 
 const csv = z
   .string()
@@ -29,13 +31,13 @@ const envSchema = z.object({
   /** `auto` is pretty colored lines in a terminal outside production and JSON everywhere else. `pretty` needs the dev dependency pino-pretty and is refused in production. */
   LOG_FORMAT: z.enum(["auto", "json", "pretty"]).default("auto"),
   /** A request that takes longer than this is logged at warn as slow. 0 turns it off. */
-  SLOW_REQUEST_MS: positiveInt(1000, 0),
+  SLOW_REQUEST_MS: positiveInt(inMilliseconds(1, TIME_UNIT.SECOND), 0),
   /** Which hops' X-Forwarded-For is believed for `request.ip` and the logs: `false`, `true`, a hop count or a comma separated CIDR list (nginx's address in the compose network). */
   TRUST_PROXY: z.string().default("false"),
   /** Largest request body, in bytes. nginx allows 5 MB on /api; the API itself needs far less. */
-  BODY_LIMIT_BYTES: positiveInt(1_048_576, 1024),
+  BODY_LIMIT_BYTES: positiveInt(inBytes(1, DATA_UNIT.MEBIBYTE), inBytes(1, DATA_UNIT.KIBIBYTE)),
   /** A request that has not answered after this long gets a 503. Media streams and downloads are exempt. 0 turns it off. */
-  REQUEST_TIMEOUT_MS: positiveInt(30_000, 0),
+  REQUEST_TIMEOUT_MS: positiveInt(inMilliseconds(30, TIME_UNIT.SECOND), 0),
   /** After SIGTERM the API stops listening and lets requests finish; whatever is still running after this many seconds is cut and the process exits 1. */
   SHUTDOWN_TIMEOUT_SECONDS: positiveInt(25),
   /** Requests per minute and client address that any route without its own limit may make. 0 turns it off. */
@@ -84,7 +86,12 @@ const envSchema = z.object({
   SMTP_URL: z.string().min(1).default("smtp://localhost:1025"),
   MAIL_FROM: z.string().min(3).default("Nocturne <no-reply@nocturne.local>"),
   /** How long an ephemeral Credential (the key a visitor types in and chooses not to save) lives without being used. Every use starts the clock again. */
-  CREDENTIAL_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+  CREDENTIAL_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(inSeconds(1, TIME_UNIT.MINUTE))
+    .max(inSeconds(1, TIME_UNIT.DAY))
+    .default(inSeconds(1, TIME_UNIT.HOUR)),
   /** AES-256-GCM master key for saved Credentials (ADR 0005). Without it nobody can choose "Remember on this account". Generate with `openssl rand -base64 32`. */
   CREDENTIAL_MASTER_KEY: base64Key.optional(),
   /** Which version the key above is. Raise it with each rotation; rows keep the version that sealed them. */
@@ -98,15 +105,15 @@ const envSchema = z.object({
   /** Pushes to a Source before a Favorite or Vote is marked failed (dead-lettered). */
   WRITEBACK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
   /** First retry delay; each retry doubles it. */
-  WRITEBACK_BACKOFF_MS: z.coerce.number().int().min(1).default(5000),
+  WRITEBACK_BACKOFF_MS: z.coerce.number().int().min(1).default(inMilliseconds(5, TIME_UNIT.SECOND)),
   /** Run the Follow poller (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @nocturne/api worker` runs separately. */
   FOLLOW_WORKER: flag("true"),
   /** How often each followed search is read from its Source, give or take a tenth. */
-  FOLLOW_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).default(900),
+  FOLLOW_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).default(inSeconds(15, TIME_UNIT.MINUTE)),
   /** How often the scheduler looks for searches that are due. */
-  FOLLOW_TICK_SECONDS: z.coerce.number().int().min(1).default(60),
+  FOLLOW_TICK_SECONDS: z.coerce.number().int().min(1).default(inSeconds(1, TIME_UNIT.MINUTE)),
   /** First retry delay after a failed poll; each retry doubles it, up to the poll interval. */
-  FOLLOW_BACKOFF_SECONDS: z.coerce.number().int().min(1).default(60),
+  FOLLOW_BACKOFF_SECONDS: z.coerce.number().int().min(1).default(inSeconds(1, TIME_UNIT.MINUTE)),
   /** Failed polls in a row before the search shows as failed. It keeps being retried. */
   FOLLOW_FAILED_AFTER: z.coerce.number().int().min(1).default(3),
   /** Posts kept per followed search. Older ones drop out of the Following tab. */
@@ -118,9 +125,14 @@ const envSchema = z.object({
   /** Per-Source ceiling over every per-Credential bucket together: the Source's own budget times this factor is all this server sends it, however many readers bring a key. 0 turns the ceiling off. For e621, whose 2 requests per second limit is per address, use 1. */
   SOURCE_GLOBAL_RATE_FACTOR: z.coerce.number().min(0).max(100).default(2),
   /** How long past its TTL a cached upstream answer is still served while a refresh runs behind the reader (and while the Source is failing). 0 turns it off. */
-  UPSTREAM_CACHE_STALE_SECONDS: z.coerce.number().int().min(0).max(86_400).default(600),
+  UPSTREAM_CACHE_STALE_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(inSeconds(1, TIME_UNIT.DAY))
+    .default(inSeconds(10, TIME_UNIT.MINUTE)),
   /** How long a "no such post, tag or pool" answer is remembered, so a dead link does not reach the Source on every view. 0 turns it off. */
-  UPSTREAM_NEGATIVE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
+  UPSTREAM_NEGATIVE_TTL_SECONDS: z.coerce.number().int().min(0).max(inSeconds(1, TIME_UNIT.HOUR)).default(30),
   /** Overridable so integration tests and the fake upstream never touch the real site. */
   DANBOORU_BASE_URL: z.url().default("https://danbooru.donmai.us"),
   GELBOORU_BASE_URL: z.url().default("https://gelbooru.com"),
@@ -146,7 +158,7 @@ const envSchema = z.object({
   /** Multiplies every Source's rate limit. Leave at 1 against a real Source; raise it only for a local fake upstream. */
   UPSTREAM_RATE_SCALE: z.coerce.number().min(1).max(1000).default(1),
   /** How long a Collection item's snapshot is trusted before a listing re-reads the Post from its Source (and marks it gone on a 404). */
-  COLLECTION_SNAPSHOT_TTL_SECONDS: z.coerce.number().int().min(0).default(86_400),
+  COLLECTION_SNAPSHOT_TTL_SECONDS: z.coerce.number().int().min(0).default(inSeconds(1, TIME_UNIT.DAY)),
   /** Turns on SauceNAO as a reverse image search provider for every Source. Absent means only Danbooru's own IQDB answers. */
   SAUCENAO_API_KEY: z.string().min(1).optional(),
   SAUCENAO_BASE_URL: z.url().default("https://saucenao.com"),

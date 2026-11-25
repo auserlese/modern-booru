@@ -6,6 +6,7 @@ import { PushFailed, type WritebackJob, type WritebackQueue } from "./jobs";
 import type { JobRequestContext } from "../platform/request-context";
 import type { QueueMonitor } from "../platform/queue-monitor";
 import type { WritebackRunner } from "./writeback-runner";
+import { inSeconds, TIME_UNIT } from "../platform/duration";
 
 export type WritebackQueueOptions = {
   redisUrl: string;
@@ -23,7 +24,7 @@ export type WritebackQueueOptions = {
 
 const QUEUE = "writeback";
 /** Failed jobs stay a week as the dead-letter record, then Redis drops them. */
-const DEAD_LETTER_KEEP_SECONDS = 7 * 24 * 3600;
+const DEAD_LETTER_KEEP_SECONDS = inSeconds(7, TIME_UNIT.DAY);
 
 /**
  * The write-back queue on BullMQ (ADR 0003, 0008): exponential backoff, a bounded number of attempts, and the

@@ -1,13 +1,13 @@
 import { addTerm, parse, serialize, tagTerm } from "@nocturne/query";
 import { useNavigate } from "react-router";
+import { LuArrowUp, LuDownload, LuHeart, LuTag } from "react-icons/lu";
 
-import { HeartIcon, QuickButton, downloadHref } from "@/entities/post";
+import { QuickButton, downloadHref } from "@/entities/post";
 import { useVote } from "@/entities/post-action";
 import type { Post, VoteValue } from "@/shared/api";
 import { m } from "@/shared/i18n";
 import { tagLabel } from "@/shared/lib/format";
 import { type BrowseParams, browseHref } from "@/shared/lib/routes";
-import { DownloadIcon, TagIcon, UpIcon } from "@/shared/ui/components/icons";
 
 /**
  * The four glass buttons of a tile's hover overlay. The heart always works (Favorites are ours first). Like
@@ -50,7 +50,7 @@ export function QuickActions({
         pressed={favorite}
         onClick={onToggleFavorite}
       >
-        <HeartIcon filled={favorite} />
+        <LuHeart size={16} fill={favorite ? "currentColor" : "none"} />
       </QuickButton>
       <QuickButton
         label={m.quick_upvote()}
@@ -60,7 +60,7 @@ export function QuickActions({
           castVote.mutate(vote === 1 ? 0 : 1);
         }}
       >
-        <UpIcon size={14} />
+        <LuArrowUp size={14} />
       </QuickButton>
       <QuickButton
         label={artist ? m.quick_filter_artist({ artist: tagLabel(artist) }) : m.quick_no_artist()}
@@ -75,13 +75,13 @@ export function QuickActions({
           }
         }}
       >
-        <TagIcon size={14} />
+        <LuTag size={14} />
       </QuickButton>
       <QuickButton
         label={m.action_download()}
         href={downloadHref(post.id)}
       >
-        <DownloadIcon />
+        <LuDownload />
       </QuickButton>
     </>
   );

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { FastifyInstance } from "fastify";
+import { inSeconds, TIME_UNIT } from "./platform/duration";
 
 /**
  * What a browser or shared cache may do with a read endpoint's answer.
@@ -11,8 +12,8 @@ import type { FastifyInstance } from "fastify";
 export type HttpCachePolicy = { control: string; varyCookie: boolean };
 
 const REVALIDATE: HttpCachePolicy = { control: "private, no-cache", varyCookie: true };
-const TAGS: HttpCachePolicy = { control: "private, max-age=300, stale-while-revalidate=600", varyCookie: true };
-const SOURCES: HttpCachePolicy = { control: "public, max-age=300, stale-while-revalidate=600", varyCookie: false };
+const TAGS: HttpCachePolicy = { control: `private, max-age=${inSeconds(5, TIME_UNIT.MINUTE)}, stale-while-revalidate=${inSeconds(10, TIME_UNIT.MINUTE)}`, varyCookie: true };
+const SOURCES: HttpCachePolicy = { control: `public, max-age=${inSeconds(5, TIME_UNIT.MINUTE)}, stale-while-revalidate=${inSeconds(10, TIME_UNIT.MINUTE)}`, varyCookie: false };
 
 /** The policy of a GET to `path` (no query string), or null where the route sets its own headers or must not be stored. */
 export function httpCachePolicy(path: string): HttpCachePolicy | null {

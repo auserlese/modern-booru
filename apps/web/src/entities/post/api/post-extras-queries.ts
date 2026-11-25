@@ -7,6 +7,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { env } from "@/shared/config/env";
 import { http, request } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 const path = (id: string, tail: string) => `/posts/${encodeURIComponent(id)}/${tail}`;
 
@@ -21,7 +22,7 @@ export const similarQuery = (postId: string) =>
         zListSimilarPostsResponse,
         http.query({ limit: SIMILAR_LIMIT }).options({ signal }).get(path(postId, "similar"))
       ),
-    staleTime: 5 * 60 * 1000,
+    staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
   });
 
 export const moreFromArtistQuery = (postId: string) =>
@@ -32,7 +33,7 @@ export const moreFromArtistQuery = (postId: string) =>
         zListMoreFromArtistResponse,
         http.query({ limit: SIMILAR_LIMIT }).options({ signal }).get(path(postId, "more-from-artist"))
       ),
-    staleTime: 5 * 60 * 1000,
+    staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
   });
 
 /** Costs the Source a request and the provider's quota: only fetched when the panel is opened. */
@@ -45,7 +46,7 @@ export const reverseSearchQuery = (postId: string, enabled: boolean) =>
         http.options({ signal }).get(path(postId, "reverse-search"))
       ),
     enabled,
-    staleTime: 10 * 60 * 1000,
+    staleTime: inMilliseconds(10, TIME_UNIT.MINUTE),
     retry: false,
   });
 

@@ -1,33 +1,23 @@
-import { zListPostsResponse } from "@nocturne/api-client";
+import { zGetShowcaseResponse } from "@nocturne/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request } from "@/shared/api";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 import { DEFAULT_SOURCE } from "@/shared/lib/routes";
 
-import { MOSAIC_SIZE } from "../model/mosaic";
-
 /**
- * General-rated only (so nothing suggestive), well liked, and shuffled so each visit shows a different set.
- * Three terms: Danbooru counts only `order:` against an anonymous visitor's two-tag limit, `rating:` and `score:` are free.
+ * The posts behind the auth art. The server picks them (general-rated, well liked, shuffled) and keeps one list for
+ * every visitor for an hour, so the browser asks as often as the server would change its answer.
  */
-const ART_QUERY = "rating:g score:>150 order:random";
-
-/** A few more than the collage shows, because gifs and videos are skipped. */
-const FETCH_SIZE = MOSAIC_SIZE + 6;
-
-/** The one small list call behind the auth art. */
 export const authArtQuery = queryOptions({
   queryKey: ["auth-art", DEFAULT_SOURCE],
   queryFn: ({ signal }) =>
     request(
-      zListPostsResponse,
-      http
-        .query({ source: DEFAULT_SOURCE, q: ART_QUERY, limit: FETCH_SIZE })
-        .options({ signal })
-        .get("/posts")
+      zGetShowcaseResponse,
+      http.query({ source: DEFAULT_SOURCE }).options({ signal }).get("/posts/showcase")
     ),
-  staleTime: 10 * 60_000,
+  staleTime: inMilliseconds(1, TIME_UNIT.HOUR),
   retry: false,
   refetchOnWindowFocus: false,
-  select: (page) => page.items,
+  select: (showcase) => showcase.items,
 });

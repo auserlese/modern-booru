@@ -88,9 +88,7 @@ export function LoginForm({ verified }: { verified: boolean }) {
       <AuthCheck
         name="remember"
         checked={remember}
-        onChange={(event) => {
-          setRemember(event.target.checked);
-        }}
+        onCheckedChange={setRemember}
       >
         {m.auth_remember_label()}
       </AuthCheck>

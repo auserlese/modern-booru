@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { LuChevronDown } from "react-icons/lu";
 
 import { describeStatus, SourceMark, type SourceStatus } from "@/entities/source";
 import type { SourceId } from "@/shared/api";
@@ -6,14 +7,13 @@ import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { browseHref } from "@/shared/lib/routes";
 import { lastSource } from "@/shared/storage";
-import { ChevronDownIcon } from "@/shared/ui/components/icons";
 import {
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "@/shared/ui/primitives/menu";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/primitives/dropdown-menu";
 
 import { useSourceRows } from "../model/use-source-statuses";
 import { AppLink } from "@/shared/ui/components/app-link";
@@ -42,8 +42,8 @@ export function SourceSwitch({ current }: { current: SourceId }) {
   };
 
   return (
-    <Menu>
-      <MenuTrigger
+    <DropdownMenu>
+      <DropdownMenuTrigger
         aria-label={`${m.source_switch_label()}: ${name}`}
         className="mr-1 -ml-2 flex h-[30px] shrink-0 items-center gap-[7px] rounded-l-full border-r py-0 pr-2.5 pl-[5px] text-[12.5px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted data-[popup-open]:text-foreground"
       >
@@ -63,10 +63,10 @@ export function SourceSwitch({ current }: { current: SourceId }) {
           </span>
         ) : null}
         <span className="text-subtle">
-          <ChevronDownIcon size={11} />
+          <LuChevronDown size={11} />
         </span>
-      </MenuTrigger>
-      <MenuContent
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
         align="start"
         className="w-[300px]"
       >
@@ -74,7 +74,7 @@ export function SourceSwitch({ current }: { current: SourceId }) {
           {m.source_switch_label()}
         </p>
         {rows.map(({ source, status }) => (
-          <MenuItem
+          <DropdownMenuItem
             key={source.id}
             aria-current={source.id === current ? "true" : undefined}
             onClick={() => {
@@ -109,11 +109,11 @@ export function SourceSwitch({ current }: { current: SourceId }) {
                 {"✓"}
               </span>
             ) : null}
-          </MenuItem>
+          </DropdownMenuItem>
         ))}
-        <MenuSeparator />
-        <MenuItem render={<AppLink to="/settings/sources" />}>{m.source_switch_manage()}</MenuItem>
-      </MenuContent>
-    </Menu>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<AppLink to="/settings/sources" />}>{m.source_switch_manage()}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

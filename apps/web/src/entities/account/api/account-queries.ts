@@ -9,6 +9,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { http, request } from "@/shared/api";
 
 import type { Preferences, PreferencesState } from "../model/types";
+import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
 
 export const meKey = ["me"] as const;
 export const preferencesKey = ["preferences"] as const;
@@ -17,7 +18,7 @@ export const preferencesKey = ["preferences"] as const;
 export const meQuery = queryOptions({
   queryKey: meKey,
   queryFn: ({ signal }) => request(zGetMeResponse, http.options({ signal }).get("/me")),
-  staleTime: 5 * 60 * 1000,
+  staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
 });
 
 export const preferencesQuery = queryOptions({

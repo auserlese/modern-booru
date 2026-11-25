@@ -36,8 +36,15 @@ import type { SourceRegistry } from "./registry";
 import type { OutsideMatch, SauceNaoClient } from "./reverse/saucenao";
 import { SourcesService } from "./sources.service";
 import { SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
+import { inSeconds, TIME_UNIT } from "../platform/duration";
 
-const TTL = { pools: 300, pool: 300, poolPosts: 120, notes: 600, reverse: 86_400 } as const;
+const TTL = {
+  pools: inSeconds(5, TIME_UNIT.MINUTE),
+  pool: inSeconds(5, TIME_UNIT.MINUTE),
+  poolPosts: inSeconds(2, TIME_UNIT.MINUTE),
+  notes: inSeconds(10, TIME_UNIT.MINUTE),
+  reverse: inSeconds(1, TIME_UNIT.DAY),
+};
 
 /** How many Tags a likeness search ranks by at most, and how many Posts it reads to rank. */
 const SIMILAR_BASIS = 5;
@@ -201,7 +208,12 @@ export class ExtrasService {
     const post = await this.sources.getSourcePost(id, viewer);
     const candidates = this.basisOf(post);
 
-    for (const size of [SIMILAR_BASIS, 3, 2, 1]) {
+    // Each Source says how many terms it takes from a reader, so the search starts at that many instead of
+    // paying a rejected request per size on the way down.
+    const tagLimit = this.registry.get(post.source).query.tagLimit ?? SIMILAR_BASIS;
+    const largest = Math.min(SIMILAR_BASIS, tagLimit);
+
+    for (const size of [largest, ...[3, 2, 1].filter((fewer) => fewer < largest)]) {
       const basis = candidates.slice(0, size);
 
       if (basis.length === 0) {

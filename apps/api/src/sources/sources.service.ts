@@ -4,11 +4,13 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   type Post,
   type PostPage,
+  type Showcase,
   type SourceId,
   type SourceList,
   type Tag,
   parsePostId,
   safeRatings,
+  showcaseSchema,
 } from "@nocturne/schemas";
 
 import { ANONYMOUS, type Viewer } from "../auth/viewer";
@@ -34,8 +36,15 @@ import { RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tok
 import { tagSchema } from "@nocturne/schemas";
 import { matches } from "@nocturne/query";
 import { planQuery, termTexts, toMatchable } from "./query-plan";
+import { inSeconds, TIME_UNIT } from "../platform/duration";
 
-const TTL = { page: 60, post: 300, tag: 3600, autocomplete: 300 } as const;
+const TTL = {
+  page: inSeconds(1, TIME_UNIT.MINUTE),
+  post: inSeconds(5, TIME_UNIT.MINUTE),
+  tag: inSeconds(1, TIME_UNIT.HOUR),
+  showcase: inSeconds(1, TIME_UNIT.HOUR),
+  autocomplete: inSeconds(5, TIME_UNIT.MINUTE),
+};
 
 export type PostQuery = {
   source: SourceId;
@@ -44,6 +53,17 @@ export type PostQuery = {
   cursor: string | null;
   limit: number;
 };
+
+/**
+ * What the login art shows: general-rated, well liked and at least `absurdres` (3200 px on a side), so the
+ * thumbnails are cut from large originals. Checked live against Danbooru as an anonymous reader: with `order:random`
+ * the query times out (HTTP 500), and so does any page above about 24 posts. Without a random order the Source answers
+ * newest first, so the art is the latest well liked large images and changes as new ones earn their score.
+ */
+const SHOWCASE_QUERY = "rating:g score:>150 absurdres";
+
+/** The most the query answers reliably; the art uses 18 and gifs and videos are dropped. */
+const SHOWCASE_SIZE = 24;
 
 /** Upstream pages one request may read to fill a page that local filtering keeps thinning. */
 const MAX_UPSTREAM_PAGES = 4;
@@ -171,6 +191,32 @@ export class SourcesService {
     }
 
     return { items, nextCursor: next, applied, hidden };
+  }
+
+  /**
+   * The login art, one list for everyone. It is read as an anonymous visitor whoever asks, so no Account's key,
+   * Blacklist or Safe mode setting can reach the shared entry, and it is kept for an hour. An empty answer is
+   * refused rather than kept: an hour of blank art would outlast the upstream hiccup that caused it.
+   */
+  showcase(source: SourceId): Promise<Showcase> {
+    return this.cache.remember(
+      `showcase:${this.registry.upstreamId(source)}:${keyOf([SHOWCASE_QUERY, SHOWCASE_SIZE])}`,
+      TTL.showcase,
+      showcaseSchema,
+      async () => {
+        const page = await this.listPosts(
+          { source, q: SHOWCASE_QUERY, raw: false, cursor: null, limit: SHOWCASE_SIZE },
+          ANONYMOUS
+        );
+        const items = page.items.filter((post) => post.kind === "image");
+
+        if (items.length === 0) {
+          throw new SourceError("upstream_unavailable", `${source} returned no posts for the showcase`);
+        }
+
+        return { items };
+      }
+    );
   }
 
   /** Opening a Post is never refused by the Blacklist; the mark tells the UI why it would be hidden or blurred. */

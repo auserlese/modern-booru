@@ -94,3 +94,7 @@ export const postPageSchema = pageSchema(postSchema).extend({
   hidden: z.number().int().nonnegative(),
 });
 export type PostPage = z.infer<typeof postPageSchema>;
+
+/** The posts behind the login and register art: the same list for every visitor, kept for an hour. */
+export const showcaseSchema = z.object({ items: z.array(postSchema) });
+export type Showcase = z.infer<typeof showcaseSchema>;

@@ -1,15 +1,15 @@
+import { LuLayoutDashboard, LuLayoutGrid } from "react-icons/lu";
+
 import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { FeatureIcon, GridIcon, MasonryIcon } from "@/shared/ui/components/icons";
 import type { GridStyle } from "@/shared/storage";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/primitives/toggle-group";
 
 const OPTIONS: readonly { value: GridStyle; label: () => string; icon: React.ReactNode }[] = [
-  { value: "uniform", label: m.view_grid, icon: <GridIcon size={16} /> },
-  { value: "masonry", label: m.view_masonry, icon: <MasonryIcon size={16} /> },
-  { value: "feature", label: m.view_feature, icon: <FeatureIcon size={16} /> },
+  { value: "uniform", label: m.view_grid, icon: <LuLayoutGrid size={16} /> },
+  { value: "masonry", label: m.view_masonry, icon: <LuLayoutDashboard size={16} /> },
 ];
 
-/** Grid, masonry or feature: three icon buttons, one pressed. */
+/** Grid or masonry: two icon buttons, one pressed. */
 export function ViewSwitch({
   value,
   onChange,
@@ -18,31 +18,30 @@ export function ViewSwitch({
   onChange: (next: GridStyle) => void;
 }) {
   return (
-    <div
-      role="group"
+    <ToggleGroup
       aria-label={m.view_label()}
-      className="flex h-[34px] shrink-0 items-center gap-0.5 rounded-lg border bg-card p-0.5"
+      spacing={2}
+      value={[value]}
+      onValueChange={(next) => {
+        const chosen = OPTIONS.find((option) => option.value === next[0]);
+
+        if (chosen) {
+          onChange(chosen.value);
+        }
+      }}
+      className="h-[34px] shrink-0 gap-0.5 rounded-lg border bg-card p-0.5"
     >
       {OPTIONS.map((option) => (
-        <button
+        <ToggleGroupItem
           key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
+          value={option.value}
           aria-label={option.label()}
           title={option.label()}
-          onClick={() => {
-            onChange(option.value);
-          }}
-          className={cn(
-            "flex h-7 w-[30px] items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-            value === option.value
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground"
-          )}
+          className="h-7 w-[30px] min-w-0 rounded-md px-0 text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-foreground"
         >
           {option.icon}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   );
 }

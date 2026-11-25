@@ -3,6 +3,7 @@ import type { Redis } from "ioredis";
 import { z } from "zod";
 
 import { sourceCredentialSchema } from "../sources/credentials";
+import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 
 /** What the vault keeps per Source: the Credential as an adapter signs with it, who it belongs to, when it was tested. */
 export const storedCredentialSchema = z.object({
@@ -123,7 +124,7 @@ export class MemoryCredentialStore implements CredentialStore {
     const entry = set?.entries[source] ?? null;
 
     if (set && entry) {
-      set.expiresAt = this.now() + ttlSeconds * 1000;
+      set.expiresAt = this.now() + inMilliseconds(ttlSeconds, TIME_UNIT.SECOND);
     }
 
     return Promise.resolve(entry);
@@ -139,7 +140,7 @@ export class MemoryCredentialStore implements CredentialStore {
     const set = this.live(id) ?? { entries: {}, expiresAt: 0 };
 
     set.entries[source] = entry;
-    set.expiresAt = this.now() + ttlSeconds * 1000;
+    set.expiresAt = this.now() + inMilliseconds(ttlSeconds, TIME_UNIT.SECOND);
     this.sets.set(id, set);
 
     return Promise.resolve();

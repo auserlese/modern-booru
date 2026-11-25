@@ -25,3 +25,5 @@ allowBuilds:
   esbuild: false
   "@scarf/scarf": false
   msgpackr-extract: false
+minimumReleaseAgeExclude:
+  - univerto@0.4.6

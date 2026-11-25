@@ -5,10 +5,11 @@ import type { BucketStore } from "./bucket-store";
 import { MemoryBucketStore } from "./bucket-store";
 import type { Clock } from "./clock";
 import type { BucketConfig } from "./token-bucket";
+import { inMilliseconds, inSeconds, TIME_UNIT } from "../../platform/duration";
 
 /** A caller never waits longer than this for a slot; past it the request fails as rate limited. */
-export const MAX_WAIT_MS = 5000;
-const WARN_EVERY_MS = 30_000;
+export const MAX_WAIT_MS = inMilliseconds(5, TIME_UNIT.SECOND);
+const WARN_EVERY_MS = inMilliseconds(30, TIME_UNIT.SECOND);
 
 /**
  * Keeps requests to one Source inside that Source's budget. The shared store is Redis; when Redis is down the
@@ -47,7 +48,7 @@ export class RateLimiter {
         "upstream_rate_limited",
         "Too many requests to this Source; try again shortly.",
         {
-          retryAfterSeconds: Math.max(1, Math.ceil(result.retryAfterMs / 1000)),
+          retryAfterSeconds: Math.max(1, Math.ceil(inSeconds(result.retryAfterMs, TIME_UNIT.MILLISECOND))),
         }
       );
     }

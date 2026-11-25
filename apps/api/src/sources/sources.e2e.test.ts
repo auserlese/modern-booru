@@ -5,6 +5,7 @@ import { Test } from "@nestjs/testing";
 import {
   postPageSchema,
   postSchema,
+  showcaseSchema,
   sourceListSchema,
   tagListSchema,
   tagSchema,
@@ -95,6 +96,35 @@ describe("GET /sources", () => {
         auth: "optional",
       })
     );
+  });
+});
+
+describe("GET /posts/showcase", () => {
+  it("serves one list to everyone and asks the Source once an hour", async () => {
+    const instance = await createApp();
+    const first = showcaseSchema.parse((await instance.inject({ method: "GET", url: "/posts/showcase" })).json());
+    const second = showcaseSchema.parse((await instance.inject({ method: "GET", url: "/posts/showcase" })).json());
+
+    expect(first.items.length).toBeGreaterThan(0);
+    expect(second).toEqual(first);
+    expect(first.items.every((post) => post.kind === "image" && post.rating === "g")).toBe(true);
+    expect(upstream.requests.filter((request) => request.startsWith("/posts.json"))).toHaveLength(1);
+  });
+
+  it("is an upstream error, not an hour of blank art, when the Source has nothing to show", async () => {
+    const instance = await createApp();
+    const popular = z
+      .object({ items: z.array(z.object({ sourceId: z.string() })) })
+      .parse((await instance.inject({ method: "GET", url: "/posts?q=score:%3E150&limit=100" })).json());
+
+    for (const post of popular.items) {
+      upstream.deletePost(Number(post.sourceId));
+    }
+
+    const response = await instance.inject({ method: "GET", url: "/posts/showcase?source=danbooru" });
+
+    expect(response.statusCode).toBe(502);
+    expect(response.json()).toMatchObject({ code: "upstream_unavailable" });
   });
 });
 

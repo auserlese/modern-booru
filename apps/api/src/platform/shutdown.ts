@@ -1,4 +1,5 @@
 import { type BeforeApplicationShutdown, Injectable, type LoggerService } from "@nestjs/common";
+import { inMilliseconds, TIME_UNIT } from "./duration";
 
 /**
  * SIGTERM and SIGINT close the app: the listener stops, requests in flight finish, then the workers, Redis and the pool close,
@@ -19,7 +20,7 @@ export function shutDownOnSignal(app: { close(): Promise<void> }, seconds: numbe
       setTimeout(() => {
         log.error(`still not closed after ${seconds}s, exiting`);
         process.exit(1);
-      }, seconds * 1000).unref();
+      }, inMilliseconds(seconds, TIME_UNIT.SECOND)).unref();
       app.close().then(
         () => {
           log.log("closed cleanly");

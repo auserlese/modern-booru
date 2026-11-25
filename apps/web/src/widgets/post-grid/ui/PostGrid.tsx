@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { LuArrowUp } from "react-icons/lu";
 
 import { useAccount, usePreferences } from "@/entities/account";
 import { useHasCredential } from "@/entities/credential";
@@ -19,7 +20,6 @@ import { cn } from "@/shared/lib/cn";
 import { EmptyState } from "@/shared/ui/components/EmptyState";
 import { ErrorState } from "@/shared/ui/components/ErrorState";
 import { Spinner } from "@/shared/ui/components/Spinner";
-import { UpIcon } from "@/shared/ui/components/icons";
 import { visitedPosts } from "@/shared/storage";
 import { Button } from "@/shared/ui/primitives/button";
 
@@ -283,7 +283,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
           }}
           className="flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <UpIcon size={12} />
+          <LuArrowUp size={12} />
           {m.grid_top()}
         </button>
         <ShortcutsButton

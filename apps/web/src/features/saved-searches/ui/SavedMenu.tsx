@@ -1,16 +1,16 @@
+import { toast } from "sonner";
+import { LuBookmark, LuPlus } from "react-icons/lu";
 import { m } from "@/shared/i18n";
 import { cn } from "@/shared/lib/cn";
 import { type BrowseParams, browseHref } from "@/shared/lib/routes";
-import { BookmarkIcon, PlusIcon } from "@/shared/ui/components/icons";
 import { describeError } from "@/shared/ui/components/describe-error";
-import { useToast } from "@/shared/ui/components/use-toast";
 import {
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "@/shared/ui/primitives/menu";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/primitives/dropdown-menu";
 
 import { useSavedSearches } from "../model/use-current-saved";
 import { AppLink } from "@/shared/ui/components/app-link";
@@ -31,11 +31,10 @@ export function SavedMenu({
   children?: React.ReactNode;
 }) {
   const saved = useSavedSearches(search);
-  const toast = useToast();
 
   return (
-    <Menu>
-      <MenuTrigger
+    <DropdownMenu>
+      <DropdownMenuTrigger
         aria-label={m.saved_title()}
         title={m.saved_title()}
         className={cn(
@@ -43,25 +42,28 @@ export function SavedMenu({
           className
         )}
       >
-        {children ?? <BookmarkIcon />}
-      </MenuTrigger>
-      <MenuContent className="w-[300px]">
+        {children ?? <LuBookmark />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-[300px]"
+      >
         <div className="flex items-center justify-between px-2 pt-1.5 pb-2 text-[10.5px] tracking-[0.1em] text-subtle uppercase">
           <span>{m.saved_title()}</span>
           {saved.available ? <span className="font-mono">{saved.items.length}</span> : null}
         </div>
         {!saved.available ? (
-          <MenuItem
+          <DropdownMenuItem
             render={<AppLink to="/login" />}
             className="text-primary"
           >
             {m.saved_login()}
-          </MenuItem>
+          </DropdownMenuItem>
         ) : saved.items.length === 0 ? (
           <p className="px-2.5 py-1.5 text-[13px] text-muted-foreground">{m.saved_empty()}</p>
         ) : (
           saved.items.map((item) => (
-            <MenuItem
+            <DropdownMenuItem
               key={item.id}
               render={
                 <AppLink to={browseHref({ source: item.source, q: item.q, raw: item.raw })} />
@@ -75,26 +77,26 @@ export function SavedMenu({
                   {m.saved_raw_badge()}
                 </span>
               ) : null}
-            </MenuItem>
+            </DropdownMenuItem>
           ))
         )}
         {saved.available && search.q.trim() !== "" && !saved.current ? (
           <>
-            <MenuSeparator />
-            <MenuItem
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
               onClick={() => {
                 saved.toggleCurrent().catch((failure: unknown) => {
-                  toast(describeError(failure, ""));
+                  toast.error(describeError(failure, ""));
                 });
               }}
               className="text-[13px]"
             >
-              <PlusIcon />
+              <LuPlus />
               {m.saved_save_current()}
-            </MenuItem>
+            </DropdownMenuItem>
           </>
         ) : null}
-      </MenuContent>
-    </Menu>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

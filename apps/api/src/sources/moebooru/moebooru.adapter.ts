@@ -52,6 +52,7 @@ import {
   moebooruSummarySchema,
   moebooruTagListSchema,
 } from "./moebooru.schemas";
+import { inMilliseconds, TIME_UNIT } from "../../platform/duration";
 
 /** What distinguishes one Moebooru site from another. */
 export type MoebooruSite = {
@@ -65,9 +66,9 @@ const cursorSchema = z.object({ page: z.number().int().min(2).max(100_000) });
 const poolCursorSchema = z.object({ page: z.number().int().min(2).max(100_000), offset: z.number().int().positive() });
 
 /** The tag summary lists every tag the site has; it is read once and trusted this long. */
-const SUMMARY_TTL_MS = 6 * 60 * 60 * 1000;
-const SUMMARY_RETRY_MS = 10 * 60 * 1000;
-const SUMMARY_TIMEOUT_MS = 60_000;
+const SUMMARY_TTL_MS = inMilliseconds(6, TIME_UNIT.HOUR);
+const SUMMARY_RETRY_MS = inMilliseconds(10, TIME_UNIT.MINUTE);
+const SUMMARY_TIMEOUT_MS = inMilliseconds(1, TIME_UNIT.MINUTE);
 
 function originOf(post: MoebooruPost): string | null {
   return post.source && /^https?:\/\//.test(post.source) ? post.source : null;

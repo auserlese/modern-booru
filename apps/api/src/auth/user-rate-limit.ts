@@ -12,6 +12,7 @@ import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { SourceError } from "../sources/errors";
 import type { ViewerRequest } from "./viewer";
+import { inMilliseconds, inSeconds, TIME_UNIT } from "../platform/duration";
 
 export type RateRule = {
   name: string;
@@ -65,7 +66,7 @@ export class MemoryUserRateStore implements UserRateStore {
     }
 
     if (!current || current.resetAt <= now) {
-      this.windows.set(key, { resetAt: now + rule.windowSeconds * 1000, count: 1 });
+      this.windows.set(key, { resetAt: now + inMilliseconds(rule.windowSeconds, TIME_UNIT.SECOND), count: 1 });
 
       return Promise.resolve(0);
     }
@@ -73,7 +74,7 @@ export class MemoryUserRateStore implements UserRateStore {
     current.count += 1;
 
     return Promise.resolve(
-      current.count > rule.max ? Math.ceil((current.resetAt - now) / 1000) : 0
+      current.count > rule.max ? Math.ceil(inSeconds(current.resetAt - now, TIME_UNIT.MILLISECOND)) : 0
     );
   }
 }

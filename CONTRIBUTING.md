@@ -53,6 +53,6 @@ Read [CONTEXT.md](CONTEXT.md) first. It defines the words the code and docs use 
 
 A Source is one adapter behind the capability interface from [ADR 0008](docs/adr/0008-source-adapters-and-capabilities.md). Start from the closest existing adapter, add recorded fixtures under `apps/api/test/fixtures`, and document what it supports in [docs/sources.md](docs/sources.md). Never commit real API keys or recordings that contain one.
 
-## Reporting a bug or a vulnerability
+## Reporting a bug
 
-Bugs and ideas go in an issue. Security problems do not: see [SECURITY.md](SECURITY.md).
+Bugs and ideas go in an issue.

@@ -78,7 +78,6 @@ All commands, the e2e stack, migrations and the generated client: [docs/developm
 | [docs/how-it-works.md](docs/how-it-works.md) | Browsing, accounts, credentials, write-back, media |
 | [docs/sources.md](docs/sources.md) | What each Source needs and supports |
 | [docs/caching.md](docs/caching.md), [docs/api-platform.md](docs/api-platform.md) | Caches, limits, logs, metrics |
-| [SECURITY.md](SECURITY.md) | Reporting a vulnerability |
 
 ## License
 

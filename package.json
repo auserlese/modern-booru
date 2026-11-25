@@ -1,6 +1,7 @@
 {
   "name": "nocturne",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "docker compose up -d --wait && pnpm --parallel --filter @nocturne/api --filter @nocturne/web dev",

@@ -2,7 +2,7 @@
 //
 //   node scripts/gen-secrets.mjs >> .env.production
 //
-// Re-running makes new values: never replace CREDENTIAL_MASTER_KEY of a stack that has saved keys (README, rotating).
+// Re-running makes new values: never replace CREDENTIAL_MASTER_KEY of a stack that has saved keys (docs/how-it-works.md, Credentials).
 import { randomBytes } from "node:crypto";
 
 const hex = (bytes) => randomBytes(bytes).toString("hex");

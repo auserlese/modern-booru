@@ -5,7 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../app.module";
 import { SavedCredentials } from "./saved-credentials";
 
-// Re-seals every saved Credential under the current CREDENTIAL_MASTER_KEY (see README, "Rotating the master key").
+// Re-seals every saved Credential under the current CREDENTIAL_MASTER_KEY (see docs/how-it-works.md, "Rotating the master key").
 process.env.WRITEBACK_WORKER = "false";
 
 async function rotate() {

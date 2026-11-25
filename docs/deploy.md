@@ -1,6 +1,6 @@
 # Deploying Nocturne
 
-Details behind the README's Self-hosting section. Decisions live in the ADRs; this file is operations.
+Details behind the [self-hosting guide](self-hosting.md). Decisions live in the ADRs; this file is operations.
 
 ## What runs
 
@@ -142,7 +142,7 @@ Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imag
 - Every login says the origin is not allowed: the page is open on an address other than `AUTH_PUBLIC_URL`'s origin (http vs https, `www.`, another port).
 - Too many requests for everyone at once: nginx does not see real client addresses; see `TRUSTED_PROXY_CIDR`.
 - Images do not load: `docker compose ... logs imagor`. A Source whose CDN refuses imagor (referrer checks) goes in `MEDIA_ORIGIN_SOURCES`.
-- A video does not seek: the outer proxy is buffering `/api/media/`; turn buffering off there too (the nginx example in the README does).
+- A video does not seek: the outer proxy is buffering `/api/media/`; turn buffering off there too (the nginx example in self-hosting.md does).
 - Disk full: the imagor result volume. Lower `IMAGOR_RESULT_MAX_AGE_HOURS`, or delete files in it by hand (it is only a cache).
 
 ## Contract check

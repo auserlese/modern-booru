@@ -3,7 +3,7 @@
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --wait
 #
 # Only the web container publishes a port (bound to 127.0.0.1 unless WEB_BIND says otherwise); put a TLS reverse
-# proxy in front of it (README, Self-hosting). Everything else sits on private networks:
+# proxy in front of it (docs/self-hosting.md). Everything else sits on private networks:
 #   edge   web, api, imagor (they need to reach the Sources and each other)
 #   data   api, migrate, worker, postgres, redis (internal: no route out and none in)
 # Secrets are required: compose refuses to start with any of them missing, and the API refuses development values.

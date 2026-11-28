@@ -1,6 +1,6 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 function Input({ className, ...props }: InputPrimitive.Props) {
   return (

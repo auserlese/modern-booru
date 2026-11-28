@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { runViewTransition } from "@/shared/lib/view-transition";
+import { runViewTransition } from "~/shared/lib/view-transition";
 
 const rejections: unknown[] = [];
 const onRejection = (event: PromiseRejectionEvent) => {

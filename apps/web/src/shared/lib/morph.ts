@@ -1,4 +1,4 @@
-import { canViewTransition, runViewTransition } from "@/shared/lib/view-transition";
+import { canViewTransition, runViewTransition } from "~/shared/lib/view-transition";
 
 /** The one shared name: the tile's image in the old state and the detail image in the new one (or the other way round). */
 export const MORPH_NAME = "post-morph";

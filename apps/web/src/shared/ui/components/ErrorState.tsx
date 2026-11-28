@@ -1,7 +1,7 @@
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/ui/primitives/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/shared/ui/primitives/empty";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { Button } from "~/shared/ui/primitives/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "~/shared/ui/primitives/empty";
 
 import { describeError } from "./describe-error";
 

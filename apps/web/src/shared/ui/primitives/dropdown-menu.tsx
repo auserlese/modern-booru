@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 import { LuCheck, LuChevronRight } from "react-icons/lu";
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {

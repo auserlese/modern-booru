@@ -1,6 +1,6 @@
 import { LuLoaderCircle } from "react-icons/lu";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   return (

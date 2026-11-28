@@ -2,7 +2,7 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 
 import { LuCheck } from "react-icons/lu";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (

@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "./errors";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 
 /** The app is a client-only SPA (`ssr: false`), so one module-level instance is safe to share. */

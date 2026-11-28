@@ -1,4 +1,4 @@
-import { Spinner as SpinnerIcon } from "@/shared/ui/primitives/spinner";
+import { Spinner as SpinnerIcon } from "~/shared/ui/primitives/spinner";
 
 /** A centered spinner with a visible note. The icon carries the name a screen reader announces. */
 export function Spinner({ label }: { label: string }) {

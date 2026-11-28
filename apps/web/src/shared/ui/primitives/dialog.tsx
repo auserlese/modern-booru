@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 const Dialog = DialogPrimitive.Root;
 const DialogTitle = DialogPrimitive.Title;

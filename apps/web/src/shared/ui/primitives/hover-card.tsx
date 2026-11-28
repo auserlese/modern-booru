@@ -1,5 +1,5 @@
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 function HoverCard({ ...props }: PreviewCardPrimitive.Root.Props) {
   return (

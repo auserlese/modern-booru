@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, NetworkError } from "@/shared/api";
+import { ApiError, NetworkError } from "~/shared/api";
 
 import { describeError } from "./describe-error";
 

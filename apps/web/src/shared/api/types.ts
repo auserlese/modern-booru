@@ -5,6 +5,9 @@ import type {
   zCreateSavedSearchResponse,
   zGetFeedResponse,
   zGetFeedSummaryResponse,
+  zGetForYouResponse,
+  zGetTasteResponse,
+  zSetVoteBody,
   zGetPostActionsResponse,
   zGetPoolResponse,
   zGetPostDetailResponse,
@@ -45,6 +48,7 @@ export type PostActions = z.infer<typeof zGetPostActionsResponse>["actions"][str
 export type Sync = NonNullable<PostActions["favorite"]>["sync"];
 export type SyncState = Sync["state"];
 export type VoteValue = NonNullable<PostActions["vote"]>["value"];
+export type VoteReason = NonNullable<z.infer<typeof zSetVoteBody>["reason"]>;
 export type PostComment = z.infer<typeof zListCommentsResponse>["items"][number];
 export type Follow = z.infer<typeof zCreateFollowResponse>;
 export type FollowKind = Follow["kind"];
@@ -59,3 +63,6 @@ export type SimilarPosts = z.infer<typeof zListSimilarPostsResponse>;
 export type MoreFromArtist = z.infer<typeof zListMoreFromArtistResponse>;
 export type ReverseSearch = z.infer<typeof zReverseSearchPostResponse>;
 export type ReverseMatch = ReverseSearch["items"][number];
+export type ForYouPage = z.infer<typeof zGetForYouResponse>;
+export type ForYouItem = ForYouPage["items"][number];
+export type TasteProfile = z.infer<typeof zGetTasteResponse>;

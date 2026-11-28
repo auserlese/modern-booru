@@ -1,5 +1,5 @@
-import { cn } from "@/shared/lib/cn";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/primitives/empty";
+import { cn } from "~/shared/lib/cn";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/shared/ui/primitives/empty";
 
 /** `compact` fits a narrow rail: less padding, a smaller title, and the body is optional. */
 export function EmptyState({

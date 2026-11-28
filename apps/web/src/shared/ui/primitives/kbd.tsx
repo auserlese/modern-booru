@@ -1,4 +1,4 @@
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
   return (

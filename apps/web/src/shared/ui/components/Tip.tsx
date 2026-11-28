@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/primitives/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "~/shared/ui/primitives/tooltip";
 
 /**
  * Names a control with a tooltip on hover and keyboard focus. The child keeps its own element, so it works on a

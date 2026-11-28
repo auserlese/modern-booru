@@ -1,4 +1,4 @@
-import { m } from "@/shared/i18n";
+import { m } from "~/shared/i18n";
 
 /** One key, optionally with Ctrl (Cmd on a Mac). Letters are matched without regard to case. */
 export type Combo = { key: string; mod?: boolean };

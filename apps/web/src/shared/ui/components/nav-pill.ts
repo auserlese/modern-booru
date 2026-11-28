@@ -1,4 +1,4 @@
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 /** The class of a top-bar tab link: a pill, filled when its route is the current one. */
 export const navPill = ({ isActive }: { isActive: boolean }) =>

@@ -1,14 +1,14 @@
 import * as React from "react";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
-import { Button } from "@/shared/ui/primitives/button";
+import { Button } from "~/shared/ui/primitives/button";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "@/shared/ui/primitives/input-group";
+} from "~/shared/ui/primitives/input-group";
 import { LuCheck, LuChevronDown, LuX } from "react-icons/lu";
 
 const AnchorContext = React.createContext<React.RefObject<HTMLDivElement | null> | null>(null);

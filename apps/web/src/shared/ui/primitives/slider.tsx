@@ -1,6 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 /** The shadcn slider, for one value: horizontal by default, `orientation="vertical"` stands it up. */
 function Slider({

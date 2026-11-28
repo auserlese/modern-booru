@@ -1,5 +1,5 @@
-import { cn } from "@/shared/lib/cn";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/primitives/toggle-group";
+import { cn } from "~/shared/lib/cn";
+import { ToggleGroup, ToggleGroupItem } from "~/shared/ui/primitives/toggle-group";
 
 export type SegmentedOption<T extends string> = { value: T; label: string };
 

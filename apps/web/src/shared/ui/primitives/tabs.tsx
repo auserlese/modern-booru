@@ -1,6 +1,6 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
 const Tabs = TabsPrimitive.Root;
 const TabsPanel = TabsPrimitive.Panel;

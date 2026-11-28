@@ -1,5 +1,5 @@
-import { ApiError, NetworkError } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import { ApiError, NetworkError } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 /** The sentence the user reads for a failed request. Typed API errors each get their own. */
 export function describeError(error: unknown, sourceName: string): string {

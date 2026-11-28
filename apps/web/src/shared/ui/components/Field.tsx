@@ -1,20 +1,20 @@
 import { useId, useState } from "react";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 import {
   Field as FieldRoot,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@/shared/ui/primitives/field";
+} from "~/shared/ui/primitives/field";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "@/shared/ui/primitives/input-group";
+} from "~/shared/ui/primitives/input-group";
 
 /**
  * A labelled input with its error or hint under it, wired for screen readers. A password gets a button that
@@ -63,7 +63,10 @@ export function Field({
         </FieldLabel>
         {aside}
       </div>
-      <InputGroup className={cn("h-10", groupClassName)}>
+      <InputGroup
+        size="lg"
+        className={groupClassName}
+      >
         <InputGroupInput
           id={id}
           type={isPassword && shown ? "text" : type}

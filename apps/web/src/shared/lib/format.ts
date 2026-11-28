@@ -1,4 +1,4 @@
-import { getLocale } from "@/shared/i18n";
+import { getLocale } from "~/shared/i18n";
 
 export function formatCount(value: number): string {
   return new Intl.NumberFormat(getLocale()).format(value);

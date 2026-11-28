@@ -1,5 +1,3 @@
-import { fileURLToPath } from "node:url";
-
 import { reactRouter } from "@react-router/dev/vite";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import babel from "@rolldown/plugin-babel";
@@ -28,7 +26,6 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: {
       tsconfigPaths: true,
-      alias: [{ find: /^zod$/, replacement: fileURLToPath(new URL("src/app/zod-jitless.ts", import.meta.url)) }],
     },
     build: {
       // A small font would be inlined as a data: URI, which the production `font-src 'self'` refuses.
@@ -37,13 +34,12 @@ export default defineConfig(({ mode }) => {
     server: {
       host: true,
       proxy: {
-        // The browser only talks to its own origin; the API sees paths without the prefix.
         "/api": {
           target: env.API_PROXY_TARGET ?? "http://localhost:3000",
           changeOrigin: true,
           rewrite: (path: string) => path.replace(/^\/api/, ""),
         },
-        // Renditions are signed imagor paths; the browser fetches them from our origin too (ADR 0007).
+
         "/img": {
           target: env.IMAGOR_PROXY_TARGET ?? "http://localhost:8095",
           changeOrigin: true,

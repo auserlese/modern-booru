@@ -13,10 +13,10 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/shared/ui/components",
-    "ui": "@/shared/ui/primitives",
-    "utils": "@/shared/lib/cn",
-    "lib": "@/shared/lib",
-    "hooks": "@/shared/hooks"
+    "components": "~/shared/ui/components",
+    "ui": "~/shared/ui/primitives",
+    "utils": "~/shared/lib/cn",
+    "lib": "~/shared/lib",
+    "hooks": "~/shared/hooks"
   }
 }

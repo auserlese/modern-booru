@@ -4,7 +4,7 @@ const web = "apps/web/src";
 
 // FSD layers, top to bottom. A layer imports only from layers below it and
 // never from a sibling slice. `no-restricted-imports` matches the literal
-// specifier, so cross-layer imports must use the `@/` alias (intra-slice
+// specifier, so cross-layer imports must use the `~/` alias (intra-slice
 // imports stay relative).
 type Pattern = { group: string[]; message: string };
 
@@ -13,7 +13,7 @@ const routerLinks = {
   name: "react-router",
   importNames: ["Link", "NavLink"],
   message:
-    "Use AppLink or AppNavLink from @/shared/ui/components/app-link: they prefetch the route when the visitor heads for it.",
+    "Use AppLink or AppNavLink from ~/shared/ui/components/app-link: they prefetch the route when the visitor heads for it.",
 };
 
 const layerRule = (
@@ -189,7 +189,7 @@ export default defineConfig({
         files: [`${web}/pages/**`],
         rules: layerRule([
           {
-            group: ["@/pages/**"],
+            group: ["~/pages/**"],
             message:
               "FSD: a page must not import another page. Move the shared piece down to widgets/ or shared/.",
           },
@@ -199,12 +199,12 @@ export default defineConfig({
         files: [`${web}/widgets/**`],
         rules: layerRule([
           {
-            group: ["@/widgets/**"],
+            group: ["~/widgets/**"],
             message:
               "FSD: a widget must not import another widget. Compose them in pages/, or move the shared piece to shared/.",
           },
           {
-            group: ["@/pages/**", "@/app/**"],
+            group: ["~/pages/**", "~/app/**"],
             message: "FSD: widgets sit below pages, so they must not import upwards.",
           },
         ]),
@@ -213,12 +213,12 @@ export default defineConfig({
         files: [`${web}/features/**`],
         rules: layerRule([
           {
-            group: ["@/features/**"],
+            group: ["~/features/**"],
             message:
               "FSD: a feature must not import another feature. Move the shared piece down to entities/ or shared/.",
           },
           {
-            group: ["@/widgets/**", "@/pages/**", "@/app/**"],
+            group: ["~/widgets/**", "~/pages/**", "~/app/**"],
             message: "FSD: features sit below widgets, so they must not import upwards.",
           },
         ]),
@@ -227,12 +227,12 @@ export default defineConfig({
         files: [`${web}/entities/**`],
         rules: layerRule([
           {
-            group: ["@/entities/**"],
+            group: ["~/entities/**"],
             message:
               "FSD: an entity must not import another entity. Declare the structural shape it needs locally, or move it to shared/.",
           },
           {
-            group: ["@/features/**", "@/widgets/**", "@/pages/**", "@/app/**"],
+            group: ["~/features/**", "~/widgets/**", "~/pages/**", "~/app/**"],
             message: "FSD: entities sit below features, so they must not import upwards.",
           },
         ]),
@@ -241,7 +241,7 @@ export default defineConfig({
         files: [`${web}/shared/**`],
         rules: layerRule([
           {
-            group: ["@/entities/**", "@/features/**", "@/widgets/**", "@/pages/**", "@/app/**"],
+            group: ["~/entities/**", "~/features/**", "~/widgets/**", "~/pages/**", "~/app/**"],
             message: "FSD: shared is the bottom layer, so it must not import upwards.",
           },
         ]),

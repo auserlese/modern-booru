@@ -185,6 +185,11 @@ export default defineConfig({
         files: ["apps/api/src/db/schema.ts"],
         rules: { "unicorn/no-empty-file": "off" },
       },
+      // A route module exports its loader, action or meta next to the page component; React Router owns that shape.
+      {
+        files: [`${web}/pages/*/page.tsx`],
+        rules: { "react/only-export-components": "off" },
+      },
       {
         files: [`${web}/pages/**`],
         rules: layerRule([

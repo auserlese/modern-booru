@@ -11,7 +11,7 @@ import { launchGuarded } from "./browser.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 const shots = process.env.E2E_SHOTS;
-const NOTED = "danbooru%3A12607104";
+const NOTED = "12607104";
 
 if (shots) {
   mkdirSync(shots, { recursive: true });
@@ -80,12 +80,11 @@ const shot = async (name) => {
 
 async function go(path) {
   await page.goto(`${baseUrl}${path}`);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
 try {
   // Pools ----------------------------------------------------------------------------------------------------
-  await go("/");
+  await go("/danbooru");
   await page.getByRole("link", { name: "Pools" }).click();
   await page.waitForURL(/\/pools/);
   const list = page.getByTestId("pool-list");
@@ -105,36 +104,71 @@ try {
   step("pools search by name");
 
   await list.getByRole("link", { name: /scenery cats/ }).click();
-  const reader = page.getByTestId("pool-reader");
 
-  await reader.waitFor();
-  const counter = page.getByTestId("pool-counter");
+  // A Pool opens as the normal Post detail at the Pool's own address, with the strip of its Posts at the foot.
+  const detail = page.locator("[data-post-detail]");
+  const strip = page.getByRole("navigation", { name: "Posts in this pool" });
+  const counter = () =>
+    page.evaluate(
+      () =>
+        document
+          .querySelector('nav[aria-label="Posts in this pool"]')
+          ?.textContent?.match(/\d{2} \/ \d{2}/)?.[0] ?? ""
+    );
+  const waitForCounter = (pattern) =>
+    page.waitForFunction(
+      (source) =>
+        new RegExp(source).test(
+          document
+            .querySelector('nav[aria-label="Posts in this pool"]')
+            ?.textContent?.match(/\d{2} \/ \d{2}/)?.[0] ?? ""
+        ),
+      pattern.source
+    );
 
-  await page.waitForFunction(() => /01 \/ 0\d/.test(document.querySelector('[data-testid="pool-counter"]')?.textContent ?? ""));
-  const first = await counter.textContent();
-
-  assert.match(first, /^01 \/ 0\d$/);
+  await detail.waitFor();
+  // The Pool alone in the address opens its first Post there: no redirect to a Post segment.
+  assert.match(
+    new URL(page.url()).pathname,
+    /^\/danbooru\/pools\/danbooru(%3A|:)7001$/,
+    "the address is the pool's own"
+  );
+  await strip.waitFor();
+  assert.equal(await strip.getByRole("link").count(), 4, "the strip lists every Post the Pool can show");
+  assert.equal(await strip.getByRole("progressbar").count(), 1, "the strip carries a progress bar");
+  await waitForCounter(/^01 \/ 0\d$/);
+  assert.match(await counter(), /^01 \/ 0\d$/, "the counter starts at the first Post");
+  await shot("pool-strip");
   await page.keyboard.press("ArrowRight");
-  assert.match(await counter.textContent(), /^02 \//);
-  await page.keyboard.press("ArrowRight");
+  await waitForCounter(/^02 \//);
+  assert.match(await counter(), /^02 \/ 0\d$/, "ArrowRight walks to the next Post of the Pool");
   await page.keyboard.press("ArrowLeft");
-  assert.match(await counter.textContent(), /^02 \//);
-  await page.getByRole("button", { name: /Go to post 3/ }).click();
-  assert.match(await counter.textContent(), /^03 \//);
-  await shot("pool-reader");
-  step("the pool reader moves with arrows, the strip and shows the counter");
+  await waitForCounter(/^01 \//);
+  assert.match(await counter(), /^01 \/ 0\d$/, "ArrowLeft walks back");
+  await strip.getByRole("link", { name: "Go to post 3" }).click();
+  await waitForCounter(/^03 \//);
+  assert.match(await counter(), /^03 \/ 0\d$/);
+  assert.equal(
+    await strip.getByRole("link", { name: "Go to post 3" }).getAttribute("aria-current"),
+    "true",
+    "the strip marks the Post on screen"
+  );
+  assert.match(
+    new URL(page.url()).pathname,
+    /^\/danbooru\/pools\/danbooru(%3A|:)7001\/posts\/12606686$/,
+    "a move is the Pool's address with the Post's own id"
+  );
+  await shot("pool-post");
+  step("a Pool opens the normal detail with a strip: arrows and its links walk it and the address follows");
 
-  await page.getByRole("link", { name: /Open post #/ }).click();
-  await page.waitForURL(/\/posts\//);
-  await page.goBack();
-  await reader.waitFor();
   await page.keyboard.press("Escape");
-  await reader.waitFor({ state: "detached" });
-  await page.waitForURL(/\/pools(\?|$)/);
-  step("a post opens from the reader, Back returns to it, Escape closes it to the list");
+  await detail.waitFor({ state: "detached" });
+  await page.waitForURL(/\/danbooru\/pools(\?|$)/);
+  assert.equal(new URL(page.url()).pathname, "/danbooru/pools");
+  step("Escape closes the Post back to the Pools list");
 
   // Notes, zoom and the toolbar on a post with translation notes ---------------------------------------------
-  await go(`/posts/${NOTED}`);
+  await go(`/danbooru/posts/${NOTED}`);
   const boxes = page.getByTestId("note-box");
 
   await boxes.first().waitFor();
@@ -219,7 +253,7 @@ try {
   step("? opens the shortcuts sheet over the detail view and Escape closes only the sheet");
 
   // Hover peek, neighbors by keyboard, the morph and Back from the grid ---------------------------------------
-  await go("/");
+  await go("/danbooru");
   const tiles = page.locator('[role="listitem"] a');
 
   await tiles.first().waitFor();
@@ -256,7 +290,7 @@ try {
   await page.waitForFunction((was) => location.pathname === new URL(was, location.origin).pathname, firstHref);
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
-  assert.equal(new URL(page.url()).pathname, "/", "Escape after moving between posts closes straight to the grid");
+  assert.equal(new URL(page.url()).pathname, "/danbooru", "Escape after moving between posts closes straight to the grid");
   assert.ok((await page.evaluate(() => window.viewTransitionsStarted)) >= 2, "closing ran a view transition");
   assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore) <= 2);
   step("arrows move between neighbors, Escape closes to the grid, both directions morph");
@@ -265,7 +299,7 @@ try {
   await page.locator("[data-post-detail]").waitFor();
   await page.goBack();
   await page.getByRole("dialog").waitFor({ state: "detached" });
-  assert.equal(new URL(page.url()).pathname, "/");
+  assert.equal(new URL(page.url()).pathname, "/danbooru");
   await page.goForward();
   await page.locator("[data-post-detail]").waitFor();
   await page.keyboard.press("Escape");
@@ -289,7 +323,7 @@ try {
   }
 
   await page.getByRole("dialog").waitFor({ state: "detached" });
-  assert.equal(new URL(page.url()).pathname, "/", "the burst ended on the grid, not in a broken half-state");
+  assert.equal(new URL(page.url()).pathname, "/danbooru", "the burst ended on the grid, not in a broken half-state");
   assert.equal(
     await page.evaluate(() => document.querySelectorAll("[style*='view-transition-name']").length),
     0,
@@ -315,7 +349,7 @@ try {
   step("with reduced motion the view opens without a transition");
 
   // A gif tile moves on hover only when the Preference is on ---------------------------------------------------
-  await go("/?q=gifdemo");
+  await go("/danbooru?q=gifdemo");
   const gif = page.locator('[role="listitem"] a').first();
   const gifSrc = () => gif.locator("picture > img").evaluate((image) => image.currentSrc);
 
@@ -331,7 +365,7 @@ try {
       JSON.stringify({ owner: "anonymous", preferences: { animateGifsOnHover: true, hoverPeek: false } })
     )
   );
-  await go("/?q=gifdemo");
+  await go("/danbooru?q=gifdemo");
   await gif.waitFor();
   await page.mouse.move(2, 400);
   const stillAgain = await gifSrc();

@@ -82,7 +82,7 @@ async function addKey(key) {
 }
 
 try {
-  await page.goto(baseUrl);
+  await page.goto(`${baseUrl}/danbooru`);
   await tiles().first().waitFor();
   assert.match(await switcher().getAttribute("aria-label"), /Danbooru/);
 
@@ -103,7 +103,7 @@ try {
 
   await chooseSource("Gelbooru");
   await page.getByRole("heading", { name: "Gelbooru needs an API key" }).waitFor();
-  assert.equal(new URL(page.url()).searchParams.get("source"), "gelbooru");
+  assert.equal(new URL(page.url()).pathname, "/gelbooru", "the Source is a path segment");
   assert.equal(await tiles().count(), 0);
   await shot("key-required");
   step("Gelbooru shows the needs-a-key state, with the Source in the URL");
@@ -140,7 +140,7 @@ try {
 
   await page.reload();
   await tiles().first().waitFor();
-  assert.equal(new URL(page.url()).searchParams.get("source"), "gelbooru");
+  assert.equal(new URL(page.url()).pathname, "/gelbooru", "a reload keeps the Source in the path");
   step("a reload within the TTL is still connected");
 
   await openSourcesTab();
@@ -192,7 +192,7 @@ try {
 
   await page.getByRole("link", { name: "Browse Danbooru instead" }).click();
   await tiles().first().waitFor();
-  assert.equal(new URL(page.url()).searchParams.has("source"), false);
+  assert.equal(new URL(page.url()).pathname, "/danbooru");
   step("Browse Danbooru instead goes back to a working grid");
 
   await chooseSource("Gelbooru");
@@ -208,7 +208,7 @@ try {
   step("a lapsed session says so and offers the form again");
 
   await page.goto(baseUrl);
-  await page.waitForURL(/source=gelbooru/);
+  await page.waitForURL(/\/gelbooru/);
   step("the plain address opens on the Source last chosen");
 
   await page.setViewportSize({ width: 390, height: 800 });

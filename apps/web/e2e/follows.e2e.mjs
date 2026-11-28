@@ -49,7 +49,6 @@ const poll = async () => (await fetch(`${baseUrl}/api/test/follows/poll`, { meth
 
 async function go(url) {
   await page.goto(url);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
 async function mailLink(to, subject) {
@@ -73,7 +72,7 @@ async function mailLink(to, subject) {
   throw new Error(`No "${subject}" mail reached ${to}`);
 }
 
-const feedTiles = () => page.locator('[data-testid="feed"] a[href^="/posts/"]');
+const feedTiles = () => page.locator('[data-testid="feed"] a[href*="/posts/"]');
 const newBadges = () => page.locator('[data-testid="feed"] [data-testid="new-badge"]');
 const navBadge = () => page.getByTestId("following-badge");
 
@@ -83,7 +82,7 @@ try {
   await addPost();
 
   // A visitor can see Follow but not use it ---------------------------------------------------------------
-  await go(`${baseUrl}/?q=${TAG}`);
+  await go(`${baseUrl}/danbooru?q=${TAG}`);
 
   const visitorButton = page.getByRole("button", { name: `Follow the tag ${TAG}` });
 
@@ -112,7 +111,7 @@ try {
   await shot("none");
   step("with no follows the Following tab says so");
 
-  await go(`${baseUrl}/?q=${TAG}`);
+  await go(`${baseUrl}/danbooru?q=${TAG}`);
   await page.getByRole("button", { name: `Follow the tag ${TAG}` }).click();
   await page.getByRole("button", { name: `Stop following ${TAG}` }).waitFor();
   assert.equal(
@@ -135,7 +134,7 @@ try {
   await addPost();
   await addPost();
   await poll();
-  await go(`${baseUrl}/`);
+  await go(`${baseUrl}/danbooru`);
   await navBadge().waitFor();
   assert.equal((await navBadge().textContent())?.trim().startsWith("2"), true);
   await shot("badge");
@@ -151,10 +150,20 @@ try {
   step("the Following tab marks exactly the two new Posts and counts them in its head");
 
   // Opening a Post marks it seen -----------------------------------------------------------------------------
+  const openingHref = await feedTiles().first().getAttribute("href");
+
+  assert.match(
+    openingHref ?? "",
+    /^\/following\/[^/]+\/posts\/\d+$/,
+    "a feed tile links to Following's own detail route, with the native id"
+  );
   await feedTiles().first().click();
+  await page.waitForURL(/\/following\/[^/]+\/posts\/\d+$/);
+  assert.equal(new URL(page.url()).pathname, openingHref);
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
+  assert.equal(new URL(page.url()).pathname, "/following", "closing returns to the feed");
   await go(`${baseUrl}/following`);
   await feedTiles().first().waitFor();
   assert.equal(await newBadges().count(), 1);
@@ -175,7 +184,7 @@ try {
   await shot("unfollowed");
   step("the follow list shows the state and unfollowing empties the tab");
 
-  await go(`${baseUrl}/?q=${TAG}`);
+  await go(`${baseUrl}/danbooru?q=${TAG}`);
   await page.getByRole("button", { name: `Follow the tag ${TAG}` }).waitFor();
   assert.equal(await navBadge().count(), 0);
   step("the button is back to Follow and the badge is gone");

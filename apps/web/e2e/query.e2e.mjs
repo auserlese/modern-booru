@@ -62,7 +62,7 @@ const expectChips = (count) =>
 const lastRequest = () => listRequests.at(-1);
 
 try {
-  await page.goto(baseUrl);
+  await page.goto(`${baseUrl}/danbooru`);
   await tiles().first().waitFor();
 
   await search.click();
@@ -159,7 +159,7 @@ try {
   assert.equal(queryOf(), "scenery order:score");
   step("leaving raw mode parses the same text into chips");
 
-  await page.goto(`${baseUrl}/?q=scenery+highres+1girl`);
+  await page.goto(`${baseUrl}/danbooru?q=scenery+highres+1girl`);
   await tiles().first().waitFor();
   const applied = await page.getByTestId("applied-query").innerText();
 

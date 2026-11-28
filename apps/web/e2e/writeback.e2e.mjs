@@ -66,7 +66,6 @@ async function until(check, label, ms = 10_000) {
 
 async function go(url) {
   await page.goto(url);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
 async function mailLink(to, subject) {
@@ -90,7 +89,7 @@ async function mailLink(to, subject) {
   throw new Error(`No "${subject}" mail reached ${to}`);
 }
 
-const tiles = () => page.locator('[role="listitem"] a[href^="/posts/"]');
+const tiles = () => page.locator('[role="listitem"] a[href*="/posts/"]');
 const detail = () => page.getByRole("dialog");
 const marker = (label) => detail().getByRole("status", { name: new RegExp(`^${label}: `) });
 
@@ -98,7 +97,8 @@ async function openFirstPost() {
   await tiles().first().click();
   await detail().waitFor();
   await detail().getByRole("heading", { name: "Comments" }).waitFor();
-  const id = decodeURIComponent(new URL(page.url()).pathname.replace("/posts/", ""));
+  // The address ends in the Source's own id (the app's composite id never reaches the URL).
+  const id = decodeURIComponent(new URL(page.url()).pathname.split("/").at(-1) ?? "");
 
   return id;
 }
@@ -135,12 +135,12 @@ try {
   await page.waitForURL(/\/verify\?email=/);
   await go(await mailLink(person.email, "Verify your Nocturne email"));
   await page.waitForURL(/\/verified/);
-  await go(baseUrl);
+  await go(`${baseUrl}/danbooru`);
   await tiles().first().waitFor();
 
   // Disconnected: the favorite is kept here and says it needs a key ----------------------------------------
   const postId = await openFirstPost();
-  const nativeId = Number(postId.split(":")[1]);
+  const nativeId = Number(postId);
 
   await detail().getByRole("button", { name: "Add to favorites" }).click();
   await detail().getByRole("button", { name: "Remove from favorites" }).waitFor();

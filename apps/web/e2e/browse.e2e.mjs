@@ -44,7 +44,7 @@ const tiles = () => page.locator('[role="listitem"] a');
 const step = (message) => process.stdout.write(`ok  ${message}\n`);
 
 try {
-  await page.goto(baseUrl);
+  await page.goto(`${baseUrl}/danbooru`);
   await tiles().first().waitFor();
   await page.waitForFunction(() =>
     [...document.images].every((image) => image.complete && image.naturalWidth > 0)
@@ -101,7 +101,8 @@ try {
 
     return media instanceof HTMLVideoElement || media?.complete;
   });
-  assert.match(new URL(page.url()).pathname, /^\/posts\/danbooru(%3A|:)\d+$/);
+  // The address names the Source's own id, never the app's composite one.
+  assert.match(new URL(page.url()).pathname, /^\/danbooru\/posts\/\d+$/);
   assert.equal(new URL(page.url()).pathname, targetHref.split("?")[0]);
   await page.getByText("Details").first().waitFor();
   await shot("detail");
@@ -137,7 +138,7 @@ try {
     Math.abs(scrollAfter - scrollBefore) <= 2,
     `Escape/Back restored scroll: ${scrollBefore} -> ${scrollAfter}`
   );
-  assert.equal(new URL(page.url()).pathname, "/");
+  assert.equal(new URL(page.url()).pathname, "/danbooru");
   assert.equal(listRequests.length, requestsBeforeOpen, "closing the detail reloaded no page");
   step(
     `Back restored scroll (${scrollBefore} -> ${scrollAfter}) and the loaded pages (no refetch)`

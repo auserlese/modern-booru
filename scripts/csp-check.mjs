@@ -67,7 +67,6 @@ export async function checkCsp({ baseUrl, user, password, log = (line) => proces
 
   const go = async (path) => {
     await page.goto(`${baseUrl}${path}`);
-    await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
   };
   const collect = async (label) => {
     // Let lazy chunks, images and effects settle, then read what the hook saw on this page.

@@ -59,7 +59,7 @@ const tiles = (page) => page.locator('[role="listitem"] a');
 try {
   const { page, seen, context } = await open();
 
-  await page.goto(baseUrl);
+  await page.goto(`${baseUrl}/danbooru`);
   await tiles(page).first().waitFor();
   await page.waitForFunction(() =>
     [...document.images].every((image) => image.complete && image.naturalWidth > 0)
@@ -125,7 +125,7 @@ try {
 
   const gif = await open();
 
-  await gif.page.goto(`${baseUrl}/?q=gifdemo`);
+  await gif.page.goto(`${baseUrl}/danbooru?q=gifdemo`);
   const gifTile = tiles(gif.page).first();
 
   await gifTile.waitFor();
@@ -152,7 +152,7 @@ try {
 
   const calm = await open({ reducedMotion: "reduce" });
 
-  await calm.page.goto(`${baseUrl}/?q=gifdemo`);
+  await calm.page.goto(`${baseUrl}/danbooru?q=gifdemo`);
   await tiles(calm.page).first().click();
   await calm.page.getByRole("button", { name: "Play animation" }).waitFor();
   await shot(calm.page, "detail-gif-reduced-motion");

@@ -17,6 +17,7 @@ import {
   logTail,
   PORTS,
   resetIsolatedData,
+  restoreDevImagor,
   root,
   startTracked,
   stopOwn,
@@ -36,6 +37,7 @@ const CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_PORT}`;
 const GELBOORU_CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_GELBOORU_PORT}`;
 const IMAGOR_SOURCES = `*.donmai.us,${CDN_HOST},${GELBOORU_CDN_HOST},host.docker.internal:${API_PORT}`;
 const BASE_URL = `http://localhost:${WEB_PORT}`;
+const UNFAKED = "http://127.0.0.1:9";
 const keep = Boolean(process.env.E2E_KEEP);
 let stopping = false;
 
@@ -44,6 +46,7 @@ const stop = () => {
 
   if (!keep) {
     stopOwn();
+    restoreDevImagor();
   }
 };
 
@@ -147,6 +150,11 @@ const apiEnv = {
   AUTH_PUBLIC_URL: `${BASE_URL}/api`,
   DANBOORU_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
   GELBOORU_BASE_URL: `http://127.0.0.1:${FAKE_GELBOORU_PORT}`,
+  // The Sources without a fake answer nothing here (a closed port), so a feed that asks every Source never reaches the internet.
+  E621_BASE_URL: UNFAKED,
+  YANDERE_BASE_URL: UNFAKED,
+  KONACHAN_BASE_URL: UNFAKED,
+  SAFEBOORU_BASE_URL: UNFAKED,
   MEDIA_ORIGIN_BASE_URL: `http://host.docker.internal:${API_PORT}/media/origin`,
   CREDENTIAL_TTL_SECONDS: "600",
   // A fixed throwaway key so "Remember on this account" works; the fake write routes want short retries.

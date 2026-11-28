@@ -39,7 +39,6 @@ const shot = async (page, name) => {
 
 async function go(page, url) {
   await page.goto(url);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
 async function mailLink(to, subject) {
@@ -68,7 +67,7 @@ async function mailLink(to, subject) {
   throw new Error(`No "${subject}" mail reached ${to}`);
 }
 
-const tiles = (page) => page.locator('[role="listitem"] a[href^="/posts/"]');
+const tiles = (page) => page.locator('[role="listitem"] a[href*="/posts/"]');
 const covers = (page) => page.getByTestId("blur-cover");
 const hearts = (page, pressed) =>
   page.locator(`button[aria-label="Remove from favorites"][aria-pressed="${pressed}"]`);
@@ -78,7 +77,7 @@ const page = await ctx.newPage();
 
 try {
   // A visitor keeps hearts and a Blacklist entry in this browser -------------------------------------------
-  await go(page, baseUrl);
+  await go(page, `${baseUrl}/danbooru`);
   await tiles(page).first().waitFor();
   await page.getByRole("button", { name: "Add to favorites" }).first().click();
   await page
@@ -123,14 +122,13 @@ try {
   await dialog.getByRole("button", { name: "Close" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("link", { name: "Start browsing" }).click();
-  await page.waitForURL(`${baseUrl}/`);
+  await page.waitForURL(/\/danbooru$/);
   assert.equal(
     await page.evaluate(() => localStorage.getItem("nocturne:favorites")),
     null,
     "the local copy is removed once imported"
   );
   await page.reload();
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
   await tiles(page).first().waitFor();
   assert.equal(await dialog.count(), 0, "the offer is made once");
   step(
@@ -157,7 +155,7 @@ try {
 
   // A Collection made and filled from the detail view -----------------------------------------------------
   const noCover = page.locator(
-    '[role="listitem"]:not(:has([data-testid="blur-cover"])) a[href^="/posts/"]'
+    '[role="listitem"]:not(:has([data-testid="blur-cover"])) a[href*="/posts/"]'
   );
 
   await noCover.nth(3).click();
@@ -191,9 +189,14 @@ try {
   const collectionTile = page.locator('a[href^="/collections/"][href*="/posts/"]').first();
 
   await collectionTile.waitFor();
+  assert.match(
+    (await collectionTile.getAttribute("href")) ?? "",
+    /^\/collections\/[^/]+\/posts\/danbooru\/\d+$/,
+    "a Collection tile links to the Post's native id under the Collection"
+  );
   await shot(page, "personal-collection");
   await collectionTile.click();
-  await page.waitForURL(/\/collections\/[^/]+\/posts\//);
+  await page.waitForURL(/\/collections\/[^/]+\/posts\/danbooru\/\d+$/);
   await page.locator("[data-post-detail]").waitFor();
   assert.equal(await page.getByTestId("position-pill").count(), 0, "the browse grid is not rendered under it");
   await page.keyboard.press("Escape");
@@ -204,7 +207,7 @@ try {
   );
 
   // The Blacklist: blur, then hide ---------------------------------------------------------------------------
-  await go(page, baseUrl);
+  await go(page, `${baseUrl}/danbooru`);
   await tiles(page).first().waitFor();
   const railChips = page.getByTestId("blacklist-chips");
 
@@ -236,13 +239,13 @@ try {
   step("removing the entry brings the posts back");
 
   // A saved search --------------------------------------------------------------------------------------------
-  await go(page, `${baseUrl}/?q=scenery`);
+  await go(page, `${baseUrl}/danbooru?q=scenery`);
   await tiles(page).first().waitFor();
   await page.getByRole("button", { name: "Save current search" }).click();
   await page.getByLabel("Name for this search").fill("Scenery");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByTestId("saved-searches").getByRole("link", { name: "Scenery" }).waitFor();
-  await go(page, baseUrl);
+  await go(page, `${baseUrl}/danbooru`);
   await page.getByTestId("saved-searches").getByRole("link", { name: "Scenery" }).click();
   await page.waitForURL(/\?q=scenery/);
   await tiles(page).first().waitFor();

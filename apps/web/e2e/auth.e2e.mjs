@@ -81,10 +81,8 @@ async function mailLink(to, subject) {
   throw new Error(`No "${subject}" mail reached ${to}`);
 }
 
-/** Navigates and waits for React to take over, so the first click is handled by React and not a native submit. */
 async function go(page, url) {
   await page.goto(url);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
 const htmlClass = (page) => page.evaluate(() => document.documentElement.className);
@@ -200,7 +198,7 @@ try {
   await verify(page, alice);
   step("the emailed link verifies the address and signs in");
 
-  await go(page, baseUrl);
+  await go(page, `${baseUrl}/danbooru`);
   await userMenu(page, alice).click();
   for (const label of ["Favorites", "Collections"]) {
     assert.equal(
@@ -259,7 +257,7 @@ try {
   step("recover emails a link, reset saves a new password, the old one stops working");
 
   // Preferences per Account, across browsers --------------------------------------------------------------
-  await go(page, baseUrl);
+  await go(page, `${baseUrl}/danbooru`);
   await page.locator('[role="listitem"] a').first().waitFor();
   const before = await firstRowColumns(page);
 
@@ -307,7 +305,7 @@ try {
   // Safe mode -----------------------------------------------------------------------------------------------
   const anonymous = await context();
 
-  await go(anonymous.page, baseUrl);
+  await go(anonymous.page, `${baseUrl}/danbooru`);
   assert.ok(
     ![...(await ratingsOf(anonymous.page))].some((rating) => rating !== "g" && rating !== "s")
   );
@@ -343,7 +341,7 @@ try {
   step("Safe mode off needs the explicit confirmation, then only that Account sees every rating");
 
   // Visited marks --------------------------------------------------------------------------------------------
-  await go(page, baseUrl);
+  await go(page, `${baseUrl}/danbooru`);
   const tile = page.locator('[role="listitem"] a').first();
 
   await tile.waitFor();
@@ -386,7 +384,7 @@ try {
     );
   }, "nocturne:preferences");
   await noFlash.ctx.route(/\.(js|mjs|ts|tsx)(\?.*)?$/, (route) => route.abort());
-  await noFlash.page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  await noFlash.page.goto(`${baseUrl}/danbooru`, { waitUntil: "domcontentloaded" });
   assert.equal(
     await htmlClass(noFlash.page),
     "theme-light",
@@ -411,7 +409,7 @@ try {
   const bob = newPerson("bob");
   const visitor = await context();
 
-  await go(visitor.page, baseUrl);
+  await go(visitor.page, `${baseUrl}/danbooru`);
   await visitor.page.locator('[role="listitem"]').first().waitFor();
   await openSettings(visitor.page);
   await visitor.page.getByRole("button", { name: "Light", exact: true }).click();

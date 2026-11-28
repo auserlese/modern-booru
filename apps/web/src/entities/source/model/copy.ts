@@ -1,5 +1,5 @@
-import type { SourceId, SourceInfo } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import type { SourceId, SourceInfo } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 type Copy = { hint: () => string; perk: () => string; userLabel: () => string };
 

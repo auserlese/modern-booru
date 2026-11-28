@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { LuBan } from "react-icons/lu";
 
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 
 /**
  * Hides a Post the Blacklist matched (blur mode) behind a blur and a cover that names the entry. Pressing the

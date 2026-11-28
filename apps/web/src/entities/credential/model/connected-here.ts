@@ -1,4 +1,4 @@
-import type { SourceId } from "@/shared/api";
+import type { SourceId } from "~/shared/api";
 
 /**
  * Sources this tab connected and has not removed on purpose. If the API later says one needs a key again,

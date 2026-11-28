@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { LuPlay, LuRepeat } from "react-icons/lu";
 
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { formatCompact, formatDuration, tagLabel } from "@/shared/lib/format";
-import { canMorph, withMorph } from "@/shared/lib/morph";
-import { type BrowseParams, postHref } from "@/shared/lib/routes";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { formatCompact, formatDuration, tagLabel } from "~/shared/lib/format";
+import { canMorph, withMorph } from "~/shared/lib/morph";
+import { type BrowseParams, postHref } from "~/shared/lib/routes";
 
 import { BlurCover } from "./BlurCover";
 import { PostMedia } from "./PostMedia";
-import { AppLink } from "@/shared/ui/components/app-link";
+import { AppLink } from "~/shared/ui/components/app-link";
 
 const VIDEO_PEEK_DELAY_MS = 300;
 
@@ -33,7 +33,8 @@ export function PostThumb({
   to,
 }: {
   post: Post;
-  search: BrowseParams;
+  /** The search the tile sits in; only needed when the tile builds its own address. */
+  search?: BrowseParams;
   tileWidth: number;
   /** Opened before in this browser: the tile is dimmed until hovered. */
   visited?: boolean;
@@ -60,7 +61,7 @@ export function PostThumb({
   useEffect(() => () => clearTimeout(peekTimer.current), []);
   const [revealed, setRevealed] = useState(false);
   const navigate = useNavigate();
-  const href = to ?? postHref(post.id, search);
+  const href = to ?? postHref(post.id, search ?? {});
   const artist = post.tags.find((tag) => tag.category === "artist")?.name;
   const character = post.tags.find((tag) => tag.category === "character")?.name;
   const covered = post.blacklistedBy !== null && !revealed;

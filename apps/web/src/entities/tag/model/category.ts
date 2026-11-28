@@ -1,5 +1,5 @@
-import type { TagCategory } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import type { TagCategory } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 /** Class names are written out in full so Tailwind sees them. */
 export const categoryText: Record<TagCategory, string> = {

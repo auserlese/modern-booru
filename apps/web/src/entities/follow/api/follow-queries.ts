@@ -6,8 +6,8 @@ import {
 } from "@nocturne/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
-import { http, request, requestNoContent, type FollowKind, type SourceId } from "@/shared/api";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { http, request, requestNoContent, type FollowKind, type SourceId } from "~/shared/api";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 export const followsKey = ["follows"] as const;
 export const feedKey = ["feed"] as const;

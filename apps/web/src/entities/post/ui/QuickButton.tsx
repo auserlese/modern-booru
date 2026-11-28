@@ -1,7 +1,6 @@
-import { cn } from "@/shared/lib/cn";
+import { cn } from "~/shared/lib/cn";
 
-const base =
-  "inline-flex size-7 items-center justify-center rounded-[2px] border border-white/7 bg-[rgba(8,8,10,0.55)] text-[rgba(232,230,224,0.65)] outline-none backdrop-blur-[6px] hover:text-[#e8e6e0] focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-45";
+import { quickButtonBase } from "./quick-button-class";
 
 /**
  * One of the glass buttons in a tile's hover overlay. It is a link when it has an `href` (a download), else a
@@ -30,7 +29,7 @@ export function QuickButton({
         download
         aria-label={label}
         title={label}
-        className={cn(base, "pointer-events-auto")}
+        className={cn(quickButtonBase, "pointer-events-auto")}
       >
         {children}
       </a>
@@ -49,7 +48,7 @@ export function QuickButton({
           onClick?.();
         }
       }}
-      className={cn(base, "pointer-events-auto")}
+      className={cn(quickButtonBase, "pointer-events-auto")}
     >
       {children}
     </button>

@@ -2,7 +2,7 @@ import { zPreferencesDto } from "@nocturne/api-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
-import { ANONYMOUS_OWNER, localPreferencesStore } from "@/shared/storage";
+import { ANONYMOUS_OWNER, localPreferencesStore } from "~/shared/storage";
 
 import {
   disableSafeMode,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import type { Post, Rendition } from "@/shared/api";
-import { cn } from "@/shared/lib/cn";
+import type { Post, Rendition } from "~/shared/api";
+import { cn } from "~/shared/lib/cn";
 
 import { fallbackOf, srcSetOf } from "../model/srcset";
 

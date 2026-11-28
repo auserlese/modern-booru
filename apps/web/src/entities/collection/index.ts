@@ -14,3 +14,4 @@ export {
   renameCollection,
 } from "./api/collection-queries";
 export { favoritesOf, useCollections, useMemberships, useSetMembership } from "./model/membership";
+export { LoginNeeded } from "./ui/LoginNeeded";

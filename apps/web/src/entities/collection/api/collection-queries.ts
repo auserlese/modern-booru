@@ -8,8 +8,8 @@ import {
 } from "@nocturne/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
-import { http, request, requestNoContent } from "@/shared/api";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { http, request, requestNoContent } from "~/shared/api";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 export const collectionsKey = ["collections"] as const;
 export const membershipKey = ["membership"] as const;
@@ -73,8 +73,8 @@ export const deleteCollection = (id: string) =>
 export const addCollectionItem = (id: string, postId: string) =>
   request(
     zAddCollectionItemResponse,
-    http.url(`/collections/${id}/items/${encodeURIComponent(postId)}`).put()
+    http.url(`/collections/${id}/items/${postId}`).put()
   );
 
 export const removeCollectionItem = (id: string, postId: string) =>
-  requestNoContent(http.url(`/collections/${id}/items/${encodeURIComponent(postId)}`).delete());
+  requestNoContent(http.url(`/collections/${id}/items/${postId}`).delete());

@@ -1,5 +1,5 @@
-import { cn } from "@/shared/lib/cn";
-import { Avatar as AvatarRoot, AvatarFallback } from "@/shared/ui/primitives/avatar";
+import { cn } from "~/shared/lib/cn";
+import { Avatar as AvatarRoot, AvatarFallback } from "~/shared/ui/primitives/avatar";
 
 import { hueOf } from "../model/hue";
 

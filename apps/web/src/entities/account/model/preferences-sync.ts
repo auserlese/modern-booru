@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { ANONYMOUS_OWNER, applyTheme, localPreferencesStore } from "@/shared/storage";
+import { ANONYMOUS_OWNER, applyTheme, localPreferencesStore } from "~/shared/storage";
 
 import { preferencesKey, preferencesQuery, putPreferences } from "../api/account-queries";
 import { defaultPreferences, usePreferences } from "./use-preferences";

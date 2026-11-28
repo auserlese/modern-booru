@@ -1,6 +1,6 @@
-import type { Sync } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import type { Sync } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 
 import { canRetry, describeSync } from "../model/describe-sync";
 import { useRetrySync } from "../model/use-post-actions";

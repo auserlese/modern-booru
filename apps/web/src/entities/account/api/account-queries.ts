@@ -6,10 +6,10 @@ import {
 } from "@nocturne/api-client";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { http, request } from "@/shared/api";
+import { http, request } from "~/shared/api";
 
 import type { Preferences, PreferencesState } from "../model/types";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 export const meKey = ["me"] as const;
 export const preferencesKey = ["preferences"] as const;

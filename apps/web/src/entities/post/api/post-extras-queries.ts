@@ -5,11 +5,11 @@ import {
 } from "@nocturne/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
-import { env } from "@/shared/config/env";
-import { http, request } from "@/shared/api";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { env } from "~/shared/config/env";
+import { http, request } from "~/shared/api";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
-const path = (id: string, tail: string) => `/posts/${encodeURIComponent(id)}/${tail}`;
+const path = (id: string, tail: string) => `/posts/${id}/${tail}`;
 
 export const SIMILAR_LIMIT = 12;
 

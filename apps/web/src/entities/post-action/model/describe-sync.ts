@@ -1,5 +1,5 @@
-import type { ApiErrorCode, Sync } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import type { ApiErrorCode, Sync } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 function reasonText(reason: ApiErrorCode | null, source: string): string {
   switch (reason) {

@@ -9,13 +9,13 @@ import {
   LuVolumeX,
 } from "react-icons/lu";
 
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { formatDuration } from "@/shared/lib/format";
-import { videoLoop, videoSound } from "@/shared/storage";
-import { Slider } from "@/shared/ui/primitives/slider";
-import { Tip } from "@/shared/ui/components/Tip";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { formatDuration } from "~/shared/lib/format";
+import { videoLoop, videoSound } from "~/shared/storage";
+import { Slider } from "~/shared/ui/primitives/slider";
+import { Tip } from "~/shared/ui/components/Tip";
 
 import { fallbackOf } from "../model/srcset";
 import { videoSrc } from "../model/video-src";

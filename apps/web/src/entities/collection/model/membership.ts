@@ -1,7 +1,7 @@
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
-import type { Collection } from "@/shared/api";
+import type { Collection } from "~/shared/api";
 
 import {
   addCollectionItem,

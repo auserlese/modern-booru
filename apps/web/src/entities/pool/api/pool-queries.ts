@@ -1,7 +1,7 @@
 import { zGetPoolResponse, zListPoolPostsResponse, zListPoolsResponse } from "@nocturne/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
-import { http, request, type SourceId } from "@/shared/api";
+import { http, request, type SourceId } from "~/shared/api";
 
 const firstPage = (): string | undefined => undefined;
 
@@ -32,7 +32,7 @@ export const poolQuery = (id: string) =>
   queryOptions({
     queryKey: ["pool", id],
     queryFn: ({ signal }) =>
-      request(zGetPoolResponse, http.options({ signal }).get(`/pools/${encodeURIComponent(id)}`)),
+      request(zGetPoolResponse, http.options({ signal }).get(`/pools/${id}`)),
   });
 
 /** The Posts of one Pool in the Pool's own order. */
@@ -49,7 +49,7 @@ export const poolPostsQuery = (id: string) =>
             ...(pageParam ? { cursor: pageParam } : {}),
           })
           .options({ signal })
-          .get(`/pools/${encodeURIComponent(id)}/posts`)
+          .get(`/pools/${id}/posts`)
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });

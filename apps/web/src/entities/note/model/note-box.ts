@@ -1,4 +1,4 @@
-import type { Note } from "@/shared/api";
+import type { Note } from "~/shared/api";
 
 /** A note's box as CSS percentages of the image, which is how the API reports it. */
 export function boxStyle(note: Pick<Note, "x" | "y" | "width" | "height">) {

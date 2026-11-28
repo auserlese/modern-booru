@@ -1,6 +1,6 @@
 import wretch from "wretch";
 
-import { http } from "@/shared/api";
+import { http } from "~/shared/api";
 
 /**
  * A refusal from Better Auth. `code` is its own upper-case code (`INVALID_EMAIL_OR_PASSWORD`,
@@ -64,7 +64,7 @@ export const authApi = {
       email,
       password,
       adultConfirmed: true,
-      callbackURL: here("/verified"),
+      callbackURL: here("/auth/verified"),
     }),
 
   /**
@@ -77,22 +77,22 @@ export const authApi = {
           email: identifier,
           password,
           rememberMe,
-          callbackURL: here("/verified"),
+          callbackURL: here("/auth/verified"),
         })
       : post("/auth/sign-in/username", {
           username: identifier,
           password,
           rememberMe,
-          callbackURL: here("/verified"),
+          callbackURL: here("/auth/verified"),
         }),
 
   logOut: () => post("/auth/sign-out", {}),
 
   resendVerification: (email: string) =>
-    post("/auth/send-verification-email", { email, callbackURL: here("/verified") }),
+    post("/auth/send-verification-email", { email, callbackURL: here("/auth/verified") }),
 
   requestReset: (email: string) =>
-    post("/auth/request-password-reset", { email, redirectTo: here("/reset") }),
+    post("/auth/request-password-reset", { email, redirectTo: here("/auth/reset") }),
 
   resetPassword: (token: string, newPassword: string) =>
     post("/auth/reset-password", { token, newPassword }),

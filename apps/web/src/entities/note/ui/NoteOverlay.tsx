@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import type { Note } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import type { Note } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 
 import { boxStyle, popupPlacement } from "../model/note-box";
 

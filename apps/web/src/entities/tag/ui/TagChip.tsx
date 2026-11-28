@@ -2,19 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuMinus } from "react-icons/lu";
 
-import type { SourceId, Tag } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { formatCount, tagLabel } from "@/shared/lib/format";
-import { browseHref } from "@/shared/lib/routes";
-import { cn } from "@/shared/lib/cn";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/shared/ui/primitives/hover-card";
+import type { SourceId, Tag } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { formatCount, tagLabel } from "~/shared/lib/format";
+import { browseHref } from "~/shared/lib/routes";
+import { cn } from "~/shared/lib/cn";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "~/shared/ui/primitives/hover-card";
 
 import { tagQuery } from "../api/tag-query";
 import { categoryDot, categoryLabel, categoryText } from "../model/category";
-import { AppLink } from "@/shared/ui/components/app-link";
-import { Tip } from "@/shared/ui/components/Tip";
-import { buttonVariants } from "@/shared/ui/primitives/button";
-import { ButtonGroup } from "@/shared/ui/primitives/button-group";
+import { AppLink } from "~/shared/ui/components/app-link";
+import { Tip } from "~/shared/ui/components/Tip";
+import { buttonVariants } from "~/shared/ui/primitives/button";
+import { ButtonGroup } from "~/shared/ui/primitives/button-group";
 
 /** The equal-width bordered icon buttons of the hover card's action row; their label is a tooltip. */
 export const tagCardButton =

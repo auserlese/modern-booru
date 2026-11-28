@@ -1,9 +1,10 @@
 import { zGetPostDetailResponse, zListPostsResponse } from "@nocturne/api-client";
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { http, request, type Post, type PostDetail, type PostPage, type SourceId } from "@/shared/api";
+import { http, request, type Post, type PostDetail, type PostPage, type SourceId } from "~/shared/api";
+import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = GRID_PAGE_SIZE;
 
 /** The first page has no cursor. */
 const firstPage = (): string | undefined => undefined;
@@ -61,7 +62,7 @@ export const postDetailQuery = (
     queryFn: async ({ signal }) => {
       const detail = await request(
         zGetPostDetailResponse,
-        http.options({ signal }).get(`/posts/${encodeURIComponent(id)}/detail`)
+        http.options({ signal }).get(`/posts/${id}/detail`)
       );
 
       onLoaded?.(detail);

@@ -1,5 +1,5 @@
-import type { Capability } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import type { Capability } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 /** Every Capability the UI knows. Actions render from this list, disabled when the Source lacks one. */
 export const capabilityOrder = [

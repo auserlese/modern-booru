@@ -1,8 +1,8 @@
 import { zConnectCredentialResponse, zListCredentialsResponse } from "@nocturne/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
-import { http, request, requestNoContent, type SourceId } from "@/shared/api";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { http, request, requestNoContent, type SourceId } from "~/shared/api";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 /** What the visitor has connected for this session. The API never sends the keys, only who and until when. */
 export const credentialsQuery = queryOptions({

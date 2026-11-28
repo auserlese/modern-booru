@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { SourceId } from "@/shared/api";
+import type { SourceId } from "~/shared/api";
 
 import { connectCredential, disconnectCredential } from "../api/credential-queries";
 import { forgetConnected, rememberConnected } from "./connected-here";

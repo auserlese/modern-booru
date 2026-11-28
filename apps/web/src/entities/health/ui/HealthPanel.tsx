@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { m } from "@/shared/i18n";
-import { Button } from "@/shared/ui/primitives/button";
+import { m } from "~/shared/i18n";
+import { Button } from "~/shared/ui/primitives/button";
 
 import { healthQuery } from "../api/health-query";
 

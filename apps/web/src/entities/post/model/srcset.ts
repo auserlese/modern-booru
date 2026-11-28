@@ -1,4 +1,4 @@
-import type { Rendition } from "@/shared/api";
+import type { Rendition } from "~/shared/api";
 
 export function srcSetOf(renditions: readonly Rendition[]): string {
   return renditions.map((rendition) => `${rendition.url} ${rendition.width}w`).join(", ");

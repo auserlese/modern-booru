@@ -1,4 +1,4 @@
-import type { SourceId } from "@/shared/api";
+import type { SourceId } from "~/shared/api";
 
 /** One hue per Source, so the mark is a quick way to tell them apart. */
 const HUES: Record<SourceId, number> = {

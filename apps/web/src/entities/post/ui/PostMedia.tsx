@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 import { videoSrc } from "../model/video-src";
 import { PostImage } from "./PostImage";

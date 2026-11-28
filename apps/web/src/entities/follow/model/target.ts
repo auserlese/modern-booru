@@ -1,6 +1,6 @@
 import { parse } from "@nocturne/query";
 
-import type { FollowKind, SourceId } from "@/shared/api";
+import type { FollowKind, SourceId } from "~/shared/api";
 
 export type FollowTarget = { source: SourceId; kind: FollowKind; q: string; raw: boolean };
 

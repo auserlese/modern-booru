@@ -1,6 +1,6 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { PostActions, VoteValue } from "@/shared/api";
+import type { PostActions, VoteReason, VoteValue } from "~/shared/api";
 
 import { postActionsKey, postActionsQuery, retrySync, setVote } from "../api/post-action-queries";
 
@@ -31,13 +31,21 @@ function patchVote(client: QueryClient, postId: string, value: VoteValue) {
   }
 }
 
+/** A vote, with the reason when it is a down vote that says more than "no". */
+export type VoteInput = VoteValue | { value: VoteValue; reason: VoteReason };
+
+const valueOf = (input: VoteInput): VoteValue => (typeof input === "object" ? input.value : input);
+
 /** Votes instantly in the UI, then on the API; a failure puts the old answer back. */
 export function useVote(postId: string) {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: (value: VoteValue) => setVote(postId, value),
-    onMutate: async (value) => {
+    mutationFn: (input: VoteInput) =>
+      typeof input === "object" ? setVote(postId, input.value, input.reason) : setVote(postId, input),
+    onMutate: async (input) => {
+      const value = valueOf(input);
+
       await client.cancelQueries({ queryKey: postActionsKey });
       const before = client.getQueriesData<ActionsAnswer>({ queryKey: postActionsKey });
 

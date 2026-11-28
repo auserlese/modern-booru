@@ -12,4 +12,5 @@ export { PostImage } from "./ui/PostImage";
 export { PostMedia } from "./ui/PostMedia";
 export { BlurCover } from "./ui/BlurCover";
 export { QuickButton } from "./ui/QuickButton";
+export { quickButtonClass } from "./ui/quick-button-class";
 export { TileButton } from "./ui/TileButton";

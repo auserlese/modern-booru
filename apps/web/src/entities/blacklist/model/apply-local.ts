@@ -1,7 +1,7 @@
 import { blacklistedBy, compileBlacklist } from "@nocturne/query";
 
-import type { Post, SourceId } from "@/shared/api";
-import type { LocalBlacklistEntry } from "@/shared/storage";
+import type { Post, SourceId } from "~/shared/api";
+import type { LocalBlacklistEntry } from "~/shared/storage";
 
 export type BlacklistMode = "blur" | "hide" | "show";
 

@@ -1,24 +1,45 @@
-import { index, type RouteConfig, route } from "@react-router/dev/routes";
+import { index, layout, prefix, type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
-  route("login", "../pages/auth/login.ts"),
-  route("register", "../pages/auth/register.ts"),
-  route("verify", "../pages/auth/verify.ts"),
-  route("verified", "../pages/auth/verified.ts"),
-  route("recover", "../pages/auth/recover.ts"),
-  route("reset", "../pages/auth/reset.ts"),
-  route("terms", "../pages/legal/terms.ts"),
-  route("rules", "../pages/legal/rules.ts"),
-  route("following", "../pages/following/index.ts"),
-  route("pools", "../pages/pools/index.ts", [route(":poolId", "../pages/pools/reader.ts")]),
-  route("settings", "../pages/settings/index.ts", [
-    index("../pages/settings/general.ts"),
-    route("sources", "../pages/settings/sources.ts"),
+  layout("../pages/auth/page.tsx", [
+    ...prefix("auth", [
+      route("login", "../pages/auth.login/page.tsx", { id: "auth-login" }),
+      route("register", "../pages/auth.register/page.tsx", { id: "auth-register" }),
+      route("verify", "../pages/auth.verify/page.tsx"),
+      route("verified", "../pages/auth.verified/page.tsx"),
+      route("recover", "../pages/auth.recover/page.tsx"),
+      route("reset", "../pages/auth.reset/page.tsx"),
+    ]),
+    // Short aliases for the two entry points people type or link to.
+    route("login", "../pages/auth.login/page.tsx", { id: "login-alias" }),
+    route("register", "../pages/auth.register/page.tsx", { id: "register-alias" }),
   ]),
-  route("collections", "../pages/collections/index.ts"),
-  route("collections/:id", "../pages/collections/collection.ts", [
-    route("posts/:postId", "../pages/collections/post.ts"),
+  index("../pages/_index/page.tsx"),
+  route("about", "../pages/about/page.tsx"),
+  route("terms", "../pages/terms/page.tsx"),
+  route("rules", "../pages/rules/page.tsx"),
+  route("following", "../pages/following/page.tsx", [
+    route(":source/posts/:postId", "../pages/following.$source.posts.$postId/page.tsx"),
   ]),
-  // The browse page is the layout: its grid stays mounted while the post route renders over it.
-  route("/", "../pages/browse/index.ts", [route("posts/:postId", "../pages/post/index.ts")]),
+  route("settings", "../pages/settings/page.tsx", [
+    index("../pages/settings._index/page.tsx"),
+    route("sources", "../pages/settings.sources/page.tsx"),
+  ]),
+  route("collections", "../pages/collections/page.tsx"),
+  route("collections/:id", "../pages/collections.$id/page.tsx", [
+    route("posts/:source/:postId", "../pages/collections.$id.posts.$source.$postId/page.tsx"),
+  ]),
+  route(":source", "../pages/$source/page.tsx", [
+    route("", "../pages/$source._index/page.tsx", [
+      route("posts/:postId", "../pages/$source.posts.$postId/page.tsx"),
+    ]),
+    route("for-you", "../pages/$source.for-you/page.tsx", [
+      route("posts/:postId", "../pages/$source.for-you.posts.$postId/page.tsx"),
+    ]),
+    route("pools", "../pages/$source.pools/page.tsx", [
+      route(":poolId", "../pages/$source.pools.$poolId/page.tsx", [
+        route("posts/:postId", "../pages/$source.pools.$poolId.posts.$postId/page.tsx"),
+      ]),
+    ]),
+  ]),
 ] satisfies RouteConfig;

@@ -1,21 +1,32 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 
+import "~/app/styles/global.css";
+
 import { QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode, useEffect } from "react";
-import { IconContext } from "react-icons";
+import { StrictMode } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
-import { queryClient } from "@/shared/api";
-import { usePreferences, usePreferencesSync } from "@/entities/account";
-import { ImportLocalDialog } from "@/features/import-local";
-import { ShortcutsHost } from "@/features/shortcuts";
-import { baseLocale, m } from "@/shared/i18n";
-import { Toaster } from "@/shared/ui/primitives/sonner";
-import { TooltipProvider } from "@/shared/ui/primitives/tooltip";
-import { themeBootstrapScript } from "@/shared/storage";
+import { queryClient } from "~/shared/api";
+import { usePreferences, usePreferencesSync } from "~/entities/account";
+import { ImportLocalDialog } from "~/features/import-local";
+import { ShortcutsHost } from "~/features/shortcuts";
+import { baseLocale, m } from "~/shared/i18n";
+import { Toaster } from "~/shared/ui/primitives/sonner";
+import { TooltipProvider } from "~/shared/ui/primitives/tooltip";
+import { themeBootstrapScript } from "~/shared/storage";
 
-import "@/app/styles/global.css";
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import jetbrainsMonoLatin from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
+
+// oxlint-disable-next-line react/only-export-components -- `links` is a React Router route module export
+export const links = () => [interLatin, jetbrainsMonoLatin].map((href) => ({
+  rel: "preload",
+  as: "font",
+  type: "font/woff2",
+  href,
+  crossOrigin: "anonymous" as const,
+}));
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -25,24 +36,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
     >
       <head>
         <meta charSet="UTF-8" />
+
         <link
           rel="icon"
           type="image/svg+xml"
           href="/favicon.svg"
         />
+
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1.0"
         />
+
         <title>{m.app_name()}</title>
+
         {/* Before anything paints: the stored theme goes on the root element, so a reload never flashes dark. */}
         <script
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
         />
+        
         <Meta />
         <Links />
       </head>
+
       <body>
         {children}
         <ScrollRestoration />
@@ -55,16 +72,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 function PreferencesSync() {
   usePreferencesSync();
 
-  // Lets end-to-end scripts wait until React owns the page, so a first click is never a native form submit.
-  useEffect(() => {
-    document.documentElement.dataset.hydrated = "true";
-  }, []);
-
   return null;
 }
-
-/** Every icon is decorative (its button carries the label) and 14px unless a caller says otherwise. */
-const iconDefaults = { size: "14", attr: { "aria-hidden": true } };
 
 function AppToaster() {
   const { preferences } = usePreferences();
@@ -75,17 +84,15 @@ function AppToaster() {
 export default function Root() {
   return (
     <StrictMode>
-      <IconContext.Provider value={iconDefaults}>
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider delay={250}>
-            <PreferencesSync />
-            <ImportLocalDialog />
-            <ShortcutsHost />
-            <Outlet />
-            <AppToaster />
-          </TooltipProvider>
-        </QueryClientProvider>
-      </IconContext.Provider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider delay={250}>
+          <PreferencesSync />
+          <ImportLocalDialog />
+          <ShortcutsHost />
+          <Outlet />
+          <AppToaster />
+        </TooltipProvider>
+      </QueryClientProvider>
     </StrictMode>
   );
 }

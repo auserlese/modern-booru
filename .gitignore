@@ -30,3 +30,6 @@ apps/web/src/shared/i18n/paraglide
 # processes `pnpm e2e` left running (E2E_KEEP), for `pnpm e2e:stop`
 .e2e-pids.json
 .e2e-stack.log
+
+# TypeScript incremental build state
+*.tsbuildinfo

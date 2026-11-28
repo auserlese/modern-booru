@@ -2,20 +2,20 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { categoryDot, categoryLabel, categoryOrder } from "@/entities/tag";
-import { postsQuery } from "@/entities/post";
-import { useBlacklistFilter } from "@/features/blacklist";
-import type { TagCategory } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { browseHref } from "@/shared/lib/routes";
-import { sectionTitle } from "@/shared/ui/components/section-title";
+import { categoryDot, categoryLabel, categoryOrder } from "~/entities/tag";
+import { postsQuery } from "~/entities/post";
+import { useBlacklistFilter } from "~/features/blacklist";
+import type { TagCategory } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import type { BrowseParams } from "~/shared/lib/routes";
+import { browseHref } from "~/shared/lib/routes";
+import { sectionTitle } from "~/shared/ui/components/section-title";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/shared/ui/primitives/collapsible";
+} from "~/shared/ui/primitives/collapsible";
 
 import { type Facet, facetsOf } from "../model/facets";
 import {

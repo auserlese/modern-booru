@@ -2,10 +2,10 @@ import { parse, removeTermAt, replaceTermAt, serialize, serializeTerm } from "@n
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 
-import { autocompleteQuery } from "@/entities/tag";
-import { m } from "@/shared/i18n";
-import { tagLabel } from "@/shared/lib/format";
-import { type BrowseParams, browseHref } from "@/shared/lib/routes";
+import { autocompleteQuery } from "~/entities/tag";
+import { m } from "~/shared/i18n";
+import { tagLabel } from "~/shared/lib/format";
+import { type BrowseParams, browseHref } from "~/shared/lib/routes";
 
 /**
  * A search with no posts: a spelling fix when the Source knows a tag by a nearby name, and the way back to

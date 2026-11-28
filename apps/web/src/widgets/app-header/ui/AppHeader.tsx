@@ -1,25 +1,27 @@
-import { useLocation } from "react-router";
+import { useMatch } from "react-router";
 
-import { FollowingNavLink } from "@/features/following-nav";
-import { SavedMenu, SaveSearchButton } from "@/features/saved-searches";
-import { SearchBox } from "@/features/search-box";
-import { SourceSwitch } from "@/features/source-keys";
-import { UserMenu } from "@/features/user-menu";
-import { m } from "@/shared/i18n";
-import { useBrowseParams } from "@/shared/lib/browse-params";
-import { browseHref, poolsHref } from "@/shared/lib/routes";
-import { navPill } from "@/shared/ui/components/nav-pill";
+import { ForYouNavLink } from "~/features/for-you-nav";
+import { FollowingNavLink } from "~/features/following-nav";
+import { SavedMenu, SaveSearchButton } from "~/features/saved-searches";
+import { SearchBox } from "~/features/search-box";
+import { SourceSwitch } from "~/features/source-keys";
+import { UserMenu } from "~/features/user-menu";
+import { m } from "~/shared/i18n";
+import { useBrowseParams } from "~/shared/lib/browse-params";
+import { browseHref, isSourceId, poolsHref } from "~/shared/lib/routes";
+import { navPill } from "~/shared/ui/components/nav-pill";
 
 import { MobileTabs } from "./MobileTabs";
-import { NavMore } from "./NavMore";
-import { AppLink, AppNavLink } from "@/shared/ui/components/app-link";
+import { AppLink, AppNavLink } from "~/shared/ui/components/app-link";
 
 /** The top bar: brand, the tabs, the search with its Source, saved searches, settings and the account. */
 export function AppHeader() {
   const search = useBrowseParams();
-  const { pathname } = useLocation();
+  const browseMatch = useMatch("/:source");
+  const postMatch = useMatch("/:source/posts/:postId");
   // The post route renders over the grid, so a post is still the Browse tab.
-  const onBrowse = pathname === "/" || pathname.startsWith("/posts/");
+  const onBrowse =
+    isSourceId(browseMatch?.params.source) || isSourceId(postMatch?.params.source);
 
   return (
     <header className="sticky top-0 z-30 -mx-4 flex h-14 items-center gap-3.5 bg-background px-4 lg:px-5">
@@ -44,6 +46,7 @@ export function AppHeader() {
         >
           {m.nav_browse()}
         </AppNavLink>
+        <ForYouNavLink source={search.source} />
         <FollowingNavLink />
         <AppNavLink
           to={poolsHref(search.source)}
@@ -51,7 +54,6 @@ export function AppHeader() {
         >
           {m.nav_pools()}
         </AppNavLink>
-        <NavMore />
       </nav>
       <SearchBox
         leading={<SourceSwitch current={search.source} />}

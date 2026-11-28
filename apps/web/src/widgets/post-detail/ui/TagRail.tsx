@@ -1,15 +1,15 @@
 import { LuBan } from "react-icons/lu";
-import { useAccount } from "@/entities/account";
-import { tagTarget } from "@/entities/follow";
-import { categoryDot, categoryOrder, TagChip, tagCardButton, tagCardDanger } from "@/entities/tag";
-import { useBlacklist } from "@/features/blacklist";
-import { FollowButton } from "@/features/follow-button";
-import type { SourceId, Tag, TagCategory } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { SectionHead } from "@/shared/ui/components/SectionHead";
-import { Tip } from "@/shared/ui/components/Tip";
-import { Button } from "@/shared/ui/primitives/button";
+import { useAccount } from "~/entities/account";
+import { tagTarget } from "~/entities/follow";
+import { categoryDot, categoryOrder, TagChip, tagCardButton, tagCardDanger } from "~/entities/tag";
+import { useBlacklist } from "~/features/blacklist";
+import { FollowButton } from "~/features/follow-button";
+import type { SourceId, Tag, TagCategory } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { SectionHead } from "~/shared/ui/components/SectionHead";
+import { Tip } from "~/shared/ui/components/Tip";
+import { Button } from "~/shared/ui/primitives/button";
 
 const groupTitle: Record<TagCategory, () => string> = {
   artist: m.detail_group_artist,

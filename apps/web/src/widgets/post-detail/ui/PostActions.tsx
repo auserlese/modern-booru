@@ -14,20 +14,20 @@ import {
   LuThumbsUp,
 } from "react-icons/lu";
 
-import { useAccount } from "@/entities/account";
-import { useHasCredential } from "@/entities/credential";
-import { SyncBadge, usePostActions, useVote } from "@/entities/post-action";
-import { downloadHref, similarQuery } from "@/entities/post";
-import { CollectionPicker } from "@/features/collection-picker";
-import { useBlacklist } from "@/features/blacklist";
-import { useFavorites } from "@/features/favorites";
-import type { Capability, Post, VoteValue } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { browseHref, postHref } from "@/shared/lib/routes";
-import { Tip } from "@/shared/ui/components/Tip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/primitives/popover";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { useAccount } from "~/entities/account";
+import { useHasCredential } from "~/entities/credential";
+import { SyncBadge, usePostActions, useVote } from "~/entities/post-action";
+import { downloadHref, similarQuery } from "~/entities/post";
+import { CollectionPicker } from "~/features/collection-picker";
+import { useBlacklist } from "~/features/blacklist";
+import { useFavorites } from "~/features/favorites";
+import type { Capability, Post, VoteValue } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { browseHref, postHref } from "~/shared/lib/routes";
+import { Tip } from "~/shared/ui/components/Tip";
+import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/primitives/popover";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 const toolClass = cn(
   "inline-flex size-[30px] min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"

@@ -1,17 +1,20 @@
-import { useLocation } from "react-router";
+import { useMatch } from "react-router";
 
-import { FollowingNavLink } from "@/features/following-nav";
-import { SavedMenu } from "@/features/saved-searches";
-import { m } from "@/shared/i18n";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { browseHref, poolsHref } from "@/shared/lib/routes";
-import { tabLink } from "@/shared/ui/components/nav-pill";
-import { AppNavLink } from "@/shared/ui/components/app-link";
+import { ForYouNavLink } from "~/features/for-you-nav";
+import { FollowingNavLink } from "~/features/following-nav";
+import { SavedMenu } from "~/features/saved-searches";
+import { m } from "~/shared/i18n";
+import type { BrowseParams } from "~/shared/lib/routes";
+import { browseHref, isSourceId, poolsHref } from "~/shared/lib/routes";
+import { tabLink } from "~/shared/ui/components/nav-pill";
+import { AppNavLink } from "~/shared/ui/components/app-link";
 
 /** The bottom tab bar of a narrow screen, where the top bar's tabs no longer fit. */
 export function MobileTabs({ search }: { search: BrowseParams }) {
-  const { pathname } = useLocation();
-  const onBrowse = pathname === "/" || pathname.startsWith("/posts/");
+  const browseMatch = useMatch("/:source");
+  const postMatch = useMatch("/:source/posts/:postId");
+  const onBrowse =
+    isSourceId(browseMatch?.params.source) || isSourceId(postMatch?.params.source);
 
   return (
     <nav
@@ -24,6 +27,7 @@ export function MobileTabs({ search }: { search: BrowseParams }) {
       >
         {m.nav_browse()}
       </AppNavLink>
+      <ForYouNavLink source={search.source} variant="tab" />
       <FollowingNavLink variant="tab" />
       <SavedMenu
         search={search}

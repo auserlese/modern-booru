@@ -1,11 +1,11 @@
-import type { Note, Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { formatCompact, formatDate, tagLabel } from "@/shared/lib/format";
-import { browseHref } from "@/shared/lib/routes";
-import { SectionHead } from "@/shared/ui/components/SectionHead";
+import type { Note, Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { formatCompact, formatDate, tagLabel } from "~/shared/lib/format";
+import { browseHref } from "~/shared/lib/routes";
+import { SectionHead } from "~/shared/ui/components/SectionHead";
 
 import { postCredits, postTitle } from "../model/post-title";
-import { AppLink } from "@/shared/ui/components/app-link";
+import { AppLink } from "~/shared/ui/components/app-link";
 
 const ratingLabel = { g: m.rating_g, s: m.rating_s, q: m.rating_q, e: m.rating_e };
 const kindLabel = { image: m.detail_type_image, gif: m.detail_type_gif, video: m.detail_type_video };

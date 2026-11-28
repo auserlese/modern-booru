@@ -2,12 +2,12 @@ import { addTerm, parse, serialize, tagTerm } from "@nocturne/query";
 import { useNavigate } from "react-router";
 import { LuArrowUp, LuDownload, LuHeart, LuTag } from "react-icons/lu";
 
-import { QuickButton, downloadHref } from "@/entities/post";
-import { useVote } from "@/entities/post-action";
-import type { Post, VoteValue } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { tagLabel } from "@/shared/lib/format";
-import { type BrowseParams, browseHref } from "@/shared/lib/routes";
+import { QuickButton, downloadHref } from "~/entities/post";
+import { useVote } from "~/entities/post-action";
+import type { Post, VoteValue } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { tagLabel } from "~/shared/lib/format";
+import { type BrowseParams, browseHref } from "~/shared/lib/routes";
 
 /**
  * The four glass buttons of a tile's hover overlay. The heart always works (Favorites are ours first). Like

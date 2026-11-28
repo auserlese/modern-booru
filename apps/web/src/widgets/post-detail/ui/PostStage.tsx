@@ -1,13 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { LuChevronLeft, LuChevronRight, LuX } from "react-icons/lu";
 
-import { NoteOverlay } from "@/entities/note";
-import { BlurCover, PostImage, PostMedia } from "@/entities/post";
-import { ZoomStage } from "@/features/zoom-stage";
-import type { Note, Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { Tip } from "@/shared/ui/components/Tip";
+import { NoteOverlay } from "~/entities/note";
+import { BlurCover, PostImage, PostMedia } from "~/entities/post";
+import { ZoomStage } from "~/features/zoom-stage";
+import type { Note, Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { Tip } from "~/shared/ui/components/Tip";
 
 export type Neighbors = { previous: string | null; next: string | null };
 

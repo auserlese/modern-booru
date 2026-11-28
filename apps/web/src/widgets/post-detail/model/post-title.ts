@@ -1,4 +1,4 @@
-import type { Post } from "@/shared/api";
+import type { Post } from "~/shared/api";
 
 type Tagged = Pick<Post, "tags">;
 

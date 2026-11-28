@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { withMorph } from "@/shared/lib/morph";
-import { isOverlayState } from "@/shared/lib/routes";
-import { visitedPosts } from "@/shared/storage";
+import { withMorph } from "~/shared/lib/morph";
+import { isOverlayState } from "~/shared/lib/routes";
+import { visitedPosts } from "~/shared/storage";
 
 /**
  * The navigation of a detail route rendered over a list: marks the Post visited, closes back to the list (Back

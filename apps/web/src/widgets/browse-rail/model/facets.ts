@@ -1,4 +1,4 @@
-import type { Post, TagCategory } from "@/shared/api";
+import type { Post, TagCategory } from "~/shared/api";
 
 /** The most common tags per group; a group of a thousand is not something to browse in a sidebar. */
 export const FACETS_PER_GROUP = 40;

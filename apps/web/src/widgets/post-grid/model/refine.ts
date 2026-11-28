@@ -1,4 +1,4 @@
-import type { Post, Tag } from "@/shared/api";
+import type { Post, Tag } from "~/shared/api";
 
 /** Fewest posts a strip needs: fewer says nothing about what goes with the search. */
 export const REFINE_MIN_POSTS = 6;

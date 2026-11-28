@@ -1,8 +1,8 @@
-import { BlacklistEditor } from "@/features/blacklist";
-import { SavedSearches } from "@/features/saved-searches";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import type { BrowseParams } from "@/shared/lib/routes";
+import { BlacklistEditor } from "~/features/blacklist";
+import { SavedSearches } from "~/features/saved-searches";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import type { BrowseParams } from "~/shared/lib/routes";
 
 import { FilterPanel } from "./FilterPanel";
 import { TagFacets } from "./TagFacets";

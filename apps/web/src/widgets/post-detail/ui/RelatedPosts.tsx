@@ -1,23 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { PostThumb, moreFromArtistQuery, similarQuery } from "@/entities/post";
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { EmptyState } from "@/shared/ui/components/EmptyState";
-import { ErrorState } from "@/shared/ui/components/ErrorState";
-import { Spinner } from "@/shared/ui/components/Spinner";
-import { SectionHead } from "@/shared/ui/components/SectionHead";
+import { PostThumb, moreFromArtistQuery, similarQuery } from "~/entities/post";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { EmptyState } from "~/shared/ui/components/EmptyState";
+import { ErrorState } from "~/shared/ui/components/ErrorState";
+import { Spinner } from "~/shared/ui/components/Spinner";
+import { SectionHead } from "~/shared/ui/components/SectionHead";
 
 const GRID_CAP = 8;
 
 function Grid({
   posts,
-  search,
+  hrefFor,
   testId,
 }: {
   posts: readonly Post[];
-  search: BrowseParams;
+  hrefFor: (postId: string) => string;
   testId: string;
 }) {
   return (
@@ -32,7 +31,7 @@ function Grid({
         >
           <PostThumb
             post={post}
-            search={search}
+            to={hrefFor(post.id)}
             tileWidth={72}
             replace
           />
@@ -47,12 +46,12 @@ export function SimilarPosts({
   post,
   supported,
   sourceName,
-  search,
+  hrefFor,
 }: {
   post: Post;
   supported: boolean;
   sourceName: string;
-  search: BrowseParams;
+  hrefFor: (postId: string) => string;
 }) {
   const similar = useQuery({ ...similarQuery(post.id), enabled: supported });
 
@@ -84,7 +83,7 @@ export function SimilarPosts({
         <>
           <Grid
             posts={similar.data.items.map((item) => item.post)}
-            search={search}
+            hrefFor={hrefFor}
             testId="similar-grid"
           />
         </>
@@ -96,11 +95,11 @@ export function SimilarPosts({
 export function MoreFromArtist({
   post,
   sourceName,
-  search,
+  hrefFor,
 }: {
   post: Post;
   sourceName: string;
-  search: BrowseParams;
+  hrefFor: (postId: string) => string;
 }) {
   const more = useQuery(moreFromArtistQuery(post.id));
   const artist = more.data?.artist ?? post.tags.find((tag) => tag.category === "artist")?.name;
@@ -132,7 +131,7 @@ export function MoreFromArtist({
       ) : (
         <Grid
           posts={more.data.items}
-          search={search}
+          hrefFor={hrefFor}
           testId="more-grid"
         />
       )}

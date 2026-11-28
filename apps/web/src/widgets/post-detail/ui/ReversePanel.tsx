@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { PostImage, reverseSearchQuery } from "@/entities/post";
-import { ApiError, type ReverseMatch } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { Spinner } from "@/shared/ui/components/Spinner";
+import { PostImage, reverseSearchQuery } from "~/entities/post";
+import { ApiError, type ReverseMatch } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { Spinner } from "~/shared/ui/components/Spinner";
 
 import { matchId } from "../model/match-id";
-import { sectionTitle } from "@/shared/ui/components/section-title";
+import { sectionTitle } from "~/shared/ui/components/section-title";
 
 function Row({ match }: { match: ReverseMatch }) {
   const id = matchId(match.url);

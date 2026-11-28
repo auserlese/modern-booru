@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
-import type { Post } from "@/shared/api";
-import { type BrowseParams, postHref } from "@/shared/lib/routes";
-import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
+import type { Post } from "~/shared/api";
+import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 
 import { type Placement, tileVertically } from "./layout";
 
@@ -18,14 +17,15 @@ export function useGridCursor({
   posts,
   placement,
   offsetTop,
-  search,
+  hrefFor,
   enabled,
   onFavorite,
 }: {
   posts: readonly Post[];
   placement: Placement;
   offsetTop: number;
-  search: BrowseParams;
+  /** The address of a tile in this grid, used when there is no link to click. */
+  hrefFor: (post: Post) => string;
   enabled: boolean;
   onFavorite: (postId: string) => void;
 }): string | null {
@@ -109,7 +109,7 @@ export function useGridCursor({
         if (link) {
           link.click();
         } else {
-          void navigate(postHref(post.id, search), {
+          void navigate(hrefFor(post), {
             state: { overlay: true },
             preventScrollReset: true,
           });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Post } from "@/shared/api";
+import type { Post } from "~/shared/api";
 
 import { postCredits, postTitle } from "./post-title";
 

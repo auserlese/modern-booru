@@ -1,27 +1,27 @@
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, type UseInfiniteQueryResult, useQueries, useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LuArrowUp } from "react-icons/lu";
 
-import { useAccount, usePreferences } from "@/entities/account";
-import { useHasCredential } from "@/entities/credential";
-import { PostThumb, postsQuery } from "@/entities/post";
-import { postActionsQuery } from "@/entities/post-action";
-import { sourcesQuery } from "@/entities/source";
-import { useBlacklistFilter } from "@/features/blacklist";
-import { useFavorites } from "@/features/favorites";
-import { HoverPeek } from "@/features/hover-peek";
-import { ShortcutsButton } from "@/features/shortcuts";
-import { KeyRequired } from "@/features/source-keys";
-import { ApiError } from "@/shared/api";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { EmptyState } from "@/shared/ui/components/EmptyState";
-import { ErrorState } from "@/shared/ui/components/ErrorState";
-import { Spinner } from "@/shared/ui/components/Spinner";
-import { visitedPosts } from "@/shared/storage";
-import { Button } from "@/shared/ui/primitives/button";
+import { useAccount, usePreferences } from "~/entities/account";
+import { useHasCredential } from "~/entities/credential";
+import { PostThumb } from "~/entities/post";
+import { postActionsQuery } from "~/entities/post-action";
+import { sourcesQuery } from "~/entities/source";
+import { useBlacklistFilter } from "~/features/blacklist";
+import { useFavorites } from "~/features/favorites";
+import { HoverPeek } from "~/features/hover-peek";
+import { ShortcutsButton } from "~/features/shortcuts";
+import { KeyRequired } from "~/features/source-keys";
+import { ApiError, type Post, type PostPage } from "~/shared/api";
+import { type BrowseParams, postHref } from "~/shared/lib/routes";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { EmptyState } from "~/shared/ui/components/EmptyState";
+import { ErrorState } from "~/shared/ui/components/ErrorState";
+import { Spinner } from "~/shared/ui/components/Spinner";
+import { visitedPosts } from "~/shared/storage";
+import { Button } from "~/shared/ui/primitives/button";
 
 import { gridMetrics, NARROW_PX, placeTiles } from "../model/layout";
 import { useGridCursor } from "../model/use-grid-cursor";
@@ -56,8 +56,35 @@ function subscribeNarrow(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
-export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceName: string }) {
-  const query = useInfiniteQuery(postsQuery(search));
+/** What the grid needs of a page: the Posts and how many the Blacklist hid. */
+export type GridPage = Pick<PostPage, "items" | "hidden">;
+
+/**
+ * The grid of a feed. The caller owns the query, so a search and the For You feed share every bit of the layout:
+ * `corner` adds a badge to a tile and `quickExtra` adds buttons to its hover row.
+ */
+export function PostGrid({
+  search,
+  sourceName,
+  query,
+  hrefFor,
+  detailPattern = "/:source/posts/:postId",
+  corner,
+  quickExtra,
+  empty,
+}: {
+  search: BrowseParams;
+  sourceName: string;
+  query: UseInfiniteQueryResult<InfiniteData<GridPage>>;
+  /** The address of a tile: the route of the list the grid sits in, when it is not Browse. */
+  hrefFor?: (post: Post) => string;
+  /** The route of the detail opened over this grid, so its keys stay with the detail while it is open. */
+  detailPattern?: string;
+  corner?: (post: Post) => React.ReactNode;
+  quickExtra?: (post: Post) => React.ReactNode;
+  /** What to show when the feed has no Posts at all; a search shows its own refine hints by default. */
+  empty?: React.ReactNode;
+}) {
   const { preferences } = usePreferences();
   const [style] = useGridStyle();
   const narrow = useSyncExternalStore(
@@ -118,12 +145,13 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
     votes.map((result) => result.data?.actions[id]?.vote?.value).find((value) => value !== undefined) ?? 0;
   const placement = placeTiles(posts, style, metrics);
   // A post's detail renders over the grid through the route: the keys belong to it then.
-  const detailOpen = useMatch("/posts/:postId") !== null;
+  const detailOpen = useMatch(detailPattern) !== null;
+  const hrefOf = (post: Post) => hrefFor?.(post) ?? postHref(post.id, search);
   const cursor = useGridCursor({
     posts,
     placement,
     offsetTop,
-    search,
+    hrefFor: hrefOf,
     enabled: !detailOpen,
     onFavorite: (postId) => void favorites.toggle(postId),
   });
@@ -190,7 +218,7 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
   }
 
   if (posts.length === 0) {
-    return <EmptyResults search={search} />;
+    return empty ?? <EmptyResults search={search} />;
   }
 
   const from = view.top - offsetTop - LOOKAHEAD_PX;
@@ -233,21 +261,26 @@ export function PostGrid({ search, sourceName }: { search: BrowseParams; sourceN
                 <PostThumb
                   post={post}
                   search={search}
+                  to={hrefOf(post)}
                   tileWidth={tile.width}
                   cursor={post.id === cursor}
                   animateGifs={preferences.animateGifsOnHover}
                   visited={preferences.visitedMarks && visited.includes(post.id)}
+                  corner={corner?.(post)}
                   quick={
-                    <QuickActions
-                      post={post}
-                      search={search}
-                      sourceName={sourceName}
-                      favorite={favorites.isFavorite(post.id)}
-                      onToggleFavorite={() => void favorites.toggle(post.id)}
-                      canVote={canVote}
-                      canAct={account !== null || (canVote && hasKey)}
-                      vote={voteOf(post.id)}
-                    />
+                    <>
+                      <QuickActions
+                        post={post}
+                        search={search}
+                        sourceName={sourceName}
+                        favorite={favorites.isFavorite(post.id)}
+                        onToggleFavorite={() => void favorites.toggle(post.id)}
+                        canVote={canVote}
+                        canAct={account !== null || (canVote && hasKey)}
+                        vote={voteOf(post.id)}
+                      />
+                      {quickExtra?.(post)}
+                    </>
                   }
                 />
               </div>

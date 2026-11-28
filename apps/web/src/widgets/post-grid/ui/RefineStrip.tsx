@@ -2,12 +2,12 @@ import { addTerm, parse, serialize, tagTerm } from "@nocturne/query";
 import { useNavigate } from "react-router";
 import { LuMinus } from "react-icons/lu";
 
-import { categoryDot } from "@/entities/tag";
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { tagLabel } from "@/shared/lib/format";
-import { type BrowseParams, browseHref } from "@/shared/lib/routes";
+import { categoryDot } from "~/entities/tag";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { tagLabel } from "~/shared/lib/format";
+import { type BrowseParams, browseHref } from "~/shared/lib/routes";
 
 import { refineChips } from "../model/refine";
 

@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { browseHref } from "@/shared/lib/routes";
-import { sectionTitle } from "@/shared/ui/components/section-title";
-import { Segmented } from "@/shared/ui/components/Segmented";
-import { Slider } from "@/shared/ui/primitives/slider";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import type { BrowseParams } from "~/shared/lib/routes";
+import { browseHref } from "~/shared/lib/routes";
+import { sectionTitle } from "~/shared/ui/components/section-title";
+import { Segmented } from "~/shared/ui/components/Segmented";
+import { Slider } from "~/shared/ui/primitives/slider";
 
 import {
   MAX_SCORE,

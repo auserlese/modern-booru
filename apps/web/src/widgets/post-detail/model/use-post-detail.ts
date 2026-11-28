@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { membershipKey } from "@/entities/collection";
-import { postDetailQuery } from "@/entities/post";
-import { postActionsKey } from "@/entities/post-action";
-import type { PostDetail } from "@/shared/api";
+import { membershipKey } from "~/entities/collection";
+import { postDetailQuery } from "~/entities/post";
+import { postActionsKey } from "~/entities/post-action";
+import type { PostDetail } from "~/shared/api";
 
 /** The detail answer already holds the viewer's Favorite, Vote and Collections, so the caches their hooks read start full. */
 function seedMine(client: ReturnType<typeof useQueryClient>, { post, mine }: PostDetail) {

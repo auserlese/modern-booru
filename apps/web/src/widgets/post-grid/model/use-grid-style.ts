@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { type GridStyle, gridStyle } from "@/shared/storage";
+import { type GridStyle, gridStyle } from "~/shared/storage";
 
 const DEFAULT_STYLE: GridStyle = "uniform";
 

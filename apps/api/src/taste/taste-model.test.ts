@@ -1,0 +1,437 @@
+import { type Post, type TasteTag, postSchema } from "@nocturne/schemas";
+import { describe, expect, it } from "vitest";
+
+import {
+  buildModel,
+  decayOf,
+  DEFAULT_CONFIG,
+  pairKey,
+  planQueries,
+  rank,
+  rarityOf,
+  scorePost,
+  summarize,
+  weightOf,
+  withRarity,
+  type Rated,
+} from "./taste-model";
+
+const tag = (name: string, category: TasteTag["category"] = "general"): TasteTag => ({ name, category });
+
+const EXPLORE_EVERY = DEFAULT_CONFIG.exploreEvery;
+
+/** A rating by its net weight: 3 is a Favorite and an up Vote, 2 a Favorite, 1 an up Vote, -1 a down Vote. */
+const rated = (postId: string, weight: number, tags: TasteTag[], at: Date | null = null): Rated => ({
+  postId,
+  favorite: weight === 3 || weight === 2 ? 1 : 0,
+  vote: weight === 3 || weight === 1 ? 1 : weight < 0 ? -1 : 0,
+  quality: false,
+  at,
+  tags,
+});
+
+let counter = 0;
+
+const rendition = { url: "https://example.test/a.jpg", width: 100, height: 100 };
+
+const post = (tags: TasteTag[], score = 10): Post => {
+  counter += 1;
+
+  return postSchema.parse({
+    id: `danbooru:${counter}`,
+    source: "danbooru",
+    sourceId: String(counter),
+    rating: "g",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    score,
+    favCount: null,
+    width: 100,
+    height: 100,
+    kind: "image",
+    tags: tags.map((t) => ({ ...t, postCount: null })),
+    originUrl: null,
+    pageUrl: "https://example.test/posts/1",
+    duration: null,
+    video: null,
+    blacklistedBy: null,
+    renditions: {
+      thumb: [rendition],
+      display: [rendition],
+      displayAvif: null,
+      poster: null,
+      placeholder: rendition,
+    },
+  });
+};
+
+describe("weightOf", () => {
+  it("adds a Favorite and a Vote, and a down Vote is the mildest rating", () => {
+    expect(weightOf({ favorite: 1, vote: 1, quality: false })).toBe(3);
+    expect(weightOf({ favorite: 0, vote: -1, quality: false })).toBe(-1);
+    expect(weightOf({ favorite: 1, vote: -1, quality: false })).toBe(1);
+    expect(weightOf({ favorite: 0, vote: 0, quality: false })).toBe(0);
+  });
+
+  it("counts a down Vote for low quality as nothing, and keeps the Favorite beside it", () => {
+    expect(weightOf({ favorite: 0, vote: -1, quality: true })).toBe(0);
+    expect(weightOf({ favorite: 1, vote: -1, quality: true })).toBe(2);
+  });
+});
+
+describe("decayOf", () => {
+  const now = new Date("2026-06-01T00:00:00Z");
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+
+  it("halves every half-life and never goes under the floor", () => {
+    expect(decayOf(daysAgo(0), now)).toBeCloseTo(1);
+    expect(decayOf(daysAgo(180), now)).toBeCloseTo(0.5);
+    expect(decayOf(daysAgo(360), now)).toBeCloseTo(0.25);
+    expect(decayOf(daysAgo(3000), now)).toBe(DEFAULT_CONFIG.decayFloor);
+  });
+
+  it("does nothing when ratings never age or have no date", () => {
+    expect(decayOf(daysAgo(900), now, { ...DEFAULT_CONFIG, halfLifeDays: null })).toBe(1);
+    expect(decayOf(null, now)).toBe(1);
+  });
+});
+
+describe("buildModel", () => {
+  it("counts liked and disliked Posts and ignores meta and generic tags", () => {
+    const model = buildModel([
+      rated("a", 3, [tag("alice", "artist"), tag("1girl"), tag("highres", "meta")]),
+      rated("b", -2, [tag("bob", "artist")]),
+    ]);
+
+    expect(model.liked).toBe(1);
+    expect(model.disliked).toBe(1);
+    expect(model.affinities.has("1girl")).toBe(false);
+    expect(model.affinities.has("highres")).toBe(false);
+    expect(model.affinities.get("alice")?.affinity).toBeGreaterThan(0);
+    expect(model.affinities.get("bob")?.affinity).toBeLessThan(0);
+  });
+
+  it("trusts a tag on many liked Posts more than one on a single Post", () => {
+    const model = buildModel([
+      rated("1", 3, [tag("often")]),
+      rated("2", 3, [tag("often")]),
+      rated("3", 3, [tag("often")]),
+      rated("4", 3, [tag("once")]),
+    ]);
+
+    expect(model.affinities.get("often")?.affinity ?? 0).toBeGreaterThan(model.affinities.get("once")?.affinity ?? 1);
+  });
+
+  it("puts a tag that is liked and disliked equally near neutral, a little on the liked side", () => {
+    const model = buildModel([rated("1", 1, [tag("mixed")]), rated("2", -1, [tag("mixed")])]);
+
+    const affinity = model.affinities.get("mixed")?.affinity ?? 1;
+
+    expect(affinity).toBeGreaterThanOrEqual(0);
+    expect(affinity).toBeLessThan(0.05);
+  });
+});
+
+describe("scorePost", () => {
+  const model = buildModel([
+    rated("1", 3, [tag("alice", "artist"), tag("tea")]),
+    rated("2", 3, [tag("alice", "artist"), tag("cake")]),
+    rated("3", -1, [tag("gore")]),
+    rated("4", -1, [tag("gore")]),
+  ]);
+
+  it("scores a liked artist above an unknown one and names why", () => {
+    const fit = scorePost(model, post([tag("alice", "artist")]));
+    const stranger = scorePost(model, post([tag("zed", "artist")]));
+
+    expect(fit.score).toBeGreaterThan(stranger.score);
+    expect(fit.because).toEqual(["alice"]);
+    expect(stranger.score).toBe(0);
+  });
+
+  it("scores a disliked tag below zero", () => {
+    expect(scorePost(model, post([tag("gore")])).score).toBeLessThan(0);
+  });
+
+  it("vetoes a Post by an artist the Account keeps downvoting", () => {
+    const hated = buildModel(["1", "2", "3", "4", "5"].map((id) => rated(id, -1, [tag("eve", "artist")])));
+
+    expect(scorePost(hated, post([tag("eve", "artist"), tag("tea")])).vetoed).toBe(true);
+  });
+});
+
+describe("rank", () => {
+  const model = buildModel([
+    rated("1", 3, [tag("alice", "artist")]),
+    rated("2", 3, [tag("alice", "artist")]),
+    rated("3", 3, [tag("bob", "artist")]),
+    rated("4", -2, [tag("gore")]),
+    rated("5", -2, [tag("gore")]),
+  ]);
+
+  it("drops disliked and unknown Posts, and a duplicate once", () => {
+    const keep = post([tag("alice", "artist")]);
+    const out = rank(model, [
+      { post: keep, explore: false },
+      { post: keep, explore: false },
+      { post: post([tag("gore")]), explore: false },
+      { post: post([tag("zed", "artist")]), explore: false },
+    ]);
+
+    expect(out.map((r) => r.post.id)).toEqual([keep.id]);
+  });
+
+  it("keeps one artist from filling the page", () => {
+    const alice = Array.from({ length: 4 }, () => post([tag("alice", "artist")], 100));
+    const bob = post([tag("bob", "artist")], 0);
+    const out = rank(model, [...alice, bob].map((p) => ({ post: p, explore: false })));
+    const artists = out.map((r) => r.post.tags[0]?.name);
+
+    expect(artists.indexOf("bob")).toBeLessThan(artists.length - 1);
+  });
+
+  it("gives every tenth slot to an exploration pick that is not disliked", () => {
+    const exploit = Array.from({ length: 14 }, (_, i) => ({ post: post([tag(i % 2 ? "alice" : "bob", "artist")], 5 + i), explore: false }));
+    const fresh = post([tag("newtag")], 50);
+    const bad = post([tag("gore")], 99);
+    const out = rank(model, [...exploit, { post: fresh, explore: true }, { post: bad, explore: true }]);
+
+    expect(out[EXPLORE_EVERY - 1]?.post.id).toBe(fresh.id);
+    expect(out[EXPLORE_EVERY - 1]?.explore).toBe(true);
+    expect(out.some((r) => r.post.id === bad.id)).toBe(false);
+  });
+});
+
+const vetoedAfter = (downVotes: number) =>
+  scorePost(
+    buildModel(Array.from({ length: downVotes }, (_, i) => rated(String(i), -1, [tag("eve", "artist")]))),
+    post([tag("eve", "artist")])
+  ).vetoed;
+
+describe("buildModel over time and reasons", () => {
+  const now = new Date("2026-06-01T00:00:00Z");
+  const old = new Date("2025-06-01T00:00:00Z");
+
+  it("trusts a recent like over an old one for the same tag", () => {
+    const recent = buildModel([rated("1", 3, [tag("fresh")], now)], { now });
+    const aged = buildModel([rated("1", 3, [tag("fresh")], old)], { now });
+
+    expect(recent.affinities.get("fresh")?.affinity ?? 0).toBeGreaterThan(aged.affinities.get("fresh")?.affinity ?? 1);
+  });
+
+  it("learns nothing from a down Vote for low quality", () => {
+    const model = buildModel([
+      rated("1", 3, [tag("alice", "artist")]),
+      { ...rated("2", -2, [tag("alice", "artist")]), quality: true },
+    ]);
+
+    expect(model.disliked).toBe(0);
+    expect(model.affinities.get("alice")?.posts).toBe(1);
+  });
+
+  it("needs five down Votes on an artist nobody liked to veto, not four", () => {
+    expect(vetoedAfter(4)).toBe(false);
+    expect(vetoedAfter(5)).toBe(true);
+  });
+
+  it("does not veto a liked artist over a few bad images", () => {
+    const history = [
+      ...Array.from({ length: 12 }, (_, i) => rated(`up${i}`, 3, [tag("alice", "artist"), tag(`theme${i}`)])),
+      ...Array.from({ length: 5 }, (_, i) => rated(`down${i}`, -1, [tag("alice", "artist"), tag("gore")])),
+    ];
+    const model = buildModel(history);
+    const alice = scorePost(model, post([tag("alice", "artist")]));
+
+    expect(alice.vetoed).toBe(false);
+    expect(alice.score).toBeGreaterThan(0);
+    expect(model.affinities.get("gore")?.affinity ?? 0).toBeLessThan(-0.1);
+  });
+
+  it("blames the unexplained tag of a disliked Post more than the liked one", () => {
+    const model = buildModel([
+      ...Array.from({ length: 8 }, (_, i) => rated(`up${i}`, 3, [tag("alice", "artist")])),
+      ...Array.from({ length: 3 }, (_, i) => rated(`down${i}`, -1, [tag("alice", "artist"), tag("gore")])),
+    ]);
+
+    expect(model.affinities.get("alice")?.affinity ?? 0).toBeGreaterThan(0);
+    expect(model.affinities.get("gore")?.affinity ?? 0).toBeLessThan(-0.1);
+  });
+});
+
+describe("rarity", () => {
+  it("is 1 for a handful of Posts and falls toward the floor for a tag on a large share of the Source", () => {
+    expect(rarityOf(1)).toBe(1);
+    expect(rarityOf(50)).toBeGreaterThan(rarityOf(5000));
+    expect(rarityOf(5000)).toBeGreaterThan(rarityOf(2_000_000));
+    expect(rarityOf(9_000_000)).toBeGreaterThanOrEqual(0.15);
+  });
+
+  it("makes a rare tag count for more than a common one, and leaves tags without a count alone", () => {
+    const base = buildModel([
+      rated("1", 3, [tag("rare_tag"), tag("common_tag"), tag("unknown_tag")]),
+      rated("2", 3, [tag("rare_tag"), tag("common_tag"), tag("unknown_tag")]),
+    ]);
+    const model = withRarity(base, { rare_tag: 40, common_tag: 3_000_000 });
+    const score = (name: string) => scorePost(model, post([tag(name)])).score;
+
+    expect(score("rare_tag")).toBeGreaterThan(score("common_tag"));
+    expect(score("unknown_tag")).toBeGreaterThan(score("common_tag"));
+    expect(model.rarity.has("unknown_tag")).toBe(false);
+  });
+});
+
+const seeded = (seed: number) => {
+  let state = seed;
+
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+};
+
+const words = (q: string) => q.split(" ");
+
+describe("planQueries", () => {
+  const model = buildModel([
+    rated("1", 3, [tag("alice", "artist"), tag("miku", "character"), tag("scenery")]),
+    rated("2", 3, [tag("alice", "artist"), tag("cake")]),
+    rated("3", 3, [tag("rare_one", "copyright")]),
+    rated("4", -2, [tag("gore")]),
+  ]);
+
+  it("asks a single tag when the Source allows one, never a disliked tag", () => {
+    const queries = planQueries(model, 1, seeded(7));
+
+    expect(queries.length).toBeGreaterThan(0);
+    expect(queries.every((q) => words(q.q).length === 1)).toBe(true);
+    expect(queries.some((q) => q.q.includes("gore"))).toBe(false);
+  });
+
+  it("uses the room it has: several tags of one liked Post per search", () => {
+    const queries = planQueries(model, 4, seeded(7));
+    const combined = queries.filter((q) => !q.explore && words(q.q).length > 1);
+
+    expect(combined.length).toBeGreaterThan(0);
+
+    for (const { q } of combined) {
+      const together = [["alice", "miku", "scenery"], ["alice", "cake"], ["rare_one"]].some((liked) =>
+        words(q).every((tagName) => liked.includes(tagName))
+      );
+
+      expect(together).toBe(true);
+    }
+  });
+
+  it("never asks for more tags than the limit", () => {
+    for (const limit of [1, 2, 3]) {
+      expect(planQueries(model, limit, seeded(limit)).every((q) => words(q.q).length <= limit)).toBe(true);
+    }
+  });
+
+  it("is repeatable for the same random stream", () => {
+    expect(planQueries(model, 3, seeded(1))).toEqual(planQueries(model, 3, seeded(1)));
+  });
+
+  it("plans nothing for an empty model", () => {
+    expect(planQueries(buildModel([]), 4, Math.random)).toEqual([]);
+  });
+});
+
+describe("summarize", () => {
+  it("lists the strongest likes and dislikes", () => {
+    const model = buildModel([rated("1", 3, [tag("alice", "artist")]), rated("2", -2, [tag("gore")])]);
+    const { likes, dislikes } = summarize(model, 5);
+
+    expect(likes.map((a) => a.name)).toEqual(["alice"]);
+    expect(dislikes.map((a) => a.name)).toEqual(["gore"]);
+  });
+});
+
+const tagsOf = (theme: string, i: number): TasteTag[] => [
+  tag(`char_${theme}`, "character"),
+  tag(`series_${theme}`, "copyright"),
+  tag(`g1_${theme}`),
+  tag(`g2_${theme}`),
+  tag(`artist_${theme}_${i % 8}`, "artist"),
+];
+
+describe("a new theme after a long history", () => {
+  const themes = ["A", "B", "C", "D", "E", "X"];
+  const day = 86_400_000;
+  const now = new Date();
+
+  it("does not take over the page after three likes", () => {
+    const history: Rated[] = [];
+
+    for (const theme of themes.slice(0, 5)) {
+      for (let i = 0; i < 40; i += 1) {
+        history.push(rated(`${theme}${i}`, i % 2 === 0 ? 3 : 1, tagsOf(theme, i), new Date(+now - (30 + i * 5) * day)));
+      }
+    }
+
+    for (let i = 0; i < 3; i += 1) {
+      history.push(rated(`X${i}`, 3, tagsOf("X", i), now));
+    }
+
+    const byId = new Map<string, string>();
+    const candidates = themes.flatMap((theme) =>
+      Array.from({ length: 30 }, (_, i) => {
+        const candidate = post(tagsOf(theme, 100 + i));
+
+        byId.set(candidate.id, theme);
+
+        return { post: candidate, explore: false };
+      })
+    );
+    const page = rank(buildModel(history, { now }), candidates).slice(0, 50);
+    const fromX = page.filter((entry) => byId.get(entry.post.id) === "X").length;
+
+    expect(fromX).toBeGreaterThan(0);
+    expect(fromX).toBeLessThanOrEqual(12);
+  });
+});
+
+describe("tag pairs", () => {
+  // `cat` and `rain` are each liked only when seen together; alone each is liked and disliked equally.
+  const together = Array.from({ length: 6 }, (_, i) => rated(`both${i}`, 3, [tag("cat"), tag("rain"), tag(`x${i}`)]));
+  const apart = [
+    ...Array.from({ length: 5 }, (_, i) => rated(`cat${i}`, -1, [tag("cat"), tag(`y${i}`)])),
+    ...Array.from({ length: 5 }, (_, i) => rated(`rain${i}`, -1, [tag("rain"), tag(`z${i}`)])),
+  ];
+  const model = buildModel([...together, ...apart]);
+
+  it("learns a combination liked beyond its two tags", () => {
+    expect(model.pairs.get(pairKey("cat", "rain"))?.residual ?? 0).toBeGreaterThan(0.1);
+  });
+
+  it("scores the combination above either tag alone", () => {
+    const both = scorePost(model, post([tag("cat"), tag("rain")])).score;
+    const one = scorePost(model, post([tag("cat"), tag("other")])).score;
+
+    expect(both).toBeGreaterThan(one);
+  });
+
+  it("learns nothing from a pair seen on fewer than three Posts", () => {
+    const few = buildModel(together.slice(0, 2));
+
+    expect(few.pairs.size).toBe(0);
+  });
+
+  it("searches for a liked pair together", () => {
+    const seen = new Set<string>();
+
+    for (let seed = 0; seed < 40; seed += 1) {
+      let state = seed + 1;
+      const random = () => {
+        state = (state * 16_807) % 2_147_483_647;
+
+        return state / 2_147_483_647;
+      };
+
+      for (const query of planQueries(model, 2, random)) {
+        seen.add(query.q);
+      }
+    }
+
+    expect([...seen].some((q) => q === "cat rain" || q === "rain cat")).toBe(true);
+  });
+});

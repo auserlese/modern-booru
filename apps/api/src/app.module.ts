@@ -19,6 +19,7 @@ import { SecurityModule } from "./platform/security/security.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { RedisModule } from "./redis/redis.module";
 import { SourcesModule } from "./sources/sources.module";
+import { TasteModule } from "./taste/taste.module";
 import { WritebackModule } from "./writeback/writeback.module";
 
 @Module({
@@ -40,6 +41,7 @@ import { WritebackModule } from "./writeback/writeback.module";
     PostDetailModule,
     WritebackModule,
     FollowsModule,
+    TasteModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

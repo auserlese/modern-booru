@@ -9,6 +9,8 @@ export type MetaKey = NumericKey | SetKey;
 export type QueryCapabilities = {
   /** Most terms the Source accepts from a reader without a Credential, or null for no limit. */
   tagLimit: number | null;
+  /** The limit once the reader has a Credential, when it differs: `null` for none. Absent means the same as `tagLimit`. */
+  credentialTagLimit?: number | null;
   /** Metatags that do not count against `tagLimit`. Every tag, wildcard, `-` and `~` term counts. */
   freeMetatags: readonly MetaKey[];
   /** The Source's own spelling of each metatag it can evaluate. A missing key means it cannot. */
@@ -33,3 +35,8 @@ export type QueryCapabilities = {
     list: boolean;
   };
 };
+
+/** The capabilities a reader gets: with a Credential, the Source's own (usually higher) tag limit applies. */
+export function capabilitiesFor(caps: QueryCapabilities, hasCredential: boolean): QueryCapabilities {
+  return hasCredential && caps.credentialTagLimit !== undefined ? { ...caps, tagLimit: caps.credentialTagLimit } : caps;
+}

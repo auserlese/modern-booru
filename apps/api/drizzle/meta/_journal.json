@@ -36,6 +36,20 @@
       "when": 1795413296825,
       "tag": "0004_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795581517717,
+      "tag": "0005_taste",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795622116305,
+      "tag": "0006_taste_signals",
+      "breakpoints": true
     }
   ]
 }

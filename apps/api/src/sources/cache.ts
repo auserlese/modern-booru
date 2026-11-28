@@ -141,6 +141,24 @@ export class UpstreamCache {
     return this.fill(key, ttlSeconds, schema, load);
   }
 
+  /** What is stored under `key`, fresh or past its TTL, or null. Never asks the Source and never refreshes. */
+  async peek<TSchema extends z.ZodType>(key: string, schema: TSchema): Promise<z.output<TSchema> | null> {
+    const entry = await this.read(key);
+
+    if (!entry || !("data" in entry)) {
+      return null;
+    }
+
+    const parsed = schema.safeParse(entry.data);
+
+    return parsed.success ? parsed.data : null;
+  }
+
+  /** Stores state that is ours, not a copy of the Source: it is never refreshed in the background and is gone `ttlSeconds` after the write. */
+  async put(key: string, ttlSeconds: number, value: unknown): Promise<void> {
+    await this.write(key, ttlSeconds, { data: value }, ttlSeconds);
+  }
+
   /** Drops an entry that a write has made untrue. */
   async forget(key: string): Promise<void> {
     await this.store.delete(key).catch((error: unknown) => {

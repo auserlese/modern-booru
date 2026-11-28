@@ -5,11 +5,12 @@ import type { QueryCapabilities } from "../capabilities";
  * `rating:`, `score:`, `width:`, `height:` with comparisons, `sort:<field>:<asc|desc>` over id, score, width, height.
  * The help says `~` "currently does not work" on Gelbooru and spells OR as `( a ~ b )` on 0.2, so OR is decided here.
  * No tag limit is documented: 6 is assumed, minus the two exclusions Safe mode adds, so a limit that is really
- * lower only moves terms to local filtering. Repeating a metatag "does not work", which `compile` already prevents
+ * lower only moves terms to local filtering. A logged in reader has no limit. Repeating a metatag "does not work", which `compile` already prevents
  * for orders and ratings. Unverified: whether `id:` works as a search term, so it is decided locally.
  */
 export const gelbooruQuery: QueryCapabilities = {
   tagLimit: 4,
+  credentialTagLimit: null,
   freeMetatags: [],
   metatags: { score: "score", width: "width", height: "height", rating: "rating" },
   orderPrefix: "sort:",

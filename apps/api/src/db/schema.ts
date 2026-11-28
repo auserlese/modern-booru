@@ -7,6 +7,8 @@ import type {
   FollowState,
   Preferences,
   SyncState,
+  TasteTag,
+  VoteReason,
 } from "@nocturne/schemas";
 import type { SourcePost } from "../sources/adapter";
 import { sql } from "drizzle-orm";
@@ -251,6 +253,10 @@ export const postActions = pgTable(
     syncState: text("sync_state").$type<SyncState>().notNull(),
     syncReason: text("sync_reason").$type<ApiErrorCode>(),
     attempts: integer("attempts").notNull().default(0),
+    /** The Post's tags when the Account acted, so taste learns from what it saw even after the Source retags. Null: not read yet. */
+    tags: jsonb("tags").$type<TasteTag[]>(),
+    /** Why a down Vote was cast. Null for anything else, and for votes from before the reason existed (read as "taste"). */
+    reason: text("reason").$type<VoteReason>(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     syncedAt: timestamp("synced_at"),
   },
@@ -343,4 +349,22 @@ export const feedSeen = pgTable(
     seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.postId] }), index("feed_seen_at_idx").on(table.seenAt)]
+);
+
+/**
+ * A Post the For You feed served to an Account, and whether it was an exploration pick. With `post_actions` it
+ * answers how often each kind of pick is liked. The first time a Post was served is kept.
+ */
+export const forYouPicks = pgTable(
+  "for_you_picks",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    postId: text("post_id").notNull(),
+    source: text("source").notNull(),
+    explore: boolean("explore").notNull(),
+    servedAt: timestamp("served_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.postId] })]
 );

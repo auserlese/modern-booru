@@ -7,6 +7,8 @@ import {
   type Sync,
   type SourceId,
   type SyncState,
+  type TasteTag,
+  type VoteReason,
   parsePostId,
   sourceIdSchema,
   voteValueSchema,
@@ -23,6 +25,7 @@ import { cacheKeys } from "../sources/cache-keys";
 import { credentialScope } from "../sources/credentials";
 import type { UpstreamCache } from "../sources/cache";
 import type { SourceRegistry } from "../sources/registry";
+import { SourcesService } from "../sources/sources.service";
 import { SOURCE_REGISTRY, UPSTREAM_CACHE } from "../sources/tokens";
 import { WRITEBACK_QUEUE, type WritebackJob, type WritebackQueue } from "./jobs";
 
@@ -46,7 +49,8 @@ export class ActionsService {
     @Inject(SOURCE_REGISTRY) private readonly registry: SourceRegistry,
     @Inject(CredentialVault) private readonly vault: CredentialVault,
     @Inject(WRITEBACK_QUEUE) private readonly queue: WritebackQueue,
-    @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache
+    @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache,
+    @Inject(SourcesService) private readonly sources: SourcesService
   ) {}
 
   /**
@@ -96,7 +100,8 @@ export class ActionsService {
     accountId: string,
     postId: string,
     kind: ActionKind,
-    value: number
+    value: number,
+    voteReason: VoteReason | null = null
   ): Promise<Sync> {
     const parsed = parsePostId(postId);
 
@@ -118,7 +123,17 @@ export class ActionsService {
       existing?.syncedValue ?? null,
       viewer.credentialSession
     );
-    const row = { source: parsed.source, value, syncState: state, syncReason: reason, attempts: 0, updatedAt: new Date() };
+    const tags = await this.tagsOf(viewer, postId);
+    const row = {
+      source: parsed.source,
+      value,
+      syncState: state,
+      syncReason: reason,
+      attempts: 0,
+      reason: voteReason,
+      updatedAt: new Date(),
+      ...(tags ? { tags } : {}),
+    };
 
     await this.db
       .insert(postActions)
@@ -130,6 +145,17 @@ export class ActionsService {
     }
 
     return { state, reason };
+  }
+
+  /** The Post's tags as the Account sees them now, for the taste model. A Post that cannot be read now is read back later. */
+  private async tagsOf(viewer: Viewer, postId: string): Promise<TasteTag[] | null> {
+    try {
+      const post = await this.sources.getSourcePost(postId, viewer);
+
+      return post.tags.map(({ name, category }) => ({ name, category }));
+    } catch {
+      return null;
+    }
   }
 
   private async evaluate(

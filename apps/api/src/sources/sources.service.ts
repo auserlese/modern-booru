@@ -34,7 +34,7 @@ import type { SourceRegistry } from "./registry";
 import type { SauceNaoClient } from "./reverse/saucenao";
 import { RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 import { tagSchema } from "@nocturne/schemas";
-import { matches } from "@nocturne/query";
+import { capabilitiesFor, matches, type QueryCapabilities } from "@nocturne/query";
 import { planQuery, termTexts, toMatchable } from "./query-plan";
 import { inSeconds, TIME_UNIT } from "../platform/duration";
 
@@ -64,6 +64,9 @@ const SHOWCASE_QUERY = "rating:g score:>150 absurdres";
 
 /** The most the query answers reliably; the art uses 18 and gifs and videos are dropped. */
 const SHOWCASE_SIZE = 24;
+
+/** Tag names asked of the Source in one call when reading post counts. */
+const TAG_COUNT_BATCH = 40;
 
 /** Upstream pages one request may read to fill a page that local filtering keeps thinning. */
 const MAX_UPSTREAM_PAGES = 4;
@@ -129,7 +132,7 @@ export class SourcesService {
       q,
       raw,
       safe,
-      capabilities: adapter.query,
+      capabilities: capabilitiesFor(adapter.query, credential.context !== undefined),
       knowledge: (names) => this.tagKnowledge(source, names, credential),
     });
     const blacklist = await this.blacklist.forViewer(viewer);
@@ -298,6 +301,35 @@ export class SourcesService {
       sourceTagListSchema,
       () => adapter.autocompleteTags(prefix, limit, context)
     );
+  }
+
+  /**
+   * How many Posts each tag has on the Source, for the names it knows. Read in small batches and kept like any tag
+   * lookup; a Source that cannot answer gives fewer names, never an error.
+   */
+  async tagCounts(source: SourceId, names: readonly string[], viewer: Viewer): Promise<Record<string, number>> {
+    const credential = await this.vault.scopeFor(viewer, source);
+    const counts: Record<string, number> = {};
+
+    for (let at = 0; at < names.length; at += TAG_COUNT_BATCH) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop
+        const knowledge = await this.tagKnowledge(source, names.slice(at, at + TAG_COUNT_BATCH), credential);
+
+        Object.assign(counts, knowledge.counts);
+      } catch {
+        // Counts only sharpen the ranking; without them it still works.
+      }
+    }
+
+    return counts;
+  }
+
+  /** What a search on this Source can carry for this reader: a Credential can lift the tag limit. */
+  async queryCapabilitiesFor(source: SourceId, viewer: Viewer): Promise<QueryCapabilities> {
+    const { context } = await this.vault.scopeFor(viewer, source);
+
+    return capabilitiesFor(this.registry.get(source).query, context !== undefined);
   }
 
   isSafe(viewer: Viewer): Promise<boolean> {

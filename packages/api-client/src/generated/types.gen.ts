@@ -738,6 +738,7 @@ export type PostActionsMapDtoOutput = {
 
 export type SetVoteDto = {
     value: -1 | 0 | 1;
+    reason?: 'taste' | 'quality';
 };
 
 export type SyncDtoOutput = {
@@ -1166,6 +1167,87 @@ export type FeedSummaryDtoOutput = {
 
 export type MarkSeenDto = {
     postIds: Array<string>;
+};
+
+export type ForYouPageDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        createdAt: string;
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        tags: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            postCount: number | null;
+        }>;
+        originUrl: string | null;
+        pageUrl: string;
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            display: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            displayAvif: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+        };
+    }>;
+    nextCursor: string | null;
+    why: {
+        [key: string]: {
+            because: Array<string>;
+            explore: boolean;
+        };
+    };
+    ready: boolean;
+    hidden: number;
+};
+
+export type TasteProfileDtoOutput = {
+    liked: number;
+    disliked: number;
+    ready: boolean;
+    likes: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        affinity: number;
+        posts: number;
+    }>;
+    dislikes: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        affinity: number;
+        posts: number;
+    }>;
 };
 
 export type GetMeData = {
@@ -2769,3 +2851,54 @@ export type MarkFeedSeenAllResponses = {
 };
 
 export type MarkFeedSeenAllResponse = MarkFeedSeenAllResponses[keyof MarkFeedSeenAllResponses];
+
+export type GetForYouData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        seed?: string;
+    };
+    url: '/for-you';
+};
+
+export type GetForYouErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type GetForYouError = GetForYouErrors[keyof GetForYouErrors];
+
+export type GetForYouResponses = {
+    200: ForYouPageDtoOutput;
+};
+
+export type GetForYouResponse = GetForYouResponses[keyof GetForYouResponses];
+
+export type GetTasteData = {
+    body?: never;
+    path?: never;
+    query?: {
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    url: '/taste';
+};
+
+export type GetTasteErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type GetTasteError = GetTasteErrors[keyof GetTasteErrors];
+
+export type GetTasteResponses = {
+    200: TasteProfileDtoOutput;
+};
+
+export type GetTasteResponse = GetTasteResponses[keyof GetTasteResponses];

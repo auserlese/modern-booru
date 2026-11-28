@@ -1198,7 +1198,8 @@ export const zSetVoteDto = z.object({
         z.literal(-1),
         z.literal(0),
         z.literal(1)
-    ])
+    ]),
+    reason: z.enum(['taste', 'quality']).optional()
 });
 
 export const zSyncDtoOutput = z.object({
@@ -1927,6 +1928,119 @@ export const zMarkSeenDto = z.object({
     postIds: z.array(z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/)).min(1).max(100)
 });
 
+export const zForYouPageDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        sourceId: z.string(),
+        rating: z.enum([
+            'g',
+            's',
+            'q',
+            'e'
+        ]),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991),
+        favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        width: z.int().gt(0).lte(9007199254740991),
+        height: z.int().gt(0).lte(9007199254740991),
+        kind: z.enum([
+            'image',
+            'gif',
+            'video'
+        ]),
+        tags: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            postCount: z.int().gte(0).lte(9007199254740991).nullable()
+        })),
+        originUrl: z.string().nullable(),
+        pageUrl: z.string(),
+        duration: z.number().gte(0).nullable(),
+        video: z.object({
+            mimeType: z.enum(['video/mp4', 'video/webm'])
+        }).nullable(),
+        blacklistedBy: z.string().nullable(),
+        renditions: z.object({
+            thumb: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            display: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            displayAvif: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            poster: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            placeholder: z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })
+        })
+    })),
+    nextCursor: z.string().nullable(),
+    why: z.record(z.string(), z.object({
+        because: z.array(z.string()),
+        explore: z.boolean()
+    })),
+    ready: z.boolean(),
+    hidden: z.int().gte(0).lte(9007199254740991)
+});
+
+export const zTasteProfileDtoOutput = z.object({
+    liked: z.int().gte(0).lte(9007199254740991),
+    disliked: z.int().gte(0).lte(9007199254740991),
+    ready: z.boolean(),
+    likes: z.array(z.object({
+        name: z.string(),
+        category: z.enum([
+            'artist',
+            'character',
+            'copyright',
+            'meta',
+            'general'
+        ]),
+        affinity: z.number(),
+        posts: z.int().gt(0).lte(9007199254740991)
+    })),
+    dislikes: z.array(z.object({
+        name: z.string(),
+        category: z.enum([
+            'artist',
+            'character',
+            'copyright',
+            'meta',
+            'general'
+        ]),
+        affinity: z.number(),
+        posts: z.int().gt(0).lte(9007199254740991)
+    }))
+});
+
 export const zGetMeResponse = zMeDtoOutput;
 
 export const zGetPreferencesResponse = zPreferencesStateDtoOutput;
@@ -2295,3 +2409,32 @@ export const zMarkFeedSeenBody = zMarkSeenDto;
 export const zMarkFeedSeenResponse = z.void();
 
 export const zMarkFeedSeenAllResponse = z.void();
+
+export const zGetForYouQuery = z.object({
+    cursor: z.string().max(20).optional(),
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]).optional().default('danbooru'),
+    seed: z.string().regex(/^[\w-]{1,40}$/).optional().default('default')
+});
+
+export const zGetForYouResponse = zForYouPageDtoOutput;
+
+export const zGetTasteQuery = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]).optional().default('danbooru')
+});
+
+export const zGetTasteResponse = zTasteProfileDtoOutput;

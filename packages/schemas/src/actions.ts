@@ -37,7 +37,11 @@ export const POST_ACTIONS_MAX_POSTS = 100;
 export const postActionsMapSchema = z.object({ actions: z.record(z.string(), postActionsSchema) });
 export type PostActionsMap = z.infer<typeof postActionsMapSchema>;
 
-export const setVoteSchema = z.object({ value: voteValueSchema });
+/** Why a down Vote: "taste" says it is not what the Account likes, "quality" says the Post is badly made. Only "taste" teaches the For You feed. */
+export const voteReasonSchema = z.enum(["taste", "quality"]);
+export type VoteReason = z.infer<typeof voteReasonSchema>;
+
+export const setVoteSchema = z.object({ value: voteValueSchema, reason: voteReasonSchema.optional() });
 
 export const retrySchema = z.object({ postId: postIdSchema, retried: z.number().int().nonnegative() });
 export type RetryResult = z.infer<typeof retrySchema>;

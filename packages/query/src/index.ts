@@ -1,4 +1,5 @@
 export * from "./ast";
+export { capabilitiesFor } from "./capabilities";
 export type { MetaKey, QueryCapabilities } from "./capabilities";
 export { compile, normalize } from "./compile";
 export type { CompileHints, CompileResult, Plan, PlanError } from "./compile";

@@ -203,3 +203,26 @@ describe("UpstreamCache", () => {
     });
   });
 });
+
+describe("UpstreamCache state", () => {
+  it("peeks at what was put without calling anything, and says null for what is absent", async () => {
+    const cache = new UpstreamCache(new MemoryCacheStore());
+
+    expect(await cache.peek("state", schema)).toBeNull();
+
+    await cache.put("state", 60, { n: 3 });
+
+    expect(await cache.peek("state", schema)).toEqual({ n: 3 });
+  });
+
+  it("keeps state for its own TTL only, and ignores a stored shape it does not recognize", async () => {
+    const { clock, cache } = clocked();
+
+    await cache.put("state", 10, { n: 3 });
+    expect(await cache.peek("state", z.object({ other: z.string() }))).toBeNull();
+
+    clock.now += 11_000;
+
+    expect(await cache.peek("state", schema)).toBeNull();
+  });
+});

@@ -10,3 +10,4 @@ export * from "./actions";
 export * from "./follows";
 export * from "./extras";
 export * from "./post-detail";
+export * from "./taste";

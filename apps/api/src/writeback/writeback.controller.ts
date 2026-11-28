@@ -86,9 +86,9 @@ export class WritebackController {
   })
   @ZodResponse({ status: 200, type: SyncDto })
   @ApiResponse({ status: 428, type: ErrorDto, description: "credentials_required" })
-  vote(@CurrentViewer() viewer: Viewer, @Param() { id }: PostIdParamsDto, @Body() { value }: SetVoteDto) {
+  vote(@CurrentViewer() viewer: Viewer, @Param() { id }: PostIdParamsDto, @Body() { value, reason }: SetVoteDto) {
     return viewer.account
-      ? this.actions.record(viewer, accountIdOf(viewer), id, "vote", value)
+      ? this.actions.record(viewer, accountIdOf(viewer), id, "vote", value, value === -1 ? (reason ?? "taste") : null)
       : this.actions.passThrough(viewer, id, "vote", value);
   }
 

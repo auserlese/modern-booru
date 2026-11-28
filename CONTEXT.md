@@ -60,6 +60,14 @@ _Avoid_: Folder, album, board
 **Favorite / Vote**:
 Actions on a Post. Saved locally first, then pushed to the Source by a background job when a Credential and the Capability exist.
 
+**Taste**:
+What an Account's Favorites and Votes say about it, per Tag: a Favorite counts +2, an up Vote +1, a down Vote -2 (unless its reason is "low quality", which counts 0). Older ratings count less. It lives in our database only and never goes upstream except as tag names in searches. Each rating keeps the Post's tags as they were when the Account acted.
+_Avoid_: Recommendation profile, preferences (that word is display settings)
+
+**For You**:
+A feed of Posts from every Source ranked by Taste, each with the tags that put it there. A few slots are exploration picks outside the Account's strongest tags. Needs an Account and at least five liked Posts.
+_Avoid_: Recommendations, discover
+
 **Follow**:
 A tag or a saved Query the user watches per Source. A background job polls for new Posts and feeds the Following tab.
 

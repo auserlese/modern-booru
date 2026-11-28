@@ -1,0 +1,165 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { Navigate, useNavigate } from "react-router";
+import { z } from "zod";
+
+import { authApi, useAccount } from "~/entities/account";
+import {
+  StrengthMeter,
+  describeAuthError,
+  emailField,
+  newPasswordSchema,
+  usernameField,
+} from "~/features/auth-forms";
+import { m } from "~/shared/i18n";
+import { AppLink } from "~/shared/ui/components/app-link";
+import { ValidatedCheckbox } from "~/shared/ui/components/ValidatedCheckbox";
+import { ValidatedInput } from "~/shared/ui/components/ValidatedInput";
+import { Button } from "~/shared/ui/primitives/button";
+import { Spinner } from "~/shared/ui/primitives/spinner";
+
+const schema = z
+  .object({
+    username: usernameField,
+    email: emailField,
+    adult: z.literal(true, { error: () => m.auth_error_required() }),
+  })
+  .and(newPasswordSchema);
+
+type Values = z.input<typeof schema>;
+
+function RegisterForm() {
+  const navigate = useNavigate();
+  const [error, setError] = useState<string>();
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { username: "", email: "", password: "", confirm: "" },
+  });
+  const { handleSubmit, control } = form;
+  const { isSubmitting } = form.formState;
+  const typed = useWatch({ control, name: "password" });
+
+  const submit = handleSubmit(async ({ username, email, password }) => {
+    setError(undefined);
+
+    try {
+      await authApi.signUp({ username, email, password });
+      await navigate(`/auth/verify?email=${email}&username=${username}`);
+    } catch (failure: unknown) {
+      setError(describeAuthError(failure));
+    }
+  });
+
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      noValidate
+      className="flex flex-col gap-4"
+    >
+      <div>
+        <h1 className="mb-1.5 text-2xl font-semibold tracking-[-0.015em]">
+          {m.auth_register_title()}
+        </h1>
+        <p className="text-[13.5px] leading-normal text-pretty text-muted-foreground">
+          {m.auth_register_lead()}
+        </p>
+      </div>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive bg-destructive/8 px-3 py-2.5 text-[13px] text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <ValidatedInput
+        form={form}
+        name="username"
+        label={m.auth_username_label()}
+        autoCapitalize="none"
+        spellCheck={false}
+        autoFocus
+      />
+
+      <ValidatedInput
+        form={form}
+        name="email"
+        type="email"
+        label={m.auth_email_label()}
+        hint={m.auth_email_hint()}
+      />
+
+      <ValidatedInput
+        form={form}
+        name="password"
+        type="password"
+        label={m.auth_password_label()}
+        autoComplete="new-password"
+      />
+
+      <StrengthMeter password={typed} />
+
+      <ValidatedInput
+        form={form}
+        name="confirm"
+        type="password"
+        label={m.auth_confirm_label()}
+        autoComplete="new-password"
+      />
+
+      <ValidatedCheckbox
+        form={form}
+        name="adult"
+      >
+        {m.auth_adult_prefix()}
+
+        <AppLink
+          to="/terms"
+          target="_blank"
+          className="text-foreground underline underline-offset-2"
+        >
+          {m.auth_terms_link()}
+        </AppLink>
+
+        {m.auth_adult_and()}
+
+        <AppLink
+          to="/rules"
+          target="_blank"
+          className="text-foreground underline underline-offset-2"
+        >
+          {m.auth_rules_link()}
+        </AppLink>
+      </ValidatedCheckbox>
+
+      <Button
+        type="submit"
+        size="lg"
+        disabled={isSubmitting}
+        aria-busy={isSubmitting || undefined}
+      >
+        {isSubmitting ? <Spinner aria-hidden /> : null}
+        {m.auth_register_submit()}
+      </Button>
+    </form>
+  );
+}
+
+/** Someone who is already signed in has no use for the sign up form. */
+export default function RegisterPage() {
+  const { account } = useAccount();
+
+  if (account !== null) {
+    return (
+      <Navigate
+        to="/"
+        replace
+      />
+    );
+  }
+
+  return <RegisterForm />;
+}

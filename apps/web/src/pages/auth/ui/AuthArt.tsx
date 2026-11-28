@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { PostImage } from "@/entities/post";
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { tagLabel } from "@/shared/lib/format";
+import { PostImage } from "~/entities/post";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { tagLabel } from "~/shared/lib/format";
 
 import { authArtQuery } from "../api/art-query";
 import { featuredOf, fillSlots, SLOT_RATIOS } from "../model/mosaic";

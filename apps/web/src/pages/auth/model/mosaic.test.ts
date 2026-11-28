@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Post } from "@/shared/api";
+import type { Post } from "~/shared/api";
 
 import { featuredOf, fillSlots, MOSAIC_SIZE, SLOT_RATIOS } from "./mosaic";
 

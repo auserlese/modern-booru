@@ -1,23 +1,38 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 
-import { authApi } from "@/entities/account";
-import { m } from "@/shared/i18n";
+import { authApi } from "~/entities/account";
+import { m } from "~/shared/i18n";
+import { AppLink } from "~/shared/ui/components/app-link";
+import { ValidatedInput } from "~/shared/ui/components/ValidatedInput";
+import { Button } from "~/shared/ui/primitives/button";
+import { Spinner } from "~/shared/ui/primitives/spinner";
+import {
+  AuthBack,
+  AuthFoot,
+  AuthIntro,
+  Emphasis,
+  FormError,
+  describeAuthError,
+  emailField,
+  maskEmail,
+  useCountdown,
+} from "~/features/auth-forms";
 
-import { describeAuthError } from "../model/describe-auth-error";
-import { maskEmail } from "../model/mask-email";
-import { useCountdown } from "../model/use-countdown";
-import { AuthBack, AuthButton, AuthField, AuthFoot, AuthIntro } from "./AuthParts";
-import { Emphasis } from "./Emphasis";
-import { FormError } from "./FormError";
-import { AppLink } from "@/shared/ui/components/app-link";
+const schema = z.object({ email: emailField });
 
-/** Asks for the address, then says the same thing whether or not an Account has it. */
-export function RecoverForm() {
-  const [email, setEmail] = useState("");
+export default function RecoverPage() {
   const [sentTo, setSentTo] = useState<string>();
   const [resent, setResent] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const form = useForm<z.input<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "" },
+  });
+  const { handleSubmit } = form;
   const { seconds, restart } = useCountdown();
 
   const send = async (address: string) => {
@@ -54,17 +69,19 @@ export function RecoverForm() {
             {m.auth_verify_resent()}
           </p>
         ) : null}
-        <AuthButton
+        <Button
           type="button"
-          variant="ghost"
-          busy={busy}
-          disabled={seconds > 0}
+          variant="outline"
+          size="lg"
+          disabled={busy || seconds > 0}
+          aria-busy={busy || undefined}
           onClick={() => {
             void send(sentTo).then(setResent);
           }}
         >
+          {busy ? <Spinner aria-hidden /> : null}
           {seconds > 0 ? m.auth_resend_in({ seconds }) : m.auth_resend()}
-        </AuthButton>
+        </Button>
         <AuthFoot>
           {m.auth_recover_remembered()} <AppLink to="/login">{m.auth_back_to_login()}</AppLink>
         </AuthFoot>
@@ -74,28 +91,30 @@ export function RecoverForm() {
 
   return (
     <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void send(email.trim());
-      }}
+      onSubmit={(event) => void handleSubmit(({ email }) => send(email))(event)}
+      noValidate
       className="flex flex-col gap-4"
     >
       <AuthBack to="/login">{m.auth_login_submit()}</AuthBack>
       <AuthIntro title={m.auth_recover_title()}>{m.auth_recover_lead()}</AuthIntro>
       <FormError message={error} />
-      <AuthField
-        label={m.auth_email_label()}
+      <ValidatedInput
+        form={form}
         name="email"
         type="email"
+        label={m.auth_email_label()}
         autoComplete="email"
         autoFocus
-        required
-        value={email}
-        onChange={(event) => {
-          setEmail(event.target.value);
-        }}
       />
-      <AuthButton busy={busy}>{m.auth_recover_submit()}</AuthButton>
+      <Button
+        type="submit"
+        size="lg"
+        disabled={busy}
+        aria-busy={busy || undefined}
+      >
+        {busy ? <Spinner aria-hidden /> : null}
+        {m.auth_recover_submit()}
+      </Button>
     </form>
   );
 }

@@ -1,9 +1,9 @@
 import { zGetShowcaseResponse } from "@nocturne/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
-import { http, request } from "@/shared/api";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
-import { DEFAULT_SOURCE } from "@/shared/lib/routes";
+import { http, request } from "~/shared/api";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
+import { DEFAULT_SOURCE } from "~/shared/lib/routes";
 
 /**
  * The posts behind the auth art. The server picks them (general-rated, well liked, shuffled) and keeps one list for

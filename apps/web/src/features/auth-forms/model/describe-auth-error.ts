@@ -1,6 +1,6 @@
-import { AuthError } from "@/entities/account";
-import { NetworkError } from "@/shared/api";
-import { m } from "@/shared/i18n";
+import { AuthError } from "~/entities/account";
+import { NetworkError } from "~/shared/api";
+import { m } from "~/shared/i18n";
 
 /** The sentence for a failed auth call. Better Auth's codes each get their own; anything else is generic. */
 export function describeAuthError(error: unknown): string {

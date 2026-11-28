@@ -1,5 +1,5 @@
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 
 import { passwordStrength } from "../model/password-strength";
 

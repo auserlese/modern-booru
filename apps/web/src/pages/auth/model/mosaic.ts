@@ -1,4 +1,4 @@
-import type { Post } from "@/shared/api";
+import type { Post } from "~/shared/api";
 
 /** The design's art panel shows 18 thumbnails. */
 export const MOSAIC_SIZE = 18;
@@ -11,10 +11,12 @@ export const SLOT_RATIOS = [
   1.78, 1.33, 1.6, 1, 2, 1.5, 1.6, 1.33, 1.78, 1, 1.7, 1.5, 2, 1.33, 1.78, 1.6, 1.2, 1.9,
 ] as const;
 
-const distance = (post: Post, ratio: number) => Math.abs(Math.log(post.height / post.width / ratio));
+const distance = (post: Post, ratio: number) =>
+  Math.abs(Math.log(post.height / post.width / ratio));
 
 /** What the collage may show: still images only, since a gif or video thumbnail would not sit still behind a form. */
-export const isArtPost = (post: Post) => post.kind === "image" && (post.rating === "g" || post.rating === "s");
+export const isArtPost = (post: Post) =>
+  post.kind === "image" && (post.rating === "g" || post.rating === "s");
 
 /**
  * Puts each post in the free slot whose shape fits it best, in list order, so the first (featured) post is always
@@ -27,7 +29,10 @@ export function fillSlots(posts: readonly Post[]): (Post | null)[] {
     let best = -1;
 
     for (const [index, ratio] of SLOT_RATIOS.entries()) {
-      if (slots[index] === null && (best === -1 || distance(post, ratio) < distance(post, SLOT_RATIOS[best] ?? ratio))) {
+      if (
+        slots[index] === null &&
+        (best === -1 || distance(post, ratio) < distance(post, SLOT_RATIOS[best] ?? ratio))
+      ) {
         best = index;
       }
     }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { inMilliseconds, TIME_UNIT } from "@/shared/lib/duration";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 export const RESEND_SECONDS = 30;
 
@@ -12,9 +12,12 @@ export function useCountdown(): { seconds: number; restart: () => void } {
       return undefined;
     }
 
-    const timer = setTimeout(() => {
-      setSeconds((left) => left - 1);
-    }, inMilliseconds(1, TIME_UNIT.SECOND));
+    const timer = setTimeout(
+      () => {
+        setSeconds((left) => left - 1);
+      },
+      inMilliseconds(1, TIME_UNIT.SECOND)
+    );
 
     return () => {
       clearTimeout(timer);

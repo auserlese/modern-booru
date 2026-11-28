@@ -1,41 +1,46 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { keepReturnTo, readReturnTo } from "~/shared/lib/return-to";
 
-import { AuthArt } from "./AuthArt";
-import { AppLink } from "@/shared/ui/components/app-link";
+import { AuthArt } from "./ui/AuthArt";
+import { AppLink } from "~/shared/ui/components/app-link";
 
-/** Back through history when this visit came from inside the app, else to the grid: an auth page is never a dead end. */
+/** Back to the page the visitor left to get here (the `from` param), else the grid: an auth page is never a dead end. */
 function useBackToBrowsing() {
   const navigate = useNavigate();
+  const { search } = useLocation();
 
   return () => {
-    const state: unknown = window.history.state;
-    const inApp =
-      typeof state === "object" && state !== null && "idx" in state && typeof state.idx === "number" && state.idx > 0;
-    const fromHere = document.referrer !== "" && new URL(document.referrer).origin === window.location.origin;
-
-    void (inApp || fromHere ? navigate(-1) : navigate("/"));
+    void navigate(readReturnTo(search));
   };
 }
 
 const TAB =
   "flex h-8 flex-1 items-center justify-center rounded-lg text-[13px] text-subtle transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-secondary aria-[current=page]:text-foreground";
 
+/** Only log in and sign up get the tab switch; the other steps are reached from a link or an email. */
+function useTab() {
+  const { pathname } = useLocation();
+
+  if (pathname.endsWith("/login")) {
+    return "login";
+  }
+
+  return pathname.endsWith("/register") ? "register" : undefined;
+}
+
 /**
  * The full-screen split every auth step lives in: art on the left, and on the right a top row with the way back
  * and the step's form, centred. Escape is the same way back.
  */
-export function AuthShell({
-  tab,
-  children,
-}: {
-  tab?: "login" | "register";
-  children: React.ReactNode;
-}) {
+export default function AuthLayout() {
   const back = useBackToBrowsing();
+  const tab = useTab();
+  const { search } = useLocation();
+  const keep = keepReturnTo(search);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -54,6 +59,7 @@ export function AuthShell({
   return (
     <div className="grid h-dvh grid-cols-1 bg-background min-[821px]:grid-cols-[minmax(0,1fr)_minmax(380px,520px)]">
       <AuthArt />
+      
       <div className="flex flex-col overflow-y-auto px-6 pt-4 pb-8 min-[821px]:border-l">
         <div className="flex">
           <button
@@ -65,6 +71,7 @@ export function AuthShell({
             {m.auth_back_to_browsing()}
           </button>
         </div>
+
         <main className="flex flex-1 items-center justify-center px-4 py-8 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
           <div className="flex w-full max-w-[360px] flex-col gap-4">
             {tab ? (
@@ -73,15 +80,16 @@ export function AuthShell({
                 className="flex gap-0.5 rounded-[6px] border bg-card p-[3px]"
               >
                 <AppLink
-                  to="/login"
+                  to={`/login${keep}`}
                   replace
                   aria-current={tab === "login" ? "page" : undefined}
                   className={cn(TAB)}
                 >
                   {m.auth_tab_login()}
                 </AppLink>
+
                 <AppLink
-                  to="/register"
+                  to={`/register${keep}`}
                   replace
                   aria-current={tab === "register" ? "page" : undefined}
                   className={cn(TAB)}
@@ -90,7 +98,7 @@ export function AuthShell({
                 </AppLink>
               </nav>
             ) : null}
-            {children}
+            <Outlet />
           </div>
         </main>
       </div>

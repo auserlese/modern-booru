@@ -304,7 +304,7 @@ describe("recovering a password", () => {
 
     const asked = await web.call("POST", "/auth/request-password-reset", {
       email: person.email,
-      redirectTo: `${WEB}/reset`,
+      redirectTo: `${WEB}/auth/reset`,
     });
 
     expect(asked.statusCode).toBe(200);
@@ -314,7 +314,7 @@ describe("recovering a password", () => {
     const token = new URL(opened.headers.location?.toString() ?? "").searchParams.get("token");
 
     expect(opened.statusCode).toBe(302);
-    expect(opened.headers.location).toContain(`${WEB}/reset?token=`);
+    expect(opened.headers.location).toContain(`${WEB}/auth/reset?token=`);
     expect(token).toBeTruthy();
 
     const next = { ...person, password: "a brand new passphrase" };
@@ -337,7 +337,7 @@ describe("recovering a password", () => {
     const instance = await boot();
     const response = await browser(instance).call("POST", "/auth/request-password-reset", {
       email: "nobody@example.test",
-      redirectTo: `${WEB}/reset`,
+      redirectTo: `${WEB}/auth/reset`,
     });
 
     expect(response.statusCode).toBe(200);

@@ -19,6 +19,7 @@ import { type SortId, withSort } from "../model/sort";
 import { SortMenu } from "./SortMenu";
 import { ViewSwitch } from "./ViewSwitch";
 import { Tip } from "~/shared/ui/components/Tip";
+import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 const RAIL_KEYS = shortcuts.find((shortcut) => shortcut.id === "rail")?.display[0] ?? "";
 
@@ -78,25 +79,36 @@ export function MainHead({
         <h1 className="min-w-0 truncate text-[22px] leading-[1.2] font-semibold tracking-[-0.01em] text-foreground">
           {hasTerms ? terms.join("  ") : m.browse_all_posts()}
         </h1>
-        {query.isSuccess ? (
-          <p className="flex items-center gap-2.5 text-[12.5px] text-subtle">
-            <span>
-              <span className="font-mono text-muted-foreground">
-                {posts.length}
-                {query.hasNextPage ? "+" : ""}
-              </span>{" "}
-              {m.head_results()}
-            </span>
-            {hidden > 0 ? (
-              <span
-                data-testid="hidden-count"
-                className="text-destructive before:mr-2.5 before:text-subtle before:content-['·']"
-              >
-                <span className="font-mono">{hidden}</span> {m.head_hidden()}
+        <p className="flex items-center gap-2.5 overflow-hidden text-[12.5px] whitespace-nowrap text-subtle">
+          {query.isSuccess ? (
+            <>
+              <span>
+                <span className="font-mono text-muted-foreground">
+                  {posts.length}
+                  {query.hasNextPage ? "+" : ""}
+                </span>{" "}
+                {m.head_results()}
               </span>
-            ) : null}
-          </p>
-        ) : null}
+              {hidden > 0 ? (
+                <span
+                  data-testid="hidden-count"
+                  className="text-destructive before:mr-2.5 before:text-subtle before:content-['·']"
+                >
+                  <span className="font-mono">{hidden}</span> {m.head_hidden()}
+                </span>
+              ) : null}
+            </>
+          ) : query.isPending ? (
+            <Skeleton
+              aria-hidden
+              className="inline-flex w-20 rounded-sm text-transparent"
+            >
+              {"\u00a0"}
+            </Skeleton>
+          ) : (
+            "\u00a0"
+          )}
+        </p>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <FollowButton

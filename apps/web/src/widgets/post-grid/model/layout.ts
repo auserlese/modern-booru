@@ -121,3 +121,18 @@ export function tileVertically(tiles: readonly Tile[], from: number, direction: 
 
   return best?.index ?? null;
 }
+
+/** Heights over width that placeholder tiles cycle through, so a masonry skeleton looks like a feed, not a table. */
+const PLACEHOLDER_RATIOS = [1.3, 0.9, 1.6, 1.1, 0.75, 1.45, 1, 1.25];
+
+export const placeholderShape = (index: number) => ({
+  width: 1,
+  height: PLACEHOLDER_RATIOS[(index * 3 + (index >> 2)) % PLACEHOLDER_RATIOS.length] ?? 1,
+});
+
+/** How many placeholders to put after `loaded` posts: the rest of the last row, then two more of columns. */
+export function placeholderCount(loaded: number, style: GridStyle, columns: number): number {
+  const restOfRow = style === "uniform" ? (columns - (loaded % columns)) % columns : 0;
+
+  return restOfRow + 2 * columns;
+}

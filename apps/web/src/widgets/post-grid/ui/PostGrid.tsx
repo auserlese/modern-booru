@@ -19,17 +19,24 @@ import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
-import { Spinner } from "~/shared/ui/components/Spinner";
 import { visitedPosts } from "~/shared/storage";
 import { Button } from "~/shared/ui/primitives/button";
+import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
-import { gridMetrics, NARROW_PX, placeTiles } from "../model/layout";
+import {
+  gridMetrics,
+  NARROW_PX,
+  placeholderCount,
+  placeholderShape,
+  placeTiles,
+} from "../model/layout";
 import { useGridCursor } from "../model/use-grid-cursor";
 import { useGridStyle } from "../model/use-grid-style";
 import { useScrollWindow } from "../model/use-scroll-window";
 import { EmptyResults } from "./EmptyResults";
+import { GridSkeleton } from "./GridSkeleton";
 import { QuickActions } from "./QuickActions";
-import { RefineStrip } from "./RefineStrip";
+import { RefineStrip, RefineStripSkeleton } from "./RefineStrip";
 
 /** How far past the viewport the next page is asked for, and how far tiles stay mounted. */
 const LOOKAHEAD_PX = 900;
@@ -143,7 +150,14 @@ export function PostGrid({
   });
   const voteOf = (id: string) =>
     votes.map((result) => result.data?.actions[id]?.vote?.value).find((value) => value !== undefined) ?? 0;
-  const placement = placeTiles(posts, style, metrics);
+  // While the Source has more, placeholders continue the same grid after the last post: same columns, same gaps.
+  const fillers = query.hasNextPage ? placeholderCount(posts.length, style, metrics.columns) : 0;
+  const withFillers = placeTiles(
+    [...posts, ...Array.from({ length: fillers }, (_, index) => placeholderShape(posts.length + index))],
+    style,
+    metrics
+  );
+  const placement = { tiles: withFillers.tiles.slice(0, posts.length), height: withFillers.height };
   // A post's detail renders over the grid through the route: the keys belong to it then.
   const detailOpen = useMatch(detailPattern) !== null;
   const hrefOf = (post: Post) => hrefFor?.(post) ?? postHref(post.id, search);
@@ -185,8 +199,21 @@ export function PostGrid({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, loaded, list]);
 
+  const firstScreenRows = Math.ceil(window.innerHeight / (metrics.columnWidth + metrics.gap)) + 1;
+
   if (query.isPending) {
-    return <Spinner label={m.grid_loading()} />;
+    return (
+      <div>
+        <RefineStripSkeleton />
+        <GridSkeleton
+          metrics={metrics}
+          style={style}
+          rows={firstScreenRows}
+          label={m.grid_loading()}
+          containerRef={setList}
+        />
+      </div>
+    );
   }
 
   if (query.error instanceof ApiError && query.error.code === "credentials_required") {
@@ -205,7 +232,18 @@ export function PostGrid({
 
   // Local filtering can leave a page empty while the Source has more: keep loading rather than call it empty.
   if (posts.length === 0 && (hasNextPage || isFetchingNextPage)) {
-    return <Spinner label={m.grid_filtering()} />;
+    return (
+      <div>
+        <RefineStripSkeleton />
+        <GridSkeleton
+          metrics={metrics}
+          style={style}
+          rows={firstScreenRows}
+          label={m.grid_filtering()}
+          containerRef={setList}
+        />
+      </div>
+    );
   }
 
   if (posts.length === 0 && hidden > 0) {
@@ -223,7 +261,7 @@ export function PostGrid({
 
   const from = view.top - offsetTop - LOOKAHEAD_PX;
   const to = view.top - offsetTop + view.height + 2 * LOOKAHEAD_PX;
-  const mounted = placement.tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
+  const mounted = withFillers.tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
   // How far down the list the viewer has seen: the number of tiles that start above the bottom of the view.
   const seen = placement.tiles.filter(
     (tile) => tile.y + offsetTop < view.top + view.height + 200
@@ -251,7 +289,18 @@ export function PostGrid({
           {mounted.map((tile) => {
             const post = posts[tile.index];
 
-            return post ? (
+            if (!post) {
+              return (
+                <Skeleton
+                  key={`placeholder-${tile.index}`}
+                  aria-hidden
+                  className="absolute rounded-lg"
+                  style={{ left: tile.x, top: tile.y, width: tile.width, height: tile.height }}
+                />
+              );
+            }
+
+            return (
               <div
                 key={post.id}
                 role="listitem"
@@ -284,7 +333,7 @@ export function PostGrid({
                   }
                 />
               </div>
-            ) : null;
+            );
           })}
         </div>
       </HoverPeek>
@@ -335,10 +384,9 @@ export function PostGrid({
       ) : hasNextPage ? (
         <div
           ref={sentinel}
-          className="flex justify-center py-9"
-        >
-          <Spinner label={m.grid_loading_more()} />
-        </div>
+          role="status"
+          aria-label={m.grid_loading_more()}
+        />
       ) : (
         <div className="mt-9 flex items-center justify-center gap-3 font-mono text-[11.5px] text-subtle">
           {loaded > END_RULES_AFTER ? <span className="h-px w-16 bg-border" /> : null}

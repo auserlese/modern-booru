@@ -8,6 +8,7 @@ import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import { tagLabel } from "~/shared/lib/format";
 import { type BrowseParams, browseHref } from "~/shared/lib/routes";
+import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 import { refineChips } from "../model/refine";
 
@@ -74,6 +75,46 @@ export function RefineStrip({ posts, search }: { posts: readonly Post[]; search:
             >
               <LuMinus />
             </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const PLACEHOLDER_CHIPS = [
+  { id: "a", width: "w-24" },
+  { id: "b", width: "w-16" },
+  { id: "c", width: "w-28" },
+  { id: "d", width: "w-20" },
+  { id: "e", width: "w-24" },
+  { id: "f", width: "w-14" },
+];
+
+/**
+ * Holds the strip's place while the first page loads. A chip's box is measured from the same padding, border and
+ * text size as a real one, so the grid does not move when the strip arrives.
+ */
+export function RefineStripSkeleton() {
+  return (
+    <div
+      aria-hidden
+      className="-mt-1 mb-4 flex min-w-0 items-center gap-3 overflow-hidden"
+    >
+      <span className="shrink-0 text-[10.5px] tracking-[0.1em] text-subtle uppercase">
+        {m.refine_label()}
+      </span>
+      <ul className="flex min-w-0 gap-1.5 overflow-hidden pr-10">
+        {PLACEHOLDER_CHIPS.map(({ id, width }) => (
+          <li
+            key={id}
+            className="flex shrink-0 rounded-full border border-transparent"
+          >
+            <Skeleton
+              className={cn("inline-flex rounded-full px-2.5 py-[5px] text-[12.5px] text-transparent", width)}
+            >
+              {"\u00a0"}
+            </Skeleton>
           </li>
         ))}
       </ul>

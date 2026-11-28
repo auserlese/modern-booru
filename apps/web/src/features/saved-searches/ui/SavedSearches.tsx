@@ -1,22 +1,23 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
-import { useAccount } from "@/entities/account";
+import { useAccount } from "~/entities/account";
 import {
   createSavedSearch,
   deleteSavedSearch,
   savedSearchesKey,
   savedSearchesQuery,
-} from "@/entities/saved-search";
-import { m } from "@/shared/i18n";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { browseHref } from "@/shared/lib/routes";
-import { describeError } from "@/shared/ui/components/describe-error";
-import { Button } from "@/shared/ui/primitives/button";
-import { cn } from "@/shared/lib/cn";
-import { sectionTitle } from "@/shared/ui/components/section-title";
-import { AppLink } from "@/shared/ui/components/app-link";
-import { InputWithAction } from "@/shared/ui/components/InputWithAction";
+} from "~/entities/saved-search";
+import { m } from "~/shared/i18n";
+import { NAME_MAX, useNameForm } from "~/shared/lib/name-form";
+import type { BrowseParams } from "~/shared/lib/routes";
+import { browseHref } from "~/shared/lib/routes";
+import { describeError } from "~/shared/ui/components/describe-error";
+import { Button } from "~/shared/ui/primitives/button";
+import { cn } from "~/shared/lib/cn";
+import { sectionTitle } from "~/shared/ui/components/section-title";
+import { AppLink } from "~/shared/ui/components/app-link";
+import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 
 /** The Account's saved searches for this Source, and a way to keep the search on screen. */
 export function SavedSearches({ search }: { search: BrowseParams }) {
@@ -24,34 +25,28 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
   const client = useQueryClient();
   const saved = useQuery({ ...savedSearchesQuery(search.source), enabled: account !== null });
   const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
+  const { register, handleSubmit, reset, formState } = useNameForm();
   const [error, setError] = useState<string | null>(null);
   const nameId = useId();
   const refresh = () => client.invalidateQueries({ queryKey: savedSearchesKey });
 
-  const save = async () => {
-    const trimmed = name.trim();
-
-    if (trimmed === "") {
-      return;
-    }
-
+  const save = handleSubmit(async ({ name }) => {
     setError(null);
 
     try {
       await createSavedSearch({
         source: search.source,
-        name: trimmed,
+        name,
         q: search.q,
         raw: search.raw,
       });
-      setName("");
+      reset();
       setNaming(false);
       await refresh();
     } catch (failure) {
       setError(describeError(failure, ""));
     }
-  };
+  });
 
   const remove = async (id: string) => {
     await deleteSavedSearch(id);
@@ -121,22 +116,16 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
           {naming ? (
             <form
               className="flex items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save();
-              }}
+              onSubmit={(event) => void save(event)}
             >
               <InputWithAction
                 label={m.saved_name_label()}
                 action={m.saved_save()}
-                actionDisabled={name.trim() === ""}
-                value={name}
-                maxLength={60}
+                actionDisabled={!formState.isValid}
+                maxLength={NAME_MAX}
                 autoFocus
                 placeholder={m.saved_name_label()}
-                onChange={(event) => {
-                  setName(event.target.value);
-                }}
+                {...register("name")}
               />
             </form>
           ) : (
@@ -145,7 +134,7 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
               size="sm"
               className="w-fit"
               onClick={() => {
-                setName(search.q);
+                reset({ name: search.q });
                 setNaming(true);
               }}
             >

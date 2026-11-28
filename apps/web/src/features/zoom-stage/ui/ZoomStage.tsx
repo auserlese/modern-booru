@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { LuMinus, LuPlus, LuX } from "react-icons/lu";
 
-import { m } from "@/shared/i18n";
-import { isTypingTarget } from "@/shared/lib/shortcuts/registry";
+import { m } from "~/shared/i18n";
+import { isTypingTarget } from "~/shared/lib/shortcuts/registry";
 
 import {
   clampView,

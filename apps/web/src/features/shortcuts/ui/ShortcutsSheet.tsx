@@ -1,13 +1,13 @@
-import { m } from "@/shared/i18n";
-import { shortcuts, type ShortcutScope } from "@/shared/lib/shortcuts/registry";
-import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/shared/ui/primitives/dialog";
-import { Button } from "@/shared/ui/primitives/button";
+import { m } from "~/shared/i18n";
+import { shortcuts, type ShortcutScope } from "~/shared/lib/shortcuts/registry";
+import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "~/shared/ui/primitives/dialog";
+import { Button } from "~/shared/ui/primitives/button";
 
 import { shortcutsSheet, useShortcutsSheetOpen } from "../model/sheet";
-import { cn } from "@/shared/lib/cn";
-import { sectionTitle } from "@/shared/ui/components/section-title";
-import { Kbd } from "@/shared/ui/primitives/kbd";
+import { cn } from "~/shared/lib/cn";
+import { sectionTitle } from "~/shared/ui/components/section-title";
+import { Kbd } from "~/shared/ui/primitives/kbd";
 
 const scopes: readonly [ShortcutScope, () => string][] = [
   ["global", m.shortcuts_scope_global],

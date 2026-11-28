@@ -1,22 +1,22 @@
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { LuChevronDown } from "react-icons/lu";
 
-import { describeStatus, SourceMark, type SourceStatus } from "@/entities/source";
-import type { SourceId } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { browseHref } from "@/shared/lib/routes";
-import { lastSource } from "@/shared/storage";
+import { describeStatus, SourceMark, type SourceStatus } from "~/entities/source";
+import type { SourceId } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { browseHref, isSourcePath } from "~/shared/lib/routes";
+import { lastSource } from "~/shared/storage";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/shared/ui/primitives/dropdown-menu";
+} from "~/shared/ui/primitives/dropdown-menu";
 
 import { useSourceRows } from "../model/use-source-statuses";
-import { AppLink } from "@/shared/ui/components/app-link";
+import { AppLink } from "~/shared/ui/components/app-link";
 
 const statusTone: Record<SourceStatus["kind"], string> = {
   connected: "bg-success",
@@ -33,12 +33,24 @@ const statusTone: Record<SourceStatus["kind"], string> = {
 export function SourceSwitch({ current }: { current: SourceId }) {
   const { rows } = useSourceRows();
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const here = rows.find((row) => row.source.id === current);
   const name = here?.source.name ?? current;
 
   const choose = (id: SourceId) => {
     lastSource.write(id);
-    void navigate(browseHref({ source: id }));
+
+    if (!isSourcePath(pathname)) {
+      void navigate(browseHref({ source: id }));
+      return;
+    }
+
+    // Keep the reader on the same section, swapping only the Source in the address.
+    const [, ...rest] = pathname.split("/").filter(Boolean);
+    const next = `/${id}${rest.length > 0 ? `/${rest.join("/")}` : ""}`;
+
+    // For You is a feed of the chosen Source, so it has no search string of its own.
+    void navigate(rest[0] === "for-you" ? next : `${next}${search}`);
   };
 
   return (
@@ -112,7 +124,9 @@ export function SourceSwitch({ current }: { current: SourceId }) {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<AppLink to="/settings/sources" />}>{m.source_switch_manage()}</DropdownMenuItem>
+        <DropdownMenuItem render={<AppLink to="/settings/sources" />}>
+          {m.source_switch_manage()}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

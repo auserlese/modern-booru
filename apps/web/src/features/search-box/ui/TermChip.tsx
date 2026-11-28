@@ -1,11 +1,11 @@
 import { type Term, isWildcard } from "@nocturne/query";
 import { useQuery } from "@tanstack/react-query";
 
-import { categoryDot, tagQuery } from "@/entities/tag";
-import type { SourceId } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { tagLabel } from "@/shared/lib/format";
+import { categoryDot, tagQuery } from "~/entities/tag";
+import type { SourceId } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { tagLabel } from "~/shared/lib/format";
 
 import { invalidMessage, modeLabel, modeMark, nextMode, termBody } from "../model/describe-term";
 

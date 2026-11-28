@@ -1,9 +1,9 @@
 import { useId } from "react";
 
-import type { SourceId } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { sectionTitle } from "@/shared/ui/components/section-title";
+import type { SourceId } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { sectionTitle } from "~/shared/ui/components/section-title";
 
 import { useBlacklist } from "../model/use-blacklist";
 

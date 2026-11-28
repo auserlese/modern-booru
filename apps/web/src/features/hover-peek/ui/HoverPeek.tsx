@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
-import { PostImage } from "@/entities/post";
-import type { Post } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { formatCompact } from "@/shared/lib/format";
+import { PostImage } from "~/entities/post";
+import type { Post } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { formatCompact } from "~/shared/lib/format";
 
 import { peekSize, placePeek } from "../model/place";
 

@@ -1,0 +1,36 @@
+import { cn } from "~/shared/lib/cn";
+
+import { TOP_PROGRESS_TIMING, useTopProgress } from "../model/use-top-progress";
+
+/** A thin, fixed top-edge progress bar for global "next page" loading feedback.
+ *  Mount once per page and drive it with the pending boolean from the infinite
+ *  query's next-page fetch.
+ *
+ *  The bar is intentionally decorative in reduced-motion mode (it pulses at
+ *  full width) so it does not announce a fake percentage to assistive tech.
+ *  Otherwise it exposes a live `role="progressbar"` with the animated value. */
+export function TopProgress({ pending }: { pending: boolean }) {
+  const { value, visible, reducedMotion } = useTopProgress(pending);
+
+  return (
+    <div
+      role="progressbar"
+      aria-hidden={reducedMotion ? "true" : undefined}
+      aria-valuemin={reducedMotion ? undefined : 0}
+      aria-valuemax={reducedMotion ? undefined : 100}
+      aria-valuenow={reducedMotion ? undefined : Math.round(value)}
+      className={cn(
+        "pointer-events-none fixed top-0 inset-x-0 z-[60] h-[2px] origin-left bg-primary opacity-0",
+        "shadow-[0_0_10px_var(--primary)]",
+        visible && "opacity-100",
+        reducedMotion && visible && "animate-pulse"
+      )}
+      style={{
+        transform: reducedMotion ? undefined : `scaleX(${value / 100})`,
+        transition: visible
+          ? "opacity 150ms ease"
+          : `opacity ${TOP_PROGRESS_TIMING.FADE_DURATION}ms ease`,
+      }}
+    />
+  );
+}

@@ -1,6 +1,6 @@
 import { type InvalidReason, type Mode, type Term, serializeTerm } from "@nocturne/query";
 
-import { m } from "@/shared/i18n";
+import { m } from "~/shared/i18n";
 
 export const modeLabel: Record<Mode, () => string> = {
   and: m.search_mode_and,

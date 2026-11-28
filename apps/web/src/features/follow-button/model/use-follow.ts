@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { followKey } from "@nocturne/query";
 
-import { useAccount } from "@/entities/account";
+import { useAccount } from "~/entities/account";
 import {
   type FollowTarget,
   createFollow,
@@ -9,8 +9,8 @@ import {
   feedKey,
   followsKey,
   followsQuery,
-} from "@/entities/follow";
-import type { Follow } from "@/shared/api";
+} from "~/entities/follow";
+import type { Follow } from "~/shared/api";
 
 export type FollowControl = {
   /** Reading the list of follows is possible: signed in. */

@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { credentialsQuery } from "@/entities/credential";
-import { sourceStatus, sourcesQuery, type SourceStatus } from "@/entities/source";
-import type { CredentialStatus, SourceInfo } from "@/shared/api";
+import { credentialsQuery } from "~/entities/credential";
+import { sourceStatus, sourcesQuery, type SourceStatus } from "~/entities/source";
+import type { CredentialStatus, SourceInfo } from "~/shared/api";
 
 export type SourceRow = {
   source: SourceInfo;

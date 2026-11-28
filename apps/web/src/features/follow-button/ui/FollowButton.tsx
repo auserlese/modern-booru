@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { LuCheck, LuPlus } from "react-icons/lu";
 
-import type { FollowTarget } from "@/entities/follow";
-import { ApiError } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { describeError } from "@/shared/ui/components/describe-error";
-import { tagCardButton } from "@/entities/tag";
-import { Button } from "@/shared/ui/primitives/button";
+import type { FollowTarget } from "~/entities/follow";
+import { ApiError } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { describeError } from "~/shared/ui/components/describe-error";
+import { tagCardButton } from "~/entities/tag";
+import { Button } from "~/shared/ui/primitives/button";
 
 import { useFollow } from "../model/use-follow";
-import { Tip } from "@/shared/ui/components/Tip";
+import { Tip } from "~/shared/ui/components/Tip";
 
 /**
  * Follows or unfollows a tag or a search. Visitors see it disabled, with the reason on hover. The label says what

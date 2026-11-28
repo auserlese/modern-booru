@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useAccount } from "@/entities/account";
+import { useAccount } from "~/entities/account";
 import {
   createSavedSearch,
   deleteSavedSearch,
   savedSearchesKey,
   savedSearchesQuery,
-} from "@/entities/saved-search";
-import type { BrowseParams } from "@/shared/lib/routes";
+} from "~/entities/saved-search";
+import type { BrowseParams } from "~/shared/lib/routes";
 
 const NAME_MAX = 60;
 

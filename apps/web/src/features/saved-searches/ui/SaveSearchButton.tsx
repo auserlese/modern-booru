@@ -2,13 +2,13 @@ import { toast } from "sonner";
 import { useState } from "react";
 import { LuBookmark } from "react-icons/lu";
 
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import type { BrowseParams } from "@/shared/lib/routes";
-import { describeError } from "@/shared/ui/components/describe-error";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import type { BrowseParams } from "~/shared/lib/routes";
+import { describeError } from "~/shared/ui/components/describe-error";
 
 import { useSavedSearches } from "../model/use-current-saved";
-import { Tip } from "@/shared/ui/components/Tip";
+import { Tip } from "~/shared/ui/components/Tip";
 
 /** The bookmark inside the search pill: keeps the search on screen, filled when it already is kept. */
 export function SaveSearchButton({ search }: { search: BrowseParams }) {

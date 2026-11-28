@@ -1,19 +1,19 @@
 import { toast } from "sonner";
 import { LuBookmark, LuPlus } from "react-icons/lu";
-import { m } from "@/shared/i18n";
-import { cn } from "@/shared/lib/cn";
-import { type BrowseParams, browseHref } from "@/shared/lib/routes";
-import { describeError } from "@/shared/ui/components/describe-error";
+import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
+import { type BrowseParams, browseHref } from "~/shared/lib/routes";
+import { describeError } from "~/shared/ui/components/describe-error";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/shared/ui/primitives/dropdown-menu";
+} from "~/shared/ui/primitives/dropdown-menu";
 
 import { useSavedSearches } from "../model/use-current-saved";
-import { AppLink } from "@/shared/ui/components/app-link";
+import { AppLink } from "~/shared/ui/components/app-link";
 
 /**
  * The top bar's saved-searches menu: this Source's saved searches (a link each) and a row that saves the search on

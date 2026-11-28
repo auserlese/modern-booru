@@ -1,16 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { wasConnectedHere } from "@/entities/credential";
-import { sourcesQuery } from "@/entities/source";
-import type { SourceId } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { DEFAULT_SOURCE, browseHref } from "@/shared/lib/routes";
-import { lastSource } from "@/shared/storage";
-import { buttonVariants, Button } from "@/shared/ui/primitives/button";
+import { wasConnectedHere } from "~/entities/credential";
+import { sourcesQuery } from "~/entities/source";
+import type { SourceId } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { DEFAULT_SOURCE, browseHref } from "~/shared/lib/routes";
+import { lastSource } from "~/shared/storage";
+import { buttonVariants, Button } from "~/shared/ui/primitives/button";
 
 import { KeyForm } from "./KeyForm";
-import { AppLink } from "@/shared/ui/components/app-link";
+import { AppLink } from "~/shared/ui/components/app-link";
 
 /** The grid's place when the Source wants a key the visitor has not given. Offers the form, or another Source. */
 export function KeyRequired({ source: id }: { source: SourceId }) {

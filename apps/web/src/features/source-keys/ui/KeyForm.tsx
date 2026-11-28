@@ -1,15 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useId } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 
-import { useAccount } from "@/entities/account";
-import { credentialsQuery, useConnectCredential } from "@/entities/credential";
-import { sourceCopy } from "@/entities/source";
-import { ApiError, type CredentialStatus, type SourceInfo } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { describeError } from "@/shared/ui/components/describe-error";
-import { Field } from "@/shared/ui/components/Field";
-import { Button } from "@/shared/ui/primitives/button";
-import { Checkbox } from "@/shared/ui/primitives/checkbox";
+import { useAccount } from "~/entities/account";
+import { credentialsQuery, useConnectCredential } from "~/entities/credential";
+import { sourceCopy } from "~/entities/source";
+import { ApiError, type CredentialStatus, type SourceInfo } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { describeError } from "~/shared/ui/components/describe-error";
+import { Field } from "~/shared/ui/components/Field";
+import { Button } from "~/shared/ui/primitives/button";
+import { Checkbox } from "~/shared/ui/primitives/checkbox";
+
+const schema = z.object({
+  user: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.form_error_required() }),
+  key: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.form_error_required() }),
+  remember: z.boolean(),
+});
 
 function failureText(error: unknown, source: SourceInfo): string {
   if (error instanceof ApiError && error.code === "forbidden") {
@@ -36,29 +51,42 @@ export function KeyForm({
 }) {
   const copy = sourceCopy(source);
   const connect = useConnectCredential();
-  const [user, setUser] = useState(existing?.user ?? "");
-  const [key, setKey] = useState("");
   const { account } = useAccount();
   const savingEnabled = useQuery(credentialsQuery).data?.savingEnabled ?? false;
-  const [remember, setRemember] = useState(existing?.storage === "saved");
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { user: existing?.user ?? "", key: "", remember: existing?.storage === "saved" },
+  });
+  const remember = useWatch({ control, name: "remember" });
   const rememberId = useId();
 
-  const submit = (event: React.SyntheticEvent) => {
-    event.preventDefault();
+  const submit = handleSubmit((values) => {
     connect.mutate(
-      { source: source.id, user: user.trim(), key: key.trim(), save: remember && account !== null },
+      {
+        source: source.id,
+        user: values.user,
+        key: values.key,
+        save: values.remember && account !== null,
+      },
       {
         onSuccess: () => {
-          setKey("");
+          reset({ ...values, key: "" });
           onDone();
         },
       }
     );
-  };
+  });
 
   return (
     <form
-      onSubmit={submit}
+      onSubmit={(event) => void submit(event)}
+      noValidate
       aria-label={`${m.source_key_add()}: ${source.name}`}
       className="mt-3 flex flex-col gap-3 rounded-lg border bg-background p-3"
     >
@@ -71,25 +99,19 @@ export function KeyForm({
       </div>
       <Field
         label={copy.userLabel}
-        value={user}
-        onChange={(event) => {
-          setUser(event.target.value);
-        }}
+        error={errors.user?.message}
+        {...register("user")}
         autoComplete="off"
-        required
       />
       <Field
         label={m.source_key_field_key()}
         type="password"
         revealLabels={{ show: m.source_key_show(), hide: m.source_key_hide() }}
-        value={key}
-        onChange={(event) => {
-          setKey(event.target.value);
-        }}
+        error={errors.key?.message}
+        {...register("key")}
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}
-        required
         aria-invalid={connect.isError ? true : undefined}
         hint={
           remember ? m.source_key_remember_hint({ source: source.name }) : m.source_key_session()
@@ -98,12 +120,16 @@ export function KeyForm({
       {savingEnabled ? (
         account ? (
           <div className="flex items-start gap-2">
-            <Checkbox
-              id={rememberId}
-              checked={remember}
-              onCheckedChange={(value) => {
-                setRemember(value);
-              }}
+            <Controller
+              control={control}
+              name="remember"
+              render={({ field }) => (
+                <Checkbox
+                  id={rememberId}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
+              )}
             />
             <label
               htmlFor={rememberId}
@@ -128,7 +154,7 @@ export function KeyForm({
         <Button
           type="submit"
           size="sm"
-          disabled={connect.isPending || !user.trim() || !key.trim()}
+          disabled={connect.isPending}
         >
           {connect.isPending ? m.source_key_testing() : m.source_key_save()}
         </Button>

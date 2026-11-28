@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { useAccount } from "@/entities/account";
-import { feedSummaryQuery } from "@/entities/follow";
-import { m } from "@/shared/i18n";
-import { navPill, tabLink } from "@/shared/ui/components/nav-pill";
-import { AppNavLink } from "@/shared/ui/components/app-link";
+import { useAccount } from "~/entities/account";
+import { feedSummaryQuery } from "~/entities/follow";
+import { m } from "~/shared/i18n";
+import { navPill, tabLink } from "~/shared/ui/components/nav-pill";
+import { AppNavLink } from "~/shared/ui/components/app-link";
 
 /** The Following tab of the top bar, with the count of new Posts. The count refreshes on its own and when the tab regains focus. */
 export function FollowingNavLink({ variant = "pill" }: { variant?: "pill" | "tab" }) {

@@ -1,18 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useAccount } from "@/entities/account";
+import { useAccount } from "~/entities/account";
 import {
   collectionsKey,
   createCollection,
   useCollections,
   useMemberships,
   useSetMembership,
-} from "@/entities/collection";
-import { m } from "@/shared/i18n";
-import { Checkbox } from "@/shared/ui/primitives/checkbox";
-import { AppLink } from "@/shared/ui/components/app-link";
-import { InputWithAction } from "@/shared/ui/components/InputWithAction";
+} from "~/entities/collection";
+import { m } from "~/shared/i18n";
+import { NAME_MAX, useNameForm } from "~/shared/lib/name-form";
+import { Checkbox } from "~/shared/ui/primitives/checkbox";
+import { AppLink } from "~/shared/ui/components/app-link";
+import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 
 /** Which of the Account's Collections hold this Post, with a box for each and a field for a new one. */
 /** `ready` is false while the Post is only the grid's copy: what the Account holds comes with the real answer. */
@@ -22,7 +23,7 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
   const collections = useCollections(account !== null);
   const memberships = useMemberships([postId], account !== null && ready);
   const setMembership = useSetMembership();
-  const [name, setName] = useState("");
+  const { register, handleSubmit, reset, formState } = useNameForm();
   const [failed, setFailed] = useState(false);
 
   if (!account) {
@@ -52,25 +53,19 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
     });
   };
 
-  const createAndAdd = async () => {
-    const trimmed = name.trim();
-
-    if (trimmed === "") {
-      return;
-    }
-
+  const createAndAdd = handleSubmit(async ({ name }) => {
     setFailed(false);
 
     try {
-      const created = await createCollection(trimmed);
+      const created = await createCollection(name);
 
-      setName("");
+      reset();
       await client.invalidateQueries({ queryKey: collectionsKey });
       await setMembership(postId, created.id, true);
     } catch {
       setFailed(true);
     }
-  };
+  });
 
   return (
     <div className="flex flex-col gap-3">
@@ -97,21 +92,15 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
       </ul>
       <form
         className="flex items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void createAndAdd();
-        }}
+        onSubmit={(event) => void createAndAdd(event)}
       >
         <InputWithAction
           label={m.picker_new_label()}
           action={m.picker_new_create()}
-          actionDisabled={name.trim() === ""}
-          value={name}
-          maxLength={60}
+          actionDisabled={!formState.isValid}
+          maxLength={NAME_MAX}
           placeholder={m.picker_new_placeholder()}
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
+          {...register("name")}
         />
       </form>
       {failed ? (

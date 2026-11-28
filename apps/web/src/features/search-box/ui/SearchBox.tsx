@@ -14,20 +14,20 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { LuSearch, LuX } from "react-icons/lu";
 
-import { autocompleteQuery, categoryDot, tagQuery } from "@/entities/tag";
-import type { Tag } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { useShortcuts } from "@/shared/lib/shortcuts/use-shortcuts";
-import { useBrowseParams } from "@/shared/lib/browse-params";
-import { cn } from "@/shared/lib/cn";
-import { formatCompact, tagLabel } from "@/shared/lib/format";
-import { browseHref } from "@/shared/lib/routes";
-import { useDebounced } from "@/shared/lib/use-debounced";
+import { autocompleteQuery, categoryDot, tagQuery } from "~/entities/tag";
+import type { Tag } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
+import { useBrowseParams } from "~/shared/lib/browse-params";
+import { cn } from "~/shared/lib/cn";
+import { formatCompact, tagLabel } from "~/shared/lib/format";
+import { browseHref } from "~/shared/lib/routes";
+import { useDebounced } from "~/shared/lib/use-debounced";
 
 import { invalidMessage } from "../model/describe-term";
 import { TermChip } from "./TermChip";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/shared/ui/primitives/input-group";
-import { Kbd } from "@/shared/ui/primitives/kbd";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/shared/ui/primitives/input-group";
+import { Kbd } from "~/shared/ui/primitives/kbd";
 
 /** Text that is not a plain tag word (a metatag in progress, a quote) is not sent to autocomplete. */
 function autocompleteText(draft: string): { text: string; mode: Mode } | null {
@@ -39,7 +39,7 @@ function autocompleteText(draft: string): { text: string; mode: Mode } | null {
 }
 
 const FIELD =
-  "h-10 flex-1 rounded-full bg-card px-1 focus-within:border-border-strong focus-within:bg-muted dark:bg-card";
+  "flex-1 rounded-full bg-card px-1 focus-within:border-border-strong focus-within:bg-muted dark:bg-card";
 
 const START = "gap-1.5 pl-2.5 has-[>button]:ml-0";
 const END = "gap-1 pr-2.5 has-[>button]:mr-0 has-[>kbd]:mr-0";
@@ -140,7 +140,10 @@ export function SearchBox({
             );
           }}
         >
-          <InputGroup className={FIELD}>
+          <InputGroup
+            size="lg"
+            className={FIELD}
+          >
             <InputGroupAddon
               align="inline-start"
               className={START}
@@ -193,6 +196,7 @@ export function SearchBox({
         }}
       >
         <InputGroup
+          size="lg"
           className={FIELD}
           onClick={() => inputRef.current?.focus()}
         >

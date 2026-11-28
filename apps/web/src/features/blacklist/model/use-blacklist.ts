@@ -1,15 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
-import { useAccount } from "@/entities/account";
+import { useAccount } from "~/entities/account";
 import {
   addBlacklistEntry,
   blacklistKey,
   blacklistQuery,
   removeBlacklistEntry,
-} from "@/entities/blacklist";
-import type { BlacklistEntry, SourceId } from "@/shared/api";
-import { type LocalBlacklistEntry, localBlacklist } from "@/shared/storage";
+} from "~/entities/blacklist";
+import type { BlacklistEntry, SourceId } from "~/shared/api";
+import { type LocalBlacklistEntry, localBlacklist } from "~/shared/storage";
 
 export type BlacklistRow = {
   /** The server's id, or `source:term` for a visitor's local entry. */

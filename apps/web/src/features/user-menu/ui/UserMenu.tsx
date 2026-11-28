@@ -1,19 +1,22 @@
-import { LuHeart, LuLibrary, LuLogOut, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
-import { Avatar, useAccount, useAuthActions } from "@/entities/account";
-import { m } from "@/shared/i18n";
+import { LuBadgeInfo, LuHeart, LuLibrary, LuLogOut, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
+import { Avatar, useAccount, useAuthActions } from "~/entities/account";
+import { useLocation } from "react-router";
+import { withReturnTo } from "~/shared/lib/return-to";
+import { m } from "~/shared/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/shared/ui/primitives/dropdown-menu";
-import { AppLink } from "@/shared/ui/components/app-link";
+} from "~/shared/ui/primitives/dropdown-menu";
+import { AppLink } from "~/shared/ui/components/app-link";
 
 /** The avatar menu for an Account, or a Log in link for a visitor. */
 export function UserMenu() {
   const { account, isPending } = useAccount();
   const { logOut } = useAuthActions();
+  const location = useLocation();
 
   if (isPending) {
     return <span className="size-8" />;
@@ -31,13 +34,21 @@ export function UserMenu() {
           <LuSlidersHorizontal size={16} />
         </AppLink>
         <AppLink
-          to="/login"
+          to="/about"
+          aria-label={m.about_open()}
+          title={m.about_open()}
+          className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-[720px]:hidden"
+        >
+          <LuBadgeInfo size={16} />
+        </AppLink>
+        <AppLink
+          to={withReturnTo("/login", location)}
           className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {m.user_login()}
         </AppLink>
         <AppLink
-          to="/register"
+          to={withReturnTo("/register", location)}
           className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50 max-[720px]:hidden"
         >
           {m.user_signup()}
@@ -75,6 +86,10 @@ export function UserMenu() {
         <DropdownMenuItem render={<AppLink to="/settings" />}>
           <LuSettings />
           {m.user_settings()}
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<AppLink to="/about" />}>
+          <LuBadgeInfo />
+          {m.about_user_menu()}
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {

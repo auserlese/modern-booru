@@ -2,17 +2,17 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
-import { useAccount } from "@/entities/account";
+import { useAccount } from "~/entities/account";
 import {
   FAVORITES,
   favoritesOf,
   useCollections,
   useMemberships,
   useSetMembership,
-} from "@/entities/collection";
-import { postActionsKey } from "@/entities/post-action";
-import { m } from "@/shared/i18n";
-import { localFavorites } from "@/shared/storage";
+} from "~/entities/collection";
+import { postActionsKey } from "~/entities/post-action";
+import { m } from "~/shared/i18n";
+import { localFavorites } from "~/shared/storage";
 
 export type Favorites = {
   isFavorite: (postId: string) => boolean;

@@ -2,19 +2,19 @@ import { zImportLocalDataResponse } from "@nocturne/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 
-import { useAccount } from "@/entities/account";
-import { collectionsKey, membershipKey } from "@/entities/collection";
-import { blacklistKey } from "@/entities/blacklist";
-import { http, request } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { importDecisions, localBlacklist, localFavorites } from "@/shared/storage";
-import { Button } from "@/shared/ui/primitives/button";
+import { useAccount } from "~/entities/account";
+import { collectionsKey, membershipKey } from "~/entities/collection";
+import { blacklistKey } from "~/entities/blacklist";
+import { http, request } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { importDecisions, localBlacklist, localFavorites } from "~/shared/storage";
+import { Button } from "~/shared/ui/primitives/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@/shared/ui/primitives/dialog";
+} from "~/shared/ui/primitives/dialog";
 
 const BATCH = 50;
 

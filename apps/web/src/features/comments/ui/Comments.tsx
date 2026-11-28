@@ -1,19 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useId } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 
-import { Avatar } from "@/entities/account";
-import { credentialsQuery } from "@/entities/credential";
-import { commentsKey, commentsQuery, createComment } from "@/entities/post-action";
-import type { SourceInfo } from "@/shared/api";
-import { m } from "@/shared/i18n";
-import { useNearViewport } from "@/shared/lib/use-near-viewport";
-import { EmptyState } from "@/shared/ui/components/EmptyState";
-import { describeError } from "@/shared/ui/components/describe-error";
-import { SectionHead } from "@/shared/ui/components/SectionHead";
-import { Spinner } from "@/shared/ui/components/Spinner";
-import { Button } from "@/shared/ui/primitives/button";
-import { Textarea } from "@/shared/ui/primitives/textarea";
-import { Tip } from "@/shared/ui/components/Tip";
+import { Avatar } from "~/entities/account";
+import { credentialsQuery } from "~/entities/credential";
+import { commentsKey, commentsQuery, createComment } from "~/entities/post-action";
+import type { SourceInfo } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { useNearViewport } from "~/shared/lib/use-near-viewport";
+import { EmptyState } from "~/shared/ui/components/EmptyState";
+import { describeError } from "~/shared/ui/components/describe-error";
+import { SectionHead } from "~/shared/ui/components/SectionHead";
+import { Spinner } from "~/shared/ui/components/Spinner";
+import { Button } from "~/shared/ui/primitives/button";
+import { Textarea } from "~/shared/ui/primitives/textarea";
+import { Tip } from "~/shared/ui/components/Tip";
 
 const timeText = (iso: string | null) =>
   iso
@@ -28,6 +31,16 @@ const timeText = (iso: string | null) =>
  * A Post's comments as its Source shows them, and a box to add one. A comment is not saved here: it goes
  * straight to the Source with the reader's own key, and what the Source answers (its limits, its rules) is shown as is.
  */
+const COMMENT_MAX = 2000;
+
+const schema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.form_error_required() })
+    .max(COMMENT_MAX, { error: () => m.form_error_too_long() }),
+});
+
 export function Comments({ postId, source }: { postId: string; source: SourceInfo }) {
   const client = useQueryClient();
   const canRead = source.capabilities.includes("comment_read");
@@ -37,12 +50,17 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
   const comments = useQuery(commentsQuery(postId, canRead && near));
   const credentials = useQuery(credentialsQuery);
   const hasKey = credentials.data?.items.some((item) => item.source === source.id) ?? false;
-  const [body, setBody] = useState("");
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isValid },
+  } = useForm({ resolver: zodResolver(schema), defaultValues: { body: "" }, mode: "onChange" });
   const fieldId = useId();
   const send = useMutation({
-    mutationFn: () => createComment(postId, body.trim()),
+    mutationFn: (body: string) => createComment(postId, body),
     onSuccess: async () => {
-      setBody("");
+      reset();
       await client.invalidateQueries({ queryKey: commentsKey });
     },
   });
@@ -118,10 +136,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
 
       <form
         className="mt-3.5 flex flex-col gap-2 border-t pt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send.mutate();
-        }}
+        onSubmit={(event) => void handleSubmit(({ body }) => send.mutate(body))(event)}
       >
         <label
           htmlFor={fieldId}
@@ -132,13 +147,10 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
         <span title={blocked ?? undefined}>
           <Textarea
             id={fieldId}
-            value={body}
-            onChange={(event) => {
-              setBody(event.target.value);
-            }}
+            {...register("body")}
             rows={3}
             placeholder={m.comments_placeholder()}
-            maxLength={2000}
+            maxLength={COMMENT_MAX}
             disabled={blocked !== null}
             aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
             className="min-h-[60px] resize-y text-[13px]"
@@ -162,7 +174,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
             <Button
               type="submit"
               size="sm"
-              disabled={blocked !== null || send.isPending || body.trim() === ""}
+              disabled={blocked !== null || send.isPending || !isValid}
               aria-describedby={blocked !== null ? `${fieldId}-why` : undefined}
             >
               {send.isPending ? m.comments_posting() : m.comments_post()}

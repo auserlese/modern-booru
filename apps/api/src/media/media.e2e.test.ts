@@ -286,7 +286,7 @@ describe("GET /media/origin/:source/:sig/:target", () => {
     const post = postSchema.parse(
       (await (await start({ origin: true })).inject({ method: "GET", url: `/posts/${IMAGE}` })).json()
     );
-    const url = post.renditions.display[0]?.url ?? "";
+    const url = decodeURIComponent(post.renditions.display[0]?.url ?? "");
     const loaded = url.slice(url.indexOf("http://api.internal/media/origin/"));
 
     expect(loaded.startsWith("http://api.internal/media/origin/danbooru/")).toBe(true);

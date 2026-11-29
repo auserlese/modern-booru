@@ -77,8 +77,10 @@ export class RenditionUrlBuilder {
     const width = Math.min(image.width, maxWidth);
     const height = Math.max(1, Math.round((image.height * width) / image.width));
 
+    // Percent-encoded so the signed path has no `//`: Cloudflare and other edges merge adjacent slashes, which turns
+    // `https://host` into `https:/host` and breaks the signature. imagor decodes it before loading.
     return this.signed(
-      `fit-in/${width}x${height}/${filters}${this.loadUrl(source, image.url)}`,
+      `fit-in/${width}x${height}/${filters}${encodeURIComponent(this.loadUrl(source, image.url))}`,
       width,
       height
     );

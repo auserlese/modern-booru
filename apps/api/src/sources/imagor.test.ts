@@ -34,9 +34,22 @@ describe("RenditionUrlBuilder", () => {
     expect(rendition.url.startsWith("/img/")).toBe(true);
 
     const path =
-      "fit-in/720x360/filters:max_frames(1):format(webp):quality(85)/https://cdn.donmai.us/original/ab/cd/x.jpg";
+      "fit-in/720x360/filters:max_frames(1):format(webp):quality(85)/https%3A%2F%2Fcdn.donmai.us%2Foriginal%2Fab%2Fcd%2Fx.jpg";
 
     expect(rendition.url).toBe(`/img/${signImagorPath(path, secret)}`);
+  });
+
+  it("never puts two slashes in a signed path, so an edge that merges them cannot break the signature", () => {
+    for (const delivery of ["direct", "origin"] as const) {
+      const { url } = builder(delivery).rendition("danbooru", image, "still", 720);
+      const [, signature, path] = /^\/img\/([^/]+)\/(.+)$/.exec(url) ?? [];
+
+      expect(path).not.toContain("//");
+      expect(signature).toBe(signImagorPath(path ?? "", secret).split("/")[0]);
+      expect(decodeURIComponent(path?.split("/").at(-1) ?? "")).toContain(
+        delivery === "direct" ? image.url : "http://api.internal/media/origin/danbooru/"
+      );
+    }
   });
 
   it("never upscales a small image", () => {
@@ -51,7 +64,7 @@ describe("RenditionUrlBuilder", () => {
 
     // No max_frames filter on the animated path: imagor loads the frames its VIPS_MAX_ANIMATION_FRAMES allows.
     expect(pathOf(animated)).toBe(
-      "fit-in/720x360/filters:format(webp):quality(80)/https://cdn.donmai.us/original/ab/cd/x.jpg"
+      "fit-in/720x360/filters:format(webp):quality(80)/https%3A%2F%2Fcdn.donmai.us%2Foriginal%2Fab%2Fcd%2Fx.jpg"
     );
     expect(pathOf(animated)).not.toContain("max_frames");
     expect(pathOf(still)).toContain("filters:max_frames(1):format(webp):quality(85)/");
@@ -62,7 +75,7 @@ describe("RenditionUrlBuilder", () => {
 
     expect(avif).toMatchObject({ width: 1280, height: 640 });
     expect(pathOf(avif.url)).toBe(
-      "fit-in/1280x640/filters:max_frames(1):format(avif):quality(55)/https://cdn.donmai.us/original/ab/cd/x.jpg"
+      "fit-in/1280x640/filters:max_frames(1):format(avif):quality(55)/https%3A%2F%2Fcdn.donmai.us%2Foriginal%2Fab%2Fcd%2Fx.jpg"
     );
   });
 
@@ -75,7 +88,7 @@ describe("RenditionUrlBuilder", () => {
 
   it("loads through our origin route when the Source is switched to it", () => {
     const { url } = builder("origin").rendition("danbooru", image, "still", 720);
-    const loaded = url.slice(url.indexOf("http://api.internal"));
+    const loaded = decodeURIComponent(url.slice(url.indexOf("http%3A")));
     const [, source, sig, target] = /\/origin\/([^/]+)\/([^/]+)\/([^/?]+)$/.exec(loaded) ?? [];
 
     expect(loaded.startsWith("http://api.internal/media/origin/danbooru/")).toBe(true);
@@ -88,12 +101,12 @@ describe("RenditionUrlBuilder", () => {
   it("builds every rendition list from the same switch, so flipping it needs no other change", () => {
     for (const style of ["still", "animated", "avif"] as const) {
       expect(builder("direct").renditions("danbooru", [image], style, [720]).length).toBe(1);
-      expect(builder("origin").renditions("danbooru", [image], style, [720])[0]?.url).toContain(
-        "/media/origin/danbooru/"
-      );
+      expect(
+        decodeURIComponent(builder("origin").renditions("danbooru", [image], style, [720])[0]?.url ?? "")
+      ).toContain("/media/origin/danbooru/");
     }
 
-    expect(builder("origin").placeholder("danbooru", image).url).toContain("/media/origin/");
+    expect(decodeURIComponent(builder("origin").placeholder("danbooru", image).url)).toContain("/media/origin/");
   });
 
   it("cuts a large original at each cap and a sample once, ascending", () => {

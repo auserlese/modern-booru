@@ -151,7 +151,7 @@
             }
           },
           "403": {
-            "description": "adult_confirmation_required",
+            "description": "adult_confirmation_required, or forbidden when the server locks Safe mode on",
             "content": {
               "application/json": {
                 "schema": {
@@ -3654,11 +3654,15 @@
           },
           "initialized": {
             "type": "boolean"
+          },
+          "safeModeLocked": {
+            "type": "boolean"
           }
         },
         "required": [
           "preferences",
-          "initialized"
+          "initialized",
+          "safeModeLocked"
         ],
         "additionalProperties": false
       },

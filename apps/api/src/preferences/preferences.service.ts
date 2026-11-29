@@ -7,6 +7,8 @@ import {
 } from "@nocturne/schemas";
 import { eq } from "drizzle-orm";
 
+import type { Env } from "../config/env";
+import { ENV } from "../config/tokens";
 import type { Database } from "../db/db.module";
 import { preferences, user } from "../db/schema";
 import { DB } from "../db/tokens";
@@ -15,7 +17,10 @@ import { SourceError } from "../sources/errors";
 /** Preferences per Account. Turning Safe mode off is the one change that is not a plain save. */
 @Injectable()
 export class PreferencesService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Inject(ENV) private readonly env: Pick<Env, "SAFE_MODE_LOCKED">
+  ) {}
 
   async get(accountId: string): Promise<PreferencesState> {
     const [row] = await this.db
@@ -29,6 +34,7 @@ export class PreferencesService {
     return {
       preferences: parsed?.success ? parsed.data : defaultPreferences,
       initialized: row !== undefined,
+      safeModeLocked: this.env.SAFE_MODE_LOCKED,
     };
   }
 
@@ -48,6 +54,10 @@ export class PreferencesService {
 
   /** Needs an Account that confirmed adulthood at sign-up; the caller adds the explicit confirmation. */
   async disableSafeMode(accountId: string): Promise<PreferencesState> {
+    if (this.env.SAFE_MODE_LOCKED) {
+      throw new SourceError("forbidden", "Safe mode is locked on for this server.");
+    }
+
     const [account] = await this.db
       .select({ adultConfirmed: user.adultConfirmed })
       .from(user)
@@ -71,6 +81,6 @@ export class PreferencesService {
       .values({ userId: accountId, data })
       .onConflictDoUpdate({ target: preferences.userId, set: { data } });
 
-    return { preferences: data, initialized: true };
+    return { preferences: data, initialized: true, safeModeLocked: this.env.SAFE_MODE_LOCKED };
   }
 }

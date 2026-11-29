@@ -464,5 +464,11 @@ describe("Safe mode", () => {
 
     expect(again.response.statusCode).toBe(200);
     expect(unsafe(await ratings(again.web))).toBe(false);
+    expect(read(await again.web.call("GET", "/preferences"))).toMatchObject({ safeModeLocked: true });
+
+    const refused = await again.web.call("POST", "/preferences/safe-mode/disable", { confirmAdult: true });
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ code: "forbidden" });
   });
 });

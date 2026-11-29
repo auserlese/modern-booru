@@ -28,6 +28,8 @@ export type PreferencesApi = {
   /** True while the Account's own copy has not arrived and the browser's copy is shown. */
   isLoading: boolean;
   isAccount: boolean;
+  /** The server forces Safe mode on for everyone; the switch cannot be turned off. */
+  safeModeLocked: boolean;
   /** Safe mode can be turned on here; turning it off is `turnSafeModeOff`. */
   update: (patch: Partial<Preferences>) => void;
   /** Needs the explicit 18+ confirmation the caller already collected. */
@@ -75,10 +77,11 @@ export function usePreferences(): PreferencesApi {
         return;
       }
 
-      client.setQueryData<PreferencesState>(preferencesKey, {
+      client.setQueryData<PreferencesState>(preferencesKey, (previous) => ({
         preferences: next,
         initialized: true,
-      });
+        safeModeLocked: previous?.safeModeLocked ?? false,
+      }));
 
       if (pendingSave) {
         clearTimeout(pendingSave.timer);
@@ -115,6 +118,7 @@ export function usePreferences(): PreferencesApi {
     preferences,
     isLoading: account !== null && server.isPending,
     isAccount: account !== null,
+    safeModeLocked: server.data?.safeModeLocked ?? false,
     update,
     turnSafeModeOff,
   };

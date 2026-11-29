@@ -32,6 +32,7 @@ export type PreferencesStateDtoOutput = {
         animateGifsOnHover: boolean;
     };
     initialized: boolean;
+    safeModeLocked: boolean;
 };
 
 export type PreferencesDto = {
@@ -1328,7 +1329,7 @@ export type DisableSafeModeErrors = {
      */
     401: AccountErrorDto;
     /**
-     * adult_confirmation_required
+     * adult_confirmation_required, or forbidden when the server locks Safe mode on
      */
     403: AccountErrorDto;
 };

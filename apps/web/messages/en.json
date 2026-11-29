@@ -229,6 +229,7 @@
   "settings_density_hint": "How many thumbnails fit a row.",
   "settings_safe_label": "Safe mode",
   "settings_safe_hint": "Only general and sensitive posts are shown. The server enforces it.",
+  "settings_safe_locked_hint": "This server keeps Safe mode on for everyone. It cannot be turned off here.",
   "settings_safe_anonymous_hint": "Always on until you log in. Only an adult with an account can turn it off.",
   "settings_safe_confirm_title": "Turn Safe mode off?",
   "settings_safe_confirm_body": "Questionable and explicit posts will appear in your results.",

@@ -51,5 +51,7 @@ export const confirmAdultSchema = z.object({ confirmAdult: z.literal(true) });
 export const preferencesStateSchema = z.object({
   preferences: preferencesSchema,
   initialized: z.boolean(),
+  /** The instance forces Safe mode on for everyone (`SAFE_MODE_LOCKED`), so the setting cannot be turned off. */
+  safeModeLocked: z.boolean(),
 });
 export type PreferencesState = z.infer<typeof preferencesStateSchema>;

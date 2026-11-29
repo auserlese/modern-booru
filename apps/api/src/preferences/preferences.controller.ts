@@ -52,7 +52,11 @@ export class PreferencesController {
     summary: "Turn Safe mode off, after the Account explicitly confirms it is 18 or older",
   })
   @ZodResponse({ status: 200, type: PreferencesStateDto })
-  @ApiResponse({ status: 403, type: AccountErrorDto, description: "adult_confirmation_required" })
+  @ApiResponse({
+    status: 403,
+    type: AccountErrorDto,
+    description: "adult_confirmation_required, or forbidden when the server locks Safe mode on",
+  })
   disableSafeMode(@CurrentViewer() viewer: Viewer, @Body() _body: ConfirmAdultDto) {
     return this.preferences.disableSafeMode(accountId(viewer));
   }

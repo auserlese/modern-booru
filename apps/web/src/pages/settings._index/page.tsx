@@ -83,7 +83,7 @@ const blacklistLabels = (): Record<BlacklistMode, string> => ({
 
 /** Turning Safe mode off is the one setting that needs the person to say they are an adult, out loud. */
 function SafeModeRow() {
-  const { preferences, isAccount, update, turnSafeModeOff } = usePreferences();
+  const { preferences, isAccount, safeModeLocked, update, turnSafeModeOff } = usePreferences();
   const [confirming, setConfirming] = useState(false);
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string>();
@@ -105,13 +105,19 @@ function SafeModeRow() {
     <div>
       <Row
         label={m.settings_safe_label()}
-        hint={isAccount ? m.settings_safe_hint() : m.settings_safe_anonymous_hint()}
+        hint={
+          safeModeLocked
+            ? m.settings_safe_locked_hint()
+            : isAccount
+              ? m.settings_safe_hint()
+              : m.settings_safe_anonymous_hint()
+        }
         labelId={labelId}
       >
         <Switch
           aria-labelledby={labelId}
-          checked={preferences.safeMode}
-          disabled={!isAccount}
+          checked={preferences.safeMode || safeModeLocked}
+          disabled={!isAccount || safeModeLocked}
           onCheckedChange={(next) => {
             if (next) {
               setConfirming(false);

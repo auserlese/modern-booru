@@ -60,7 +60,8 @@ export const zPreferencesStateDtoOutput = z.object({
         hoverPeek: z.boolean().default(true),
         animateGifsOnHover: z.boolean().default(false)
     }),
-    initialized: z.boolean()
+    initialized: z.boolean(),
+    safeModeLocked: z.boolean()
 });
 
 export const zPreferencesDto = z.object({

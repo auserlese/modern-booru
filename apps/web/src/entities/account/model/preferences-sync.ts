@@ -36,7 +36,7 @@ export function usePreferencesSync(): void {
       const adopted = { ...local.preferences, safeMode: true };
 
       if (JSON.stringify(adopted) !== JSON.stringify(defaultPreferences)) {
-        client.setQueryData(preferencesKey, { preferences: adopted, initialized: true });
+        client.setQueryData(preferencesKey, { ...state, preferences: adopted, initialized: true });
         putPreferences(adopted).catch(() => client.invalidateQueries({ queryKey: preferencesKey }));
         localPreferencesStore.write({ owner: accountId, preferences: adopted });
 

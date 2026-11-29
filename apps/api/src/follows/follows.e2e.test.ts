@@ -8,7 +8,7 @@ import {
   feedSummarySchema,
   followListSchema,
   followSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { Pool } from "pg";
 import { z } from "zod";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";

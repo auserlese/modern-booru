@@ -1,4 +1,4 @@
-import type { Note } from "@nocturne/schemas";
+import type { Note } from "@unibooru/schemas";
 
 import type { UpstreamNote } from "./adapter";
 import { z } from "zod";

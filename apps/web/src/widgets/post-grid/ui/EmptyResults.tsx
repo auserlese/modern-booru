@@ -1,4 +1,4 @@
-import { parse, removeTermAt, replaceTermAt, serialize, serializeTerm } from "@nocturne/query";
+import { parse, removeTermAt, replaceTermAt, serialize, serializeTerm } from "@unibooru/query";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 

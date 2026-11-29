@@ -6,7 +6,7 @@ const soundSchema = z.object({ volume: z.number().min(0).max(1), muted: z.boolea
 
 export type VideoSound = z.infer<typeof soundSchema>;
 
-const store = createJsonStore("nocturne:video-sound", soundSchema);
+const store = createJsonStore("unibooru:video-sound", soundSchema);
 const FULL: VideoSound = { volume: 1, muted: false };
 
 /** The player's volume and mute, kept in this browser so the next video sounds the same. */

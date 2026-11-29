@@ -12,7 +12,7 @@
 //   3. a still of the same gif (`max_frames(1)`, signed here) has exactly one frame
 //   4. an unsigned imagor URL, a tampered imagor signature and a tampered origin signature are all refused,
 //      and the control (the same upstream fetched directly) is not
-// Needs Docker Compose, `.env`, and the API buildable (`pnpm --filter @nocturne/api build` runs first).
+// Needs Docker Compose, `.env`, and the API buildable (`pnpm --filter @unibooru/api build` runs first).
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -169,7 +169,7 @@ try {
   assert(!(await listening(FAKE_PORT)), `:${FAKE_PORT} is taken; stop the fake Danbooru that runs there`);
   assert(!(await listening(API_PORT)), `:${API_PORT} is taken; stop the API that runs there`);
 
-  const built = spawnSync("pnpm", ["--filter", "@nocturne/api", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
+  const built = spawnSync("pnpm", ["--filter", "@unibooru/api", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
 
   assert.equal(built.status, 0, "api build failed");
   imagorOverridden = true;
@@ -178,7 +178,7 @@ try {
   // Its own database and Redis db, like `pnpm e2e`: the dev data is never read or written.
   resetIsolatedData();
 
-  const migrated = spawnSync("pnpm", ["--filter", "@nocturne/api", "db:migrate"], {
+  const migrated = spawnSync("pnpm", ["--filter", "@unibooru/api", "db:migrate"], {
     cwd: root,
     env: { ...process.env, ...isolatedUrls() },
     stdio: ["ignore", "ignore", "inherit"],

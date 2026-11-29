@@ -5,8 +5,8 @@ import {
   type Tag,
   type TagCategory,
   type VideoMimeType,
-} from "@nocturne/schemas";
-import { danbooruQuery } from "@nocturne/query";
+} from "@unibooru/schemas";
+import { danbooruQuery } from "@unibooru/query";
 import { z } from "zod";
 
 import type {

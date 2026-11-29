@@ -1,4 +1,4 @@
-import { type Term, isWildcard } from "@nocturne/query";
+import { type Term, isWildcard } from "@unibooru/query";
 import { useQuery } from "@tanstack/react-query";
 
 import { categoryDot, tagQuery } from "~/entities/tag";

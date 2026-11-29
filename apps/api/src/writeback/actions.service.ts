@@ -12,7 +12,7 @@ import {
   parsePostId,
   sourceIdSchema,
   voteValueSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { and, eq, inArray } from "drizzle-orm";
 
 import type { Viewer } from "../auth/viewer";

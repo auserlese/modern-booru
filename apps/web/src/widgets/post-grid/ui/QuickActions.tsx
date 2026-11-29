@@ -1,4 +1,4 @@
-import { addTerm, parse, serialize, tagTerm } from "@nocturne/query";
+import { addTerm, parse, serialize, tagTerm } from "@unibooru/query";
 import { useNavigate } from "react-router";
 import { LuArrowUp, LuDownload, LuHeart, LuTag } from "react-icons/lu";
 

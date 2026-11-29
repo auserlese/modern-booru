@@ -10,7 +10,7 @@ import {
   parse,
   safebooruQuery,
   serialize,
-} from "@nocturne/query";
+} from "@unibooru/query";
 
 import type { SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";

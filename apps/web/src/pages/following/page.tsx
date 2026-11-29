@@ -233,7 +233,7 @@ export default function FollowingPage() {
             ) : feed.isError ? (
               <ErrorState
                 error={feed.error}
-                sourceName="Nocturne"
+                sourceName="Unibooru"
                 onRetry={() => void feed.refetch()}
               />
             ) : followCount === 0 ? (

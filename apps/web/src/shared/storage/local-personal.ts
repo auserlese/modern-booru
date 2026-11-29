@@ -1,11 +1,11 @@
-import { zCreateBlacklistEntryDto } from "@nocturne/api-client";
+import { zCreateBlacklistEntryDto } from "@unibooru/api-client";
 import { z } from "zod";
 
 import { createJsonStore } from "./json-store";
 
 const NO_POSTS: readonly string[] = [];
 
-const favoritesStore = createJsonStore("nocturne:favorites", z.array(z.string()));
+const favoritesStore = createJsonStore("unibooru:favorites", z.array(z.string()));
 
 /** Posts an anonymous visitor hearted, newest last. Offered for import at the first login. */
 export const localFavorites = {
@@ -29,7 +29,7 @@ export type LocalBlacklistEntry = z.output<typeof zCreateBlacklistEntryDto>;
 
 const NO_ENTRIES: readonly LocalBlacklistEntry[] = [];
 
-const blacklistStore = createJsonStore("nocturne:blacklist", z.array(zCreateBlacklistEntryDto));
+const blacklistStore = createJsonStore("unibooru:blacklist", z.array(zCreateBlacklistEntryDto));
 
 /** An anonymous visitor's Blacklist, applied in the browser. Entries are Queries, like the Account's. */
 export const localBlacklist = {
@@ -53,7 +53,7 @@ export const localBlacklist = {
   clear: blacklistStore.remove,
 };
 
-const decidedStore = createJsonStore("nocturne:import-decided", z.array(z.string()));
+const decidedStore = createJsonStore("unibooru:import-decided", z.array(z.string()));
 
 /** Accounts for which the browser already answered the import offer (imported, or declined), so it asks once. */
 export const importDecisions = {
@@ -67,7 +67,7 @@ export const importDecisions = {
   },
 };
 
-const railStore = createJsonStore("nocturne:rail", z.boolean());
+const railStore = createJsonStore("unibooru:rail", z.boolean());
 
 /** Whether the browse rail was opened (true) or closed (false) on purpose; null follows the screen size. */
 export const railPreference = {

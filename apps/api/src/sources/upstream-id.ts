@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 
 /**
  * Names the upstream behind a Source: the Source plus a short hash of its effective base URL. Cache entries and

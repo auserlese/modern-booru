@@ -1,4 +1,4 @@
-import { zPreferencesDto } from "@nocturne/api-client";
+import { zPreferencesDto } from "@unibooru/api-client";
 
 import { LOCAL_PREFERENCES_KEY } from "./local-preferences";
 

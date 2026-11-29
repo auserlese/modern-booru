@@ -5,7 +5,7 @@ A production stack is eight containers from `docker-compose.prod.yml`: nginx ser
 **Prerequisites.** A Linux host with Docker Compose v2.24+ and 2 GB of RAM, a domain name that points at it, a TLS reverse proxy (Caddy below), an SMTP account for the verification and recovery mail, and Node 26 on the machine that runs `scripts/gen-secrets.mjs` (or use any generator, the values are plain random strings).
 
 ```sh
-git clone <this repository> nocturne && cd nocturne
+git clone <this repository> unibooru && cd unibooru
 scripts/selfhost.sh init booru.example.com   # writes .env.production with generated secrets and your address
 $EDITOR .env.production                      # SMTP_URL (and MAIL_FROM if you want another sender)
 scripts/selfhost.sh up                       # builds, migrates, starts, waits until healthy
@@ -59,7 +59,7 @@ The host proxy reaches the container through Docker's bridge, inside the default
 
 **Upgrades.** `git pull`, then the same `up -d --build --wait`. The `migrate` service applies new migrations before the API restarts. Back up first when a release adds migrations.
 
-**Backups.** Postgres is the only state that matters: `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > nocturne.dump`. Keep `CREDENTIAL_MASTER_KEY` safe, apart from the dump, because without it saved Source keys cannot be opened. Redis and the imagor result cache are rebuildable. The cache (`imagor-result`) expires after `IMAGOR_RESULT_MAX_AGE_HOURS` (30 days) and a sidecar deletes the aged files daily; imagor has no size cap, so size the disk for a month of browsing.
+**Backups.** Postgres is the only state that matters: `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > unibooru.dump`. Keep `CREDENTIAL_MASTER_KEY` safe, apart from the dump, because without it saved Source keys cannot be opened. Redis and the imagor result cache are rebuildable. The cache (`imagor-result`) expires after `IMAGOR_RESULT_MAX_AGE_HOURS` (30 days) and a sidecar deletes the aged files daily; imagor has no size cap, so size the disk for a month of browsing.
 
 **Rotating `CREDENTIAL_MASTER_KEY`** is the procedure in [Credentials and write-back](how-it-works.md#credentials-and-write-back), run in the containers: put the new key in, raise the version, list the old one in `CREDENTIAL_PREVIOUS_KEYS`, `up -d`, then `docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps api node dist/rotate-credentials.cjs`, and drop the old key when it reports nothing left.
 

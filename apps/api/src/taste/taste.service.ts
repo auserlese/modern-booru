@@ -8,7 +8,7 @@ import {
   type TasteProfile,
   type TasteTag,
   forYouItemSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 

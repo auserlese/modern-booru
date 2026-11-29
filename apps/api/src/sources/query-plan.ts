@@ -8,8 +8,8 @@ import {
   relationNames,
   restrictRatings,
   serializeTerm,
-} from "@nocturne/query";
-import { safeRatings } from "@nocturne/schemas";
+} from "@unibooru/query";
+import { safeRatings } from "@unibooru/schemas";
 
 import type { SourcePost, TagKnowledge } from "./adapter";
 import { SourceError } from "./errors";

@@ -1,12 +1,12 @@
-import { moebooruQuery } from "@nocturne/query";
-import type { QueryCapabilities } from "@nocturne/query";
+import { moebooruQuery } from "@unibooru/query";
+import type { QueryCapabilities } from "@unibooru/query";
 import {
   makePostId,
   type MediaKind,
   type SourceInfo,
   type Tag,
   type TagCategory,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { z } from "zod";
 
 import type {
@@ -28,7 +28,7 @@ import { upstreamNotesOf } from "../notes";
 import { plainDescription } from "../shared/pools";
 import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
-import { makePoolId } from "@nocturne/schemas";
+import { makePoolId } from "@unibooru/schemas";
 import { SourceError } from "../errors";
 import {
   TagMemo,

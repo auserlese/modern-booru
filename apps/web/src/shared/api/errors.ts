@@ -1,4 +1,4 @@
-import { zApiErrorDto } from "@nocturne/api-client";
+import { zApiErrorDto } from "@unibooru/api-client";
 import type { z } from "zod";
 
 export type ApiErrorBody = z.infer<typeof zApiErrorDto>;

@@ -1,4 +1,4 @@
-import type { MediaKind, Rating, Tag, TagCategory, VideoMimeType } from "@nocturne/schemas";
+import type { MediaKind, Rating, Tag, TagCategory, VideoMimeType } from "@unibooru/schemas";
 
 import { SourceError } from "../errors";
 import { UpstreamStatusError } from "../upstream-client";

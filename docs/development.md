@@ -1,11 +1,11 @@
-# Developing Nocturne
+# Developing Unibooru
 
 Everything for working on the code. Start with [CONTRIBUTING.md](../CONTRIBUTING.md) for the workflow. To run it for real, see [self-hosting.md](self-hosting.md).
 
 ## Requirements
 
 Node 26.13.1 (`.nvmrc`), pnpm 12.21.0, Docker with Compose. Browser tests need Chromium once:
-`pnpm --filter @nocturne/web exec playwright install chromium`.
+`pnpm --filter @unibooru/web exec playwright install chromium`.
 
 ## Run it
 
@@ -30,9 +30,9 @@ Sign an imagor path with `node --env-file=.env scripts/imagor-sign.mjs "fit-in/2
 
 ### Database migrations
 
-Schema lives in `apps/api/src/db/schema.ts`. After changing it, `pnpm --filter @nocturne/api db:generate` writes the next SQL file under `apps/api/drizzle` (commit it). Apply them with `pnpm --filter @nocturne/api build && pnpm --filter @nocturne/api db:migrate`; it reads `DATABASE_URL` from `.env`, records what it ran in Drizzle's journal, and running it again is a no-op. The CI `services` job runs it on an empty Postgres.
+Schema lives in `apps/api/src/db/schema.ts`. After changing it, `pnpm --filter @unibooru/api db:generate` writes the next SQL file under `apps/api/drizzle` (commit it). Apply them with `pnpm --filter @unibooru/api build && pnpm --filter @unibooru/api db:migrate`; it reads `DATABASE_URL` from `.env`, records what it ran in Drizzle's journal, and running it again is a no-op. The CI `services` job runs it on an empty Postgres.
 
-API tests that need a real database (`src/auth/accounts.e2e.test.ts`) create a throwaway `nocturne_test_<random>` database on the compose Postgres, migrate it, and drop it afterwards. They never touch the dev database. Set `TEST_DATABASE_ADMIN_URL` to point them elsewhere.
+API tests that need a real database (`src/auth/accounts.e2e.test.ts`) create a throwaway `unibooru_test_<random>` database on the compose Postgres, migrate it, and drop it afterwards. They never touch the dev database. Set `TEST_DATABASE_ADMIN_URL` to point them elsewhere.
 
 ## Developing without Danbooru
 
@@ -44,13 +44,13 @@ pnpm e2e browse personal      # only these (apps/web/e2e/<name>.e2e.mjs)
 E2E_KEEP=1 E2E_SHOTS=/some/dir pnpm e2e auth   # keep the stack running afterwards, and keep screenshots
 ```
 
-It runs `docker compose up -d --wait` with `IMAGOR_ALLOWED_SOURCES` widened to the fake CDN and to the API's origin route, then starts everything itself and stops all of it when it ends, on failure and on Ctrl-C too. It needs `.env`, the compose images already pulled, and Chromium (`pnpm --filter @nocturne/web exec playwright install chromium`).
+It runs `docker compose up -d --wait` with `IMAGOR_ALLOWED_SOURCES` widened to the fake CDN and to the API's origin route, then starts everything itself and stops all of it when it ends, on failure and on Ctrl-C too. It needs `.env`, the compose images already pulled, and Chromium (`pnpm --filter @unibooru/web exec playwright install chromium`).
 
-**Isolation.** The e2e stack never shares anything with `pnpm dev`. It runs on its own ports (one list, in `scripts/e2e-stack.mjs`): API 3300, web 5300, fake Danbooru 8897, fake Gelbooru 8898, so a dev stack (3000, 5173) and an e2e run coexist. It uses the compose Postgres and Redis servers but its own data: the database `nocturne_e2e` (dropped, recreated and migrated at the start of every run) and Redis db 1 (flushed at the start; db 0 is the dev one, and BullMQ's queues follow the db in the URL). `DATABASE_URL` and `REDIS_URL` are overridden for the child processes only, derived from `.env`, which is never edited. The cache and rate limit keys also carry a hash of each Source's base URL, so two upstreams could not share an entry even on one Redis. Because the e2e API is the fake's only client, the runner refuses to start when any of its four ports is already listening: it never reuses a server it did not start. With `E2E_KEEP=1` the processes stay up and are recorded in `.e2e-pids.json`; `pnpm e2e:stop` ends them (only if each is still the process that was recorded). `pnpm prove:media` uses the same ports, database and Redis db. `node scripts/smoke-prod.mjs` already runs its own compose project (`nocturne-smoke`, own Postgres and Redis volumes, other ports).
+**Isolation.** The e2e stack never shares anything with `pnpm dev`. It runs on its own ports (one list, in `scripts/e2e-stack.mjs`): API 3300, web 5300, fake Danbooru 8897, fake Gelbooru 8898, so a dev stack (3000, 5173) and an e2e run coexist. It uses the compose Postgres and Redis servers but its own data: the database `unibooru_e2e` (dropped, recreated and migrated at the start of every run) and Redis db 1 (flushed at the start; db 0 is the dev one, and BullMQ's queues follow the db in the URL). `DATABASE_URL` and `REDIS_URL` are overridden for the child processes only, derived from `.env`, which is never edited. The cache and rate limit keys also carry a hash of each Source's base URL, so two upstreams could not share an entry even on one Redis. Because the e2e API is the fake's only client, the runner refuses to start when any of its four ports is already listening: it never reuses a server it did not start. With `E2E_KEEP=1` the processes stay up and are recorded in `.e2e-pids.json`; `pnpm e2e:stop` ends them (only if each is still the process that was recorded). `pnpm prove:media` uses the same ports, database and Redis db. `node scripts/smoke-prod.mjs` already runs its own compose project (`unibooru-smoke`, own Postgres and Redis volumes, other ports).
 
 In development the API logs a loud warning at startup for any Source whose base URL is not the real site's, so a server pointed at a fake is never mistaken for the real one.
 
-The fake CDN host must resolve for imagor (in Docker) and for the API (on the host). `host.docker.internal` only resolves inside containers on Linux, so the script uses the Docker bridge gateway (`docker network inspect bridge`, usually `172.17.0.1`) as the CDN host. If compose reports a container name conflict from an old run, remove that one stopped container (`docker rm <name>`), never the volumes. Each script can also run alone against a stack you started yourself (set `E2E_BASE_URL`, and `E2E_FAKE_DANBOORU` for follows and writeback): `pnpm --filter @nocturne/web e2e:query`, `e2e:auth`, `e2e:media`, or `node e2e/<name>.e2e.mjs` in `apps/web`. `UPSTREAM_RATE_SCALE` lifts the rate limit for a fake upstream; leave it at 1 against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
+The fake CDN host must resolve for imagor (in Docker) and for the API (on the host). `host.docker.internal` only resolves inside containers on Linux, so the script uses the Docker bridge gateway (`docker network inspect bridge`, usually `172.17.0.1`) as the CDN host. If compose reports a container name conflict from an old run, remove that one stopped container (`docker rm <name>`), never the volumes. Each script can also run alone against a stack you started yourself (set `E2E_BASE_URL`, and `E2E_FAKE_DANBOORU` for follows and writeback): `pnpm --filter @unibooru/web e2e:query`, `e2e:auth`, `e2e:media`, or `node e2e/<name>.e2e.mjs` in `apps/web`. `UPSTREAM_RATE_SCALE` lifts the rate limit for a fake upstream; leave it at 1 against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
 
 ## Scripts (repo root)
 

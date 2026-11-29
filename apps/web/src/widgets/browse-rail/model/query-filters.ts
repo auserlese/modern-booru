@@ -6,7 +6,7 @@ import {
   serialize,
   serializeTerm,
   tagTerm,
-} from "@nocturne/query";
+} from "@unibooru/query";
 
 export type RatingLevel = "all" | "safe" | "sensitive";
 

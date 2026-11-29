@@ -7,17 +7,17 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/query/package.json packages/query/
-RUN pnpm install --frozen-lockfile --ignore-scripts --filter @nocturne/api...
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @unibooru/api...
 
 COPY tsconfig.base.json ./
 COPY packages/schemas packages/schemas
 COPY packages/query packages/query
 COPY apps/api apps/api
-RUN pnpm --filter @nocturne/api build
+RUN pnpm --filter @unibooru/api build
 # The bundle inlines the workspace packages; only the npm dependencies stay external, so ship those and nothing else.
-RUN pnpm --filter @nocturne/api --prod deploy --legacy /prod/api \
+RUN pnpm --filter @unibooru/api --prod deploy --legacy /prod/api \
  && cd /prod/api \
- && rm -rf src test scripts dist Dockerfile drizzle.config.ts tsconfig.json vite.config.ts openapi.json node_modules/@nocturne \
+ && rm -rf src test scripts dist Dockerfile drizzle.config.ts tsconfig.json vite.config.ts openapi.json node_modules/@unibooru \
  && cp -r /app/apps/api/dist /app/apps/api/drizzle . \
  && rm -f dist/*.map
 

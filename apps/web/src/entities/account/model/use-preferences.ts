@@ -1,4 +1,4 @@
-import { zPreferencesDto } from "@nocturne/api-client";
+import { zPreferencesDto } from "@unibooru/api-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 

@@ -13,7 +13,7 @@ import {
   collectionItemPageSchema,
   collectionListSchema,
   postPageSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 

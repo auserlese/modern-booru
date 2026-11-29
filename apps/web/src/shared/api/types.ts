@@ -25,7 +25,7 @@ import type {
   zReverseSearchPostResponse,
   zListCredentialsResponse,
   zListSourcesResponse,
-} from "@nocturne/api-client";
+} from "@unibooru/api-client";
 import type { z } from "zod";
 
 // The wire models, named once. They are inferred from the generated schemas, never written by hand.

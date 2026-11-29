@@ -159,7 +159,7 @@ try {
 
   // Nothing of the key sits in the browser but the opaque cookie.
   const cookies = await context.cookies();
-  const credential = cookies.find((cookie) => cookie.name === "nocturne_cred");
+  const credential = cookies.find((cookie) => cookie.name === "unibooru_cred");
 
   assert.ok(credential, "the credential cookie is set");
   assert.equal(credential.httpOnly, true);
@@ -168,7 +168,7 @@ try {
   assert.match(credential.value, /^[A-Za-z0-9_-]{43}$/);
   assert.ok(!JSON.stringify(cookies).includes(KEY), "no cookie holds the key");
   assert.ok(!JSON.stringify(cookies).includes(USER), "no cookie holds the user");
-  assert.equal(await page.evaluate(() => document.cookie.includes("nocturne_cred")), false);
+  assert.equal(await page.evaluate(() => document.cookie.includes("unibooru_cred")), false);
 
   const stored = await page.evaluate(() => ({
     local: JSON.stringify(Object.entries(localStorage)),

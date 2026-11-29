@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { SourceAuth } from "@nocturne/schemas";
+import type { SourceAuth } from "@unibooru/schemas";
 import { z } from "zod";
 
 import { SourceError } from "./errors";

@@ -6,16 +6,16 @@ import { Pool } from "pg";
 
 /** The compose Postgres (`pnpm dev:services`); override with TEST_DATABASE_ADMIN_URL, a URL that may CREATE DATABASE. */
 const ADMIN_URL =
-  process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://nocturne:nocturne-dev@localhost:5433/postgres";
+  process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://unibooru:unibooru-dev@localhost:5433/postgres";
 
 export type TestDatabase = { url: string; drop: () => Promise<void> };
 
 /**
- * A throwaway database with every migration applied, named `nocturne_test_<random>` so test files running in
+ * A throwaway database with every migration applied, named `unibooru_test_<random>` so test files running in
  * parallel never share state and the dev database is never touched. `drop` removes it.
  */
 export async function createTestDatabase(): Promise<TestDatabase> {
-  const name = `nocturne_test_${randomBytes(6).toString("hex")}`;
+  const name = `unibooru_test_${randomBytes(6).toString("hex")}`;
   const admin = new Pool({ connectionString: ADMIN_URL, max: 1 });
 
   try {

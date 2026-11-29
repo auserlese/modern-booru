@@ -1,4 +1,4 @@
-import { zGetTagResponse } from "@nocturne/api-client";
+import { zGetTagResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, type SourceId } from "~/shared/api";

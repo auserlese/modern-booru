@@ -2,7 +2,7 @@
 // It reads the database and makes two public requests for the newest Danbooru Posts, a neutral pool to rank against.
 // Real tag post counts are not available here, so the "rarity" row uses how common a tag is in that pool as a stand-in.
 //
-//   pnpm --filter @nocturne/api exec tsx --env-file=../../.env scripts/for-you-eval.ts [username]
+//   pnpm --filter @unibooru/api exec tsx --env-file=../../.env scripts/for-you-eval.ts [username]
 //
 // Two tests. Leave-one-out hides one liked Post at a time and ranks it among Posts the Account never rated.
 // The temporal test trains on the older ratings and ranks the newest liked Posts, which is the one that shows
@@ -169,7 +169,7 @@ async function latestDanbooru(): Promise<Pooled[]> {
     // The two reads are sequential on purpose: one request at a time, as the Source asks.
     // oxlint-disable-next-line no-await-in-loop
     const response = await fetch(`https://danbooru.donmai.us/posts.json?limit=100&page=${page}`, {
-      headers: { "user-agent": "nocturne-for-you-eval (offline model check)" },
+      headers: { "user-agent": "unibooru-for-you-eval (offline model check)" },
     });
 
     if (!response.ok) {

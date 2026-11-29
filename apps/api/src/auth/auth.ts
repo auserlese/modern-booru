@@ -64,7 +64,7 @@ const USERNAME = /^[a-z0-9_.]+$/i;
 export function createAuth(env: AuthEnv, db: Database, mailer: Mailer) {
   const { origin, basePath, secure } = authLocation(env.AUTH_PUBLIC_URL);
   return betterAuth({
-    appName: "Nocturne",
+    appName: "Unibooru",
     secret: env.AUTH_SECRET,
     baseURL: origin,
     basePath,

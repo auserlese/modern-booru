@@ -2,7 +2,7 @@ import {
   zListMoreFromArtistResponse,
   zListSimilarPostsResponse,
   zReverseSearchPostResponse,
-} from "@nocturne/api-client";
+} from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { env } from "~/shared/config/env";

@@ -2,7 +2,7 @@
 // seeking in the detail view with Range requests that go to our API only, a gif animating (and holding
 // still when the system asks for less motion), and that the browser never touches a Source's CDN.
 //
-//   pnpm --filter @nocturne/web e2e:media        (stack on the fake Danbooru; see README, "Developing without Danbooru")
+//   pnpm --filter @unibooru/web e2e:media        (stack on the fake Danbooru; see README, "Developing without Danbooru")
 //   E2E_BASE_URL=http://localhost:5173 E2E_SHOTS=/some/dir node e2e/media.e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";

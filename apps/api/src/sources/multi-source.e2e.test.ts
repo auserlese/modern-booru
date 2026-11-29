@@ -1,4 +1,4 @@
-import { type PostPage, postPageSchema, sourceListSchema, tagListSchema } from "@nocturne/schemas";
+import { type PostPage, postPageSchema, sourceListSchema, tagListSchema } from "@unibooru/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -46,7 +46,7 @@ const CASES: Case[] = [
     burst: 2,
     knownPostId: "4998",
     knownTag: "scenery",
-    userAgent: { env: { E621_USER_AGENT: "Nocturne/0.1 (by tester on e621)" }, expected: "Nocturne/0.1 (by tester on e621)" },
+    userAgent: { env: { E621_USER_AGENT: "Unibooru/0.1 (by tester on e621)" }, expected: "Unibooru/0.1 (by tester on e621)" },
   },
   {
     id: "yandere",
@@ -109,7 +109,7 @@ async function start(overrides: Partial<Env> = {}) {
     CASES.map((entry) => [entry.baseUrlVar, fakes.get(entry.kind)?.url])
   );
 
-  ({ app } = await createTestApp({ ...bases, UPSTREAM_USER_AGENT: "Nocturne-e2e (test)", ...overrides }));
+  ({ app } = await createTestApp({ ...bases, UPSTREAM_USER_AGENT: "Unibooru-e2e (test)", ...overrides }));
 
   return app;
 }
@@ -241,7 +241,7 @@ for (const entry of CASES) {
       const agents = fakeOf(entry).headers.map((headers) => headers["user-agent"]);
 
       expect(agents.length).toBeGreaterThan(1);
-      expect(new Set(agents)).toEqual(new Set(["Nocturne-e2e (test)"]));
+      expect(new Set(agents)).toEqual(new Set(["Unibooru-e2e (test)"]));
     });
 
     it("keeps its own rate limit, which another Source's traffic does not spend", async () => {

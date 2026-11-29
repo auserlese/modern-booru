@@ -12,7 +12,7 @@ import {
   postActionsMapSchema,
   postDetailSchema,
   syncSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { Pool } from "pg";
 import { z } from "zod";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -358,7 +358,7 @@ describe("Favorites write-back", () => {
 
     expect(write).toMatchObject({ method: "POST", path: "/favorites.json", form: { post_id: "12607104" } });
     expect(write?.authorization).toBe(`Basic ${Buffer.from(`${KEY.user}:${KEY.key}`).toString("base64")}`);
-    expect(write?.userAgent).toBe("Nocturne-test");
+    expect(write?.userAgent).toBe("Unibooru-test");
     expect(upstream.state.favorites).toEqual([12607104]);
 
     const page = collectionItemPageSchema.parse((await web.call("GET", "/collections/favorites/items")).json());

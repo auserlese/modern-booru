@@ -2,12 +2,12 @@
 // project name, and drives it through the one origin people use, behind a TLS terminator so cookies are really Secure.
 //
 //   node scripts/smoke-prod.mjs                 build, run, check, tear down (volumes of the smoke project only)
-//   SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs   use the images already tagged nocturne-{api,web}:local
+//   SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs   use the images already tagged unibooru-{api,web}:local
 //   SMOKE_KEEP=1 node scripts/smoke-prod.mjs       leave the stack up afterwards
 //
 // What is faked, and only here: a Danbooru on the host (apps/api/scripts/fake-danbooru.ts, reached as
 // host.docker.internal) through ALLOW_FAKE_UPSTREAM, and Mailpit as the SMTP sink (scripts/smoke/compose.yml).
-// The project is `nocturne-smoke`, on other host ports than the dev stack; the dev project and its volumes are never touched.
+// The project is `unibooru-smoke`, on other host ports than the dev stack; the dev project and its volumes are never touched.
 import { strict as assert } from "node:assert";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -20,14 +20,14 @@ import { fileURLToPath } from "node:url";
 import { checkCsp } from "./csp-check.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const PROJECT = "nocturne-smoke";
+const PROJECT = "unibooru-smoke";
 const WEB_PORT = 18080;
 const TLS_PORT = 18443;
 const FAKE_PORT = 18897;
 const MAILPIT_PORT = 18025;
 const ORIGIN = `https://localhost:${TLS_PORT}`;
 const MAILPIT = `http://127.0.0.1:${MAILPIT_PORT}`;
-const work = mkdtempSync(join(tmpdir(), "nocturne-smoke-"));
+const work = mkdtempSync(join(tmpdir(), "unibooru-smoke-"));
 const envFile = join(work, "env");
 const composeArgs = [
   "compose",
@@ -41,7 +41,7 @@ const composeArgs = [
   envFile,
 ];
 
-assert.notEqual(PROJECT, "nocturne", "never the dev project");
+assert.notEqual(PROJECT, "unibooru", "never the dev project");
 
 // The page is served over a self-signed certificate made for this run.
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
@@ -101,7 +101,7 @@ writeFileSync(
     `WEB_PORT=${WEB_PORT}`,
     `AUTH_PUBLIC_URL=${ORIGIN}/api`,
     "SMTP_URL=smtp://mailpit:1025",
-    "MAIL_FROM=Nocturne <no-reply@smoke.test>",
+    "MAIL_FROM=Unibooru <no-reply@smoke.test>",
     `MAILPIT_PORT=${MAILPIT_PORT}`,
     // The fake upstream: this is the documented way to point a production API at something else.
     "ALLOW_FAKE_UPSTREAM=true",
@@ -112,7 +112,7 @@ writeFileSync(
     "",
   ].join("\n")
 );
-process.env.NOCTURNE_ENV_FILE = envFile;
+process.env.UNIBOORU_ENV_FILE = envFile;
 
 // ---- the stack -------------------------------------------------------------------------------------------------
 if (!process.env.SMOKE_NO_BUILD) {
@@ -122,7 +122,7 @@ if (!process.env.SMOKE_NO_BUILD) {
     ["api", "apps/api/Dockerfile"],
     ["web", "apps/web/Dockerfile"],
   ]) {
-    const build = spawnSync("docker", ["build", "-f", dockerfile, "-t", `nocturne-${name}:local`, "."], {
+    const build = spawnSync("docker", ["build", "-f", dockerfile, "-t", `unibooru-${name}:local`, "."], {
       cwd: root,
       stdio: ["ignore", "ignore", "inherit"],
     });

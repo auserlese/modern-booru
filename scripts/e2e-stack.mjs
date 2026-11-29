@@ -11,7 +11,7 @@ export const root = fileURLToPath(new URL("..", import.meta.url));
 
 /** The e2e stack lives on other ports than `pnpm dev` (API 3000, web 5173), so both can run at once. */
 export const PORTS = { api: 3300, web: 5300, fakeDanbooru: 8897, fakeGelbooru: 8898 };
-export const E2E_DATABASE = "nocturne_e2e";
+export const E2E_DATABASE = "unibooru_e2e";
 export const E2E_REDIS_DB = 1;
 export const PID_FILE = `${root}.e2e-pids.json`;
 /** The servers' stderr. A file, not our pipe: a kept server must not hold open the pipe of whoever ran `pnpm e2e`. */
@@ -53,7 +53,7 @@ function compose(args, options = {}) {
 
 /** Drops and recreates the e2e database and empties the e2e Redis db. Never the dev database (`isolatedUrls` guards it). */
 export function resetIsolatedData() {
-  const user = setting("POSTGRES_USER") ?? "nocturne";
+  const user = setting("POSTGRES_USER") ?? "unibooru";
   const psql = (sql) =>
     compose(["exec", "-T", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", "postgres", "-c", sql]);
 

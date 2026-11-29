@@ -3,7 +3,7 @@ import {
   zListCommentsResponse,
   zRetrySyncResponse,
   zSetVoteResponse,
-} from "@nocturne/api-client";
+} from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type VoteReason, type VoteValue } from "~/shared/api";

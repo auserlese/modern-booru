@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { forYouPageSchema, postPageSchema, tasteProfileSchema } from "@nocturne/schemas";
+import { forYouPageSchema, postPageSchema, tasteProfileSchema } from "@unibooru/schemas";
 import { Pool } from "pg";
 import { z } from "zod";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";

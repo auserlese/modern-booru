@@ -1,4 +1,4 @@
-import type { Comment } from "@nocturne/schemas";
+import type { Comment } from "@unibooru/schemas";
 import { z } from "zod";
 
 import { decodeEntities, loosely } from "./helpers";

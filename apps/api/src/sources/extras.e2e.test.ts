@@ -9,7 +9,7 @@ import {
   reverseSearchSchema,
   similarPostsSchema,
   sourceListSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestApp } from "../../test/create-test-app";

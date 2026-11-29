@@ -1,6 +1,6 @@
 // Detects API drift in the public Sources: a few polite read requests per Source, parsed by the real adapters.
 //
-//   pnpm --filter @nocturne/api exec tsx ../../scripts/contract-check.mjs [--only danbooru,e621] [--requests 1]
+//   pnpm --filter @unibooru/api exec tsx ../../scripts/contract-check.mjs [--only danbooru,e621] [--requests 1]
 //
 // Run by .github/workflows/contract.yml every week. It is not part of `pnpm test`, `pnpm e2e` or normal CI.
 // Read endpoints only, no keys of ours (a Source that needs one is skipped unless the operator passes its key
@@ -21,7 +21,7 @@ const option = (name) => {
 
 const USER_AGENT =
   process.env.CONTRACT_USER_AGENT ??
-  "Nocturne-contract-check/1 (weekly API drift test of a self-hosted booru browser; read-only, a few requests per Source)";
+  "Unibooru-contract-check/1 (weekly API drift test of a self-hosted booru browser; read-only, a few requests per Source)";
 const PAUSE_MS = Number(process.env.CONTRACT_PAUSE_MS ?? 3000);
 const REQUESTS = Number(option("requests") ?? 2);
 const only = option("only")?.split(",");

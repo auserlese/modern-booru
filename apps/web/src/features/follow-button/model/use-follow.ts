@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { followKey } from "@nocturne/query";
+import { followKey } from "@unibooru/query";
 
 import { useAccount } from "~/entities/account";
 import {

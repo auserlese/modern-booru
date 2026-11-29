@@ -1,4 +1,4 @@
-import { safeRatings } from "@nocturne/schemas";
+import { safeRatings } from "@unibooru/schemas";
 import { describe, expect, it } from "vitest";
 
 import { type SourceAdapter, sourcePostSchema } from "../src/sources/adapter";

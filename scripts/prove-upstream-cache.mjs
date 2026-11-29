@@ -22,7 +22,7 @@ import { listening } from "./e2e-stack.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const PORTS = { fake: 8941, counter: 8942, api: 3341 };
-const DATABASE = "nocturne_cache_audit";
+const DATABASE = "unibooru_cache_audit";
 const REDIS_DB = 7;
 const api = `http://127.0.0.1:${PORTS.api}`;
 const KEY = { user: "e2e-user", key: "e2e-danbooru-key" };
@@ -113,8 +113,8 @@ try {
   }
 
   counter.listen(PORTS.counter, "127.0.0.1");
-  assert.equal(spawnSync("pnpm", ["--filter", "@nocturne/api", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] }).status, 0, "api build failed");
-  const user = process.env.POSTGRES_USER ?? "nocturne";
+  assert.equal(spawnSync("pnpm", ["--filter", "@unibooru/api", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] }).status, 0, "api build failed");
+  const user = process.env.POSTGRES_USER ?? "unibooru";
 
   for (const sql of [`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`, `CREATE DATABASE ${DATABASE}`]) {
     assert.equal(sh(["exec", "-T", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", "postgres", "-c", sql]).status, 0, sql);
@@ -125,7 +125,7 @@ try {
   const env = { DATABASE_URL: databaseUrl(process.env.DATABASE_URL), REDIS_URL: redisUrl(process.env.REDIS_URL) };
 
   assert.equal(
-    spawnSync("pnpm", ["--filter", "@nocturne/api", "db:migrate"], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] }).status,
+    spawnSync("pnpm", ["--filter", "@unibooru/api", "db:migrate"], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] }).status,
     0,
     "migrate"
   );

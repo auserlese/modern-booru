@@ -1,6 +1,6 @@
 import { applyDecorators, Controller, Get, Inject, Param, Query } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { type ApiErrorCode, apiErrorStatus } from "@nocturne/schemas";
+import { type ApiErrorCode, apiErrorStatus } from "@unibooru/schemas";
 import { ZodResponse } from "nestjs-zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";

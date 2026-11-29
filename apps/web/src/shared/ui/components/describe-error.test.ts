@@ -34,7 +34,7 @@ describe("describeError", () => {
   });
 
   it("distinguishes an unreachable API from a Source failure", () => {
-    expect(describeError(new NetworkError(new Error("down")), "Danbooru")).toMatch(/Nocturne API/);
+    expect(describeError(new NetworkError(new Error("down")), "Danbooru")).toMatch(/Unibooru API/);
     expect(
       describeError(typed({ code: "upstream_unavailable", message: "x" }), "Danbooru")
     ).toMatch(/not answering/);

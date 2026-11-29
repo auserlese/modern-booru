@@ -21,6 +21,37 @@ function defaultArea(): StorageArea | null {
   }
 }
 
+/** The app was called Nocturne before Unibooru; its stored values move to the new key prefix once. */
+function migrateLegacyKeys() {
+  try {
+    const storage = globalThis.localStorage;
+    const legacy: string[] = [];
+
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+
+      if (key?.startsWith("nocturne:")) {
+        legacy.push(key);
+      }
+    }
+
+    for (const oldKey of legacy) {
+      const newKey = `unibooru:${oldKey.slice("nocturne:".length)}`;
+      const value = storage.getItem(oldKey);
+
+      if (value !== null && storage.getItem(newKey) === null) {
+        storage.setItem(newKey, value);
+      }
+
+      storage.removeItem(oldKey);
+    }
+  } catch {
+    // Blocked or missing storage: nothing to carry over.
+  }
+}
+
+migrateLegacyKeys();
+
 /**
  * The one way the app touches browser storage: one key, one zod schema. Reads validate, so a value written
  * by an older version or edited by hand never reaches the UI in a shape the types do not describe.

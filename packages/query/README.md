@@ -1,4 +1,4 @@
-# @nocturne/query
+# @unibooru/query
 
 The Query language (ADR 0006): a parser, a canonical serializer, a per-Source compiler and a local filter. Pure TypeScript with no dependencies, no Node and no DOM, so the web app and the API run the same code.
 
@@ -45,4 +45,4 @@ When the limit forces a choice, terms only the Source can decide get slots first
 
 ## Tests
 
-`pnpm --filter @nocturne/query test` runs the golden fixtures (`src/fixtures.ts`, one per syntax form plus invalid input with positions), seeded round-trip property tests, and a corpus test proving that upstream evaluation plus the local filter equals evaluating the whole Query, for fixed and generated queries under several tag limits.
+`pnpm --filter @unibooru/query test` runs the golden fixtures (`src/fixtures.ts`, one per syntax form plus invalid input with positions), seeded round-trip property tests, and a corpus test proving that upstream evaluation plus the local filter equals evaluating the whole Query, for fixed and generated queries under several tag limits.

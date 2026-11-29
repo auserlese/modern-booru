@@ -3,7 +3,7 @@ import {
   zGetMeResponse,
   zGetPreferencesResponse,
   zPutPreferencesResponse,
-} from "@nocturne/api-client";
+} from "@unibooru/api-client";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { http, request } from "~/shared/api";

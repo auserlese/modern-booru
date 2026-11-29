@@ -77,12 +77,12 @@ describe("log redaction", () => {
     await server.inject({
       method: "GET",
       url: `/sources?api_key=${SECRET}&login=someone&password=${SECRET}&page=1`,
-      headers: { cookie: `nocturne_cred=${SECRET}; theme=dark`, authorization: `Bearer ${SECRET}` },
+      headers: { cookie: `unibooru_cred=${SECRET}; theme=dark`, authorization: `Bearer ${SECRET}` },
     });
     await server.inject({
       method: "POST",
       url: "/preferences",
-      headers: { "content-type": "application/json", cookie: `nocturne_cred=${SECRET}` },
+      headers: { "content-type": "application/json", cookie: `unibooru_cred=${SECRET}` },
       payload: JSON.stringify({ password: SECRET, apiKey: SECRET }),
     });
 
@@ -96,7 +96,7 @@ describe("log redaction", () => {
     await start();
     const log = new Logger("Test");
 
-    log.warn({ msg: "fetch failed", headers: { cookie: `nocturne_cred=${SECRET}`, authorization: SECRET }, apiKey: SECRET });
+    log.warn({ msg: "fetch failed", headers: { cookie: `unibooru_cred=${SECRET}`, authorization: SECRET }, apiKey: SECRET });
     log.error(`calling https://gelbooru.com/index.php?api_key=${SECRET}&user_id=1`);
 
     expect(sink.text).toContain("fetch failed");

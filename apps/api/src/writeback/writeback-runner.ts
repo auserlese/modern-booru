@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type ApiErrorCode, type SourceId, sourceIdSchema, voteValueSchema } from "@nocturne/schemas";
+import { type ApiErrorCode, type SourceId, sourceIdSchema, voteValueSchema } from "@unibooru/schemas";
 import { and, eq } from "drizzle-orm";
 
 import { CredentialVault, SHARED_SCOPE } from "../credentials/credential-vault";

@@ -1,4 +1,4 @@
-import { type SourceId, sourceIdSchema } from "@nocturne/schemas";
+import { type SourceId, sourceIdSchema } from "@unibooru/schemas";
 import type { Redis } from "ioredis";
 import { z } from "zod";
 

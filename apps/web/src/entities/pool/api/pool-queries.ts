@@ -1,4 +1,4 @@
-import { zGetPoolResponse, zListPoolPostsResponse, zListPoolsResponse } from "@nocturne/api-client";
+import { zGetPoolResponse, zListPoolPostsResponse, zListPoolsResponse } from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, type SourceId } from "~/shared/api";

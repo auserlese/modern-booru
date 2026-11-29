@@ -1,4 +1,4 @@
-import { parse, serializeTerm } from "@nocturne/query";
+import { parse, serializeTerm } from "@unibooru/query";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { LuPanelLeft } from "react-icons/lu";

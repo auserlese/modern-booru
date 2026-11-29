@@ -25,6 +25,6 @@ export default defineConfig({
     clean: true,
     sourcemap: true,
     // Workspace packages ship TypeScript source, so they are bundled in.
-    deps: { alwaysBundle: [/^@nocturne\//] },
+    deps: { alwaysBundle: [/^@unibooru\//] },
   },
 });

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { baseUrls } from "../../test/base-urls";
@@ -69,7 +69,7 @@ beforeEach(() => {
 function registry() {
   return createRegistry({
     limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
-    userAgent: "Nocturne-test (writes)",
+    userAgent: "Unibooru-test (writes)",
     rateScale: 1000,
     baseUrls: baseUrls({
       danbooru: origin,
@@ -121,7 +121,7 @@ describe("Danbooru writes", () => {
 
     expect(call).toMatchObject({ method: "POST", path: "/favorites.json", query: {}, form: { post_id: "42" } });
     expect(call?.headers.authorization).toBe(basic("dan", "dan-secret"));
-    expect(call?.headers["user-agent"]).toBe("Nocturne-test (writes)");
+    expect(call?.headers["user-agent"]).toBe("Unibooru-test (writes)");
     expect(call?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
   });
 
@@ -210,7 +210,7 @@ describe("e621 writes", () => {
       { method: "DELETE", path: "/favorites/7.json" },
     ]);
     expect(seen.every((call) => call.headers.authorization === basic("ewe", "ewe-secret"))).toBe(true);
-    expect(seen[0]?.headers["user-agent"]).toBe("Nocturne-test (writes)");
+    expect(seen[0]?.headers["user-agent"]).toBe("Unibooru-test (writes)");
   });
 
   it("votes with score and no_unvote so a repeat stays a vote, and clears with DELETE", async () => {
@@ -265,7 +265,7 @@ describe.each([
       { method: "POST", path: "/post/vote.json", form: { id: "9", score: "0" } },
     ]);
     expect(seen[0]?.headers.authorization).toBeUndefined();
-    expect(seen[0]?.headers["user-agent"]).toBe("Nocturne-test (writes)");
+    expect(seen[0]?.headers["user-agent"]).toBe("Unibooru-test (writes)");
   });
 
   it("counts 423 Already voted as done", async () => {

@@ -7,20 +7,20 @@
 #   edge   web, api, imagor (they need to reach the Sources and each other)
 #   data   api, migrate, worker, postgres, redis (internal: no route out and none in)
 # Secrets are required: compose refuses to start with any of them missing, and the API refuses development values.
-name: ${COMPOSE_PROJECT_NAME:-nocturne-prod}
+name: ${COMPOSE_PROJECT_NAME:-unibooru-prod}
 
 x-api-env: &api-env
   NODE_ENV: production
   API_HOST: 0.0.0.0
   API_PORT: 3000
-  DATABASE_URL: postgres://${POSTGRES_USER:-nocturne}:${POSTGRES_PASSWORD:?run node scripts/gen-secrets.mjs and set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nocturne}
+  DATABASE_URL: postgres://${POSTGRES_USER:-unibooru}:${POSTGRES_PASSWORD:?run node scripts/gen-secrets.mjs and set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-unibooru}
   REDIS_URL: redis://redis:6379
   AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (node scripts/gen-secrets.mjs)}
   CREDENTIAL_MASTER_KEY: ${CREDENTIAL_MASTER_KEY:?set CREDENTIAL_MASTER_KEY (node scripts/gen-secrets.mjs); losing it loses every saved key}
   IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET (node scripts/gen-secrets.mjs)}
   AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL to the https address people open, plus /api}
   SMTP_URL: ${SMTP_URL:?set SMTP_URL, e.g. smtps://user:pass@smtp.example.com:465}
-  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM, e.g. Nocturne <no-reply@example.com>}
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM, e.g. Unibooru <no-reply@example.com>}
   # The browser reaches imagor and the API on our own origin (nginx in the web container).
   IMAGOR_PUBLIC_BASE_URL: /img
   MEDIA_ORIGIN_BASE_URL: http://api:3000/media/origin
@@ -47,14 +47,14 @@ x-api-env: &api-env
   KONACHAN_PASSWORD: ${KONACHAN_PASSWORD:-}
 
 x-api: &api
-  image: nocturne-api:${NOCTURNE_VERSION:-local}
+  image: unibooru-api:${UNIBOORU_VERSION:-local}
   build:
     context: .
     dockerfile: apps/api/Dockerfile
   # Optional settings (server-level Source keys, SAUCENAO_API_KEY, limits) come from the same file; the values
   # above win. A blank `NAME=` counts as unset.
   env_file:
-    - path: ${NOCTURNE_ENV_FILE:-.env.production}
+    - path: ${UNIBOORU_ENV_FILE:-.env.production}
       required: false
   environment: *api-env
   networks: [edge, data]
@@ -72,9 +72,9 @@ services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nocturne}
+      POSTGRES_USER: ${POSTGRES_USER:-unibooru}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-nocturne}
+      POSTGRES_DB: ${POSTGRES_DB:-unibooru}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks: [data]
@@ -215,7 +215,7 @@ services:
     mem_limit: 512m
 
   web:
-    image: nocturne-web:${NOCTURNE_VERSION:-local}
+    image: unibooru-web:${UNIBOORU_VERSION:-local}
     build:
       context: .
       dockerfile: apps/web/Dockerfile

@@ -17,13 +17,13 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: nocturne
-          POSTGRES_PASSWORD: nocturne-dev
-          POSTGRES_DB: nocturne
+          POSTGRES_USER: unibooru
+          POSTGRES_PASSWORD: unibooru-dev
+          POSTGRES_DB: unibooru
         ports:
           - 5433:5432
         options: >-
-          --health-cmd "pg_isready -U nocturne" --health-interval 5s --health-timeout 3s --health-retries 10
+          --health-cmd "pg_isready -U unibooru" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +37,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
-        run: pnpm --filter @nocturne/web exec playwright install --with-deps chromium
+        run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
 
       - run: pnpm lint
       - run: pnpm typecheck
@@ -73,9 +73,9 @@ jobs:
 
       - name: Migrations apply and the API sees every service
         run: |
-          pnpm --filter @nocturne/api build
+          pnpm --filter @unibooru/api build
           set -a; . ./.env; set +a
-          pnpm --filter @nocturne/api db:migrate
+          pnpm --filter @unibooru/api db:migrate
           node apps/api/dist/main.cjs &
           for _ in $(seq 1 20); do curl -fsS http://localhost:3000/health && break; sleep 1; done
           curl -fsS http://localhost:3000/health | grep -q '"status":"ok"'
@@ -106,4 +106,4 @@ jobs:
 
       - name: Image sizes
         if: always()
-        run: docker images 'nocturne-*' --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+        run: docker images 'unibooru-*' --format '{{.Repository}}:{{.Tag}} {{.Size}}'

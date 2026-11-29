@@ -5,7 +5,7 @@ import {
   zListCollectionItemsResponse,
   zListCollectionsResponse,
   zRenameCollectionResponse,
-} from "@nocturne/api-client";
+} from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent } from "~/shared/api";

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { followKey } from "@nocturne/query";
+import { followKey } from "@unibooru/query";
 import {
   FOLLOWS_MAX,
   type CreateFollow,
@@ -8,7 +8,7 @@ import {
   followKindSchema,
   followStateSchema,
   sourceIdSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../db/db.module";

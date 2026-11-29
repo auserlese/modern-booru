@@ -3,8 +3,8 @@ import {
   type MediaKind,
   type SourceInfo,
   type Tag,
-} from "@nocturne/schemas";
-import type { QueryCapabilities } from "@nocturne/query";
+} from "@unibooru/schemas";
+import type { QueryCapabilities } from "@unibooru/query";
 import { z } from "zod";
 
 import type {

@@ -1,5 +1,5 @@
-import { safebooruQuery } from "@nocturne/query";
-import type { SourceInfo } from "@nocturne/schemas";
+import { safebooruQuery } from "@unibooru/query";
+import type { SourceInfo } from "@unibooru/schemas";
 
 import { authResolver } from "../credentials";
 import { DapiAdapter } from "../dapi/dapi.adapter";

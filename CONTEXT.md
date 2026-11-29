@@ -1,6 +1,6 @@
-# Nocturne
+# Unibooru
 
-A booru browser. It reads posts from several image-board sites through one backend, so the user searches, collects and follows across all of them from one interface. The Claude Design project "Nocturne" is a visual reference only; no technical decision comes from it.
+A booru browser. It reads posts from several image-board sites through one backend, so the user searches, collects and follows across all of them from one interface. The Claude Design project "Unibooru" is a visual reference only; no technical decision comes from it.
 
 ## Language
 
@@ -41,7 +41,7 @@ A per-user setting that sends the Query in the Source's own syntax without our p
 ### Accounts
 
 **Account**:
-A Nocturne user (username, email, password). Not an account on a Source.
+A Unibooru user (username, email, password). Not an account on a Source.
 _Avoid_: Profile, login
 
 **Credential**:

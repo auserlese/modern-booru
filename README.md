@@ -1,4 +1,4 @@
-# Nocturne
+# Unibooru
 
 A booru browser. One fast, dark interface over several image boards (Danbooru, Gelbooru, e621, yande.re, Safebooru, Konachan), served by one backend you can host yourself.
 
@@ -15,7 +15,7 @@ Vocabulary is in [CONTEXT.md](CONTEXT.md). Decisions are in [docs/adr](docs/adr)
 You need a Linux host with Docker Compose v2.24+ and 2 GB of RAM, a domain pointing at it, and an SMTP account for the verification mail. No Node needed.
 
 ```sh
-git clone <this repository> nocturne && cd nocturne
+git clone <this repository> unibooru && cd unibooru
 scripts/selfhost.sh init booru.example.com    # writes .env.production with fresh secrets
 $EDITOR .env.production                       # set SMTP_URL
 scripts/selfhost.sh up                        # builds, migrates, starts, waits until healthy
@@ -81,4 +81,4 @@ All commands, the e2e stack, migrations and the generated client: [docs/developm
 
 ## License
 
-[MIT](LICENSE). Nocturne is not affiliated with any image board. Respect each Source's terms and rate limits.
+[MIT](LICENSE). Unibooru is not affiliated with any image board. Respect each Source's terms and rate limits.

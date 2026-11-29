@@ -31,7 +31,7 @@ function adapter(options: { credential?: SourceCredential; userAgent?: string } 
       now: () => Date.now(),
       sleep: () => Promise.resolve(),
     }),
-    userAgent: options.userAgent ?? "Nocturne-test",
+    userAgent: options.userAgent ?? "Unibooru-test",
     rateScale: 100,
     baseUrls: baseUrls({ e621: upstream.url }),
     credentials: options.credential ? { e621: options.credential } : {},
@@ -57,7 +57,7 @@ describe("e621 adapter", () => {
     await adapter().getPost("4990");
 
     expect(upstream.headers.length).toBeGreaterThan(1);
-    expect(upstream.headers.every((headers) => headers["user-agent"] === "Nocturne-test")).toBe(true);
+    expect(upstream.headers.every((headers) => headers["user-agent"] === "Unibooru-test")).toBe(true);
     expect(upstream.headers.every((headers) => headers.authorization === undefined)).toBe(true);
   });
 

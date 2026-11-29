@@ -1,4 +1,4 @@
-# Contributing to Nocturne
+# Contributing to Unibooru
 
 Thanks for helping. This page is the short path from a fresh clone to a pull request. Everything about running and testing the code is in [docs/development.md](docs/development.md).
 
@@ -9,7 +9,7 @@ You need Node 26.13.1 (`.nvmrc`), pnpm 12.21.0 and Docker with Compose.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm --filter @nocturne/web exec playwright install chromium   # once, for the browser tests
+pnpm --filter @unibooru/web exec playwright install chromium   # once, for the browser tests
 pnpm dev                                                       # Postgres, Redis, imagor, Mailpit, API, web
 ```
 
@@ -26,7 +26,7 @@ CI runs the same four, plus the generated API client check and a production-stac
 Two rules that bite:
 
 - **Changed a controller or a shared schema?** Run `pnpm gen:api` and commit the diff. CI fails when `apps/api/openapi.json` or `packages/api-client` is stale.
-- **Changed `apps/api/src/db/schema.ts`?** Run `pnpm --filter @nocturne/api db:generate` and commit the new SQL file.
+- **Changed `apps/api/src/db/schema.ts`?** Run `pnpm --filter @unibooru/api db:generate` and commit the new SQL file.
 - **Do not run `pnpm format` across the repo** in a change that is not about formatting. It rewrites many files and buries your diff. Format only the files you touched.
 
 ## Commits and pull requests

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 
 /**
  * The origin route lets imagor load a Source's originals through us (ADR 0007). It is not an open proxy

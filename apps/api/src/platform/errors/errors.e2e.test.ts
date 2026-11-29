@@ -11,7 +11,7 @@ import { NoRequestTimeout } from "../security/request-timeout";
 
 class NameDto extends createZodDto(z.object({ name: z.string().min(3), age: z.number().int() })) {}
 
-const INTERNAL = "connect ECONNREFUSED postgres://nocturne:hunter2@10.0.0.5:5432/nocturne";
+const INTERNAL = "connect ECONNREFUSED postgres://unibooru:hunter2@10.0.0.5:5432/unibooru";
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 

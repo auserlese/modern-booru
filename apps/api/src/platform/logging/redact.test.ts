@@ -10,8 +10,8 @@ describe("redact", () => {
     ["a moebooru hash", `fetch failed https://yande.re/post.json?login=a&password_hash=${SECRET}`],
     ["a Basic header", `request headers { authorization: 'Basic ${SECRET}' }`],
     ["a Bearer header", `Authorization: Bearer ${SECRET}`],
-    ["our cookie", `cookie: theme=dark; nocturne_cred=${SECRET}`],
-    ["a set-cookie line", `set-cookie: nocturne_cred=${SECRET}; Path=/api; HttpOnly`],
+    ["our cookie", `cookie: theme=dark; unibooru_cred=${SECRET}`],
+    ["a set-cookie line", `set-cookie: unibooru_cred=${SECRET}; Path=/api; HttpOnly`],
     ["a JSON body", `{"user":"me","key":"${SECRET}"}`],
     ["a stored credential", `{"kind":"e621","login":"me","apiKey":"${SECRET}"}`],
   ])("masks %s", (_name, line) => {
@@ -25,10 +25,10 @@ describe("redact", () => {
 
 describe("redact connection strings", () => {
   it("masks the password in a URL with credentials but keeps the host", () => {
-    const line = redact(`connect ECONNREFUSED postgres://nocturne:${SECRET}@10.0.0.5:5432/nocturne`);
+    const line = redact(`connect ECONNREFUSED postgres://unibooru:${SECRET}@10.0.0.5:5432/unibooru`);
 
     expect(line).not.toContain(SECRET);
-    expect(line).toContain("postgres://nocturne:[redacted]@10.0.0.5:5432/nocturne");
+    expect(line).toContain("postgres://unibooru:[redacted]@10.0.0.5:5432/unibooru");
   });
 
   it("masks a login in a query string", () => {

@@ -1,4 +1,4 @@
-import { type ApiErrorBody, type ApiErrorCode, apiErrorStatus } from "@nocturne/schemas";
+import { type ApiErrorBody, type ApiErrorCode, apiErrorStatus } from "@unibooru/schemas";
 
 /** A failure with a code the UI knows how to render. Adapters and the upstream client throw only this. */
 export class SourceError extends Error {

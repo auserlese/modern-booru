@@ -1,4 +1,4 @@
-import { type Post, type TasteTag, postSchema } from "@nocturne/schemas";
+import { type Post, type TasteTag, postSchema } from "@unibooru/schemas";
 import { describe, expect, it } from "vitest";
 
 import {

@@ -35,7 +35,7 @@ function adapter(credential: SourceCredential | null = KEY): SourceAdapter {
 
   return createRegistry({
     limiter,
-    userAgent: "Nocturne-test",
+    userAgent: "Unibooru-test",
     baseUrls: baseUrls({ gelbooru: upstream.url }),
     credentials: credential ? { gelbooru: credential } : {},
   }).get("gelbooru");
@@ -94,7 +94,7 @@ describe("Gelbooru adapter", () => {
       user_id: "42",
       api_key: "secret-key",
     });
-    expect(upstream.headers[0]?.["user-agent"]).toBe("Nocturne-test");
+    expect(upstream.headers[0]?.["user-agent"]).toBe("Unibooru-test");
   });
 
   it("keeps Safe mode out of a Query that names its own rating, and adds it otherwise", async () => {

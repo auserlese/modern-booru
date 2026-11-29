@@ -103,7 +103,7 @@ try {
   await page.getByRole("checkbox").click();
   await page.getByRole("button", { name: "Create account" }).last().click();
   await page.waitForURL(/\/verify\?email=/);
-  await go(await mailLink(person.email, "Verify your Nocturne email"));
+  await go(await mailLink(person.email, "Verify your Unibooru email"));
   await page.waitForURL(/\/verified/);
 
   await go(`${baseUrl}/following`);

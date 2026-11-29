@@ -1,4 +1,4 @@
-import { makePoolId, type PoolCategory, type SourceId } from "@nocturne/schemas";
+import { makePoolId, type PoolCategory, type SourceId } from "@unibooru/schemas";
 import { z } from "zod";
 
 import type { SourcePool, SourcePoolPage, SourcePoolPosts, SourcePost, SourceReads } from "../adapter";

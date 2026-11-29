@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-export const CREDENTIAL_COOKIE = "nocturne_cred";
+export const CREDENTIAL_COOKIE = "unibooru_cred";
 
 const SESSION_ID = /^[A-Za-z0-9_-]{43}$/;
 

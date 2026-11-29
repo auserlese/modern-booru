@@ -1,11 +1,11 @@
-import { e621Query } from "@nocturne/query";
+import { e621Query } from "@unibooru/query";
 import {
   makePostId,
   type MediaKind,
   type SourceInfo,
   type Tag,
   type TagCategory,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { z } from "zod";
 
 import type {

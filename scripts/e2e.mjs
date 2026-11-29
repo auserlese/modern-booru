@@ -183,8 +183,8 @@ await waitFor(
   "the fake Gelbooru"
 );
 
-run("pnpm", ["--filter", "@nocturne/api", "build"], { stdio: ["ignore", "ignore", "inherit"] });
-run("pnpm", ["--filter", "@nocturne/api", "db:migrate"], {
+run("pnpm", ["--filter", "@unibooru/api", "build"], { stdio: ["ignore", "ignore", "inherit"] });
+run("pnpm", ["--filter", "@unibooru/api", "db:migrate"], {
   stdio: ["ignore", "ignore", "inherit"],
   env: { ...process.env, ...isolated },
 });
@@ -192,7 +192,7 @@ run("pnpm", ["--filter", "@nocturne/api", "db:migrate"], {
 start("api", "node", ["--env-file=.env", "apps/api/dist/main.cjs"], { env: apiEnv });
 await waitFor(`http://127.0.0.1:${API_PORT}/health`, "the API");
 
-start("web", "pnpm", ["--filter", "@nocturne/web", "dev", "--port", String(WEB_PORT), "--strictPort"], {
+start("web", "pnpm", ["--filter", "@unibooru/web", "dev", "--port", String(WEB_PORT), "--strictPort"], {
   env: { API_PROXY_TARGET: `http://localhost:${API_PORT}` },
 });
 await waitFor(`${BASE_URL}/`, "the web server");

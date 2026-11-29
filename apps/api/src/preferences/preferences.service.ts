@@ -4,7 +4,7 @@ import {
   type PreferencesState,
   defaultPreferences,
   preferencesSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { eq } from "drizzle-orm";
 
 import type { Env } from "../config/env";

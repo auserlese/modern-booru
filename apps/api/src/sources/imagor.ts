@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 
-import type { Rendition, SourceId } from "@nocturne/schemas";
+import type { Rendition, SourceId } from "@unibooru/schemas";
 
 import { originPath } from "../media/origin-signature";
 import type { UpstreamImage } from "./adapter";

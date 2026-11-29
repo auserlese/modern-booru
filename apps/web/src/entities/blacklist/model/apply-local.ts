@@ -1,4 +1,4 @@
-import { blacklistedBy, compileBlacklist } from "@nocturne/query";
+import { blacklistedBy, compileBlacklist } from "@unibooru/query";
 
 import type { Post, SourceId } from "~/shared/api";
 import type { LocalBlacklistEntry } from "~/shared/storage";

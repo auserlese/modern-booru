@@ -6,7 +6,7 @@ import {
   type FeedSummary,
   type PostId,
   safeRatings,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 

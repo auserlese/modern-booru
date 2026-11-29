@@ -8,7 +8,7 @@ import {
   replaceTermAt,
   serialize,
   tagTerm,
-} from "@nocturne/query";
+} from "@unibooru/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";

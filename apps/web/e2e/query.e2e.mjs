@@ -1,7 +1,7 @@
 // The chips search against the running stack: autocomplete, exclusion, metatags, URL as the source of truth,
 // Back and Forward, raw mode and the typed errors. Same setup as browse.e2e.mjs (fake upstream).
 //
-//   pnpm --filter @nocturne/web e2e:query
+//   pnpm --filter @unibooru/web e2e:query
 //   E2E_BASE_URL=http://localhost:5173 E2E_SHOTS=/some/dir node e2e/query.e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";

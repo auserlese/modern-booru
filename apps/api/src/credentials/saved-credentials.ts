@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type CredentialStatus, type SourceId, sourceIdSchema } from "@nocturne/schemas";
+import { type CredentialStatus, type SourceId, sourceIdSchema } from "@unibooru/schemas";
 import { and, eq, ne } from "drizzle-orm";
 
 import type { Database } from "../db/db.module";

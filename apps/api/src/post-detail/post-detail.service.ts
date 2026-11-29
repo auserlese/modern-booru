@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { PostDetail } from "@nocturne/schemas";
+import type { PostDetail } from "@unibooru/schemas";
 
 import type { Viewer } from "../auth/viewer";
 import { CollectionsService } from "../personal/collections.service";

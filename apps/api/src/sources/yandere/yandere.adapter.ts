@@ -1,4 +1,4 @@
-import type { SourceInfo } from "@nocturne/schemas";
+import type { SourceInfo } from "@unibooru/schemas";
 
 import { authResolver, moebooruPasswordHash, type SourceCredential } from "../credentials";
 import type { BucketConfig } from "../limits/token-bucket";

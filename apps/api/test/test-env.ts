@@ -29,7 +29,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     AUTH_RATE_LIMIT: false,
     AUTH_IP_HEADER: "x-forwarded-for",
     SMTP_URL: "smtp://localhost:1025",
-    MAIL_FROM: "Nocturne <no-reply@nocturne.local>",
+    MAIL_FROM: "Unibooru <no-reply@unibooru.local>",
     DANBOORU_BASE_URL: "https://danbooru.donmai.us",
     GELBOORU_BASE_URL: "https://gelbooru.com",
     E621_BASE_URL: "https://e621.net",
@@ -55,7 +55,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     ALLOW_FAKE_UPSTREAM: false,
     SOURCE_GLOBAL_RATE_FACTOR: 0,
     COLLECTION_SNAPSHOT_TTL_SECONDS: 86_400,
-    UPSTREAM_USER_AGENT: "Nocturne-test",
+    UPSTREAM_USER_AGENT: "Unibooru-test",
     ...overrides,
   };
 }

@@ -4,7 +4,7 @@ import {
   meSchema,
   preferencesSchema,
   preferencesStateSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { createZodDto } from "nestjs-zod";
 
 export class MeDto extends createZodDto(meSchema) {}

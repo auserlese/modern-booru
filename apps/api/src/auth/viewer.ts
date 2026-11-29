@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from "@nestjs/common";
-import type { Account } from "@nocturne/schemas";
+import type { Account } from "@unibooru/schemas";
 import type { FastifyRequest } from "fastify";
 
 /**
@@ -10,7 +10,7 @@ export type Viewer = { account: Account | null; credentialSession: string | null
 
 export const ANONYMOUS: Viewer = { account: null, credentialSession: null };
 
-export const REQUIRE_SESSION = "nocturne:require-session";
+export const REQUIRE_SESSION = "unibooru:require-session";
 
 /** The route answers 401 `unauthorized` without a valid session. Without it a session is optional. */
 export const RequireSession = () => SetMetadata(REQUIRE_SESSION, true);

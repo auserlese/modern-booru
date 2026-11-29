@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Param } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
-import { postDetailSchema } from "@nocturne/schemas";
+import { postDetailSchema } from "@unibooru/schemas";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 
 import { CurrentViewer, type Viewer } from "../auth/viewer";

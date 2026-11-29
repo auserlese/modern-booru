@@ -9,7 +9,7 @@ import {
   sourceListSchema,
   tagListSchema,
   tagSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { readFileSync } from "node:fs";
 
 import { z } from "zod";

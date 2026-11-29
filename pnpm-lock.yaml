@@ -230,10 +230,10 @@ importers:
       '@nestjs/terminus':
         specifier: 12.2.0
         version: 12.2.0(@nestjs/common@11.2.11(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.11(@nestjs/common@11.2.11(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/swagger@11.4.8(@nestjs/common@11.2.11(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.11(@nestjs/common@11.2.11(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@nocturne/query':
+      '@unibooru/query':
         specifier: workspace:*
         version: link:../../packages/query
-      '@nocturne/schemas':
+      '@unibooru/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
       '@prometheus-io/client':
@@ -339,10 +339,10 @@ importers:
       '@inlang/paraglide-js':
         specifier: 3.2.2
         version: 3.2.2(@voidzero-dev/vite-plus-core@1.6.0(@types/node@24.12.0)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2))(typescript@7.0.2)
-      '@nocturne/api-client':
+      '@unibooru/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@nocturne/query':
+      '@unibooru/query':
         specifier: workspace:*
         version: link:../../packages/query
       '@react-router/node':
@@ -461,7 +461,7 @@ importers:
       '@hey-api/openapi-ts':
         specifier: 0.99.0
         version: 0.99.0(typescript@5.9.3)
-      '@nocturne/schemas':
+      '@unibooru/schemas':
         specifier: workspace:*
         version: link:../schemas
       typescript:

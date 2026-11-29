@@ -84,7 +84,7 @@ const envSchema = z.object({
   AUTH_IP_HEADER: z.string().min(1).default("x-forwarded-for"),
   /** Outgoing mail (verification, recovery). Mailpit in development; any SMTP server in production. */
   SMTP_URL: z.string().min(1).default("smtp://localhost:1025"),
-  MAIL_FROM: z.string().min(3).default("Nocturne <no-reply@nocturne.local>"),
+  MAIL_FROM: z.string().min(3).default("Unibooru <no-reply@unibooru.local>"),
   /** How long an ephemeral Credential (the key a visitor types in and chooses not to save) lives without being used. Every use starts the clock again. */
   CREDENTIAL_TTL_SECONDS: z.coerce
     .number()
@@ -100,13 +100,13 @@ const envSchema = z.object({
   CREDENTIAL_PREVIOUS_KEYS: csv.pipe(
     z.array(z.string().regex(/^\d+:[A-Za-z0-9+/=]+$/, "must look like 1:base64key"))
   ),
-  /** Run the write-back worker inside the API process. Turn it off when `pnpm --filter @nocturne/api worker` runs separately. */
+  /** Run the write-back worker inside the API process. Turn it off when `pnpm --filter @unibooru/api worker` runs separately. */
   WRITEBACK_WORKER: flag("true"),
   /** Pushes to a Source before a Favorite or Vote is marked failed (dead-lettered). */
   WRITEBACK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(6),
   /** First retry delay; each retry doubles it. */
   WRITEBACK_BACKOFF_MS: z.coerce.number().int().min(1).default(inMilliseconds(5, TIME_UNIT.SECOND)),
-  /** Run the Follow poller (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @nocturne/api worker` runs separately. */
+  /** Run the Follow poller (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @unibooru/api worker` runs separately. */
   FOLLOW_WORKER: flag("true"),
   /** How often each followed search is read from its Source, give or take a tenth. */
   FOLLOW_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).default(inSeconds(15, TIME_UNIT.MINUTE)),
@@ -140,7 +140,7 @@ const envSchema = z.object({
   GELBOORU_USER_ID: z.string().min(1).optional(),
   GELBOORU_API_KEY: z.string().min(1).optional(),
   E621_BASE_URL: z.url().default("https://e621.net"),
-  /** e621 asks every client for a User-Agent that names the project and a contact, like `Nocturne/0.1 (by yourname on e621)`. Defaults to UPSTREAM_USER_AGENT. */
+  /** e621 asks every client for a User-Agent that names the project and a contact, like `Unibooru/0.1 (by yourname on e621)`. Defaults to UPSTREAM_USER_AGENT. */
   E621_USER_AGENT: z.string().min(1).optional(),
   /** Server-level e621 login and API key (HTTP Basic). Used when a request brings no Credential of its own. */
   E621_LOGIN: z.string().min(1).optional(),
@@ -162,13 +162,13 @@ const envSchema = z.object({
   /** Turns on SauceNAO as a reverse image search provider for every Source. Absent means only Danbooru's own IQDB answers. */
   SAUCENAO_API_KEY: z.string().min(1).optional(),
   SAUCENAO_BASE_URL: z.url().default("https://saucenao.com"),
-  UPSTREAM_USER_AGENT: z.string().min(1).default("Nocturne/0.1 (personal booru browser)"),
+  UPSTREAM_USER_AGENT: z.string().min(1).default("Unibooru/0.1 (personal booru browser)"),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
 /** What the example files and the dev compose ship; a production start with any of them would run on a public secret. */
-const PLACEHOLDER = /dev-only|change-?me|nocturne-dev|example\.com\/replace/i;
+const PLACEHOLDER = /dev-only|change-?me|unibooru-dev|example\.com\/replace/i;
 
 const baseUrlNames = [
   "DANBOORU_BASE_URL",
@@ -200,7 +200,7 @@ function productionProblems(env: Env): string[] {
     problems.push("SMTP_URL: still the development Mailpit; set the real SMTP server");
   }
 
-  if (/@nocturne\.local/.test(env.MAIL_FROM)) {
+  if (/@unibooru\.local/.test(env.MAIL_FROM)) {
     problems.push("MAIL_FROM: still the development sender; set an address your SMTP server may send from");
   }
 

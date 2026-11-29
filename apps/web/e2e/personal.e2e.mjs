@@ -2,7 +2,7 @@
 // login (import dialog), then for an Account favorites from the grid, a Collection made and filled from the
 // detail view, the Collections pages, the Blacklist (blur, then hide, with the hidden count), and a saved search.
 //
-//   pnpm --filter @nocturne/web e2e:personal        (stack on the fake Danbooru; see README, "Developing without Danbooru")
+//   pnpm --filter @unibooru/web e2e:personal        (stack on the fake Danbooru; see README, "Developing without Danbooru")
 //   E2E_BASE_URL=http://localhost:5173 MAILPIT_URL=http://localhost:8025 E2E_SHOTS=/some/dir node e2e/personal.e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -86,12 +86,12 @@ try {
     .waitFor({ state: "attached" });
   assert.equal(
     await page.evaluate(
-      () => JSON.parse(localStorage.getItem("nocturne:favorites") ?? "[]").length
+      () => JSON.parse(localStorage.getItem("unibooru:favorites") ?? "[]").length
     ),
     1
   );
   await page.evaluate(() =>
-    localStorage.setItem("nocturne:blacklist", JSON.stringify([{ term: "black_cat", source: "danbooru" }]))
+    localStorage.setItem("unibooru:blacklist", JSON.stringify([{ term: "black_cat", source: "danbooru" }]))
   );
   await page.reload();
   await covers(page).first().waitFor();
@@ -108,7 +108,7 @@ try {
   await page.getByRole("checkbox").click();
   await page.getByRole("button", { name: "Create account" }).last().click();
   await page.waitForURL(/\/verify\?email=/);
-  await go(page, await mailLink(person.email, "Verify your Nocturne email"));
+  await go(page, await mailLink(person.email, "Verify your Unibooru email"));
   await page.waitForURL(/\/verified/);
 
   const dialog = page.getByTestId("import-dialog");
@@ -124,7 +124,7 @@ try {
   await page.getByRole("link", { name: "Start browsing" }).click();
   await page.waitForURL(/\/danbooru$/);
   assert.equal(
-    await page.evaluate(() => localStorage.getItem("nocturne:favorites")),
+    await page.evaluate(() => localStorage.getItem("unibooru:favorites")),
     null,
     "the local copy is removed once imported"
   );

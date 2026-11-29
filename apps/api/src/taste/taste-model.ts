@@ -1,4 +1,4 @@
-import type { Post, TagCategory, TasteAffinity, TasteTag } from "@nocturne/schemas";
+import type { Post, TagCategory, TasteAffinity, TasteTag } from "@unibooru/schemas";
 
 /** Everything that tunes the model, in one place so an offline run can compare settings with the same code the feed runs. */
 export type TasteConfig = {

@@ -21,7 +21,7 @@ import {
   retrySchema,
   setVoteSchema,
   syncSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 

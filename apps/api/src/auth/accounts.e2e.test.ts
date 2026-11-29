@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { type PreferencesState, postPageSchema, preferencesStateSchema } from "@nocturne/schemas";
+import { type PreferencesState, postPageSchema, preferencesStateSchema } from "@unibooru/schemas";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -252,8 +252,8 @@ describe("sign up, verification and log in", () => {
     expect(first?.secure).toBeFalsy();
     await app?.close();
 
-    const secure = await boot({ AUTH_PUBLIC_URL: "https://nocturne.example/api" });
-    const second = (await logIn(secure, person, "email", "https://nocturne.example")).response
+    const secure = await boot({ AUTH_PUBLIC_URL: "https://unibooru.example/api" });
+    const second = (await logIn(secure, person, "email", "https://unibooru.example")).response
       .cookies[0];
 
     expect(second).toMatchObject({ httpOnly: true, sameSite: "Lax", secure: true });

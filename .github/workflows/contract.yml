@@ -35,4 +35,4 @@ jobs:
         env:
           GELBOORU_USER_ID: ${{ secrets.CONTRACT_GELBOORU_USER_ID }}
           GELBOORU_API_KEY: ${{ secrets.CONTRACT_GELBOORU_API_KEY }}
-        run: pnpm --filter @nocturne/api exec tsx ../../scripts/contract-check.mjs
+        run: pnpm --filter @unibooru/api exec tsx ../../scripts/contract-check.mjs

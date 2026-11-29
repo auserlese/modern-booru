@@ -1,4 +1,4 @@
-import type { TagCategory } from "@nocturne/schemas";
+import type { TagCategory } from "@unibooru/schemas";
 import { z } from "zod";
 
 // Only the fields we read. Everything is parsed at this boundary; the rest of the code trusts the normalized models.

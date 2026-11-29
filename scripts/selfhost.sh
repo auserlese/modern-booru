@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Run a production Nocturne with nothing installed but Docker and openssl (no Node, no pnpm).
+# Run a production Unibooru with nothing installed but Docker and openssl (no Node, no pnpm).
 #
 #   scripts/selfhost.sh init booru.example.com   # writes .env.production with fresh secrets
 #   scripts/selfhost.sh up                       # builds and starts the stack
@@ -41,7 +41,7 @@ cmd_init() {
   set_var IMAGOR_SECRET "$(openssl rand -hex 32)"
   set_var CREDENTIAL_MASTER_KEY "$(openssl rand -base64 32)"
   set_var AUTH_PUBLIC_URL "https://$domain/api"
-  set_var MAIL_FROM "Nocturne <no-reply@$domain>"
+  set_var MAIL_FROM "Unibooru <no-reply@$domain>"
 
   cat <<EOF
 Wrote $ENV_FILE with fresh secrets for https://$domain.
@@ -67,7 +67,7 @@ cmd_up() {
 cmd_backup() {
   need docker
   need_env_file
-  out="${1:-nocturne-$(date +%Y%m%d-%H%M%S).dump}"
+  out="${1:-unibooru-$(date +%Y%m%d-%H%M%S).dump}"
   [ ! -e "$out" ] || die "$out already exists"
   # shellcheck disable=SC2086
   $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$out" || { rm -f "$out"; die "pg_dump failed"; }

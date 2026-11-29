@@ -3,7 +3,7 @@
 // Preferences per Account across browsers, the anonymous copy and its one-time import on login, Safe mode,
 // and the theme being on the root element before any script bundle runs.
 //
-//   pnpm --filter @nocturne/web e2e:auth        (stack on the fake Danbooru; see README, "Developing without Danbooru")
+//   pnpm --filter @unibooru/web e2e:auth        (stack on the fake Danbooru; see README, "Developing without Danbooru")
 //   E2E_BASE_URL=http://localhost:5173 MAILPIT_URL=http://localhost:8025 E2E_SHOTS=/some/dir node e2e/auth.e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -101,7 +101,7 @@ async function register(page, person) {
 }
 
 async function verify(page, person) {
-  await go(page, await mailLink(person.email, "Verify your Nocturne email"));
+  await go(page, await mailLink(person.email, "Verify your Unibooru email"));
   await page.waitForURL(/\/verified/);
   await page.getByRole("heading", { name: "Email verified" }).waitFor();
   await page.getByRole("link", { name: "Start browsing" }).click();
@@ -240,7 +240,7 @@ try {
   await page.getByRole("button", { name: "Send reset link" }).click();
   await page.getByRole("heading", { name: "Check your inbox" }).waitFor();
   await shot(page, "auth-recover-sent");
-  await go(page, await mailLink(alice.email, "Reset your Nocturne password"));
+  await go(page, await mailLink(alice.email, "Reset your Unibooru password"));
   await page.waitForURL(/\/reset\?token=/);
   const fresh = "a brand new passphrase";
 
@@ -382,7 +382,7 @@ try {
       key,
       JSON.stringify({ owner: "anonymous", preferences: { theme: "light", density: 7 } })
     );
-  }, "nocturne:preferences");
+  }, "unibooru:preferences");
   await noFlash.ctx.route(/\.(js|mjs|ts|tsx)(\?.*)?$/, (route) => route.abort());
   await noFlash.page.goto(`${baseUrl}/danbooru`, { waitUntil: "domcontentloaded" });
   assert.equal(

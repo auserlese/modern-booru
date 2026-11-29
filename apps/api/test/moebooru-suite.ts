@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 
 import type { SourceAdapter } from "../src/sources/adapter";
 import type { SourceCredential } from "../src/sources/credentials";
@@ -44,7 +44,7 @@ export function runMoebooruSuite(site: Site) {
         now: () => Date.now(),
         sleep: () => Promise.resolve(),
       }),
-      userAgent: "Nocturne-test",
+      userAgent: "Unibooru-test",
       baseUrls: baseUrls({ [site.id]: upstream.url }),
       credentials: credential ? { [site.id]: credential } : {},
       ...(fetchImpl ? { fetch: fetchImpl } : {}),
@@ -73,7 +73,7 @@ export function runMoebooruSuite(site: Site) {
 
       expect(query.get("login")).toBeNull();
       expect(query.get("password_hash")).toBeNull();
-      expect(upstream.headers[0]?.["user-agent"]).toBe("Nocturne-test");
+      expect(upstream.headers[0]?.["user-agent"]).toBe("Unibooru-test");
     });
 
     it("signs with login and the salted SHA1 of the password", async () => {

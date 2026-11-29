@@ -15,7 +15,7 @@ import {
   type Tag,
   parsePoolId,
   reverseMatchSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { z } from "zod";
 
 import type { Viewer } from "../auth/viewer";

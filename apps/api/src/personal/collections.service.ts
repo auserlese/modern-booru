@@ -12,7 +12,7 @@ import {
   parsePostId,
   postIdSchema,
   safeRatings,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { z } from "zod";
 import { and, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 

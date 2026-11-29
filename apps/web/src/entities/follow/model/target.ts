@@ -1,4 +1,4 @@
-import { parse } from "@nocturne/query";
+import { parse } from "@unibooru/query";
 
 import type { FollowKind, SourceId } from "~/shared/api";
 

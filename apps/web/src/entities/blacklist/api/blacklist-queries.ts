@@ -1,4 +1,4 @@
-import { zAddBlacklistEntryResponse, zListBlacklistResponse } from "@nocturne/api-client";
+import { zAddBlacklistEntryResponse, zListBlacklistResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type SourceId } from "~/shared/api";

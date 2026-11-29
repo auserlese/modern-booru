@@ -33,7 +33,7 @@ export function serializeError(error: Error) {
 export function baseOptions(env: Pick<LoggingEnv, "LOG_LEVEL">): LoggerOptions {
   return {
     level: env.LOG_LEVEL,
-    base: { service: "nocturne-api" },
+    base: { service: "unibooru-api" },
     timestamp: pino.stdTimeFunctions.isoTime,
     formatters: { level: (label) => ({ level: label }) },
     redact: { paths: REDACT_PATHS, censor: "[redacted]" },

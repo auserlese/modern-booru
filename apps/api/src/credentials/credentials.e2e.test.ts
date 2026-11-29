@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { credentialListSchema, credentialStatusSchema, postPageSchema, sourceListSchema } from "@nocturne/schemas";
+import { credentialListSchema, credentialStatusSchema, postPageSchema, sourceListSchema } from "@unibooru/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestApp } from "../../test/create-test-app";
@@ -168,10 +168,10 @@ describe("the ephemeral Credential flow", () => {
 
     await app?.close();
 
-    const secure = visitor(await boot({ AUTH_PUBLIC_URL: "https://nocturne.example/api" }));
+    const secure = visitor(await boot({ AUTH_PUBLIC_URL: "https://unibooru.example/api" }));
 
     await secure.call("POST", "/credentials/gelbooru", { user: GELBOORU.user, key: GELBOORU.secret }, {
-      origin: "https://nocturne.example",
+      origin: "https://unibooru.example",
     });
 
     expect(secure.setCookies[0]).toContain("; Secure");

@@ -1,4 +1,4 @@
-import type { TagCategory } from "@nocturne/schemas";
+import type { TagCategory } from "@unibooru/schemas";
 import { z } from "zod";
 
 // e621's `v1=true` answer, the legacy shape the OpenAPI document at e621.wiki still describes in full: nested

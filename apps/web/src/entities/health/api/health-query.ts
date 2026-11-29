@@ -1,4 +1,4 @@
-import { zGetHealthResponse } from "@nocturne/api-client";
+import { zGetHealthResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request } from "~/shared/api";

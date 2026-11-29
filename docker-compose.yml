@@ -1,14 +1,14 @@
 # Third-party services for development (ADR 0003, ADR 0007). The apps run on the host.
 # Config comes from .env (`cp .env.example .env`); POSTGRES_PASSWORD and IMAGOR_SECRET have no default on purpose.
-name: nocturne
+name: unibooru
 
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nocturne}
+      POSTGRES_USER: ${POSTGRES_USER:-unibooru}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-nocturne}
+      POSTGRES_DB: ${POSTGRES_DB:-unibooru}
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:

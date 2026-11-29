@@ -1,4 +1,4 @@
-import { zAutocompleteTagsResponse } from "@nocturne/api-client";
+import { zAutocompleteTagsResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, type SourceId } from "~/shared/api";

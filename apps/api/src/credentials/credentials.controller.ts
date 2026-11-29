@@ -19,7 +19,7 @@ import {
   credentialStatusSchema,
   credentialStorageSchema,
   sourceIdSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";

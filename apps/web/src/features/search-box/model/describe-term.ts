@@ -1,4 +1,4 @@
-import { type InvalidReason, type Mode, type Term, serializeTerm } from "@nocturne/query";
+import { type InvalidReason, type Mode, type Term, serializeTerm } from "@unibooru/query";
 
 import { m } from "~/shared/i18n";
 

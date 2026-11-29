@@ -1,5 +1,5 @@
-import { gelbooruQuery } from "@nocturne/query";
-import type { SourceInfo } from "@nocturne/schemas";
+import { gelbooruQuery } from "@unibooru/query";
+import type { SourceInfo } from "@unibooru/schemas";
 
 import { authResolver, type SourceCredential } from "../credentials";
 import { DapiAdapter } from "../dapi/dapi.adapter";

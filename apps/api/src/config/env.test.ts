@@ -45,13 +45,13 @@ describe("parseEnv", () => {
   describe("in production", () => {
     const production = {
       NODE_ENV: "production",
-      DATABASE_URL: "postgres://nocturne:Zq81kd0aL2p@postgres:5432/nocturne",
+      DATABASE_URL: "postgres://unibooru:Zq81kd0aL2p@postgres:5432/unibooru",
       REDIS_URL: "redis://redis:6379",
       IMAGOR_SECRET: "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
       AUTH_SECRET: "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
       AUTH_PUBLIC_URL: "https://booru.example.org/api",
       SMTP_URL: "smtps://user:pass@smtp.example.org:465",
-      MAIL_FROM: "Nocturne <no-reply@booru.example.org>",
+      MAIL_FROM: "Unibooru <no-reply@booru.example.org>",
     };
 
     it("accepts a real configuration", () => {
@@ -64,10 +64,10 @@ describe("parseEnv", () => {
           ...production,
           AUTH_SECRET: "dev-only-change-me-auth-secret-0123456789abcdef",
           IMAGOR_SECRET: "dev-only-change-me-imagor-secret-0000000000",
-          DATABASE_URL: "postgres://nocturne:nocturne-dev@localhost:5433/nocturne",
+          DATABASE_URL: "postgres://unibooru:unibooru-dev@localhost:5433/unibooru",
           AUTH_PUBLIC_URL: "http://localhost:5173/api",
           SMTP_URL: "smtp://localhost:1025",
-          MAIL_FROM: "Nocturne <no-reply@nocturne.local>",
+          MAIL_FROM: "Unibooru <no-reply@unibooru.local>",
         })
       ).toThrow(/AUTH_SECRET[\s\S]*IMAGOR_SECRET[\s\S]*DATABASE_URL[\s\S]*AUTH_PUBLIC_URL[\s\S]*SMTP_URL[\s\S]*MAIL_FROM/);
     });

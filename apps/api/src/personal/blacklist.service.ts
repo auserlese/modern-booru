@@ -6,8 +6,8 @@ import {
   type BlacklistMode,
   type SourceId,
   sourceIdSchema,
-} from "@nocturne/schemas";
-import { type MatchablePost, blacklistedBy, compileBlacklist, parseBlacklistEntry } from "@nocturne/query";
+} from "@unibooru/schemas";
+import { type MatchablePost, blacklistedBy, compileBlacklist, parseBlacklistEntry } from "@unibooru/query";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
 
 import type { Viewer } from "../auth/viewer";

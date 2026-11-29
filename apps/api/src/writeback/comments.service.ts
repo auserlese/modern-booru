@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type Comment, commentSchema, parsePostId } from "@nocturne/schemas";
+import { type Comment, commentSchema, parsePostId } from "@unibooru/schemas";
 import { z } from "zod";
 
 import type { Viewer } from "../auth/viewer";

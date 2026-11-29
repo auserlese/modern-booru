@@ -29,7 +29,7 @@ function adapter(): SourceAdapter {
       now: () => Date.now(),
       sleep: () => Promise.resolve(),
     }),
-    userAgent: "Nocturne-test",
+    userAgent: "Unibooru-test",
     baseUrls: baseUrls({ safebooru: upstream.url }),
   }).get("safebooru");
 }
@@ -60,7 +60,7 @@ describe("Safebooru adapter", () => {
       limit: "5",
       pid: "0",
     });
-    expect(upstream.headers[0]?.["user-agent"]).toBe("Nocturne-test");
+    expect(upstream.headers[0]?.["user-agent"]).toBe("Unibooru-test");
   });
 
   it("reads the file URLs the post carries, with the directory as the number it is", async () => {
@@ -81,7 +81,7 @@ describe("Safebooru adapter", () => {
     const [post] = (
       await createRegistry({
         limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
-        userAgent: "Nocturne-test",
+        userAgent: "Unibooru-test",
         baseUrls: baseUrls({ safebooru: "https://safebooru.org" }),
         fetch: stub,
       })
@@ -104,7 +104,7 @@ describe("Safebooru adapter", () => {
     const [post] = (
       await createRegistry({
         limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
-        userAgent: "Nocturne-test",
+        userAgent: "Unibooru-test",
         baseUrls: baseUrls({ safebooru: "https://safebooru.org" }),
         fetch: () => Promise.resolve(new Response(zeroes)),
       })

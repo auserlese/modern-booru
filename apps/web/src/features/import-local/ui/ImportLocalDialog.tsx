@@ -1,4 +1,4 @@
-import { zImportLocalDataResponse } from "@nocturne/api-client";
+import { zImportLocalDataResponse } from "@unibooru/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 

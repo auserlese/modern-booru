@@ -1,5 +1,5 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { postSchema } from "@nocturne/schemas";
+import { postSchema } from "@unibooru/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestApp } from "../../test/create-test-app";
@@ -124,7 +124,7 @@ describe("GET /media/video/:id", () => {
   it("identifies itself to the CDN with its User-Agent and the Source as Referer", async () => {
     await (await start()).inject({ method: "GET", url: `/media/video/${VIDEO}` });
 
-    expect(upstream.media[0]?.headers["user-agent"]).toBe("Nocturne-test");
+    expect(upstream.media[0]?.headers["user-agent"]).toBe("Unibooru-test");
     expect(upstream.media[0]?.headers.referer).toBe("https://danbooru.donmai.us/");
   });
 

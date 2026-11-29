@@ -13,7 +13,7 @@ import { type Observable, TimeoutError, catchError, throwError, timeout } from "
 import type { Env } from "../../config/env";
 import { ENV } from "../../config/tokens";
 
-const NO_TIMEOUT = "nocturne:no-request-timeout";
+const NO_TIMEOUT = "unibooru:no-request-timeout";
 
 /** For routes that stream (video with Range, downloads): their length is the file's, not a stuck handler's. */
 export const NoRequestTimeout = () => SetMetadata(NO_TIMEOUT, true);

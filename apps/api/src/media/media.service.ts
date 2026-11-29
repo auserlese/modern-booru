@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { sourceIdSchema } from "@nocturne/schemas";
+import { sourceIdSchema } from "@unibooru/schemas";
 
 import type { Viewer } from "../auth/viewer";
 import type { Env } from "../config/env";

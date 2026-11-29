@@ -1,4 +1,4 @@
-import { healthResponseSchema } from "@nocturne/schemas";
+import { healthResponseSchema } from "@unibooru/schemas";
 import { describe, expect, it } from "vitest";
 
 import { zGetHealthResponse } from "./index";

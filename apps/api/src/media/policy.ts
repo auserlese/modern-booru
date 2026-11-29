@@ -1,4 +1,4 @@
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 
 /** What we may fetch from a Source's CDN, and how it wants to be asked. One entry per Source. */
 export type MediaPolicy = {

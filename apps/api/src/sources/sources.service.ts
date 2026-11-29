@@ -11,7 +11,7 @@ import {
   parsePostId,
   safeRatings,
   showcaseSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 
 import { ANONYMOUS, type Viewer } from "../auth/viewer";
 import { type CredentialScope, CredentialVault } from "../credentials/credential-vault";
@@ -33,8 +33,8 @@ import { DISPLAY_WIDTHS, POSTER_WIDTHS, type RenditionUrlBuilder, THUMB_WIDTHS }
 import type { SourceRegistry } from "./registry";
 import type { SauceNaoClient } from "./reverse/saucenao";
 import { RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
-import { tagSchema } from "@nocturne/schemas";
-import { capabilitiesFor, matches, type QueryCapabilities } from "@nocturne/query";
+import { tagSchema } from "@unibooru/schemas";
+import { capabilitiesFor, matches, type QueryCapabilities } from "@unibooru/query";
 import { planQuery, termTexts, toMatchable } from "./query-plan";
 import { inSeconds, TIME_UNIT } from "../platform/duration";
 

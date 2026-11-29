@@ -1,4 +1,4 @@
-import { zCreateSavedSearchResponse, zListSavedSearchesResponse } from "@nocturne/api-client";
+import { zCreateSavedSearchResponse, zListSavedSearchesResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type SourceId } from "~/shared/api";

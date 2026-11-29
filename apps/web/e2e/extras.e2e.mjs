@@ -361,7 +361,7 @@ try {
   assert.equal(await gifSrc(), still, "off by default: hovering a gif tile changes nothing");
   await page.evaluate(() =>
     localStorage.setItem(
-      "nocturne:preferences",
+      "unibooru:preferences",
       JSON.stringify({ owner: "anonymous", preferences: { animateGifsOnHover: true, hoverPeek: false } })
     )
   );
@@ -381,7 +381,7 @@ try {
     (was) => document.querySelector('[role="listitem"] a picture > img')?.currentSrc === was,
     stillAgain
   );
-  await page.evaluate(() => localStorage.removeItem("nocturne:preferences"));
+  await page.evaluate(() => localStorage.removeItem("unibooru:preferences"));
   step("the animate-gifs-on-hover Preference swaps a gif tile to its moving rendition while hovered");
 } finally {
   await browser.close();

@@ -1,6 +1,6 @@
-import type { QueryCapabilities } from "@nocturne/query";
-import type { Capability, Comment, Post, PostPage, SourceId, SourceInfo, Tag, VoteValue } from "@nocturne/schemas";
-import { poolSchema, postSchema, tagSchema, videoMimeTypeSchema } from "@nocturne/schemas";
+import type { QueryCapabilities } from "@unibooru/query";
+import type { Capability, Comment, Post, PostPage, SourceId, SourceInfo, Tag, VoteValue } from "@unibooru/schemas";
+import { poolSchema, postSchema, tagSchema, videoMimeTypeSchema } from "@unibooru/schemas";
 import { z } from "zod";
 
 import type { RequestContext, SourceCredential } from "./credentials";

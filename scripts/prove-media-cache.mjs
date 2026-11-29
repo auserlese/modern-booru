@@ -4,9 +4,9 @@
 //
 //   node --env-file=.env scripts/prove-media-cache.mjs
 //
-// Everything is its own: compose project `nocturne-cache-audit` (an imagor with fresh volumes on :18951, removed afterwards),
+// Everything is its own: compose project `unibooru-cache-audit` (an imagor with fresh volumes on :18951, removed afterwards),
 // a second imagor without the original store as the "before" (:18953), the fake Danbooru (:8951) behind a counting proxy that
-// stands in for the Source's CDN (:8952), the built API (:3351, Postgres database `nocturne_cache_audit`, Redis db 7) and the
+// stands in for the Source's CDN (:8952), the built API (:3351, Postgres database `unibooru_cache_audit`, Redis db 7) and the
 // prod nginx image on :18952. The dev stack is never touched. Needs Docker, `.env` and the nginx image used by apps/web/Dockerfile.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer, request as httpRequest } from "node:http";
@@ -22,8 +22,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const PORTS = { fake: 8951, cdn: 8952, api: 3351, imagor: 18951, nginx: 18952, imagorBefore: 18953 };
 /** Time a viewer takes between one Rendition and the next (a click, a resize), long enough for imagor's background save. */
 const SETTLE_MS = 300;
-const PROJECT = "nocturne-cache-audit";
-const DATABASE = "nocturne_cache_audit";
+const PROJECT = "unibooru-cache-audit";
+const DATABASE = "unibooru_cache_audit";
 const REDIS_DB = 7;
 const NGINX_IMAGE = "nginxinc/nginx-unprivileged:1.29-alpine";
 const gateway = spawnSync("docker", ["network", "inspect", "bridge", "-f", "{{(index .IPAM.Config 0).Gateway}}"], { encoding: "utf8" }).stdout.trim() || "172.17.0.1";
@@ -113,9 +113,9 @@ try {
   }
 
   cdn.listen(PORTS.cdn, "0.0.0.0");
-  assert.equal(spawnSync("pnpm", ["--filter", "@nocturne/api", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] }).status, 0, "api build failed");
+  assert.equal(spawnSync("pnpm", ["--filter", "@unibooru/api", "build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] }).status, 0, "api build failed");
 
-  const user = process.env.POSTGRES_USER ?? "nocturne";
+  const user = process.env.POSTGRES_USER ?? "unibooru";
 
   for (const sql of [`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`, `CREATE DATABASE ${DATABASE}`]) {
     assert.equal(docker("compose", "exec", "-T", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", "postgres", "-c", sql).status, 0, sql);
@@ -125,7 +125,7 @@ try {
 
   const env = { DATABASE_URL: withPath(process.env.DATABASE_URL, `/${DATABASE}`), REDIS_URL: withPath(process.env.REDIS_URL, `/${REDIS_DB}`) };
 
-  assert.equal(spawnSync("pnpm", ["--filter", "@nocturne/api", "db:migrate"], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] }).status, 0, "migrate");
+  assert.equal(spawnSync("pnpm", ["--filter", "@unibooru/api", "db:migrate"], { cwd: root, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "inherit"] }).status, 0, "migrate");
 
   composeUp = true;
   const up = spawnSync("docker", ["compose", "-p", PROJECT, "-f", "docker-compose.yml", "up", "-d", "--wait", "imagor"], {
@@ -137,9 +137,9 @@ try {
   assert.equal(up.status, 0, `compose up imagor\n${up.stderr}`);
 
   // The same service as shipped, minus the original store: what every Rendition cost before.
-  containers.push("nocturne-cache-audit-before");
+  containers.push("unibooru-cache-audit-before");
   const before = docker(
-    "run", "-d", "--name", "nocturne-cache-audit-before", "-p", `${PORTS.imagorBefore}:8000`, "--tmpfs", "/data/result:uid=65534", "--tmpfs", "/tmp",
+    "run", "-d", "--name", "unibooru-cache-audit-before", "-p", `${PORTS.imagorBefore}:8000`, "--tmpfs", "/data/result:uid=65534", "--tmpfs", "/tmp",
     "-e", "PORT=8000", "-e", `IMAGOR_SECRET=${process.env.IMAGOR_SECRET}`, "-e", "IMAGOR_UNSAFE=0", "-e", "IMAGOR_SIGNER_TYPE=sha256",
     "-e", `HTTP_LOADER_ALLOWED_SOURCES=${CDN_HOST}`, "-e", "FILE_RESULT_STORAGE_BASE_DIR=/data/result", "-e", "FILE_RESULT_STORAGE_EXPIRATION=168h",
     "shumc/imagor:1.10.5"
@@ -162,7 +162,7 @@ try {
 
   // 1. URLs ---------------------------------------------------------------------------------------------------------
   const list = async (headers = {}) => (await (await fetch(`${api}/posts?source=danbooru&q=scenery&limit=10`, { headers })).json()).items;
-  const [one, two, withOtherCookie] = [await list(), await list(), await list({ cookie: "nocturne_session=someone-else", "accept-language": "pt" })];
+  const [one, two, withOtherCookie] = [await list(), await list(), await list({ cookie: "unibooru_session=someone-else", "accept-language": "pt" })];
   const post = one.find((item) => item.kind === "image" && !item.video);
 
   assert(post, "no plain image post in the fake");
@@ -226,7 +226,7 @@ try {
   step(`direct imagor, ${probe.name}: Cache-Control "${header(direct, "cache-control")}", Vary ${header(direct, "vary")}, Content-Type ${header(direct, "content-type")}, ETag ${header(direct, "etag")}, Last-Modified ${header(direct, "last-modified")}`);
 
   // 4. the prod nginx in front -----------------------------------------------------------------------------------------
-  const work = mkdtempSync(join(tmpdir(), "nocturne-cache-nginx-"));
+  const work = mkdtempSync(join(tmpdir(), "unibooru-cache-nginx-"));
   const template = readFileSync(`${root}apps/web/docker/default.conf.template`, "utf8").replace("listen 8080;", `listen ${PORTS.nginx};`);
 
   mkdirSync(join(work, "templates"));
@@ -238,9 +238,9 @@ try {
     writeFileSync(join(work, "snippets", name), readFileSync(`${root}apps/web/docker/snippets/${name}`));
   }
 
-  containers.push("nocturne-cache-audit-nginx");
+  containers.push("unibooru-cache-audit-nginx");
   const nginx = docker(
-    "run", "-d", "--name", "nocturne-cache-audit-nginx", "--network", "host", "-v", `${work}/templates:/etc/nginx/templates:ro`, "-v", `${work}/snippets:/etc/nginx/snippets:ro`,
+    "run", "-d", "--name", "unibooru-cache-audit-nginx", "--network", "host", "-v", `${work}/templates:/etc/nginx/templates:ro`, "-v", `${work}/snippets:/etc/nginx/snippets:ro`,
     "-e", `API_UPSTREAM=127.0.0.1:${PORTS.api}`, "-e", `IMAGOR_UPSTREAM=127.0.0.1:${PORTS.imagor}`, "-e", "NGINX_RESOLVER=127.0.0.1", "-e", "TRUSTED_PROXY_CIDR=127.0.0.1/32",
     "-e", "NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|IMAGOR_UPSTREAM|NGINX_RESOLVER|TRUSTED_PROXY_CIDR)$", NGINX_IMAGE
   );

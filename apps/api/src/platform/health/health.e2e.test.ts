@@ -2,7 +2,7 @@ import "reflect-metadata";
 
 import { Test } from "@nestjs/testing";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { healthResponseSchema } from "@nocturne/schemas";
+import { healthResponseSchema } from "@unibooru/schemas";
 import { createServer, type Server } from "node:http";
 
 import { afterEach, describe, expect, it } from "vitest";

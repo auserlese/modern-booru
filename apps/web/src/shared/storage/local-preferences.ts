@@ -1,9 +1,9 @@
-import { zPreferencesDto } from "@nocturne/api-client";
+import { zPreferencesDto } from "@unibooru/api-client";
 import { z } from "zod";
 
 import { createJsonStore } from "./json-store";
 
-export const LOCAL_PREFERENCES_KEY = "nocturne:preferences";
+export const LOCAL_PREFERENCES_KEY = "unibooru:preferences";
 
 /**
  * Preferences kept in this browser. Anonymous visitors live on them; a logged-in Account keeps a copy so the

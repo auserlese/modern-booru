@@ -32,7 +32,7 @@ export type UserRateStore = {
 };
 
 export const USER_RATE_STORE = Symbol("USER_RATE_STORE");
-const RATE_RULE = "nocturne:rate-rule";
+const RATE_RULE = "unibooru:rate-rule";
 
 /** The caller's address: the first entry of the header the trusted proxy sets, else the socket's. */
 export function clientAddress(request: FastifyRequest, ipHeader: string): string {

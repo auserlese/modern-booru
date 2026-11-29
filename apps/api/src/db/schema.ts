@@ -9,7 +9,7 @@ import type {
   SyncState,
   TasteTag,
   VoteReason,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import type { SourcePost } from "../sources/adapter";
 import { sql } from "drizzle-orm";
 import {

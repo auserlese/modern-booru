@@ -1,4 +1,4 @@
-import type { ActionKind } from "@nocturne/schemas";
+import type { ActionKind } from "@unibooru/schemas";
 
 /**
  * What a queued push carries: ids only. The key is resolved when the job runs, so a Credential removed after

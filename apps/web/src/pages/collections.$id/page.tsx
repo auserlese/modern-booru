@@ -261,7 +261,7 @@ export default function CollectionPage() {
             ) : items.isError ? (
               <ErrorState
                 error={items.error}
-                sourceName="Nocturne"
+                sourceName="Unibooru"
                 onRetry={() => void items.refetch()}
               />
             ) : (

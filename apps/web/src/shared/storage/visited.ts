@@ -6,7 +6,7 @@ const MAX_VISITED = 3000;
 
 const NONE: readonly string[] = [];
 
-const visitedStore = createJsonStore("nocturne:visited", z.array(z.string()));
+const visitedStore = createJsonStore("unibooru:visited", z.array(z.string()));
 
 /** Posts opened in this browser, newest last, capped. Feeds the visited dimming in the grid. */
 export const visitedPosts = {

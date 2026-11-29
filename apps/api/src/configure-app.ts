@@ -41,7 +41,7 @@ export async function configureApp(
 
   const document = SwaggerModule.createDocument(
     app,
-    new DocumentBuilder().setTitle("Nocturne API").setVersion("0.0.0").build(),
+    new DocumentBuilder().setTitle("Unibooru API").setVersion("0.0.0").build(),
     { operationIdFactory: (_controller, method) => method }
   );
 

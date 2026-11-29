@@ -1,4 +1,4 @@
-import type { TagCategory } from "@nocturne/schemas";
+import type { TagCategory } from "@unibooru/schemas";
 import { z } from "zod";
 
 // Moebooru's `post.json` and `tag.json`, as the open source builds them (Post::ApiMethods and Tag::ApiMethods).

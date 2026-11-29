@@ -1,5 +1,5 @@
 {
-  "name": "@nocturne/api",
+  "name": "@unibooru/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -23,8 +23,8 @@
     "@nestjs/platform-fastify": "11.2.11",
     "@nestjs/swagger": "11.4.8",
     "@nestjs/terminus": "12.2.0",
-    "@nocturne/query": "workspace:*",
-    "@nocturne/schemas": "workspace:*",
+    "@unibooru/query": "workspace:*",
+    "@unibooru/schemas": "workspace:*",
     "@prometheus-io/client": "0.16.1",
     "better-auth": "1.7.27",
     "bullmq": "6.7.8",

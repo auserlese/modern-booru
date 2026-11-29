@@ -8,14 +8,14 @@ COPY apps/web/package.json apps/web/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/query/package.json packages/query/
-RUN pnpm install --frozen-lockfile --ignore-scripts --filter @nocturne/web...
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter @unibooru/web...
 
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
 # The browser calls its own origin: /api is proxied to the API by the nginx below.
 ENV VITE_API_BASE_URL=/api
-RUN pnpm --filter @nocturne/web build \
+RUN pnpm --filter @unibooru/web build \
  && node apps/web/docker/csp.mjs apps/web/build/client/index.html /csp.conf
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine

@@ -1,5 +1,5 @@
 {
-  "name": "@nocturne/api-client",
+  "name": "@unibooru/api-client",
   "version": "0.0.0",
   "private": true,
   "description": "Types and zod schemas generated from apps/api/openapi.json. Regenerate with `pnpm gen:api` from the repo root.",
@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
-    "@nocturne/schemas": "workspace:*",
+    "@unibooru/schemas": "workspace:*",
     "typescript": "5.9.3",
     "vite-plus": "catalog:",
     "vitest": "catalog:"

@@ -1,4 +1,4 @@
-import { zConnectCredentialResponse, zListCredentialsResponse } from "@nocturne/api-client";
+import { zConnectCredentialResponse, zListCredentialsResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type SourceId } from "~/shared/api";

@@ -1,4 +1,4 @@
-import type { zGetMeResponse, zGetPreferencesResponse } from "@nocturne/api-client";
+import type { zGetMeResponse, zGetPreferencesResponse } from "@unibooru/api-client";
 import type { z } from "zod";
 
 export type PreferencesState = z.infer<typeof zGetPreferencesResponse>;

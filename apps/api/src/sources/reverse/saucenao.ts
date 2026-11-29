@@ -1,4 +1,4 @@
-import type { ReverseMatch } from "@nocturne/schemas";
+import type { ReverseMatch } from "@unibooru/schemas";
 import { z } from "zod";
 
 import { SourceError } from "../errors";

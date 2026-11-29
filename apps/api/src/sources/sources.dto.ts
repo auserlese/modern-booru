@@ -14,7 +14,7 @@ import {
   sourceListSchema,
   tagListSchema,
   tagSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { createZodDto } from "nestjs-zod";
 import { z } from "zod";
 

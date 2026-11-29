@@ -67,7 +67,7 @@ docker compose -f docker-compose.prod.yml logs api | jq -c 'select(.reqId == "<i
 
 A request line has `reqId`, `req.method`, `req.url` (query values that can hold a key are `[redacted]`), `res.statusCode` and `durationMs`. Level is info below 400, warn for 4xx and for a request over `SLOW_REQUEST_MS` (`msg: "slow request"`), error for 5xx. Probes (`/health/live`, `/health/ready`) and `/metrics` are not logged. A line from a write-back or follow job has `reqId` of the request that queued it, so one id follows a favorite from the browser to the push to the Source.
 
-Never logged: request or response bodies, headers, cookies, `Authorization`, `nocturne_cred`, passwords, API keys, Source URLs with their query. Error text and stacks go through the same masking, including the password in a connection string and the parameters of a failed SQL statement.
+Never logged: request or response bodies, headers, cookies, `Authorization`, `unibooru_cred`, passwords, API keys, Source URLs with their query. Error text and stacks go through the same masking, including the password in a connection string and the parameters of a failed SQL statement.
 
 ## Errors
 
@@ -107,7 +107,7 @@ Prometheus scrape config:
 
 ```yaml
 scrape_configs:
-  - job_name: nocturne-api
+  - job_name: unibooru-api
     authorization: { credentials: "<METRICS_TOKEN>" }
     static_configs: [{ targets: ["api:3000"] }]
 ```

@@ -1,4 +1,4 @@
-import { zListSourcesResponse } from "@nocturne/api-client";
+import { zListSourcesResponse } from "@unibooru/api-client";
 import { queryOptions } from "@tanstack/react-query";
 
 import { http, request } from "~/shared/api";

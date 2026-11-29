@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { type ApiErrorCode, sourceIdSchema } from "@nocturne/schemas";
-import { matches } from "@nocturne/query";
+import { type ApiErrorCode, sourceIdSchema } from "@unibooru/schemas";
+import { matches } from "@unibooru/query";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 

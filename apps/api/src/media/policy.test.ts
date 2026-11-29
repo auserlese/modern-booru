@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 import { describe, expect, it } from "vitest";
 
 import { isAllowedMediaUrl, MEDIA_POLICIES } from "./policy";

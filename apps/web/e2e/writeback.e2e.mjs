@@ -133,7 +133,7 @@ try {
   await page.getByRole("checkbox").click();
   await page.getByRole("button", { name: "Create account" }).last().click();
   await page.waitForURL(/\/verify\?email=/);
-  await go(await mailLink(person.email, "Verify your Nocturne email"));
+  await go(await mailLink(person.email, "Verify your Unibooru email"));
   await page.waitForURL(/\/verified/);
   await go(`${baseUrl}/danbooru`);
   await tiles().first().waitFor();
@@ -273,7 +273,7 @@ try {
   const upvote = detail().getByRole("button", { name: "Upvote" });
 
   assert.equal(await upvote.isDisabled(), true, "the vote control stays, disabled");
-  assert.match((await upvote.locator("..").getAttribute("title")) ?? "", /Gelbooru does not allow this through Nocturne/);
+  assert.match((await upvote.locator("..").getAttribute("title")) ?? "", /Gelbooru does not allow this through Unibooru/);
   assert.equal(await detail().getByLabel("Leave a comment").isDisabled(), true);
   assert.match((await detail().locator('span[title*="does not take comments"]').first().getAttribute("title")) ?? "", /Gelbooru/);
   await detail().getByRole("button", { name: "Add to favorites" }).click();

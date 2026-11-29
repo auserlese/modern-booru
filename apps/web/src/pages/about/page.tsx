@@ -25,7 +25,7 @@ const PRINCIPLES: { icon: IconType; title: () => string; body: () => string }[] 
 
 const REPO_URL = "https://github.com/auserlese/modern-booru";
 
-/** What Nocturne is and why it exists. Static, reachable from the account menu and the header. */
+/** What Unibooru is and why it exists. Static, reachable from the account menu and the header. */
 export default function AboutPage() {
   return (
     <div className="relative overflow-x-clip">

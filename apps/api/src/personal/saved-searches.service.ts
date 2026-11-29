@@ -5,7 +5,7 @@ import {
   type SavedSearchList,
   type SourceId,
   sourceIdSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { and, asc, count, eq } from "drizzle-orm";
 
 import type { Database } from "../db/db.module";

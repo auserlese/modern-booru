@@ -12,7 +12,7 @@ function stub(respond: (init: RequestInit) => Response | Promise<Response>) {
     return Promise.resolve(respond(init));
   };
 
-  return { calls, fetcher: new MediaFetcher({ userAgent: "Nocturne-test", fetch: fetchImpl }) };
+  return { calls, fetcher: new MediaFetcher({ userAgent: "Unibooru-test", fetch: fetchImpl }) };
 }
 
 const hangUntilAborted = (_url: URL, init: RequestInit) =>
@@ -30,7 +30,7 @@ describe("MediaFetcher", () => {
 
     expect(calls[0]?.init.redirect).toBe("manual");
     expect(calls[0]?.init.headers).toMatchObject({
-      "user-agent": "Nocturne-test",
+      "user-agent": "Unibooru-test",
       referer: "https://danbooru.donmai.us/",
       range: "bytes=0-9",
     });
@@ -66,7 +66,7 @@ describe("MediaFetcher", () => {
 
   it("gives up on a CDN that never answers, as a typed timeout", async () => {
     const fetcher = new MediaFetcher({
-      userAgent: "Nocturne-test",
+      userAgent: "Unibooru-test",
       headersTimeoutMs: 20,
       fetch: hangUntilAborted,
     });

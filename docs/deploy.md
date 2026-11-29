@@ -1,4 +1,4 @@
-# Deploying Nocturne
+# Deploying Unibooru
 
 Details behind the [self-hosting guide](self-hosting.md). Decisions live in the ADRs; this file is operations.
 
@@ -8,10 +8,10 @@ Details behind the [self-hosting guide](self-hosting.md). Decisions live in the 
 
 | Service | Image | Network | Role |
 | --- | --- | --- | --- |
-| `web` | `nocturne-web` (nginx, unprivileged, port 8080) | edge | The only published port. Serves the SPA and proxies `/api` and `/img` |
-| `api` | `nocturne-api` (Node, user `node`) | edge, data | NestJS API. Runs the write-back and Follow workers in-process by default |
-| `migrate` | `nocturne-api` | data | One-shot: applies the SQL migrations bundled in the image, then exits. `api` waits for it |
-| `worker` | `nocturne-api` | edge, data | Optional (`--profile worker`): the workers alone |
+| `web` | `unibooru-web` (nginx, unprivileged, port 8080) | edge | The only published port. Serves the SPA and proxies `/api` and `/img` |
+| `api` | `unibooru-api` (Node, user `node`) | edge, data | NestJS API. Runs the write-back and Follow workers in-process by default |
+| `migrate` | `unibooru-api` | data | One-shot: applies the SQL migrations bundled in the image, then exits. `api` waits for it |
+| `worker` | `unibooru-api` | edge, data | Optional (`--profile worker`): the workers alone |
 | `postgres` | `postgres:17-alpine` | data | Accounts, Collections, saved Credentials, Follows |
 | `redis` | `redis:7.4-alpine` | data | Cache, rate limits, ephemeral Credentials, the write-back queue (AOF on) |
 | `imagor` | `shumc/imagor` | edge | Image Renditions (ADR 0007), signed URLs only |
@@ -70,7 +70,7 @@ A blank `NAME=` counts as unset everywhere.
 
 ### What a production start refuses
 
-Compose stops with a message when any required value is missing or empty (`${VAR:?}`). The API repeats and extends that when `NODE_ENV=production` (the image sets it): it exits at boot, naming every problem, if `AUTH_SECRET`, `IMAGOR_SECRET` or `DATABASE_URL` contain a development placeholder (`dev-only`, `change-me`, `nocturne-dev`), if `AUTH_PUBLIC_URL` is not https or names localhost, if `SMTP_URL` is the development Mailpit or `MAIL_FROM` the development sender, if `FOLLOW_TEST_ENDPOINT` is on, or if a development switch is set (`MEDIA_EXTRA_HOSTS`, `UPSTREAM_RATE_SCALE` other than 1, a Source base URL that is not https). `migrate` runs the same parser, so a bad configuration fails before anything touches the database.
+Compose stops with a message when any required value is missing or empty (`${VAR:?}`). The API repeats and extends that when `NODE_ENV=production` (the image sets it): it exits at boot, naming every problem, if `AUTH_SECRET`, `IMAGOR_SECRET` or `DATABASE_URL` contain a development placeholder (`dev-only`, `change-me`, `unibooru-dev`), if `AUTH_PUBLIC_URL` is not https or names localhost, if `SMTP_URL` is the development Mailpit or `MAIL_FROM` the development sender, if `FOLLOW_TEST_ENDPOINT` is on, or if a development switch is set (`MEDIA_EXTRA_HOSTS`, `UPSTREAM_RATE_SCALE` other than 1, a Source base URL that is not https). `migrate` runs the same parser, so a bad configuration fails before anything touches the database.
 
 ### Pointing the production API at a fake upstream
 
@@ -79,12 +79,12 @@ Only for tests. Set `ALLOW_FAKE_UPSTREAM=true` and the variables the fake alread
 ## Smoke test
 
 ```sh
-node scripts/smoke-prod.mjs              # builds both images, runs the stack as project nocturne-smoke, tears it down
+node scripts/smoke-prod.mjs              # builds both images, runs the stack as project unibooru-smoke, tears it down
 SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs
 SMOKE_KEEP=1 node scripts/smoke-prod.mjs # leave it running (web on 127.0.0.1:18080, Mailpit on 18025)
 ```
 
-It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health routes through the proxy (liveness and readiness, imagor included), that `/api/metrics` and the OpenAPI document are not reachable, the page and its headers, SPA fallback, asset caching and gzip, a signed `/img` rendition and a forged one, a video `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p nocturne-smoke down -v` is the only volume removal it does, and the project name is fixed.
+It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health routes through the proxy (liveness and readiness, imagor included), that `/api/metrics` and the OpenAPI document are not reachable, the page and its headers, SPA fallback, asset caching and gzip, a signed `/img` rendition and a forged one, a video `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p unibooru-smoke down -v` is the only volume removal it does, and the project name is fixed.
 
 ## Upgrades and migrations
 
@@ -97,7 +97,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 
 ## Backups
 
-- **Postgres** is the only state that matters. `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > nocturne-$(date +%F).dump`. Restore into an empty database with `pg_restore -U ... -d ... --clean --if-exists`. Keep `CREDENTIAL_MASTER_KEY` with the dump, in a different place from it: the dump alone cannot open saved keys, and the key alone is useless without it.
+- **Postgres** is the only state that matters. `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > unibooru-$(date +%F).dump`. Restore into an empty database with `pg_restore -U ... -d ... --clean --if-exists`. Keep `CREDENTIAL_MASTER_KEY` with the dump, in a different place from it: the dump alone cannot open saved keys, and the key alone is useless without it.
 - **Redis** holds a cache, rate-limit counters, ephemeral Credentials (people retype them) and the write-back queue. Losing it loses only queued pushes to Sources that had not been sent yet (Favorites and Votes stay saved in Postgres with their sync state, and retry from the UI) and signs nobody out. It is persisted (AOF) but needs no backup.
 - **imagor results** are a cache of renditions that can always be rendered again. Do not back them up.
 
@@ -147,4 +147,4 @@ Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imag
 
 ## Contract check
 
-`.github/workflows/contract.yml` runs `scripts/contract-check.mjs` weekly (and by hand from the Actions tab). It asks each public Source for one list page and one Post through the real adapters, with a descriptive User-Agent, one request at a time, a three second pause between requests, never a write, never a key of ours. A parse failure means the Source changed its API. Gelbooru needs a key and is skipped unless the repository secrets `CONTRACT_GELBOORU_USER_ID` and `CONTRACT_GELBOORU_API_KEY` exist. It is not part of `pnpm test`, `pnpm e2e` or CI on pushes. Run it locally with `pnpm --filter @nocturne/api exec tsx ../../scripts/contract-check.mjs --requests 1 --only danbooru`.
+`.github/workflows/contract.yml` runs `scripts/contract-check.mjs` weekly (and by hand from the Actions tab). It asks each public Source for one list page and one Post through the real adapters, with a descriptive User-Agent, one request at a time, a three second pause between requests, never a write, never a key of ours. A parse failure means the Source changed its API. Gelbooru needs a key and is skipped unless the repository secrets `CONTRACT_GELBOORU_USER_ID` and `CONTRACT_GELBOORU_API_KEY` exist. It is not part of `pnpm test`, `pnpm e2e` or CI on pushes. Run it locally with `pnpm --filter @unibooru/api exec tsx ../../scripts/contract-check.mjs --requests 1 --only danbooru`.

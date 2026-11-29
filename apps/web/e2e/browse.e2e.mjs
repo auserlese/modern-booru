@@ -1,7 +1,7 @@
 // Drives the running stack in a real browser: grid, paging, detail over the grid, Back restoring scroll,
 // the tag hover card, search, and that the browser never talks to anything but our own origin.
 //
-//   pnpm --filter @nocturne/web e2e              (stack must be up; see README, "Browse e2e")
+//   pnpm --filter @unibooru/web e2e              (stack must be up; see README, "Browse e2e")
 //   E2E_BASE_URL=http://localhost:5173 E2E_SHOTS=/some/dir node e2e/browse.e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";

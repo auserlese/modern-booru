@@ -1,4 +1,4 @@
-import type { TagCategory } from "@nocturne/schemas";
+import type { TagCategory } from "@unibooru/schemas";
 import { z } from "zod";
 
 // Gelbooru's DAPI and Gelbooru 0.2 (Safebooru) share one family of answers. Only the fields we read are listed,

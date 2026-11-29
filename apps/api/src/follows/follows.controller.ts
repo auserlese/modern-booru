@@ -7,7 +7,7 @@ import {
   followListSchema,
   followSchema,
   markSeenSchema,
-} from "@nocturne/schemas";
+} from "@unibooru/schemas";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 

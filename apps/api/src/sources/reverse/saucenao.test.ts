@@ -25,7 +25,7 @@ const client = () =>
   new SauceNaoClient({
     apiKey: "server-key-123",
     baseUrl: upstream.url,
-    userAgent: "Nocturne-test",
+    userAgent: "Unibooru-test",
     limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
   });
 
@@ -48,7 +48,7 @@ describe("SauceNaoClient", () => {
       hide: "3",
     });
     expect(upstream.requests[1]?.query.hide).toBe("0");
-    expect(upstream.requests[0]?.userAgent).toBe("Nocturne-test");
+    expect(upstream.requests[0]?.userAgent).toBe("Unibooru-test");
   });
 
   it("normalizes matches: site names, http links only, similarity as a number, size when given", async () => {

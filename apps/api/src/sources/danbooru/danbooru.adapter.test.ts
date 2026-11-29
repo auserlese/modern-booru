@@ -38,7 +38,7 @@ function adapter(): SourceAdapter {
 
   return createRegistry({
     limiter,
-    userAgent: "Nocturne-test",
+    userAgent: "Unibooru-test",
     baseUrls: baseUrls({ danbooru: upstream.url }),
   }).get("danbooru");
 }
@@ -73,7 +73,7 @@ describe("Danbooru adapter", () => {
         now: () => Date.now(),
         sleep: () => Promise.resolve(),
       }),
-      userAgent: "Nocturne-test",
+      userAgent: "Unibooru-test",
       baseUrls: baseUrls({ danbooru: upstream.url }),
     });
 
@@ -227,7 +227,7 @@ describe("Danbooru adapter", () => {
         now: () => Date.now(),
         sleep: () => Promise.resolve(),
       }),
-      userAgent: "Nocturne-test",
+      userAgent: "Unibooru-test",
       baseUrls: baseUrls({ danbooru: "http://127.0.0.1:1" }),
     }).get("danbooru");
 

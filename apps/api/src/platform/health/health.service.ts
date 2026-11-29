@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { HealthResponse } from "@nocturne/schemas";
+import type { HealthResponse } from "@unibooru/schemas";
 import type { Redis } from "ioredis";
 import type { Pool } from "pg";
 

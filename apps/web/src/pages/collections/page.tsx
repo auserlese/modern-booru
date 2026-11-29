@@ -92,7 +92,7 @@ export default function CollectionsPage() {
         ) : collections.isError ? (
           <ErrorState
             error={collections.error}
-            sourceName="Nocturne"
+            sourceName="Unibooru"
             onRetry={() => void collections.refetch()}
           />
         ) : !collections.data ? (

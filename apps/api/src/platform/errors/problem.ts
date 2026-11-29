@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
-import type { ApiErrorCode } from "@nocturne/schemas";
+import type { ApiErrorCode } from "@unibooru/schemas";
 import { ZodValidationException } from "nestjs-zod";
 import { z } from "zod";
 

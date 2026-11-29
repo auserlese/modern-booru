@@ -1,4 +1,4 @@
-import type { SourceId } from "@nocturne/schemas";
+import type { SourceId } from "@unibooru/schemas";
 
 import { upstreamIdOf } from "./upstream-id";
 

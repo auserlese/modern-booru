@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Query } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { forYouPageSchema, sourceIdSchema, tasteProfileSchema } from "@nocturne/schemas";
+import { forYouPageSchema, sourceIdSchema, tasteProfileSchema } from "@unibooru/schemas";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 

@@ -2244,6 +2244,30 @@ export const zTasteProfileDtoOutput = z.object({
     }))
 });
 
+export const zStoryboardDtoOutput = z.union([
+    z.object({
+        status: z.enum(['pending'])
+    }),
+    z.object({
+        status: z.enum(['unavailable'])
+    }),
+    z.object({
+        status: z.enum(['ready']),
+        sprite: z.object({
+            url: z.string(),
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        }),
+        tile: z.object({
+            width: z.int().gt(0).lte(9007199254740991),
+            height: z.int().gt(0).lte(9007199254740991)
+        }),
+        columns: z.int().gt(0).lte(9007199254740991),
+        count: z.int().gt(0).lte(9007199254740991),
+        interval: z.number().gt(0)
+    })
+]);
+
 export const zGetMeResponse = zMeDtoOutput;
 
 export const zPutPreferencesBody = zPreferencesDto;
@@ -2682,3 +2706,9 @@ export const zGetTasteQuery = z.object({
 });
 
 export const zGetTasteResponse = zTasteProfileDtoOutput;
+
+export const zEnsureStoryboardPath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zEnsureStoryboardResponse = zStoryboardDtoOutput;

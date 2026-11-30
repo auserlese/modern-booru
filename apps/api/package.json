@@ -9,6 +9,7 @@
     "start": "node dist/main.cjs",
     "typecheck": "tsc --noEmit",
     "test": "vp test run",
+    "prove:storyboard": "tsx scripts/prove-storyboard.ts",
     "openapi:dump": "vp pack && node dist/dump-openapi.cjs",
     "worker": "node --env-file-if-exists=../../.env dist/worker.cjs",
     "credentials:rotate": "node --env-file-if-exists=../../.env dist/rotate-credentials.cjs",

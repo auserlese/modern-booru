@@ -1322,6 +1322,26 @@ export type TasteProfileDtoOutput = {
     }>;
 };
 
+export type StoryboardDtoOutput = {
+    status: 'pending';
+} | {
+    status: 'unavailable';
+} | {
+    status: 'ready';
+    sprite: {
+        url: string;
+        width: number;
+        height: number;
+    };
+    tile: {
+        width: number;
+        height: number;
+    };
+    columns: number;
+    count: number;
+    interval: number;
+};
+
 export type GetMeData = {
     body?: never;
     path?: never;
@@ -3086,3 +3106,47 @@ export type GetTasteResponses = {
 };
 
 export type GetTasteResponse = GetTasteResponses[keyof GetTasteResponses];
+
+export type EnsureStoryboardData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/posts/{id}/storyboard';
+};
+
+export type EnsureStoryboardErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type EnsureStoryboardError = EnsureStoryboardErrors[keyof EnsureStoryboardErrors];
+
+export type EnsureStoryboardResponses = {
+    200: StoryboardDtoOutput;
+};
+
+export type EnsureStoryboardResponse = EnsureStoryboardResponses[keyof EnsureStoryboardResponses];

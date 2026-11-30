@@ -125,3 +125,53 @@ describe("platform variables", () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: "production", LOG_FORMAT: "pretty" })).toThrow(/LOG_FORMAT/);
   });
 });
+
+describe("storyboard variables", () => {
+  const s3 = { S3_ENDPOINT: "http://s3:8333", S3_ACCESS_KEY_ID: "unibooru", S3_SECRET_ACCESS_KEY: "Zq81kd0aL2pXv7" };
+
+  it("is off without an endpoint, with defaults that need no setting", () => {
+    const env = parseEnv(valid);
+
+    expect(env.S3_ENDPOINT).toBeUndefined();
+    expect(env).toMatchObject({
+      S3_REGION: "us-east-1",
+      S3_BUCKET: "unibooru",
+      S3_FORCE_PATH_STYLE: true,
+      STORYBOARD_WORKER: true,
+      STORYBOARD_MAX_BYTES: 268_435_456,
+      FFMPEG_PATH: "ffmpeg",
+      FFPROBE_PATH: "ffprobe",
+    });
+  });
+
+  it("reads an endpoint with its keys and overrides", () => {
+    const env = parseEnv({ ...valid, ...s3, S3_FORCE_PATH_STYLE: "false", STORYBOARD_MAX_BYTES: "1048576" });
+
+    expect(env).toMatchObject({ ...s3, S3_FORCE_PATH_STYLE: false, STORYBOARD_MAX_BYTES: 1_048_576 });
+  });
+
+  it("refuses an endpoint without both keys", () => {
+    expect(() => parseEnv({ ...valid, S3_ENDPOINT: s3.S3_ENDPOINT, S3_ACCESS_KEY_ID: "unibooru" })).toThrow(
+      /S3_SECRET_ACCESS_KEY: both are required/
+    );
+  });
+
+  it("refuses a placeholder secret key in production, and ignores it while storyboards are off", () => {
+    const production = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgres://unibooru:Zq81kd0aL2p@postgres:5432/unibooru",
+      REDIS_URL: "redis://redis:6379",
+      IMAGOR_SECRET: "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+      AUTH_SECRET: "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      AUTH_PUBLIC_URL: "https://booru.example.org/api",
+      SMTP_URL: "smtps://user:pass@smtp.example.org:465",
+      MAIL_FROM: "Unibooru <no-reply@booru.example.org>",
+    };
+
+    expect(() => parseEnv({ ...production, ...s3, S3_SECRET_ACCESS_KEY: "dev-only-change-me" })).toThrow(
+      /S3_SECRET_ACCESS_KEY: must be a generated secret/
+    );
+    expect(parseEnv({ ...production, ...s3 }).S3_ENDPOINT).toBe("http://s3:8333");
+    expect(parseEnv({ ...production, S3_SECRET_ACCESS_KEY: "dev-only-change-me" }).S3_ENDPOINT).toBeUndefined();
+  });
+});

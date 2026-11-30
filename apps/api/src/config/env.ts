@@ -173,6 +173,21 @@ const envSchema = z.object({
   SAUCENAO_API_KEY: z.string().min(1).optional(),
   SAUCENAO_BASE_URL: z.url().default("https://saucenao.com"),
   UPSTREAM_USER_AGENT: z.string().min(1).default("Unibooru/0.1 (personal booru browser)"),
+  /** The S3 API that keeps video storyboards (SeaweedFS in the compose files). Without it there are no storyboards and the player keeps its live preview. */
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().min(1).default("us-east-1"),
+  /** Created on first use when missing. imagor's S3 loader reads the same bucket (S3_LOADER_BUCKET). */
+  S3_BUCKET: z.string().min(3).default("unibooru"),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  /** `bucket` as the first path segment instead of a subdomain; SeaweedFS and MinIO want it. */
+  S3_FORCE_PATH_STYLE: flag("true"),
+  /** Run the storyboard builder inside the API process. Turn it off when `pnpm --filter @unibooru/api worker` runs separately. */
+  STORYBOARD_WORKER: flag("true"),
+  /** Videos larger than this get no storyboard (the whole file is downloaded and decoded once). */
+  STORYBOARD_MAX_BYTES: positiveInt(inBytes(256, DATA_UNIT.MEBIBYTE)),
+  FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
+  FFPROBE_PATH: z.string().min(1).default("ffprobe"),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -201,6 +216,10 @@ function productionProblems(env: Env): string[] {
   secret("AUTH_SECRET", env.AUTH_SECRET);
   secret("IMAGOR_SECRET", env.IMAGOR_SECRET);
   secret("DATABASE_URL", env.DATABASE_URL);
+
+  if (env.S3_ENDPOINT) {
+    secret("S3_SECRET_ACCESS_KEY", env.S3_SECRET_ACCESS_KEY);
+  }
 
   if (!env.AUTH_PUBLIC_URL.startsWith("https://")) {
     problems.push("AUTH_PUBLIC_URL: must be the https URL people open (cookies are Secure)");
@@ -249,6 +268,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 
     if (result.data.LOG_FORMAT === "pretty" && source.NODE_ENV === "production") {
       problems.push("LOG_FORMAT: pretty is for development; production logs are JSON");
+    }
+
+    if (result.data.S3_ENDPOINT && (!result.data.S3_ACCESS_KEY_ID || !result.data.S3_SECRET_ACCESS_KEY)) {
+      problems.push("S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY: both are required when S3_ENDPOINT is set");
     }
 
     if (result.data.FOLLOW_TEST_ENDPOINT && source.NODE_ENV === "production") {

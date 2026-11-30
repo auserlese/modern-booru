@@ -31,6 +31,11 @@ import { HISTORY_SCHEDULER } from "../src/history/tokens";
 import { WRITEBACK_QUEUE } from "../src/writeback/jobs";
 import { MemoryWritebackQueue } from "../src/writeback/writeback-queue";
 import { WritebackRunner } from "../src/writeback/writeback-runner";
+import { MemoryStoryboardQueue } from "../src/storyboard/queue";
+import type { StoryboardStore } from "../src/storyboard/store";
+import type { ToolRunner } from "../src/storyboard/builder";
+import { STORYBOARD_BUILDER, STORYBOARD_QUEUE, STORYBOARD_STORE, STORYBOARD_TOOLS } from "../src/storyboard/tokens";
+import type { StoryboardBuilder } from "../src/storyboard/builder";
 import { MailBox } from "./mail-box";
 import { testEnv } from "./test-env";
 
@@ -45,7 +50,15 @@ export async function createTestApp(
     credentialNow,
     cacheStore,
     logStream,
-  }: { databaseUrl?: string; credentialNow?: () => number; cacheStore?: CacheStore; logStream?: DestinationStream } = {}
+    storyboard,
+  }: {
+    databaseUrl?: string;
+    credentialNow?: () => number;
+    cacheStore?: CacheStore;
+    logStream?: DestinationStream;
+    /** Turns storyboards on with this store and these stand-ins for ffmpeg and ffprobe. */
+    storyboard?: { store: StoryboardStore; tools: ToolRunner };
+  } = {}
 ): Promise<{
   app: NestFastifyApplication;
   env: Env;
@@ -53,12 +66,14 @@ export async function createTestApp(
   queue: MemoryWritebackQueue;
   follows: MemoryFollowScheduler;
   events: MemoryAccountEvents;
+  storyboards: MemoryStoryboardQueue;
 }> {
   const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
   const mail = new MailBox();
   const queue = new MemoryWritebackQueue(env.WRITEBACK_MAX_ATTEMPTS);
   const follows = new MemoryFollowScheduler();
   const events = new MemoryAccountEvents();
+  const storyboards = new MemoryStoryboardQueue();
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(LOG_STREAM)
     .useValue(logStream)
@@ -83,6 +98,12 @@ export async function createTestApp(
     .useValue(new MemoryHistoryScheduler())
     .overrideProvider(CATALOG_SCHEDULER)
     .useValue(new MemoryCatalogScheduler())
+    .overrideProvider(STORYBOARD_QUEUE)
+    .useValue(storyboards)
+    .overrideProvider(STORYBOARD_STORE)
+    .useValue(storyboard?.store ?? null)
+    .overrideProvider(STORYBOARD_TOOLS)
+    .useValue(storyboard?.tools ?? (() => Promise.reject(new Error("no ffmpeg in tests"))))
     .overrideProvider(ACCOUNT_EVENTS)
     .useValue(events)
     .overrideProvider(CREDENTIAL_STORE)
@@ -104,7 +125,8 @@ export async function createTestApp(
   await app.init();
   queue.attach(app.get(WritebackRunner));
   follows.attach(app.get(FollowPoller));
+  storyboards.attach(app.get<StoryboardBuilder | null>(STORYBOARD_BUILDER));
   await app.getHttpAdapter().getInstance().ready();
 
-  return { app, env, mail, queue, follows, events };
+  return { app, env, mail, queue, follows, events, storyboards };
 }

@@ -90,6 +90,6 @@ const upstreamLog = new Logger("Upstream");
     SourcesService,
     ExtrasService,
   ],
-  exports: [SourcesService, ExtrasService, SOURCE_REGISTRY, UPSTREAM_CACHE],
+  exports: [SourcesService, ExtrasService, SOURCE_REGISTRY, UPSTREAM_CACHE, RENDITION_URLS],
 })
 export class SourcesModule {}

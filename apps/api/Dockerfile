@@ -22,6 +22,8 @@ RUN pnpm --filter @unibooru/api --prod deploy --legacy /prod/api \
  && rm -f dist/*.map
 
 FROM node:26.13.1-alpine
+# ffmpeg (with ffprobe) builds the video storyboards.
+RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /prod/api /app

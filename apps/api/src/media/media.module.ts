@@ -20,5 +20,6 @@ import { MEDIA_FETCHER } from "./tokens";
     },
     MediaService,
   ],
+  exports: [MEDIA_FETCHER],
 })
 export class MediaModule {}

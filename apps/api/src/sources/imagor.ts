@@ -49,6 +49,7 @@ const STYLE_FILTERS: Record<RenditionStyle, string> = {
   avif: "filters:max_frames(1):format(avif):quality(55)/",
 };
 const PLACEHOLDER_FILTERS = "filters:format(webp):quality(30)/";
+const STORED_FILTERS = "filters:format(webp):quality(80)/";
 
 export class RenditionUrlBuilder {
   constructor(private readonly config: ImagorConfig) {}
@@ -98,6 +99,11 @@ export class RenditionUrlBuilder {
   /** A tiny, low quality stand-in the browser stretches and blurs while the real image loads. */
   placeholder(source: SourceId, image: UpstreamImage): Rendition {
     return this.cut(source, image, PLACEHOLDER_FILTERS, PLACEHOLDER_WIDTH);
+  }
+
+  /** An image our own bucket holds, read by imagor's S3 loader under its key, converted to WebP at its own size. */
+  stored(key: string, width: number, height: number): Rendition {
+    return this.signed(`${STORED_FILTERS}${key}`, width, height);
   }
 
   /** Every image cut at every cap, ascending by width, one per width (the first image listed wins). */

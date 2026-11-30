@@ -58,6 +58,13 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     SOURCE_GLOBAL_RATE_FACTOR: 0,
     COLLECTION_SNAPSHOT_TTL_SECONDS: 86_400,
     UPSTREAM_USER_AGENT: "Unibooru-test",
+    S3_REGION: "us-east-1",
+    S3_BUCKET: "unibooru",
+    S3_FORCE_PATH_STYLE: true,
+    STORYBOARD_WORKER: false,
+    STORYBOARD_MAX_BYTES: 268_435_456,
+    FFMPEG_PATH: "ffmpeg",
+    FFPROBE_PATH: "ffprobe",
     ...overrides,
   };
 }

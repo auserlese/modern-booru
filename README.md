@@ -39,7 +39,7 @@ You need Node 26.13.1 (`.nvmrc`), pnpm 12.21.0 and Docker.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm dev            # Postgres, Redis, imagor and Mailpit in Docker, then the API and web app in watch mode
+pnpm dev            # Postgres, Redis, imagor, S3 (SeaweedFS) and Mailpit in Docker, then the API and web app in watch mode
 ```
 
 Open http://localhost:5173. No board account is needed: `pnpm e2e` drives the whole app against recorded fixtures.

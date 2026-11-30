@@ -1,5 +1,5 @@
 # Third-party services for development (ADR 0003, ADR 0007). The apps run on the host.
-# Config comes from .env (`cp .env.example .env`); POSTGRES_PASSWORD and IMAGOR_SECRET have no default on purpose.
+# Config comes from .env (`cp .env.example .env`); POSTGRES_PASSWORD, IMAGOR_SECRET and the S3 keys have no default on purpose.
 name: unibooru
 
 services:
@@ -49,6 +49,8 @@ services:
     depends_on:
       imagor-init:
         condition: service_completed_successfully
+      s3:
+        condition: service_healthy
     environment:
       PORT: 8000
       IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET in .env}
@@ -69,6 +71,14 @@ services:
       IMAGOR_CACHE_HEADER_SWR: 24h
       # A result older than a week is rendered again instead of served. imagor never deletes files; see docs/deploy.md.
       FILE_RESULT_STORAGE_EXPIRATION: 168h
+      # The S3 loader serves the storyboard sprites (ADR 0015). A target with a scheme still goes to the HTTP loader above;
+      # a bare path is a key in this bucket.
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+      AWS_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: http://s3:8333
+      S3_FORCE_PATH_STYLE: 1
+      S3_LOADER_BUCKET: ${S3_BUCKET:-unibooru}
     # Lets imagor reach a host-side server when IMAGOR_ALLOWED_SOURCES includes host.docker.internal.
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -85,6 +95,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  # Self-hosted S3 for the video storyboards (ADR 0015). SeaweedFS reads its one admin identity from the AWS_* variables.
+  s3:
+    image: chrislusf/seaweedfs:4.55
+    command: ["server", "-s3", "-dir=/data", "-volume.max=20"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+    ports:
+      - "${S3_PORT:-8333}:8333"
+    volumes:
+      - s3-data:/data
+    # Any HTTP answer (an anonymous GET is 403) means the S3 gateway is listening; no -f on purpose.
+    healthcheck:
+      test: ["CMD", "curl", "-sS", "-o", "/dev/null", "http://localhost:8333/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
   mailpit:
@@ -104,3 +133,4 @@ volumes:
   redis-data:
   imagor-result:
   imagor-storage:
+  s3-data:

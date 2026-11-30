@@ -16,8 +16,9 @@ Details behind the [self-hosting guide](self-hosting.md). Decisions live in the 
 | `redis` | `redis:7.4-alpine` | data | Cache, rate limits, ephemeral Credentials, the write-back queue (AOF on) |
 | `imagor` | `shumc/imagor` | edge | Image Renditions (ADR 0007), signed URLs only |
 | `imagor-init`, `imagor-prune` | imagor, alpine | edge | chown of the result volume; daily removal of aged results |
+| `s3` | `chrislusf/seaweedfs` | storage | Object store for the video storyboard sprites (ADR 0015), volume `s3-data`. No published port |
 
-`data` is an `internal` network: Postgres and Redis have no route out and nothing outside can reach them. `web`, `api` and `imagor` share `edge`, which can reach the Sources.
+`data` is an `internal` network: Postgres and Redis have no route out and nothing outside can reach them. `storage` is the same for `s3`: only `api`, `worker` and `imagor` are on it, never `web` or the host. `web`, `api` and `imagor` share `edge`, which can reach the Sources.
 
 ## One origin
 
@@ -53,6 +54,7 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `AUTH_SECRET` | yes | Signs Better Auth tokens. At least 32 characters |
 | `IMAGOR_SECRET` | yes | Signs every Rendition URL. imagor and the API must share it |
 | `CREDENTIAL_MASTER_KEY` | yes | Base64, 32 bytes. Seals saved Source keys. Back it up with the database |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | yes | From `scripts/gen-secrets.mjs`. The one identity of the `s3` container; the API and imagor sign in with it. Add them before upgrading a stack that predates storyboards |
 | `AUTH_PUBLIC_URL` | yes | `https://<host>/api`. Must be https and not localhost in production |
 | `SMTP_URL`, `MAIL_FROM` | yes | Real SMTP server and a sender it accepts. The development Mailpit values are refused |
 | `WEB_BIND`, `WEB_PORT` | no | Host address and port of the web container. `127.0.0.1:8080` by default |
@@ -61,6 +63,8 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `SOURCE_GLOBAL_RATE_FACTOR` | no | Ceiling over every per-Credential bucket, as a multiple of the Source's own budget (default 2, 0 = off) |
 | `UPSTREAM_USER_AGENT`, `E621_USER_AGENT`, `DANBOORU_USER_AGENT` | no | Name a contact |
 | `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |
+| `S3_BUCKET`, `S3_REGION` | no | Bucket the API creates for storyboards (`unibooru`) and its region name (`us-east-1`) |
+| `STORYBOARD_WORKER`, `STORYBOARD_MAX_BYTES` | no | Build sprites in the API process (default; false with `--profile worker`), and the largest video that gets one (256 MiB). Longer ones keep the live preview |
 | `SAUCENAO_API_KEY` | no | Turns on SauceNAO reverse search |
 | `IMAGOR_RESULT_MAX_AGE_HOURS` | no | Result cache age limit, default 720 |
 | `IMAGOR_ORIGINAL_MAX_AGE_HOURS` | no | How long imagor keeps the originals it fetched from a Source (so a second Rendition does not fetch again), default 24 |
@@ -100,6 +104,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 
 - **Postgres** is the only state that matters. `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > unibooru-$(date +%F).dump`. Restore into an empty database with `pg_restore -U ... -d ... --clean --if-exists`. Keep `CREDENTIAL_MASTER_KEY` with the dump, in a different place from it: the dump alone cannot open saved keys, and the key alone is useless without it.
 - **Redis** holds a cache, rate-limit counters, ephemeral Credentials (people retype them) and the write-back queue. Losing it loses only queued pushes to Sources that had not been sent yet (Favorites and Votes stay saved in Postgres with their sync state, and retry from the UI) and signs nobody out. It is persisted (AOF) but needs no backup.
+- **Storyboards** (`s3-data`, the SeaweedFS volume) hold one sprite and manifest per video that was opened. They are rebuilt from the Source the next time a video opens, so losing them costs a slow first hover and nothing else. To keep them, stop the stack and archive the volume (`docker run --rm -v <project>_s3-data:/data -v "$PWD":/out alpine tar czf /out/s3-data.tgz -C /data .`); do not copy it while `s3` runs.
 - **imagor results** are a cache of renditions that can always be rendered again. Do not back them up.
 
 ### The imagor result cache
@@ -132,7 +137,7 @@ The API writes one JSON object per line to stdout: `docker compose -f docker-com
 
 ## Resource sizing
 
-Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imagor 1 GB, redis 384 MB (256 MB data), web 128 MB. A single-household instance runs comfortably in 2 GB of RAM and 2 CPU cores, with imagor the busiest part while a grid loads. Big gifs are the memory spike: `IMAGOR_MAX_ANIMATION_FRAMES` bounds them. Disk: Postgres stays small (accounts and snapshots), the imagor cache is the growing part.
+Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imagor 1 GB, redis 384 MB (256 MB data), web 128 MB. A single-household instance runs comfortably in 2 GB of RAM and 2 CPU cores, with imagor the busiest part while a grid loads. Big gifs are the memory spike: `IMAGOR_MAX_ANIMATION_FRAMES` bounds them. Disk: Postgres stays small (accounts and snapshots), the imagor cache is the growing part, and `s3-data` grows by one sprite per video opened (check `docker system df -v`). SeaweedFS adds about 512 MB of RAM to the limits.
 
 ## Troubleshooting
 

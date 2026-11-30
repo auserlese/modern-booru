@@ -104,3 +104,6 @@ Backend-enforced: restricts every Query to safe ratings unless the Account turne
 
 **Rendition**:
 A resized image served through imagor under a signed URL. Videos are streamed through the API with range requests instead.
+
+**Storyboard**:
+One sprite image of evenly spaced frames of a video, built once by the API and kept in our own S3 store, served through imagor like a Rendition. The seek bar shows the frame under the pointer from it. It is `pending` while it builds and `unavailable` when it cannot be, and the player then falls back to a live preview.

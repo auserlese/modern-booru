@@ -7,25 +7,20 @@ import { inSeconds, TIME_UNIT } from "./platform/duration";
  * What a browser or shared cache may do with a read endpoint's answer.
  * `private` answers depend on the viewer (Safe mode, Blacklist, Credential), so they are revalidated on every
  * use (`no-cache`) and filed under the cookie (`Vary: Cookie`): a 304 costs the API a cached read, not a body.
- * Tags and the Source list do not depend on Safe mode or the Blacklist, so they may be reused without asking.
+ * Tags do not depend on Safe mode or the Blacklist, so they may be reused without asking. The Source list carries the visitor's own keys, so it is revalidated like the rest.
  */
 export type HttpCachePolicy = { control: string; varyCookie: boolean };
 
 const REVALIDATE: HttpCachePolicy = { control: "private, no-cache", varyCookie: true };
 const TAGS: HttpCachePolicy = { control: `private, max-age=${inSeconds(5, TIME_UNIT.MINUTE)}, stale-while-revalidate=${inSeconds(10, TIME_UNIT.MINUTE)}`, varyCookie: true };
-const SOURCES: HttpCachePolicy = { control: `public, max-age=${inSeconds(5, TIME_UNIT.MINUTE)}, stale-while-revalidate=${inSeconds(10, TIME_UNIT.MINUTE)}`, varyCookie: false };
 
 /** The policy of a GET to `path` (no query string), or null where the route sets its own headers or must not be stored. */
 export function httpCachePolicy(path: string): HttpCachePolicy | null {
-  if (path === "/sources") {
-    return SOURCES;
-  }
-
   if (path.startsWith("/tags/")) {
     return TAGS;
   }
 
-  if (path === "/posts" || path === "/pools" || /^\/pools\/[^/]+(\/posts)?$/.test(path) || /^\/posts\/[^/]+$/.test(path)) {
+  if (path === "/sources" || path === "/posts" || path === "/pools" || /^\/pools\/[^/]+(\/posts)?$/.test(path) || /^\/posts\/[^/]+$/.test(path)) {
     return REVALIDATE;
   }
 

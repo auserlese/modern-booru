@@ -7,7 +7,6 @@ import {
   type CollectionItemPage,
   type ImportResult,
   type Post,
-  type PostPage,
   type SavedSearch,
   blacklistSchema,
   collectionItemPageSchema,
@@ -125,8 +124,21 @@ async function adultAccount(instance: NestFastifyApplication): Promise<Web> {
   return web;
 }
 
-const posts = async (web: Web, path = "/posts?limit=100") =>
-  postPageSchema.parse((await web.call("GET", path)).json());
+/**
+ * A page of cards with the names of each Post's tags. A card carries them for a visitor only, so they are read from
+ * the same page asked for as one; the Account's own page decides which Posts are there.
+ */
+const posts = async (web: Web, path = "/posts?limit=100") => {
+  const page = postPageSchema.parse((await web.call("GET", path)).json());
+  if (!app) {
+    throw new Error("The app is booted.");
+  }
+
+  const visitor = postPageSchema.parse((await browser(app).call("GET", path)).json());
+  const names = new Map(visitor.items.map((item) => [item.id, item.tagNames ?? []]));
+
+  return { ...page, items: page.items.map((item) => Object.assign(item, { names: names.get(item.id) ?? [] })) };
+};
 
 const itemsOf = async (web: Web, id: string, query = "") =>
   collectionItemPageSchema.parse((await web.call("GET", `/collections/${id}/items${query}`)).json());
@@ -139,13 +151,13 @@ async function collection(web: Web, name: string): Promise<string> {
   return response.json<{ id: string }>().id;
 }
 
-const uniqueTags = (items: Post[]) => [...new Set(items.flatMap((post) => post.tags.map((tag) => tag.name)))];
+const uniqueTags = (items: { names: string[] }[]) => [...new Set(items.flatMap((post) => post.names))];
 
 /** A tag some, but not all, of the safe Posts carry. */
 async function partialTag(web: Web): Promise<{ tag: string; carrying: number; total: number }> {
   const { items } = await posts(web);
   const tag = uniqueTags(items).find((name) => {
-    const carrying = items.filter((post) => post.tags.some((t) => t.name === name)).length;
+    const carrying = items.filter((post) => post.names.includes(name)).length;
 
     return carrying > 0 && carrying < items.length;
   });
@@ -156,7 +168,7 @@ async function partialTag(web: Web): Promise<{ tag: string; carrying: number; to
 
   return {
     tag,
-    carrying: items.filter((post) => post.tags.some((t) => t.name === tag)).length,
+    carrying: items.filter((post) => post.names.includes(tag)).length,
     total: items.length,
   };
 }
@@ -236,7 +248,7 @@ describe("collections", () => {
       width: first.width,
       score: first.score,
     });
-    expect(page.items[0]?.post.tags.map((tag) => tag.name)).toEqual(first.tags.map((tag) => tag.name));
+    expect(page.items[0]?.post.tags.map((tag) => tag.name)).toEqual(first.names);
 
     const rows = await rawQuery<{ snapshot: { media: { thumb: unknown[] } } }>(
       "select snapshot from collection_items"
@@ -428,7 +440,7 @@ describe("blacklist", () => {
       expect(page.items).toHaveLength(total);
       expect(page.hidden).toBe(0);
       expect(page.items.filter((post) => post.blacklistedBy === tag)).toHaveLength(carrying);
-      expect(page.items.every((post) => (post.blacklistedBy !== null) === post.tags.some((t) => t.name === tag))).toBe(true);
+      expect(page.items.every((post) => (post.blacklistedBy !== null) === post.names.includes(tag))).toBe(true);
     });
 
     it("hides: the matching Posts go and the page says how many", async () => {
@@ -441,11 +453,11 @@ describe("blacklist", () => {
         translationNotes: true, visitedMarks: true, hoverPeek: true,
       });
 
-      const page: PostPage = await posts(web, `/posts?limit=100${raw}`);
+      const page = await posts(web, `/posts?limit=100${raw}`);
 
       expect(page.items).toHaveLength(total - carrying);
       expect(page.hidden).toBe(carrying);
-      expect(page.items.some((post) => post.tags.some((t) => t.name === tag))).toBe(false);
+      expect(page.items.some((post) => post.names.includes(tag))).toBe(false);
     });
 
     it("shows everything when the mode is show", async () => {
@@ -497,7 +509,7 @@ describe("blacklist", () => {
 
     expect((await posts(anonymous)).items).toHaveLength(total);
 
-    const target = (await posts(anonymous)).items.find((post) => post.tags.some((t) => t.name === tag));
+    const target = (await posts(anonymous)).items.find((post) => post.names.includes(tag));
     const opened = (await web.call("GET", `/posts/${target?.id}`)).json<Post>();
 
     expect(opened.blacklistedBy).toBe(tag);
@@ -507,8 +519,8 @@ describe("blacklist", () => {
     const web = await account(await boot());
     const { tag } = await partialTag(web);
     const { items } = await posts(web);
-    const withTag = items.find((post) => post.tags.some((t) => t.name === tag));
-    const without = items.find((post) => !post.tags.some((t) => t.name === tag));
+    const withTag = items.find((post) => post.names.includes(tag));
+    const without = items.find((post) => !post.names.includes(tag));
 
     await web.call("PUT", `/collections/favorites/items/${withTag?.id}`);
     await web.call("PUT", `/collections/favorites/items/${without?.id}`);

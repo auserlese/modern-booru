@@ -3,18 +3,20 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   type ForYouItem,
   type ForYouPage,
+  type Post,
   type SourceId,
   TASTE_MIN_LIKES,
   type TasteProfile,
   type TasteTag,
   forYouItemSchema,
 } from "@unibooru/schemas";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Viewer } from "../auth/viewer";
 import type { Database } from "../db/db.module";
 import { forYouPicks, postActions } from "../db/schema";
+import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 import { DB } from "../db/tokens";
 import type { UpstreamCache } from "../sources/cache";
 import { SourceError } from "../sources/errors";
@@ -46,8 +48,10 @@ const MAX_BUILDS_PER_PAGE = 3;
 /** Posts remembered as served within one feed, so a later generation never repeats them. */
 const SEEN_MAX = 3000;
 const PROFILE_TAGS = 12;
-/** Tags whose post counts are read to judge how informative they are: the strongest likes and dislikes. */
-const RARITY_TAGS = 80;
+/** How many tags the Source may be asked about when the catalog lacks their counts: the strongest likes and dislikes. */
+const RARITY_UPSTREAM_TAGS = 200;
+const MODEL_TTL_MS = inMilliseconds(5, TIME_UNIT.MINUTE);
+const MODEL_CACHE_MAX = 32;
 /**
  * The lowest post score a search asks for, per Source. These are guesses from how scores usually run, not measurements,
  * so a search that finds fewer than `MIN_FLOORED_RESULTS` Posts with the floor is asked again without it.
@@ -116,9 +120,16 @@ type Rating = { rated: Rated[]; acted: ReadonlySet<string> };
  * The For You feed. What an Account favorited and voted becomes a per-tag taste model; the model picks what to
  * ask the Sources and ranks what they return. Nothing here is sent upstream except tag names to search.
  */
+/** The For You page as the service builds it: whole Posts, before the grid's slimmer shape and the viewer's own state go on. */
+export type ForYouListing = Omit<ForYouPage, "items" | "tagCounts"> & { items: Post[] };
+
 @Injectable()
 export class TasteService {
   private readonly log = new Logger(TasteService.name);
+  private readonly models = new Map<
+    string,
+    { version: string; expiresAt: number; model: TasteModel; acted: ReadonlySet<string> }
+  >();
 
   constructor(
     @Inject(DB) private readonly db: Database,
@@ -126,9 +137,15 @@ export class TasteService {
     @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache
   ) {}
 
-  /** The Account's rated Posts with their tags, reading back tags for ratings made before they were kept. */
-  private async rating(viewer: Viewer, accountId: string): Promise<Rating> {
-    const rows = await this.db.select().from(postActions).where(eq(postActions.accountId, accountId));
+  /**
+   * The Account's rated Posts on one Source with their tags, reading back tags for ratings made before they were kept.
+   * Taste is per Source: tags mean different things on each, so another Source's ratings never enter the model.
+   */
+  private async rating(viewer: Viewer, accountId: string, source: SourceId): Promise<Rating> {
+    const rows = await this.db
+      .select()
+      .from(postActions)
+      .where(and(eq(postActions.accountId, accountId), eq(postActions.source, source)));
     const byPost = new Map<
       string,
       { favorite: 0 | 1; vote: -1 | 0 | 1; quality: boolean; at: Date | null; tags: TasteTag[] | null }
@@ -184,10 +201,9 @@ export class TasteService {
   private async withSourceRarity(viewer: Viewer, source: SourceId, model: TasteModel): Promise<TasteModel> {
     const names = [...model.affinities.values()]
       .toSorted((a, b) => Math.abs(b.affinity) - Math.abs(a.affinity))
-      .slice(0, RARITY_TAGS)
       .map((affinity) => affinity.name);
 
-    return withRarity(model, await this.sources.tagCounts(source, names, viewer));
+    return withRarity(model, await this.sources.tagCounts(source, names, viewer, RARITY_UPSTREAM_TAGS));
   }
 
   private async readTags(viewer: Viewer, accountId: string, postId: string): Promise<TasteTag[] | null> {
@@ -209,9 +225,61 @@ export class TasteService {
     }
   }
 
+  /** What a model was built from: it changes when a rating changes or when a missing tag snapshot is filled in. */
+  private async ratingsVersion(accountId: string, source: SourceId): Promise<string> {
+    const [row] = await this.db
+      .select({
+        total: count(),
+        untagged: count(sql`case when ${postActions.tags} is null then 1 end`),
+        latest: max(postActions.updatedAt),
+      })
+      .from(postActions)
+      .where(and(eq(postActions.accountId, accountId), eq(postActions.source, source)));
+
+    return `${row?.total}:${row?.untagged}:${row?.latest?.getTime()}`;
+  }
+
+  /**
+   * The Account's model on one Source, rebuilt only when its ratings changed or after a few minutes (ratings age, so a
+   * model is never served for long). Kept in this process: the model is megabytes of Maps, and reading it back from
+   * Redis would cost about as much as building it.
+   */
+  private async modelOf(
+    viewer: Viewer,
+    accountId: string,
+    source: SourceId
+  ): Promise<{ model: TasteModel; acted: ReadonlySet<string> }> {
+    const key = `${accountId}:${source}`;
+    const version = await this.ratingsVersion(accountId, source);
+    const kept = this.models.get(key);
+
+    if (kept?.version === version && kept.expiresAt > Date.now()) {
+      this.models.delete(key);
+      this.models.set(key, kept);
+
+      return kept;
+    }
+
+    const { rated, acted } = await this.rating(viewer, accountId, source);
+    const entry = { version, expiresAt: Date.now() + MODEL_TTL_MS, model: buildModel(rated), acted };
+
+    this.models.delete(key);
+    this.models.set(key, entry);
+
+    for (const oldest of this.models.keys()) {
+      if (this.models.size <= MODEL_CACHE_MAX) {
+        break;
+      }
+
+      this.models.delete(oldest);
+    }
+
+    return entry;
+  }
+
   async profile(viewer: Viewer, accountId: string, source: SourceId): Promise<TasteProfile> {
-    const { rated } = await this.rating(viewer, accountId);
-    const model = await this.withSourceRarity(viewer, source, buildModel(rated));
+    const kept = await this.modelOf(viewer, accountId, source);
+    const model = await this.withSourceRarity(viewer, source, kept.model);
     const { likes, dislikes } = summarize(model, PROFILE_TAGS);
 
     return {
@@ -227,10 +295,9 @@ export class TasteService {
     viewer: Viewer,
     accountId: string,
     { cursor, limit, seed, source }: { cursor: string | null; limit: number; seed: string; source: SourceId }
-  ): Promise<ForYouPage> {
+  ): Promise<ForYouListing> {
     const start = parseCursor(cursor);
-    const { rated, acted } = await this.rating(viewer, accountId);
-    const model = buildModel(rated);
+    const { model, acted } = await this.modelOf(viewer, accountId, source);
 
     if (model.liked < TASTE_MIN_LIKES) {
       return { items: [], nextCursor: null, ready: false, hidden: 0, why: {} };

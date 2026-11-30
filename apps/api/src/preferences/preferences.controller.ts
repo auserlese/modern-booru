@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Put } from "@nestjs/common";
+import { Body, Controller, HttpCode, Inject, Post, Put } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ZodResponse } from "nestjs-zod";
 
@@ -20,14 +20,6 @@ const SAVE_LIMIT = { name: "preferences", max: 60, windowSeconds: 60 };
 @ApiResponse({ status: 401, type: AccountErrorDto, description: "unauthorized" })
 export class PreferencesController {
   constructor(@Inject(PreferencesService) private readonly preferences: PreferencesService) {}
-
-  @Get()
-  @RequireSession()
-  @ApiOperation({ operationId: "getPreferences", summary: "The Account's Preferences" })
-  @ZodResponse({ status: 200, type: PreferencesStateDto })
-  get(@CurrentViewer() viewer: Viewer) {
-    return this.preferences.get(accountId(viewer));
-  }
 
   @Put()
   @RequireSession()

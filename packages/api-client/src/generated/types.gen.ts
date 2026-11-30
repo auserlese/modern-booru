@@ -9,7 +9,20 @@ export type MeDtoOutput = {
         id: string;
         username: string;
         email: string;
-        emailVerified: boolean;
+    } | null;
+    preferences: {
+        preferences: {
+            theme: 'dark' | 'dim' | 'mocha' | 'light';
+            density: number;
+            safeMode: boolean;
+            blacklistMode: 'blur' | 'hide' | 'show';
+            translationNotes: boolean;
+            visitedMarks: boolean;
+            hoverPeek: boolean;
+            animateGifsOnHover: boolean;
+        };
+        initialized: boolean;
+        safeModeLocked: boolean;
     } | null;
 };
 
@@ -18,6 +31,17 @@ export type AccountErrorDto = {
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
+};
+
+export type PreferencesDto = {
+    theme?: 'dark' | 'dim' | 'mocha' | 'light';
+    density?: number;
+    safeMode?: boolean;
+    blacklistMode?: 'blur' | 'hide' | 'show';
+    translationNotes?: boolean;
+    visitedMarks?: boolean;
+    hoverPeek?: boolean;
+    animateGifsOnHover?: boolean;
 };
 
 export type PreferencesStateDtoOutput = {
@@ -33,17 +57,6 @@ export type PreferencesStateDtoOutput = {
     };
     initialized: boolean;
     safeModeLocked: boolean;
-};
-
-export type PreferencesDto = {
-    theme?: 'dark' | 'dim' | 'mocha' | 'light';
-    density?: number;
-    safeMode?: boolean;
-    blacklistMode?: 'blur' | 'hide' | 'show';
-    translationNotes?: boolean;
-    visitedMarks?: boolean;
-    hoverPeek?: boolean;
-    animateGifsOnHover?: boolean;
 };
 
 export type ConfirmAdultDto = {
@@ -91,16 +104,21 @@ export type SourceListDtoOutput = {
     items: Array<{
         id: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         name: string;
-        siteUrl: string;
         host: string;
         auth: 'none' | 'optional' | 'required';
         userLabel: string | null;
         hint: string;
         perk: string;
         capabilities: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
-        supports: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
         serverKey: boolean;
+        credential: {
+            source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+            user: string;
+            storage: 'saved' | 'session';
+            expiresAt: string | null;
+        } | null;
     }>;
+    savingEnabled: boolean;
 };
 
 export type NoteListDtoOutput = {
@@ -252,68 +270,6 @@ export type ReverseSearchDtoOutput = {
         width: number | null;
         height: number | null;
     }>;
-};
-
-export type PostPageDtoOutput = {
-    items: Array<{
-        id: string;
-        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
-        sourceId: string;
-        rating: 'g' | 's' | 'q' | 'e';
-        createdAt: string;
-        score: number;
-        favCount: number | null;
-        width: number;
-        height: number;
-        kind: 'image' | 'gif' | 'video';
-        tags: Array<{
-            name: string;
-            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
-            postCount: number | null;
-        }>;
-        originUrl: string | null;
-        pageUrl: string;
-        duration: number | null;
-        video: {
-            mimeType: 'video/mp4' | 'video/webm';
-        } | null;
-        blacklistedBy: string | null;
-        renditions: {
-            thumb: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }>;
-            display: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
-            poster: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
-        };
-    }>;
-    nextCursor: string | null;
-    applied: {
-        raw: boolean;
-        upstream: string;
-        local: Array<string>;
-        safe: boolean;
-    };
-    hidden: number;
 };
 
 export type ShowcaseDtoOutput = {
@@ -684,17 +640,6 @@ export type TagDtoOutput = {
     postCount: number | null;
 };
 
-export type CredentialListDtoOutput = {
-    items: Array<{
-        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
-        user: string;
-        verifiedAt: string;
-        storage: 'saved' | 'session';
-        expiresAt: string | null;
-    }>;
-    savingEnabled: boolean;
-};
-
 export type CredentialInputDto = {
     user: string;
     key: string;
@@ -704,7 +649,6 @@ export type CredentialInputDto = {
 export type CredentialStatusDtoOutput = {
     source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     user: string;
-    verifiedAt: string;
     storage: 'saved' | 'session';
     expiresAt: string | null;
 };
@@ -764,6 +708,58 @@ export type CommentListDtoOutput = {
 
 export type CreateCommentDto = {
     body: string;
+};
+
+export type HistoryEventDto = {
+    type: 'history';
+    status: {
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        state: 'running' | 'waiting' | 'done' | 'failed' | 'idle';
+        kinds: Array<'favorites' | 'upVotes' | 'downVotes'>;
+        kindIndex: number;
+        read: number;
+        total: number | null;
+        resumeAt: string | null;
+        finishedAt: string | null;
+        keepSynced: boolean;
+        error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+    };
+};
+
+export type TasteEventDto = {
+    type: 'taste';
+};
+
+export type HistoryListDtoOutput = {
+    items: Array<{
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        state: 'running' | 'waiting' | 'done' | 'failed' | 'idle';
+        kinds: Array<'favorites' | 'upVotes' | 'downVotes'>;
+        kindIndex: number;
+        read: number;
+        total: number | null;
+        resumeAt: string | null;
+        finishedAt: string | null;
+        keepSynced: boolean;
+        error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+    }>;
+};
+
+export type HistoryStatusDtoOutput = {
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    state: 'running' | 'waiting' | 'done' | 'failed' | 'idle';
+    kinds: Array<'favorites' | 'upVotes' | 'downVotes'>;
+    kindIndex: number;
+    read: number;
+    total: number | null;
+    resumeAt: string | null;
+    finishedAt: string | null;
+    keepSynced: boolean;
+    error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+};
+
+export type HistorySettingsDto = {
+    keepSynced: boolean;
 };
 
 export type CollectionListDtoOutput = {
@@ -1069,6 +1065,70 @@ export type PostDetailDtoOutput = {
     } | null;
 };
 
+export type PostPageDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        artist: string | null;
+        character: string | null;
+        tagNames: Array<string> | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+            animated: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+        };
+        mine: {
+            favorite: boolean;
+            vote: -1 | 0 | 1;
+        } | null;
+    }>;
+    nextCursor: string | null;
+    tagCounts: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        count: number;
+    }>;
+    applied: {
+        raw: boolean;
+        upstream: string;
+        local: Array<string>;
+        safe: boolean;
+    };
+    hidden: number;
+    follow?: {
+        id: string;
+    } | null;
+};
+
 export type FollowListDtoOutput = {
     items: Array<{
         id: string;
@@ -1170,46 +1230,43 @@ export type MarkSeenDto = {
     postIds: Array<string>;
 };
 
+export type CatalogNudgeDtoOutput = {
+    queued: true;
+    sweeps: Array<{
+        source: string;
+        status: 'running' | 'waiting';
+        pagesDone: number;
+        startedAt: string;
+        lastProgressAt: string;
+        resumeAt: string;
+    }>;
+};
+
 export type ForYouPageDtoOutput = {
     items: Array<{
         id: string;
         source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
         sourceId: string;
         rating: 'g' | 's' | 'q' | 'e';
-        createdAt: string;
         score: number;
         favCount: number | null;
         width: number;
         height: number;
         kind: 'image' | 'gif' | 'video';
-        tags: Array<{
-            name: string;
-            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
-            postCount: number | null;
-        }>;
-        originUrl: string | null;
-        pageUrl: string;
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
         } | null;
         blacklistedBy: string | null;
+        artist: string | null;
+        character: string | null;
+        tagNames: Array<string> | null;
         renditions: {
             thumb: Array<{
                 url: string;
                 width: number;
                 height: number;
             }>;
-            display: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
@@ -1220,9 +1277,23 @@ export type ForYouPageDtoOutput = {
                 width: number;
                 height: number;
             };
+            animated: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
         };
+        mine: {
+            favorite: boolean;
+            vote: -1 | 0 | 1;
+        } | null;
     }>;
     nextCursor: string | null;
+    tagCounts: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        count: number;
+    }>;
     why: {
         [key: string]: {
             because: Array<string>;
@@ -1263,28 +1334,6 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
-
-export type GetPreferencesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/preferences';
-};
-
-export type GetPreferencesErrors = {
-    /**
-     * unauthorized
-     */
-    401: AccountErrorDto;
-};
-
-export type GetPreferencesError = GetPreferencesErrors[keyof GetPreferencesErrors];
-
-export type GetPreferencesResponses = {
-    200: PreferencesStateDtoOutput;
-};
-
-export type GetPreferencesResponse = GetPreferencesResponses[keyof GetPreferencesResponses];
 
 export type PutPreferencesData = {
     body: PreferencesDto;
@@ -1630,58 +1679,6 @@ export type ReverseSearchPostResponses = {
 
 export type ReverseSearchPostResponse = ReverseSearchPostResponses[keyof ReverseSearchPostResponses];
 
-export type ListPostsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
-        q?: string;
-        raw?: string;
-        cursor?: string;
-        limit?: number;
-    };
-    url: '/posts';
-};
-
-export type ListPostsErrors = {
-    /**
-     * invalid_cursor
-     */
-    400: ApiErrorDto;
-    /**
-     * forbidden
-     */
-    403: ApiErrorDto;
-    /**
-     * tag_limit_exceeded
-     */
-    422: ApiErrorDto;
-    /**
-     * credentials_required
-     */
-    428: ApiErrorDto;
-    /**
-     * upstream_rate_limited
-     */
-    429: ApiErrorDto;
-    /**
-     * upstream_unavailable
-     */
-    502: ApiErrorDto;
-    /**
-     * upstream_timeout
-     */
-    504: ApiErrorDto;
-};
-
-export type ListPostsError = ListPostsErrors[keyof ListPostsErrors];
-
-export type ListPostsResponses = {
-    200: PostPageDtoOutput;
-};
-
-export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
-
 export type GetShowcaseData = {
     body?: never;
     path?: never;
@@ -2000,19 +1997,6 @@ export type GetTagResponses = {
 
 export type GetTagResponse = GetTagResponses[keyof GetTagResponses];
 
-export type ListCredentialsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/credentials';
-};
-
-export type ListCredentialsResponses = {
-    200: CredentialListDtoOutput;
-};
-
-export type ListCredentialsResponse = ListCredentialsResponses[keyof ListCredentialsResponses];
-
 export type DisconnectCredentialData = {
     body?: never;
     path: {
@@ -2195,6 +2179,131 @@ export type CreateCommentErrors = {
 };
 
 export type CreateCommentError = CreateCommentErrors[keyof CreateCommentErrors];
+
+export type StreamEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/events';
+};
+
+export type StreamEventsErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * too many streams open for this Account
+     */
+    429: PersonalErrorDto;
+};
+
+export type StreamEventsError = StreamEventsErrors[keyof StreamEventsErrors];
+
+export type StreamEventsResponses = {
+    /**
+     * a stream of messages, each named by its `type`; the data of `history` and `taste` is HistoryEventDto and TasteEventDto
+     */
+    200: unknown;
+};
+
+export type ListHistoryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/history';
+};
+
+export type ListHistoryErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type ListHistoryError = ListHistoryErrors[keyof ListHistoryErrors];
+
+export type ListHistoryResponses = {
+    200: HistoryListDtoOutput;
+};
+
+export type ListHistoryResponse = ListHistoryResponses[keyof ListHistoryResponses];
+
+export type CancelHistoryImportData = {
+    body?: never;
+    path: {
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    query?: never;
+    url: '/history/{source}';
+};
+
+export type CancelHistoryImportErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type CancelHistoryImportError = CancelHistoryImportErrors[keyof CancelHistoryImportErrors];
+
+export type CancelHistoryImportResponses = {
+    200: HistoryStatusDtoOutput;
+};
+
+export type CancelHistoryImportResponse = CancelHistoryImportResponses[keyof CancelHistoryImportResponses];
+
+export type SetHistorySettingsData = {
+    body: HistorySettingsDto;
+    path: {
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    query?: never;
+    url: '/history/{source}';
+};
+
+export type SetHistorySettingsErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type SetHistorySettingsError = SetHistorySettingsErrors[keyof SetHistorySettingsErrors];
+
+export type SetHistorySettingsResponses = {
+    200: HistoryStatusDtoOutput;
+};
+
+export type SetHistorySettingsResponse = SetHistorySettingsResponses[keyof SetHistorySettingsResponses];
+
+export type StartHistoryImportData = {
+    body?: never;
+    path: {
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    query?: never;
+    url: '/history/{source}';
+};
+
+export type StartHistoryImportErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * credentials_required
+     */
+    428: PersonalErrorDto;
+};
+
+export type StartHistoryImportError = StartHistoryImportErrors[keyof StartHistoryImportErrors];
+
+export type StartHistoryImportResponses = {
+    200: HistoryStatusDtoOutput;
+};
+
+export type StartHistoryImportResponse = StartHistoryImportResponses[keyof StartHistoryImportResponses];
 
 export type StreamVideoData = {
     body?: never;
@@ -2684,6 +2793,58 @@ export type GetPostDetailResponses = {
 
 export type GetPostDetailResponse = GetPostDetailResponses[keyof GetPostDetailResponses];
 
+export type ListPostsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        q?: string;
+        raw?: string;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/posts';
+};
+
+export type ListPostsErrors = {
+    /**
+     * invalid_cursor
+     */
+    400: ApiErrorDto;
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * tag_limit_exceeded
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type ListPostsError = ListPostsErrors[keyof ListPostsErrors];
+
+export type ListPostsResponses = {
+    200: PostPageDtoOutput;
+};
+
+export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
+
 export type ListFollowsData = {
     body?: never;
     path?: never;
@@ -2852,6 +3013,28 @@ export type MarkFeedSeenAllResponses = {
 };
 
 export type MarkFeedSeenAllResponse = MarkFeedSeenAllResponses[keyof MarkFeedSeenAllResponses];
+
+export type RefreshCatalogData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/catalog/refresh';
+};
+
+export type RefreshCatalogErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type RefreshCatalogError = RefreshCatalogErrors[keyof RefreshCatalogErrors];
+
+export type RefreshCatalogResponses = {
+    202: CatalogNudgeDtoOutput;
+};
+
+export type RefreshCatalogResponse = RefreshCatalogResponses[keyof RefreshCatalogResponses];
 
 export type GetForYouData = {
     body?: never;

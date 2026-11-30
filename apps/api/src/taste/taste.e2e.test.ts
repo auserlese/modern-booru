@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { forYouPageSchema, postPageSchema, tasteProfileSchema } from "@unibooru/schemas";
+import { forYouPageSchema, postPageSchema, postSchema, tasteProfileSchema } from "@unibooru/schemas";
 import { Pool } from "pg";
 import { z } from "zod";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import { createTestApp } from "../../test/create-test-app";
 import { type FakeDanbooru, startFakeDanbooru } from "../../test/fake-danbooru";
 import type { MailBox } from "../../test/mail-box";
 import { createTestDatabase, type TestDatabase } from "../../test/test-database";
+import { CatalogRefresher } from "../catalog/catalog-refresher";
 
 const WEB = "http://localhost:5173";
 
@@ -94,11 +95,39 @@ async function signedIn(instance: NestFastifyApplication) {
   return call;
 }
 
+/** The cards of a list that carry a tag, which only the Post itself says for an Account. */
+async function carrying<TCard extends { id: string }>(
+  call: Awaited<ReturnType<typeof signedIn>>,
+  cards: readonly TCard[],
+  tag: string
+): Promise<TCard[]> {
+  const tagged = await Promise.all(
+    cards.map(async (card) => ({
+      card,
+      has: postSchema.parse((await call("GET", `/posts/${card.id}`)).json()).tags.some((t) => t.name === tag),
+    }))
+  );
+
+  return tagged.filter((entry) => entry.has).map((entry) => entry.card);
+}
+
 async function count(text: string, params: unknown[] = []): Promise<number> {
   const pool = new Pool({ connectionString: database.url });
 
   try {
     return z.object({ n: z.coerce.number() }).parse((await pool.query(text, params)).rows[0]).n;
+  } finally {
+    await pool.end();
+  }
+}
+
+async function tagNamesInCatalog(): Promise<Set<string>> {
+  const pool = new Pool({ connectionString: database.url });
+
+  try {
+    return new Set(
+      z.array(z.object({ name: z.string() })).parse((await pool.query("select name from tags where source = 'danbooru'")).rows).map((row) => row.name)
+    );
   } finally {
     await pool.end();
   }
@@ -153,7 +182,7 @@ describe("For You", () => {
     expect(before).toMatchObject({ ready: false, items: [], nextCursor: null });
 
     const everything = postPageSchema.parse((await call("GET", "/posts?source=danbooru&q=scenery&limit=100")).json());
-    const liked = everything.items.filter((post) => post.tags.some((tag) => tag.name === "outdoors")).slice(0, 5);
+    const liked = (await carrying(call, everything.items, "outdoors")).slice(0, 5);
 
     expect(liked).toHaveLength(5);
 
@@ -194,15 +223,109 @@ describe("For You", () => {
     expect(upstream.requests.filter((path) => path.startsWith("/posts.json")).length).toBe(searches);
   });
 
+  it("builds taste per Source: ratings on Danbooru teach nothing to Gelbooru", async () => {
+    const instance = await boot();
+    const call = await signedIn(instance);
+    const everything = postPageSchema.parse((await call("GET", "/posts?source=danbooru&q=scenery&limit=100")).json());
+    const pool = new Pool({ connectionString: database.url });
+    const gelbooruLikes = async (n: number, from: number) => {
+      const { rows } = await pool.query("select id from \"user\" order by created_at desc limit 1");
+      const accountId = z.object({ id: z.string() }).parse(rows[0]).id;
+
+      for (let index = from; index < from + n; index += 1) {
+        // oxlint-disable-next-line no-await-in-loop
+        await pool.query(
+          `insert into post_actions (account_id, post_id, kind, source, value, sync_state, tags)
+           values ($1, $2, 'favorite', 'gelbooru', 1, 'local', $3)`,
+          [accountId, `gelbooru:${index}`, JSON.stringify([{ name: "gel_tag", category: "general" }])]
+        );
+      }
+    };
+
+    try {
+      await gelbooruLikes(5, 1);
+
+      const before = tasteProfileSchema.parse((await call("GET", "/taste?source=gelbooru")).json());
+
+      expect(before).toMatchObject({ liked: 5, ready: true });
+
+      for (const post of everything.items.slice(0, 6)) {
+        await call("PUT", `/collections/favorites/items/${post.id}`);
+      }
+
+      const danbooru = tasteProfileSchema.parse((await call("GET", "/taste?source=danbooru")).json());
+      const after = tasteProfileSchema.parse((await call("GET", "/taste?source=gelbooru")).json());
+
+      expect(danbooru.liked).toBe(6);
+      // Ratings age by the clock, so affinities agree to a few digits, not exactly.
+      expect(after).toMatchObject({ liked: before.liked, disliked: before.disliked, ready: true });
+      expect(after.likes.map((like) => like.name)).toEqual(before.likes.map((like) => like.name));
+      expect(after.likes[0]?.affinity).toBeCloseTo(before.likes[0]?.affinity ?? 0, 5);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it("shows a new rating on the next read, though the model is kept between reads", async () => {
+    const instance = await boot();
+    const call = await signedIn(instance);
+    const pool = new Pool({ connectionString: database.url });
+
+    try {
+      const { rows } = await pool.query('select id from "user" order by created_at desc limit 1');
+      const accountId = z.object({ id: z.string() }).parse(rows[0]).id;
+      const like = (index: number) =>
+        pool.query(
+          `insert into post_actions (account_id, post_id, kind, source, value, sync_state, tags)
+           values ($1, $2, 'favorite', 'gelbooru', 1, 'local', $3)`,
+          [accountId, `gelbooru:${index}`, JSON.stringify([{ name: "gel_tag", category: "general" }])]
+        );
+      const liked = async () => tasteProfileSchema.parse((await call("GET", "/taste?source=gelbooru")).json()).liked;
+
+      for (let index = 1; index <= 5; index += 1) {
+        // oxlint-disable-next-line no-await-in-loop
+        await like(index);
+      }
+
+      expect(await liked()).toBe(5);
+      expect(await liked()).toBe(5);
+
+      await like(6);
+
+      expect(await liked()).toBe(6);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it("is not ready on a Source with too few liked Posts, whatever the Account liked elsewhere", async () => {
+    const instance = await boot();
+    const call = await signedIn(instance);
+    const everything = postPageSchema.parse((await call("GET", "/posts?source=danbooru&q=scenery&limit=100")).json());
+
+    for (const post of everything.items.slice(0, 5)) {
+      await call("PUT", `/collections/favorites/items/${post.id}`);
+    }
+
+    expect(forYouPageSchema.parse((await call("GET", "/for-you?source=danbooru&seed=a")).json()).ready).toBe(true);
+    expect(forYouPageSchema.parse((await call("GET", "/for-you?source=gelbooru&seed=a")).json())).toMatchObject({
+      ready: false,
+      items: [],
+    });
+    expect(tasteProfileSchema.parse((await call("GET", "/taste?source=gelbooru")).json())).toMatchObject({ liked: 0, ready: false });
+  });
+
   it("keeps the reason of a down Vote, and a vote for low quality teaches no tag", async () => {
     const instance = await boot();
     const call = await signedIn(instance);
     const everything = postPageSchema.parse((await call("GET", "/posts?source=danbooru&q=scenery&limit=100")).json());
-    const [first, second] = everything.items.filter((post) => post.tags.some((tag) => tag.name === "lylouf"));
+    const [first, second] = await carrying(call, everything.items, "lylouf");
 
     expect(first && second).toBeTruthy();
 
-    for (const post of everything.items.filter((item) => !item.tags.some((tag) => tag.name === "lylouf")).slice(0, 6)) {
+    const others = new Set((await carrying(call, everything.items, "lylouf")).map((item) => item.id));
+
+    for (const post of everything.items.filter((item) => !others.has(item.id)).slice(0, 6)) {
       await call("PUT", `/collections/favorites/items/${post.id}`);
     }
 
@@ -275,5 +398,50 @@ describe("For You", () => {
 
     expect(second.items.some((item) => first.items.some((seen) => seen.id === item.id))).toBe(false);
     expect((await call("GET", "/for-you?cursor=abc")).statusCode).toBe(400);
+  });
+
+  it("ranks the same from the Tag catalog as from the Source's counts, with the Source's tag lookups refused", async () => {
+    const instance = await boot();
+    const first = await signedIn(instance);
+    const everything = postPageSchema.parse((await first("GET", "/posts?source=danbooru&q=scenery&limit=100")).json());
+    const liked = (await carrying(first, everything.items, "outdoors")).slice(0, 5);
+
+    for (const post of liked) {
+      await first("PUT", `/collections/favorites/items/${post.id}`);
+    }
+
+    await enough(first, 60);
+    const profile = tasteProfileSchema.parse((await first("GET", "/taste")).json());
+
+    expect(upstream.requests.some((path) => path.includes("name_comma"))).toBe(true);
+
+    // A second Account with the same Favorites, so nothing the first one kept can answer for it.
+    const second = await signedIn(instance);
+
+    for (const post of liked) {
+      await second("PUT", `/collections/favorites/items/${post.id}`);
+    }
+
+    await instance.get(CatalogRefresher).refresh("danbooru");
+    upstream.reset();
+    upstream.refuseTagLookups(true);
+    const { page: fromCatalog } = await enough(second, 60);
+    const profileAgain = tasteProfileSchema.parse((await second("GET", "/taste")).json());
+
+    expect(fromCatalog.ready).toBe(true);
+    expect(fromCatalog.items.length).toBeGreaterThan(0);
+    expect(profileAgain.likes.map((like) => like.name)).toEqual(profile.likes.map((like) => like.name));
+    // Ratings age by the clock, so affinities agree to a few digits, not exactly.
+    for (const [index, like] of profileAgain.likes.entries()) {
+      expect(like.affinity).toBeCloseTo(profile.likes[index]?.affinity ?? 0, 3);
+    }
+    // The fake's catalog holds only the tags its fixtures know, so a name outside it may still be asked (and is refused,
+    // which leaves the ranking as it was); a name the catalog holds never is.
+    const held = await tagNamesInCatalog();
+    const asked = upstream.requests
+      .filter((path) => path.startsWith("/tags.json"))
+      .flatMap((path) => (new URL(path, "http://x").searchParams.get("search[name_comma]") ?? "").split(","));
+
+    expect(asked.filter((name) => held.has(name))).toEqual([]);
   });
 });

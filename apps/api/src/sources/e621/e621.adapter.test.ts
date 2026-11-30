@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { runAdapterContract } from "../../../test/adapter-contract";
 import { baseUrls } from "../../../test/base-urls";
-import { type FakeBooru, startFakeBooru } from "../../../test/fake-boorus";
+import { E621_EXPORT_PATH, type FakeBooru, startFakeBooru } from "../../../test/fake-boorus";
 import type { SourceAdapter } from "../adapter";
 import type { SourceCredential } from "../credentials";
 import { MemoryBucketStore } from "../limits/bucket-store";
@@ -49,7 +49,18 @@ runAdapterContract("e621", () => ({
   holdsUnsafePosts: true,
   pool: { id: "31", unknownId: "9999", orderedPostIds: ["4996", "4990", "4998", "4991", "4999"] },
   notesPostId: "4990",
+  catalogTag: { name: "artist_one", category: "artist" },
 }));
+
+async function scanned() {
+  const tags = [];
+
+  for await (const page of adapter().reads.catalog?.scan() ?? []) {
+    tags.push(...page);
+  }
+
+  return tags;
+}
 
 describe("e621 adapter", () => {
   it("works without a key, and says who it is on every request", async () => {
@@ -190,5 +201,35 @@ describe("e621 adapter", () => {
     expect(knowledge.aliases).toEqual({ landscape: "scenery" });
     expect(knowledge.implications).toEqual({ scenery: ["outdoors", "nature"] });
     expect(knowledge.counts.scenery).toBeGreaterThan(0);
+  });
+
+  it("reads its catalog from the daily export in two requests, never from paged /tags.json", async () => {
+    const tags = await scanned();
+
+    expect(tags.length).toBeGreaterThan(0);
+    expect(upstream.requests).toEqual(["/db_exports.json", E621_EXPORT_PATH]);
+  });
+
+  it("folds export categories: species and lore to general with the code kept, contributor to artist, invalid and empty tags skipped", async () => {
+    const tags = await scanned();
+    const named = (name: string) => tags.find((tag) => tag.name === name);
+
+    expect(named("felid")).toMatchObject({ category: "general", sourceCategory: "5", postCount: 4 });
+    expect(named("lore_note")).toMatchObject({ category: "general", sourceCategory: "8" });
+    expect(named("contrib_user")).toMatchObject({ category: "artist", sourceCategory: "2", postCount: 3 });
+    expect(named("highres")).toMatchObject({ category: "meta", sourceCategory: "7" });
+    expect(named("series_x")).toMatchObject({ category: "copyright" });
+    expect(named("char_a")).toMatchObject({ category: "character" });
+    expect(named("invalid_tag")).toBeUndefined();
+    expect(named("unused_tag")).toBeUndefined();
+  });
+
+  it("refuses an export that does not match its checksum, and a refused one, instead of returning tags", async () => {
+    upstream.corruptExport();
+    await expect(scanned()).rejects.toMatchObject({ code: "upstream_unavailable" });
+
+    upstream.reset();
+    upstream.fail({ status: 403 });
+    await expect(scanned()).rejects.toMatchObject({ code: "upstream_unavailable" });
   });
 });

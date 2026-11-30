@@ -63,6 +63,15 @@ export type UpstreamCacheOptions = {
   observer?: CacheObserver;
 };
 
+export type RememberOptions = {
+  /**
+   * For a value that is the same for every reader but whose failures are not: the data lives under `key`, while a
+   * remembered "not found" and the single flight live under this key, so one reader's miss (say, anonymous) is never
+   * served to another who has a Credential.
+   */
+  failureKey?: string;
+};
+
 export type CacheResult = "hit" | "stale" | "negative" | "miss" | "coalesced";
 export type CacheObserver = (event: { resource: string; result: CacheResult }) => void;
 
@@ -110,9 +119,12 @@ export class UpstreamCache {
     key: string,
     ttlSeconds: number,
     schema: TSchema,
-    load: () => Promise<z.input<TSchema>>
+    load: () => Promise<z.input<TSchema>>,
+    options: RememberOptions = {}
   ): Promise<z.output<TSchema>> {
-    const entry = await this.read(key);
+    const failureKey = options.failureKey ?? key;
+    const stored = await this.read(key);
+    const entry = stored && "data" in stored ? stored : (await this.readFailure(key, failureKey, stored));
     const fresh = entry !== undefined && entry.fresh > this.now();
 
     if (entry && "missing" in entry) {
@@ -127,7 +139,7 @@ export class UpstreamCache {
         this.observe(key, fresh ? "hit" : "stale");
 
         if (!fresh) {
-          void this.fill(key, ttlSeconds, schema, load).catch((error: unknown) => {
+          void this.fill(key, ttlSeconds, schema, load, failureKey).catch((error: unknown) => {
             this.logger.warn(`Background refresh of ${key} failed: ${String(error)}`);
           });
         }
@@ -136,9 +148,9 @@ export class UpstreamCache {
       }
     }
 
-    this.observe(key, this.flights.has(key) ? "coalesced" : "miss");
+    this.observe(key, this.flights.has(failureKey) ? "coalesced" : "miss");
 
-    return this.fill(key, ttlSeconds, schema, load);
+    return this.fill(key, ttlSeconds, schema, load, failureKey);
   }
 
   /** What is stored under `key`, fresh or past its TTL, or null. Never asks the Source and never refreshes. */
@@ -170,19 +182,20 @@ export class UpstreamCache {
     key: string,
     ttlSeconds: number,
     schema: TSchema,
-    load: () => Promise<z.input<TSchema>>
+    load: () => Promise<z.input<TSchema>>,
+    failureKey: string
   ): Promise<z.output<TSchema>> {
-    const running = this.flights.get(key);
+    const running = this.flights.get(failureKey);
 
     if (running) {
       return running.then((value) => schema.parse(value));
     }
 
-    const flight = this.load(key, ttlSeconds, schema, load).finally(() => {
-      this.flights.delete(key);
+    const flight = this.load(key, ttlSeconds, schema, load, failureKey).finally(() => {
+      this.flights.delete(failureKey);
     });
 
-    this.flights.set(key, flight);
+    this.flights.set(failureKey, flight);
 
     return flight;
   }
@@ -191,7 +204,8 @@ export class UpstreamCache {
     key: string,
     ttlSeconds: number,
     schema: TSchema,
-    load: () => Promise<z.input<TSchema>>
+    load: () => Promise<z.input<TSchema>>,
+    failureKey: string
   ): Promise<z.output<TSchema>> {
     let fresh: z.output<TSchema>;
 
@@ -199,7 +213,7 @@ export class UpstreamCache {
       fresh = schema.parse(await load());
     } catch (error) {
       if (error instanceof SourceError && error.code === "not_found" && this.negativeSeconds > 0) {
-        await this.write(key, this.negativeSeconds, { missing: error.message }, this.negativeSeconds);
+        await this.write(failureKey, this.negativeSeconds, { missing: error.message }, this.negativeSeconds);
       }
 
       throw error;
@@ -221,6 +235,11 @@ export class UpstreamCache {
       .catch((error: unknown) => {
         this.logger.warn(`Cache write failed: ${String(error)}`);
       });
+  }
+
+  /** The remembered "not found" for a shared-data key, which lives under its own key; the stored entry itself when they are one. */
+  private async readFailure(key: string, failureKey: string, stored: z.infer<typeof entrySchema> | undefined) {
+    return stored ?? (failureKey === key ? undefined : await this.read(failureKey));
   }
 
   private async read(key: string): Promise<z.infer<typeof entrySchema> | undefined> {

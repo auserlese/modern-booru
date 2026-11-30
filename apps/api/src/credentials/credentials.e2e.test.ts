@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { credentialListSchema, credentialStatusSchema, postPageSchema, sourceListSchema } from "@unibooru/schemas";
+import { credentialStatusSchema, postPageSchema, sourceListSchema } from "@unibooru/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestApp } from "../../test/create-test-app";
@@ -107,6 +107,13 @@ function visitor(instance: NestFastifyApplication) {
   return { call, setCookies, cookie: () => cookie, forget: () => (cookie = "") };
 }
 
+/** The keys a visitor holds, as the Source list shows them. */
+const connectedOf = async (v: ReturnType<typeof visitor>) => ({
+  items: sourceListSchema
+    .parse((await v.call("GET", "/sources")).json())
+    .items.flatMap((item) => (item.credential ? [item.credential] : [])),
+});
+
 const connect = (v: ReturnType<typeof visitor>, source: string, user: string, key: string) =>
   v.call("POST", `/credentials/${source}`, { user, key });
 
@@ -122,7 +129,7 @@ describe("the ephemeral Credential flow", () => {
     expect(wrong.status).toBe(403);
     expect(wrong.json()).toMatchObject({ code: "forbidden" });
     expect(v.setCookies).toHaveLength(0);
-    expect(credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items).toEqual([]);
+    expect((await connectedOf(v)).items).toEqual([]);
 
     const right = await connect(v, "gelbooru", GELBOORU.user, GELBOORU.secret);
     const status = credentialStatusSchema.parse(right.json());
@@ -130,16 +137,16 @@ describe("the ephemeral Credential flow", () => {
     expect(right.status).toBe(200);
     expect(status).toMatchObject({ source: "gelbooru", user: GELBOORU.user });
     expect(new Date(status.expiresAt ?? 0).getTime() - now).toBe(120_000);
-    expect(Object.keys(status).toSorted()).toEqual(["expiresAt", "source", "storage", "user", "verifiedAt"]);
+    expect(Object.keys(status).toSorted()).toEqual(["expiresAt", "source", "storage", "user"]);
 
     const posts = await v.call("GET", "/posts?source=gelbooru");
 
     expect(posts.status).toBe(200);
     expect(gelbooru.requests.at(-1)).toContain(`api_key=${GELBOORU.secret}`);
 
-    const listed = await v.call("GET", "/credentials");
+    const listed = await v.call("GET", "/sources");
 
-    expect(credentialListSchema.parse(listed.json()).items).toHaveLength(1);
+    expect((await connectedOf(v)).items).toHaveLength(1);
 
     for (const body of [right.text, listed.text, posts.text, wrong.text]) {
       expect(body).not.toContain(GELBOORU.secret);
@@ -148,7 +155,7 @@ describe("the ephemeral Credential flow", () => {
 
     expect((await v.call("DELETE", "/credentials/gelbooru")).status).toBe(204);
     expect((await v.call("GET", "/posts?source=gelbooru")).status).toBe(428);
-    expect(credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items).toEqual([]);
+    expect((await connectedOf(v)).items).toEqual([]);
   });
 
   it("sets a httpOnly, SameSite=Strict cookie scoped to the API path, Secure only over https", async () => {
@@ -186,17 +193,12 @@ describe("the ephemeral Credential flow", () => {
     await connect(v, "e621", E621_A.user, E621_A.secret);
 
     expect(v.cookie()).toBe(first);
-    expect(
-      credentialListSchema
-        .parse((await v.call("GET", "/credentials")).json())
-        .items.map((item) => item.source)
-        .toSorted()
-    ).toEqual(["e621", "gelbooru"]);
+    expect((await connectedOf(v)).items.map((item) => item.source).toSorted()).toEqual(["e621", "gelbooru"]);
 
     await v.call("DELETE", "/credentials/gelbooru");
 
     expect(
-      credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items.map((item) => item.source)
+      (await connectedOf(v)).items.map((item) => item.source)
     ).toEqual(["e621"]);
   });
 
@@ -210,17 +212,17 @@ describe("the ephemeral Credential flow", () => {
 
     now += 100_000;
     // 200 s after connecting, past the 120 s TTL: only the use at 100 s kept it alive.
-    const statuses = credentialListSchema.parse((await v.call("GET", "/credentials")).json());
+    const statuses = (await connectedOf(v));
 
     expect(statuses.items).toHaveLength(1);
     expect(new Date(statuses.items[0]?.expiresAt ?? 0).getTime() - now).toBe(20_000);
 
     now += 15_000;
-    await v.call("GET", "/credentials");
+    await v.call("GET", "/sources");
     now += 10_000;
 
     // The status checks at 200 s and 215 s did not extend anything.
-    expect(credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items).toEqual([]);
+    expect((await connectedOf(v)).items).toEqual([]);
     expect((await v.call("GET", "/posts?source=gelbooru&q=other")).status).toBe(428);
   });
 
@@ -232,16 +234,16 @@ describe("the ephemeral Credential flow", () => {
 
     expect((await connect(v, "e621", E621_A.user, E621_A.secret)).status).toBe(200);
     expect(
-      credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items.map((item) => item.source)
+      (await connectedOf(v)).items.map((item) => item.source)
     ).toEqual(["e621"]);
   });
 
   it("ignores a cookie that is not an id we issued", async () => {
     const v = visitor(await boot());
-    const response = await v.call("GET", "/credentials", undefined, { cookie: `${CREDENTIAL_COOKIE}=not-a-session` });
+    const response = await v.call("GET", "/sources", undefined, { cookie: `${CREDENTIAL_COOKIE}=not-a-session` });
 
     expect(response.status).toBe(200);
-    expect(credentialListSchema.parse(response.json()).items).toEqual([]);
+    expect(sourceListSchema.parse(response.json()).items.filter((item) => item.credential)).toEqual([]);
   });
 
   it("maps what the Source says to typed errors and keeps nothing on failure", async () => {
@@ -264,7 +266,7 @@ describe("the ephemeral Credential flow", () => {
 
     expect(v.setCookies).toHaveLength(0);
     expect(fresh.setCookies).toHaveLength(0);
-    expect(credentialListSchema.parse((await v.call("GET", "/credentials")).json()).items).toEqual([]);
+    expect((await connectedOf(v)).items).toEqual([]);
 
     const wrongE621 = await connect(v, "e621", E621_A.user, "nope");
 
@@ -321,7 +323,7 @@ describe("CSRF", () => {
     expect((await v.call("DELETE", "/credentials/gelbooru", undefined, { origin: "http://evil.example" })).status).toBe(403);
     expect(gelbooru.requests).toHaveLength(0);
     expect((await v.call("POST", "/credentials/gelbooru", body, { origin: "http://other.example" })).status).toBe(200);
-    expect((await v.call("GET", "/credentials", undefined, {})).status).toBe(200);
+    expect((await v.call("GET", "/sources", undefined, {})).status).toBe(200);
   });
 });
 

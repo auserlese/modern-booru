@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import type { Note } from "@unibooru/schemas";
 
 import type { UpstreamNote } from "./adapter";
@@ -51,7 +52,7 @@ export function noteText(body: string): string {
 }
 
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
-const clamp = (value: number) => Math.min(100, Math.max(0, value));
+const percent = (value: number) => clamp(value, 0, 100);
 
 /**
  * Pixels of the Post's original image to percent of its width and height. A box that sticks out of the image
@@ -65,8 +66,8 @@ export function toPercentNotes(notes: readonly UpstreamNote[], image: { width: n
       return [];
     }
 
-    const x = clamp((note.x / image.width) * 100);
-    const y = clamp((note.y / image.height) * 100);
+    const x = percent((note.x / image.width) * 100);
+    const y = percent((note.y / image.height) * 100);
 
     return [
       {

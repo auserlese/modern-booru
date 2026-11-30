@@ -11,3 +11,5 @@ export * from "./follows";
 export * from "./extras";
 export * from "./post-detail";
 export * from "./taste";
+export * from "./history";
+export * from "./events";

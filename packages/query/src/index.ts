@@ -2,6 +2,7 @@ export * from "./ast";
 export { capabilitiesFor } from "./capabilities";
 export type { MetaKey, QueryCapabilities } from "./capabilities";
 export { compile, normalize } from "./compile";
+export { followTargetOf, type FollowTargetOf } from "./follow-target";
 export type { CompileHints, CompileResult, Plan, PlanError } from "./compile";
 export { blacklistedBy, compileBlacklist, parseBlacklistEntry } from "./blacklist";
 export type { BlacklistEntryParse, CompiledBlacklist } from "./blacklist";

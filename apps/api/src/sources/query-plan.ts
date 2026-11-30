@@ -30,7 +30,7 @@ export type PlanInput = {
   safe: boolean;
   capabilities: Parameters<typeof compile>[1];
   /** Aliases, implications and counts for tag names. Only called when the Query has to be split. */
-  knowledge: (names: string[]) => Promise<TagKnowledge>;
+  knowledge: (names: string[], options?: { live: boolean }) => Promise<TagKnowledge>;
 };
 
 const texts = (terms: readonly Term[]) => terms.map((term) => serializeTerm(term));
@@ -57,6 +57,9 @@ function failure(result: Extract<CompileResult, { ok: false }>): SourceError {
   });
 }
 
+const isSplit = (candidate: CompileResult) =>
+  candidate.ok ? candidate.plan.local.length > 0 : candidate.error.kind === "unplaceable";
+
 /** Compiles the request's Query for the Source, or passes the text through untouched in raw mode. */
 export async function planQuery(input: PlanInput): Promise<RequestPlan> {
   if (input.raw) {
@@ -73,21 +76,30 @@ export async function planQuery(input: PlanInput): Promise<RequestPlan> {
   let result = compile(narrowed, input.capabilities);
 
   // Only a split Query benefits from what the Source knows about its tags, so the lookups are not paid otherwise.
-  const split = result.ok ? result.plan.local.length > 0 : result.error.kind === "unplaceable";
+  if (isSplit(result)) {
+    const names = relationNames(narrowed);
+    const lookup = (live: boolean) =>
+      input.knowledge(names, { live }).catch((error: unknown) => {
+        if (error instanceof SourceError) {
+          return null;
+        }
 
-  if (split) {
-    const known = await input.knowledge(relationNames(narrowed)).catch((error: unknown) => {
-      if (error instanceof SourceError) {
-        return null;
-      }
-
-      throw error;
-    });
-
-    if (known) {
-      result = compile(applyRelations(narrowed, known), input.capabilities, {
+        throw error;
+      });
+    const compileWith = (known: TagKnowledge) =>
+      compile(applyRelations(narrowed, known), input.capabilities, {
         tagCounts: new Map(Object.entries(known.counts)),
       });
+    let known = await lookup(false);
+
+    if (known) {
+      result = compileWith(known);
+
+      // Implications too young to trust were left out; the Source may know of one that makes this Query fit.
+      if (known.deferred && isSplit(result)) {
+        known = (await lookup(true)) ?? known;
+        result = compileWith(known);
+      }
     }
   }
 

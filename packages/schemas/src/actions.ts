@@ -22,6 +22,10 @@ export const voteValueSchema = z.union([z.literal(-1), z.literal(0), z.literal(1
 export type VoteValue = z.infer<typeof voteValueSchema>;
 
 export const actionKindSchema = z.enum(["favorite", "vote"]);
+
+/** Where a Favorite or Vote came from: made here, or read from the Source's own history by an import. */
+export const actionOriginSchema = z.enum(["local", "import"]);
+export type ActionOrigin = z.infer<typeof actionOriginSchema>;
 export type ActionKind = z.infer<typeof actionKindSchema>;
 
 /** The viewer's own Favorite and Vote on one Post, with their sync state. */

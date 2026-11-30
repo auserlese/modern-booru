@@ -28,6 +28,7 @@ The browser only ever talks to the web container, so cookies are first-party and
 | `/` | static files, `index.html` for any route that is not a file | `/assets/*` is immutable for a year, everything else `no-cache` |
 | `/api/*` | `api:3000`, prefix removed | `Cache-Control: no-store`. Better Auth is `/api/auth/*` (there is no separate `/auth`) |
 | `/api/media/*`, `/api/posts/:id/download` | `api:3000` | `proxy_buffering off`, `Range` passed through, 5 minute timeouts, `Cache-Control: private` |
+| `/api/events` | `api:3000` | Server-sent events for live updates: `proxy_buffering off`, no caching, a 5 minute read timeout over the API's 25 second heartbeat |
 | `/img/*` | `imagor:8000`, prefix removed | The signature is the authorization; imagor's own cache headers stay |
 | `/healthz` | nginx | For the container healthcheck. The API's own are `/api/health/live` (container healthcheck, no dependencies) and `/api/health/ready` (503 when Postgres, Redis, imagor or a queue is down) |
 | `/api/metrics` | nothing | nginx answers 404. Prometheus scrapes `api:3000/metrics` on the compose network with `METRICS_TOKEN` (see docs/api-platform.md) |
@@ -58,7 +59,7 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `TRUSTED_PROXY_CIDR` | no | See above |
 | `SAFE_MODE_LOCKED`, `MEDIA_ORIGIN_SOURCES`, `CREDENTIAL_TTL_SECONDS`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
 | `SOURCE_GLOBAL_RATE_FACTOR` | no | Ceiling over every per-Credential bucket, as a multiple of the Source's own budget (default 2, 0 = off) |
-| `UPSTREAM_USER_AGENT`, `E621_USER_AGENT` | no | Name a contact |
+| `UPSTREAM_USER_AGENT`, `E621_USER_AGENT`, `DANBOORU_USER_AGENT` | no | Name a contact |
 | `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |
 | `SAUCENAO_API_KEY` | no | Turns on SauceNAO reverse search |
 | `IMAGOR_RESULT_MAX_AGE_HOURS` | no | Result cache age limit, default 720 |

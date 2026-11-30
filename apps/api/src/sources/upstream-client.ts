@@ -140,6 +140,14 @@ export class UpstreamClient {
   }
 
   /**
+   * A file the Source publishes (a daily export), as the open response so the body can be streamed to disk. `url`
+   * may point at another host than the API, such as the Source's CDN. Takes a rate limit slot like any request.
+   */
+  async download(url: string, options: GetJsonOptions = {}): Promise<Response> {
+    return this.send(url, {}, options, "*/*");
+  }
+
+  /**
    * A write: POST or DELETE with a form body. Rate limited under the writer's own bucket like any request.
    * Non-2xx answers other than slow-down and 5xx come back as `UpstreamStatusError`, for the adapter to
    * judge (a repeat of something already done is a success for it).

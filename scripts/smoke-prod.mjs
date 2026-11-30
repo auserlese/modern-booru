@@ -435,7 +435,7 @@ try {
   const preferences = await call("PUT", "/api/preferences", { body: { theme: "mocha" } });
 
   assert.equal(preferences.status, 200, await preferences.text());
-  assert.equal((await json(await call("GET", "/api/preferences"))).preferences.theme, "mocha");
+  assert.equal((await json(await call("GET", "/api/me"))).preferences.preferences.theme, "mocha");
   step("a theme preference is saved and read back");
 
   const saved = await call("POST", "/api/credentials/danbooru", { body: { user: "e2e-user", key: "e2e-danbooru-key", save: true } });

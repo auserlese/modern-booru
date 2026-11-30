@@ -1,3 +1,4 @@
+import { chunk, uniq } from "es-toolkit";
 import { makePoolId, type PoolCategory, type SourceId } from "@unibooru/schemas";
 import { z } from "zod";
 
@@ -5,7 +6,7 @@ import type { SourcePool, SourcePoolPage, SourcePoolPosts, SourcePost, SourceRea
 import type { RequestContext } from "../credentials";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
-import { chunk, loosely } from "./helpers";
+import { loosely } from "./helpers";
 
 type PoolReads = NonNullable<SourceReads["pools"]>;
 
@@ -105,7 +106,7 @@ export type IdListPoolsConfig = {
 export function idListPools(config: IdListPoolsConfig): PoolReads {
   const { source } = config;
   const fetchCovers = async (rows: IdListRow[], context?: RequestContext): Promise<Map<number, SourcePost>> => {
-    const firsts = [...new Set(rows.flatMap((row) => (row.post_ids[0] === undefined ? [] : [row.post_ids[0]])))];
+    const firsts = uniq(rows.flatMap((row) => (row.post_ids[0] === undefined ? [] : [row.post_ids[0]])));
     const groups = await Promise.all(chunk(firsts, config.idsPerFetch).map((ids) => config.postsByIds(ids, context)));
 
     return new Map(groups.flat().map((post) => [Number(post.sourceId), post]));

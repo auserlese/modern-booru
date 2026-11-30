@@ -86,6 +86,8 @@ export function dapiCategory(code: number): TagCategory {
 }
 
 export const dapiTagSchema = z.object({
+  /** The cursor of a catalog sweep (`after_id`); absent from a build that does not number its tags. */
+  id: z.coerce.number().int().positive().optional(),
   name: z.string(),
   count: z.coerce.number().int().nonnegative(),
   type: z.coerce.number().int(),
@@ -111,6 +113,7 @@ export function parseTagXml(xml: string): DapiTag[] {
       [...(element[1] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)].map((match) => [match[1] ?? "", match[2] ?? ""])
     );
     const row = dapiTagSchema.safeParse({
+      id: attributes.get("id"),
       name: attributes.get("name"),
       count: attributes.get("count"),
       type: attributes.get("type"),

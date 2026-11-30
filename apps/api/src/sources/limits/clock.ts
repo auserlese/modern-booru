@@ -1,3 +1,5 @@
+import { delay } from "es-toolkit";
+
 /** Injected so rate limiting is testable without real waiting. */
 export type Clock = {
   now(): number;
@@ -6,7 +8,7 @@ export type Clock = {
 
 export const systemClock: Clock = {
   now: () => Date.now(),
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep: delay,
 };
 
 export const CLOCK = Symbol("CLOCK");

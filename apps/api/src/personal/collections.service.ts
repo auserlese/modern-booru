@@ -308,6 +308,27 @@ export class CollectionsService {
     return { memberships };
   }
 
+  /** Which of these Posts are in the Account's Favorites. Reads only: Favorites is not made for it. */
+  async favoritePostIds(accountId: string, postIds: readonly string[]): Promise<Set<string>> {
+    if (postIds.length === 0) {
+      return new Set();
+    }
+
+    const rows = await this.db
+      .select({ postId: collectionItems.postId })
+      .from(collectionItems)
+      .innerJoin(collections, eq(collections.id, collectionItems.collectionId))
+      .where(
+        and(
+          eq(collections.userId, accountId),
+          eq(collections.kind, "favorites"),
+          inArray(collectionItems.postId, [...postIds])
+        )
+      );
+
+    return new Set(rows.map((row) => row.postId));
+  }
+
   /** The Account's Favorites, made on first use. */
   async favorites(accountId: string): Promise<CollectionRow> {
     const find = async () =>

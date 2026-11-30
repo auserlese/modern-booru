@@ -1,6 +1,7 @@
 import { Logger, Module } from "@nestjs/common";
 import type { Redis } from "ioredis";
 
+import { TagCatalog } from "../catalog/tag-catalog";
 import { CredentialVaultModule } from "../credentials/credential-vault.module";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
@@ -85,6 +86,7 @@ const upstreamLog = new Logger("Upstream");
             })
           : null,
     },
+    TagCatalog,
     SourcesService,
     ExtrasService,
   ],

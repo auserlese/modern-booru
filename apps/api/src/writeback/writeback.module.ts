@@ -4,6 +4,7 @@ import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { CredentialVaultModule } from "../credentials/credential-vault.module";
 import { TrustedOriginGuard } from "../credentials/trusted-origin.guard";
+import { EventsModule } from "../events/events.module";
 import { QueueMonitor } from "../platform/queue-monitor";
 import { RequestContext } from "../platform/request-context";
 import { SourcesModule } from "../sources/sources.module";
@@ -15,7 +16,7 @@ import { WritebackController } from "./writeback.controller";
 import { WritebackRunner } from "./writeback-runner";
 
 @Module({
-  imports: [SourcesModule, CredentialVaultModule],
+  imports: [SourcesModule, CredentialVaultModule, EventsModule],
   controllers: [WritebackController],
   providers: [
     TrustedOriginGuard,

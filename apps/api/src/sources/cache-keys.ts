@@ -7,3 +7,19 @@ export const cacheKeys = {
   post: (upstream: string, scope: string, nativeId: string) => `post:${upstream}:${scope}:${nativeId}`,
   comments: (upstream: string, scope: string, nativeId: string) => `comments:${upstream}:${scope}:${nativeId}`,
 };
+
+const sharedTag = (kind: "tag" | "autocomplete" | "knowledge") => (upstream: string, scope: string, rest: string) => ({
+  data: `${kind}:${upstream}:${rest}`,
+  failure: `failure:${kind}:${upstream}:${scope}:${rest}`,
+});
+
+/**
+ * Tag reads are the same for every reader (names, categories, counts, aliases), so `data` has no scope and every
+ * Account shares it. `failure` keeps the scope: a remembered miss or an in-flight error made without a Credential is
+ * never served to a reader who has one (Gelbooru answers 401 anonymously).
+ */
+export const tagCacheKeys = {
+  tag: sharedTag("tag"),
+  autocomplete: sharedTag("autocomplete"),
+  knowledge: sharedTag("knowledge"),
+};

@@ -1,4 +1,5 @@
-import { e621Query } from "@unibooru/query";
+import { chunk, uniq } from "es-toolkit";
+import { e621Query, type TagRelations } from "@unibooru/query";
 import {
   makePostId,
   type MediaKind,
@@ -9,6 +10,7 @@ import {
 import { z } from "zod";
 
 import type {
+  CatalogRelation,
   ListPostsParams,
   SourceAdapter,
   SourceReads,
@@ -29,8 +31,9 @@ import { attemptWrite } from "../shared/helpers";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { SourceError } from "../errors";
 import type { BucketConfig } from "../limits/token-bucket";
-import { VIDEO_MIME, chunk, extensionOf, kindOfExtension, notFound, safeJson } from "../shared/helpers";
+import { VIDEO_MIME, extensionOf, kindOfExtension, notFound, safeJson } from "../shared/helpers";
 import { type UpstreamClient, UpstreamStatusError } from "../upstream-client";
+import { scanE621Export } from "./e621.export";
 import {
   type E621Post,
   e621AutocompleteSchema,
@@ -38,6 +41,7 @@ import {
   e621PostListSchema,
   e621SinglePostSchema,
   e621RelationListSchema,
+  e621RelationRowSchema,
   e621TagListSchema,
 } from "./e621.schemas";
 
@@ -71,6 +75,8 @@ const MAX_LIMIT = 320;
 const TAG_LOOKUP_CHUNK = 100;
 /** Rows one relation lookup may return (e621 allows up to 320). */
 const RELATION_LIMIT = 200;
+/** A relations sweep reads the most e621 gives per request. */
+const RELATION_SWEEP_PAGE = 320;
 
 function ordersByID(query: string): boolean {
   return query
@@ -192,6 +198,17 @@ export class E621Adapter implements SourceAdapter {
     };
     // e621ng's `pools.json` (`search[name_matches]`, `post_ids` in Pool order) and `notes.json` (`search[post_id]`).
     this.reads = {
+      // The daily export, not ~5,000 paged `/tags.json` requests: e621 asks bulk readers to use it.
+      catalog: { scan: () => scanE621Export(this.client) },
+      relations: { scan: () => this.scanRelations() },
+      // `votedup:` and `voteddown:` only answer for the account the request signs in as.
+      history: {
+        searches: (login) => ({
+          favorites: `fav:${login}`,
+          upVotes: `votedup:${login}`,
+          downVotes: `voteddown:${login}`,
+        }),
+      },
       pools: idListPools({
         source: "e621",
         request: (path, params, context) => this.request(path, params, context),
@@ -308,8 +325,15 @@ export class E621Adapter implements SourceAdapter {
    * Aliases and implications from `tag_aliases.json` and `tag_implications.json`. e621ng's `search[antecedent_name]`
    * takes names split at a space or a comma (`TagRelationship.search`), `search[status]=active` keeps the applied ones.
    */
-  async tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge> {
-    const unique = [...new Set(names)].slice(0, TAG_LOOKUP_CHUNK);
+  async tagKnowledge(
+    names: readonly string[],
+    context?: RequestContext,
+    options?: {
+      localCounts?: (names: string[]) => Promise<Record<string, number>>;
+      localRelations?: (names: string[]) => Promise<TagRelations & { deferred: boolean }>;
+    }
+  ): Promise<TagKnowledge> {
+    const unique = uniq(names).slice(0, TAG_LOOKUP_CHUNK);
 
     if (unique.length === 0) {
       return { aliases: {}, implications: {}, counts: {} };
@@ -323,18 +347,93 @@ export class E621Adapter implements SourceAdapter {
           context
         )
       );
-    const aliasRows = await relations("/tag_aliases.json", unique, RELATION_LIMIT);
-    const aliases = Object.fromEntries(aliasRows.map((row) => [row.antecedent_name, row.consequent_name]));
-    const canonical = [...new Set(unique.map((name) => aliases[name] ?? name))];
-    const tags = await this.tagsByName(canonical, context);
+    const local = await options?.localRelations?.(unique);
+    const aliases = local
+      ? { ...local.aliases }
+      : Object.fromEntries(
+          (await relations("/tag_aliases.json", unique, RELATION_LIMIT)).map((row) => [
+            row.antecedent_name,
+            row.consequent_name,
+          ])
+        );
+    const canonical = uniq(unique.map((name) => aliases[name] ?? name));
+    const counts: Record<string, number> = { ...(await options?.localCounts?.(canonical)) };
+    const missing = canonical.filter((name) => counts[name] === undefined);
+
+    for (const tag of missing.length > 0 ? await this.tagsByName(missing, context) : []) {
+      counts[tag.name] = tag.postCount ?? 0;
+    }
+
+    if (local) {
+      return {
+        aliases,
+        implications: Object.fromEntries(
+          Object.entries(local.implications).map(([name, implied]) => [name, [...implied]])
+        ),
+        counts,
+        ...(local.deferred ? { deferred: true } : {}),
+      };
+    }
 
     return {
       aliases,
       implications: await implicationClosure(canonical, (frontier) =>
         relations("/tag_implications.json", frontier, RELATION_LIMIT)
       ),
-      counts: Object.fromEntries(tags.map((tag) => [tag.name, tag.postCount ?? 0])),
+      counts,
     };
+  }
+
+  /**
+   * Every active alias, then every active implication, newest id first. `page=b<id>` is e621ng's id bound: unlike
+   * the page number it has no depth cap. `only` is ignored by these endpoints, so each row arrives whole.
+   */
+  private async *scanRelations(): AsyncGenerator<CatalogRelation[]> {
+    for (const [kind, path] of [
+      ["alias", "/tag_aliases.json"],
+      ["implication", "/tag_implications.json"],
+    ] as const) {
+      let before: number | null = null;
+
+      for (;;) {
+        // oxlint-disable-next-line no-await-in-loop
+        const raw = await this.request(
+          path,
+          {
+            "search[status]": "active",
+            limit: RELATION_SWEEP_PAGE,
+            ...(before === null ? {} : { page: `b${before}` }),
+          },
+          undefined
+        );
+        const rows = Array.isArray(raw) ? raw : null;
+
+        if (!rows) {
+          throw new SourceError("upstream_unavailable", `e621 sent no ${kind} list.`);
+        }
+
+        // One odd row must not stop the whole refresh, so rows are read one by one.
+        const parsed = rows.flatMap((row) => {
+          const result = e621RelationRowSchema.safeParse(row);
+
+          return result.success && result.data.status === "active" ? [result.data] : [];
+        });
+        const ids = parsed.map((row) => row.id);
+
+        yield parsed.map((row) => ({
+          kind,
+          antecedent: row.antecedent_name,
+          consequent: row.consequent_name,
+          createdAt: new Date(row.created_at),
+        }));
+
+        if (rows.length < RELATION_SWEEP_PAGE || ids.length === 0) {
+          break;
+        }
+
+        before = Math.min(...ids);
+      }
+    }
   }
 
   private nextCursor(

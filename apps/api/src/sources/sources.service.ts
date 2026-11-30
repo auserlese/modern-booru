@@ -1,3 +1,4 @@
+import { uniq } from "es-toolkit";
 import { createHash } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
@@ -7,6 +8,7 @@ import {
   type Showcase,
   type SourceId,
   type SourceList,
+  type SourceSummary,
   type Tag,
   parsePostId,
   safeRatings,
@@ -14,6 +16,7 @@ import {
 } from "@unibooru/schemas";
 
 import { ANONYMOUS, type Viewer } from "../auth/viewer";
+import { TagCatalog } from "../catalog/tag-catalog";
 import { type CredentialScope, CredentialVault } from "../credentials/credential-vault";
 import { BlacklistService } from "../personal/blacklist.service";
 import { SafeModePolicy } from "../preferences/safe-mode";
@@ -25,7 +28,7 @@ import {
   tagKnowledgeSchema,
   type TagKnowledge,
 } from "./adapter";
-import { cacheKeys } from "./cache-keys";
+import { cacheKeys, tagCacheKeys } from "./cache-keys";
 import type { UpstreamCache } from "./cache";
 import type { SourceCredential } from "./credentials";
 import { SourceError } from "./errors";
@@ -75,6 +78,9 @@ function keyOf(parts: unknown[]): string {
   return createHash("sha1").update(JSON.stringify(parts)).digest("hex");
 }
 
+/** One page of Posts as the API reads them, whole, before the grid's slimmer shape and the viewer's own state go on. */
+export type PostListing = Omit<PostPage, "items" | "follow" | "tagCounts"> & { items: Post[] };
+
 /** Facade the controllers use: cache, Safe mode and Rendition signing around the adapters. */
 @Injectable()
 export class SourcesService {
@@ -85,22 +91,42 @@ export class SourcesService {
     @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy,
     @Inject(BlacklistService) private readonly blacklist: BlacklistService,
     @Inject(CredentialVault) private readonly vault: CredentialVault,
-    @Inject(SAUCENAO) private readonly sauce: SauceNaoClient | null
+    @Inject(SAUCENAO) private readonly sauce: SauceNaoClient | null,
+    @Inject(TagCatalog) private readonly catalog: TagCatalog
   ) {}
 
-  listSources(): SourceList {
+  /** What each Source declares, the same for every visitor. */
+  declaredSources(): Omit<SourceSummary, "credential">[] {
+    return this.registry.all().map(({ info }) => ({
+      id: info.id,
+      name: info.name,
+      host: info.host,
+      auth: info.auth,
+      userLabel: info.userLabel,
+      hint: info.hint,
+      perk: info.perk,
+      serverKey: this.registry.hasServerKey(info.id),
+      // The server's SauceNAO key gives every Source a reverse image search, which no Source's own API does.
+      capabilities:
+        this.sauce && !info.capabilities.includes("reverse_search")
+          ? [...info.capabilities, "reverse_search" as const]
+          : info.capabilities,
+    }));
+  }
+
+  /** The Sources with the key this visitor connected for each, so one answer says what can be read and what is unlocked. */
+  async listSources(viewer: Viewer): Promise<SourceList> {
+    const statuses = await this.vault.statuses(viewer.credentialSession, viewer.account?.id ?? null);
+
     return {
-      items: this.registry
-        .all()
-        .map((adapter) =>
-          Object.assign({ serverKey: this.registry.hasServerKey(adapter.info.id) }, adapter.info, {
-            // The server's SauceNAO key gives every Source a reverse image search, which no Source's own API does.
-            capabilities:
-              this.sauce && !adapter.info.capabilities.includes("reverse_search")
-                ? [...adapter.info.capabilities, "reverse_search" as const]
-                : adapter.info.capabilities,
-          })
-        ),
+      items: this.declaredSources().map((source) => {
+        const mine = statuses.filter((status) => status.source === source.id);
+
+        return Object.assign(source, {
+          credential: mine.find((status) => status.storage === "session") ?? mine[0] ?? null,
+        });
+      }),
+      savingEnabled: this.vault.savingEnabled,
     };
   }
 
@@ -124,7 +150,7 @@ export class SourcesService {
    * page read, so nothing is skipped or repeated; a page may still come back short, or empty with a cursor,
    * and the UI keeps loading until the cursor is null.
    */
-  async listPosts({ source, q, raw, cursor, limit }: PostQuery, viewer: Viewer): Promise<PostPage> {
+  async listPosts({ source, q, raw, cursor, limit }: PostQuery, viewer: Viewer): Promise<PostListing> {
     const adapter = this.registry.get(source);
     const credential = await this.vault.scopeFor(viewer, source);
     const safe = await this.safeMode.isSafe(viewer);
@@ -133,7 +159,7 @@ export class SourcesService {
       raw,
       safe,
       capabilities: capabilitiesFor(adapter.query, credential.context !== undefined),
-      knowledge: (names) => this.tagKnowledge(source, names, credential),
+      knowledge: (names, options) => this.tagKnowledge(source, names, credential, options?.live),
     });
     const blacklist = await this.blacklist.forViewer(viewer);
     const applied = {
@@ -169,7 +195,8 @@ export class SourcesService {
           })
       );
       // Safe mode is also checked here, whatever the Source did with the text: raw mode can carry its own rating.
-      const kept = page.items.filter(
+      // oxlint-disable-next-line no-await-in-loop
+      const kept = (await this.dressed(source, page.items)).filter(
         (post) =>
           (!safe || safeRatings.includes(post.rating)) && matches(toMatchable(post), plan.local)
       );
@@ -226,8 +253,9 @@ export class SourcesService {
   async getPost(id: string, viewer: Viewer): Promise<Post> {
     const post = await this.getSourcePost(id, viewer);
     const blacklist = await this.blacklist.forViewer(viewer);
+    const [dressed = post] = await this.dressed(post.source, [post]);
 
-    return this.toPost(post, blacklist.markFor(post.source, toMatchable(post)));
+    return this.toPost(dressed, blacklist.markFor(post.source, toMatchable(post)));
   }
 
   /** The Post straight from its Source, bypassing the cache: what a snapshot refresh needs. Throws `not_found` for a deleted Post. */
@@ -251,7 +279,14 @@ export class SourcesService {
       cacheKeys.post(this.registry.upstreamId(parsed.source), scope, parsed.nativeId),
       TTL.post,
       sourcePostSchema,
-      () => adapter.getPost(parsed.nativeId, context)
+      () =>
+        adapter.getPost(
+          parsed.nativeId,
+          context,
+          adapter.reads.catalog
+            ? { localCounts: (names) => this.catalog.counts(parsed.source, names) }
+            : undefined
+        )
     );
 
     // Safe mode hides, it does not reveal that an unsafe post exists.
@@ -262,18 +297,38 @@ export class SourcesService {
     return post;
   }
 
+  /**
+   * `live` skips the Tag catalog's relations and asks the Source, which a Query asks for once when an implication
+   * too young to trust might be what lets it fit. The two answers are cached apart.
+   */
   private tagKnowledge(
     source: SourceId,
     names: string[],
-    { context, scope }: CredentialScope
+    { context, scope }: CredentialScope,
+    live = false
   ): Promise<TagKnowledge> {
     const adapter = this.registry.get(source);
+    const useCatalog = !live && adapter.reads.relations !== undefined;
+    const key = tagCacheKeys.knowledge(
+      this.registry.upstreamId(source),
+      scope,
+      keyOf([names.toSorted(), useCatalog ? "catalog" : "live"])
+    );
 
     return this.cache.remember(
-      `knowledge:${this.registry.upstreamId(source)}:${scope}:${keyOf(names.toSorted())}`,
+      key.data,
       TTL.tag,
       tagKnowledgeSchema,
-      () => adapter.tagKnowledge(names, context)
+      async () => {
+        // Read once, so the answer and the choice of local relations agree; null means the catalog could not answer.
+        const local = useCatalog ? await this.catalog.relations(source, names) : null;
+
+        return adapter.tagKnowledge(names, context, {
+          localCounts: (wanted) => this.catalog.counts(source, wanted),
+          ...(local ? { localRelations: () => Promise.resolve(local) } : {}),
+        });
+      },
+      { failureKey: key.failure }
     );
   }
 
@@ -281,9 +336,11 @@ export class SourcesService {
     const adapter = this.registry.get(source);
     const { context, scope } = await this.vault.scopeFor(viewer, source);
 
-    return this.cache.remember(`tag:${this.registry.upstreamId(source)}:${scope}:${name}`, TTL.tag, tagSchema, () =>
-      adapter.getTag(name, context)
-    );
+    const key = tagCacheKeys.tag(this.registry.upstreamId(source), scope, name);
+
+    return this.cache.remember(key.data, TTL.tag, tagSchema, () => adapter.getTag(name, context), {
+      failureKey: key.failure,
+    });
   }
 
   async autocompleteTags(
@@ -295,11 +352,14 @@ export class SourcesService {
     const adapter = this.registry.get(source);
     const { context, scope } = await this.vault.scopeFor(viewer, source);
 
+    const key = tagCacheKeys.autocomplete(this.registry.upstreamId(source), scope, keyOf([prefix, limit]));
+
     return this.cache.remember(
-      `autocomplete:${this.registry.upstreamId(source)}:${scope}:${keyOf([prefix, limit])}`,
+      key.data,
       TTL.autocomplete,
       sourceTagListSchema,
-      () => adapter.autocompleteTags(prefix, limit, context)
+      () => adapter.autocompleteTags(prefix, limit, context),
+      { failureKey: key.failure }
     );
   }
 
@@ -307,14 +367,26 @@ export class SourcesService {
    * How many Posts each tag has on the Source, for the names it knows. Read in small batches and kept like any tag
    * lookup; a Source that cannot answer gives fewer names, never an error.
    */
-  async tagCounts(source: SourceId, names: readonly string[], viewer: Viewer): Promise<Record<string, number>> {
-    const credential = await this.vault.scopeFor(viewer, source);
-    const counts: Record<string, number> = {};
+  async tagCounts(
+    source: SourceId,
+    names: readonly string[],
+    viewer: Viewer,
+    upstreamLimit = names.length
+  ): Promise<Record<string, number>> {
+    // The catalog answers what it has for every name; only the first `upstreamLimit` names it misses cost the Source a request.
+    const counts = await this.catalog.counts(source, names);
+    const missing = names.filter((name) => counts[name] === undefined).slice(0, upstreamLimit);
 
-    for (let at = 0; at < names.length; at += TAG_COUNT_BATCH) {
+    if (missing.length === 0) {
+      return counts;
+    }
+
+    const credential = await this.vault.scopeFor(viewer, source);
+
+    for (let at = 0; at < missing.length; at += TAG_COUNT_BATCH) {
       try {
         // oxlint-disable-next-line no-await-in-loop
-        const knowledge = await this.tagKnowledge(source, names.slice(at, at + TAG_COUNT_BATCH), credential);
+        const knowledge = await this.tagKnowledge(source, missing.slice(at, at + TAG_COUNT_BATCH), credential);
 
         Object.assign(counts, knowledge.counts);
       } catch {
@@ -323,6 +395,14 @@ export class SourcesService {
     }
 
     return counts;
+  }
+
+  /**
+   * Posts whose tags carry what the Tag catalog knows (category, count). Done after the cache, so a refresh shows at
+   * once and no cached page keeps an old category. Sources without a catalog are left alone and cost no query.
+   */
+  private dressed<T extends { tags: SourcePost["tags"] }>(source: SourceId, posts: readonly T[]): Promise<T[]> {
+    return this.registry.get(source).reads.catalog ? this.catalog.dress(source, posts) : Promise.resolve([...posts]);
   }
 
   /** What a search on this Source can carry for this reader: a Credential can lift the tag limit. */
@@ -345,8 +425,20 @@ export class SourcesService {
     const blacklist = await this.blacklist.forViewer(viewer);
     const items: Post[] = [];
     let hidden = 0;
+    const sources = uniq(posts.map((post) => post.source));
+    const dressedById = new Map(
+      (
+        await Promise.all(
+          sources.map((source) => this.dressed(source, posts.filter((candidate) => candidate.source === source)))
+        )
+      )
+        .flat()
+        .map((post) => [post.id, post])
+    );
 
-    for (const post of posts) {
+    for (const original of posts) {
+      const post = dressedById.get(original.id) ?? original;
+
       if (safe && !safeRatings.includes(post.rating)) {
         hidden += 1;
         continue;

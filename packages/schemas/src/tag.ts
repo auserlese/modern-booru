@@ -21,5 +21,11 @@ export const tagSchema = z.object({
 });
 export type Tag = z.infer<typeof tagSchema>;
 
+/** How many Posts of a page carry a Tag, for the sidebar and the refine chips. */
+export const tagCountSchema = tagSchema.pick({ name: true, category: true }).extend({
+  count: z.number().int().positive(),
+});
+export type TagCount = z.infer<typeof tagCountSchema>;
+
 export const tagListSchema = z.object({ items: z.array(tagSchema) });
 export type TagList = z.infer<typeof tagListSchema>;

@@ -100,7 +100,8 @@ Readiness messages are `unreachable` or `timed out`, never an address. The queue
 | `http_request_duration_seconds` (histogram) | `method`, `route` (the pattern, `unmatched` for 404s), `status` |
 | `upstream_requests_total`, `upstream_request_duration_seconds` | `source`, `status` (HTTP status, `timeout` or `unreachable`) |
 | `upstream_cache_events_total` | `resource` (`posts`, `post`, `tags`...), `result` (`hit`, `stale`, `negative`, `miss`, `coalesced`) |
-| `queue_jobs` (gauge, read at scrape) | `queue` (`writeback`, `follows`), `state` |
+| `catalog_refresh_total` | `source`, `result` (`ok`, `failed`) |
+| `queue_jobs` (gauge, read at scrape) | `queue` (`writeback`, `follows`, `history`, `catalog`), `state` |
 | `process_*`, `nodejs_*` | Node defaults |
 
 Prometheus scrape config:

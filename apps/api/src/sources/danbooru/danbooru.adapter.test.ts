@@ -55,7 +55,27 @@ runAdapterContract("Danbooru", () => ({
   // 12999999 is a Post the fake hides, so the Pool's order is what remains.
   pool: { id: "7001", unknownId: "9999", orderedPostIds: ["12606674", "12606686", "12606671", "12607104"] },
   notesPostId: "12607104",
+  catalogTag: { name: "animal_focus", category: "general" },
 }));
+
+const row = (id: number, postCount = 5, updatedAt = "2026-01-01T00:00:00.000Z") => ({
+  id,
+  name: `tag_${id}`,
+  category: [0, 1, 3, 4, 5][id % 5] ?? 0,
+  post_count: postCount,
+  updated_at: updatedAt,
+});
+const tagRequests = () => upstream.requests.map((request) => decodeURIComponent(request)).filter((request) => request.startsWith("/tags.json"));
+
+async function scan(since?: Date) {
+  const pages = [];
+
+  for await (const page of adapter().reads.catalog?.scan(since) ?? []) {
+    pages.push(page);
+  }
+
+  return pages;
+}
 
 describe("Danbooru adapter", () => {
   it("takes a rate limit slot for every upstream request, the post lookup and its tag lookup included", async () => {
@@ -259,5 +279,61 @@ describe("Danbooru adapter", () => {
     ]);
     expect(knowledge.aliases).toEqual({ landscape: "scenery" });
     expect(knowledge.implications).toEqual({ tree: ["nature"] });
+  });
+  it("takes the counts it is given and asks Danbooru only for the names they miss", async () => {
+    const asked = () => upstream.requests.filter((request) => request.startsWith("/tags.json"));
+    const live = await adapter().tagKnowledge(["landscape", "tree"]);
+
+    expect(asked()).toHaveLength(1);
+    upstream.reset();
+
+    const local = await adapter().tagKnowledge(["landscape", "tree"], undefined, {
+      localCounts: () => Promise.resolve({ scenery: 76801, tree: 12 }),
+    });
+
+    expect(asked()).toEqual([]);
+    expect(local).toEqual({ ...live, counts: { scenery: 76801, tree: 12 } });
+
+    await adapter().tagKnowledge(["landscape", "tree"], undefined, {
+      localCounts: () => Promise.resolve({ scenery: 76801 }),
+    });
+
+    expect(asked().map((request) => decodeURIComponent(request))).toEqual([
+      "/tags.json?search[name_comma]=tree&only=name,category,post_count&limit=1",
+    ]);
+  });
+
+  describe("catalog scan", () => {
+    it("pages by id cursor, 1000 at a time, newest first, hiding empty tags, until a short page", async () => {
+      upstream.setCatalog(Array.from({ length: 2300 }, (_, index) => row(index + 1, index < 30 ? 0 : 3)));
+
+      const pages = await scan();
+
+      expect(pages.map((page) => page.length)).toEqual([1000, 1000, 270]);
+      expect(tagRequests()).toEqual([
+        "/tags.json?only=id,name,category,post_count&limit=1000&search[hide_empty]=true",
+        "/tags.json?only=id,name,category,post_count&limit=1000&search[hide_empty]=true&search[id]=<1301",
+        "/tags.json?only=id,name,category,post_count&limit=1000&search[hide_empty]=true&search[id]=<301",
+      ]);
+      expect(new Set(pages.flat().map((tag) => tag.name)).size).toBe(2270);
+      expect(pages.flat().every((tag) => tag.postCount > 0)).toBe(true);
+    });
+
+    it("asks only for tags updated after `since`, keeping the ones that emptied", async () => {
+      upstream.setCatalog([row(1, 4, "2026-01-01T00:00:00.000Z"), row(2, 0, "2026-03-01T00:00:00.000Z"), row(3, 9, "2026-03-02T00:00:00.000Z")]);
+
+      const pages = await scan(new Date("2026-02-01T00:00:00.000Z"));
+
+      expect(tagRequests()).toEqual([
+        "/tags.json?only=id,name,category,post_count&limit=1000&search[updated_at]=>2026-02-01T00:00:00.000Z",
+      ]);
+      expect(pages.flat().map((tag) => [tag.name, tag.postCount])).toEqual([["tag_3", 9], ["tag_2", 0]]);
+    });
+
+    it("reports a failing Danbooru as an error, never as an empty catalog", async () => {
+      upstream.fail({ status: 503 });
+
+      await expect(adapter().reads.catalog?.scan()[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "upstream_unavailable" });
+    });
   });
 });

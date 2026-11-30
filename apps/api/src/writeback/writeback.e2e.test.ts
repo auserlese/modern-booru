@@ -7,10 +7,11 @@ import {
   collectionItemPageSchema,
   collectionItemSchema,
   commentListSchema,
-  credentialListSchema,
+  sourceListSchema,
   credentialStatusSchema,
   postActionsMapSchema,
   postDetailSchema,
+  postPageSchema,
   syncSchema,
 } from "@unibooru/schemas";
 import { Pool } from "pg";
@@ -128,6 +129,16 @@ async function rowsOf<T extends z.ZodType>(schema: T, text: string, params: unkn
 
 const run = (text: string, params: unknown[] = []) => rowsOf(z.unknown(), text, params).then(() => undefined);
 
+/** The keys a visitor holds, as the Source list shows them. */
+const connectedOf = (response: { json(): unknown }) => {
+  const list = sourceListSchema.parse(response.json());
+
+  return {
+    items: list.items.flatMap((item) => (item.credential ? [item.credential] : [])),
+    savingEnabled: list.savingEnabled,
+  };
+};
+
 const only = <T>(rows: T[]): T => {
   const [row] = rows;
 
@@ -198,10 +209,7 @@ describe("saved Credentials", () => {
 
     expect((await anonymous.call("POST", "/credentials/danbooru", { ...KEY, save: true })).statusCode).toBe(401);
     expect((await web.call("POST", "/credentials/danbooru", { user: "x", key: "wrong", save: true })).statusCode).toBe(403);
-    expect(credentialListSchema.parse((await web.call("GET", "/credentials")).json())).toMatchObject({
-      items: [],
-      savingEnabled: true,
-    });
+    expect(connectedOf(await web.call("GET", "/sources"))).toMatchObject({ items: [], savingEnabled: true });
 
     await instance.close();
     const keyless = await boot({ CREDENTIAL_MASTER_KEY: undefined });
@@ -210,7 +218,7 @@ describe("saved Credentials", () => {
 
     expect(refused.statusCode).toBe(422);
     expect(refused.json()).toMatchObject({ code: "saving_unavailable" });
-    expect(credentialListSchema.parse((await other.call("GET", "/credentials")).json()).savingEnabled).toBe(false);
+    expect(connectedOf(await other.call("GET", "/sources")).savingEnabled).toBe(false);
   });
 
   it("are listed without the key, kept encrypted, and forgotten on request", async () => {
@@ -220,7 +228,7 @@ describe("saved Credentials", () => {
 
     expect(saved).toMatchObject({ source: "danbooru", user: KEY.user, storage: "saved", expiresAt: null });
 
-    const listed = (await web.call("GET", "/credentials")).body;
+    const listed = (await web.call("GET", "/sources")).body;
 
     expect(listed).not.toContain(KEY.key);
 
@@ -231,9 +239,9 @@ describe("saved Credentials", () => {
     expect(only(rows)).toMatchObject({ key_version: 1, user_label: KEY.user });
 
     expect((await web.call("DELETE", "/credentials/danbooru?storage=session")).statusCode).toBe(204);
-    expect(credentialListSchema.parse((await web.call("GET", "/credentials")).json()).items).toHaveLength(1);
+    expect(connectedOf(await web.call("GET", "/sources")).items).toHaveLength(1);
     expect((await web.call("DELETE", "/credentials/danbooru")).statusCode).toBe(204);
-    expect(credentialListSchema.parse((await web.call("GET", "/credentials")).json()).items).toHaveLength(0);
+    expect(connectedOf(await web.call("GET", "/sources")).items).toHaveLength(0);
   });
 
   it("resolve in the order session key, saved key, then nothing; never the server key for a write", async () => {
@@ -255,7 +263,7 @@ describe("saved Credentials", () => {
 
     expect(await vault.credentialFor(id, sessionId, "danbooru")).toEqual(sessionKey);
     expect(await vault.credentialFor(null, sessionId, "danbooru")).toEqual(sessionKey);
-    expect(await vault.scopeFor({ account: { id, username: "x", email: "x@example.test", emailVerified: true }, credentialSession: sessionId }, "danbooru")).toMatchObject({
+    expect(await vault.scopeFor({ account: { id, username: "x", email: "x@example.test" }, credentialSession: sessionId }, "danbooru")).toMatchObject({
       context: { credential: sessionKey },
     });
 
@@ -320,6 +328,44 @@ describe("saved Credentials", () => {
 
     await run('delete from "user" where id = $1', [web.id]);
     expect(await rowsOf(sealed, "select ciphertext, key_version, user_label, account_id from credentials where account_id = $1", [web.id])).toEqual([]);
+  });
+});
+
+const card = async (web: Web) => {
+  const page = postPageSchema.parse((await web.call("GET", "/posts?source=danbooru&limit=100")).json());
+
+  return page.items.find((item) => item.id === POST);
+};
+
+describe("GET /posts for an Account", () => {
+  it("puts the Account's heart and Vote on each card, and nothing for a visitor", async () => {
+    const instance = await boot();
+    const web = await account(instance);
+
+    expect((await card(web))?.mine).toEqual({ favorite: false, vote: 0 });
+
+    await favorite(web);
+    await saveKey(web);
+    expect((await web.call("PUT", `/posts/${POST}/vote`, { value: -1 })).statusCode).toBe(200);
+    expect((await card(web))?.mine).toEqual({ favorite: true, vote: -1 });
+
+    const anonymous = postPageSchema.parse(
+      (await instance.inject({ method: "GET", url: "/posts?source=danbooru&limit=100" })).json()
+    );
+
+    expect(anonymous.items.every((item) => item.mine === null)).toBe(true);
+  });
+
+  it("sends the tile's slice of a Post, not the detail view's", async () => {
+    const web = await account(await boot());
+    const item = await card(web);
+
+    expect(Object.keys(item?.renditions ?? {}).toSorted()).toEqual(["animated", "placeholder", "poster", "thumb"]);
+    expect(item).not.toHaveProperty("pageUrl");
+    expect(item).not.toHaveProperty("createdAt");
+    expect(item).not.toHaveProperty("tags");
+    expect(item).toHaveProperty("artist");
+    expect(item?.tagNames).toBeNull();
   });
 });
 
@@ -525,7 +571,7 @@ describe("Favorites write-back", () => {
     expect(
       postActionsMapSchema.parse((await stranger.call("GET", `/post-actions?postIds=${OTHER_POST}`)).json()).actions
     ).toEqual({});
-    expect(credentialListSchema.parse((await stranger.call("GET", "/credentials")).json()).items).toEqual([]);
+    expect(connectedOf(await stranger.call("GET", "/sources")).items).toEqual([]);
     expect((await browser(instance).call("GET", `/post-actions?postIds=${POST}`)).json()).toEqual({ actions: {} });
     expect((await stranger.call("POST", `/posts/${OTHER_POST}/sync/retry`)).statusCode).toBe(404);
     expect(upstream.writes).toHaveLength(1);

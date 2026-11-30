@@ -400,7 +400,7 @@ describe("tag pairs", () => {
   const model = buildModel([...together, ...apart]);
 
   it("learns a combination liked beyond its two tags", () => {
-    expect(model.pairs.get(pairKey("cat", "rain"))?.residual ?? 0).toBeGreaterThan(0.1);
+    expect(model.pairs.get(pairKey("cat", "rain"))?.strength ?? 0).toBeGreaterThan(0.1);
   });
 
   it("scores the combination above either tag alone", () => {
@@ -433,5 +433,31 @@ describe("tag pairs", () => {
     }
 
     expect([...seen].some((q) => q === "cat rain" || q === "rain cat")).toBe(true);
+  });
+});
+
+describe("tag pairs from plain likes", () => {
+  const history = [
+    ...Array.from({ length: 6 }, (_, i) => rated(`ab${i}`, 3, [tag("a"), tag("b"), tag(`p${i}`)])),
+    ...Array.from({ length: 6 }, (_, i) => rated(`a${i}`, 3, [tag("a"), tag(`q${i}`)])),
+    ...Array.from({ length: 6 }, (_, i) => rated(`b${i}`, 3, [tag("b"), tag(`r${i}`)])),
+  ];
+
+  it("rewards a combination liked often even when each of its tags is liked already", () => {
+    const model = buildModel(history);
+    const both = scorePost(model, post([tag("a"), tag("b")])).score;
+    const apart = scorePost(model, post([tag("a"), tag("z")])).score + scorePost(model, post([tag("b"), tag("z")])).score;
+
+    expect(model.pairs.get(pairKey("a", "b"))?.strength ?? 0).toBeGreaterThan(0.1);
+    expect(both).toBeGreaterThan(apart / 2);
+  });
+
+  it("counts a combination of rare tags for more than one of common tags", () => {
+    const base = buildModel(history);
+    const common = withRarity(base, { a: 5_000_000, b: 5_000_000 });
+    const rare = withRarity(base, { a: 500, b: 500 });
+    const candidate = post([tag("a"), tag("b")]);
+
+    expect(scorePost(rare, candidate).score).toBeGreaterThan(scorePost(common, candidate).score);
   });
 });

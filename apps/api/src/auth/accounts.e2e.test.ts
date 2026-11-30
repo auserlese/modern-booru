@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { type PreferencesState, postPageSchema, preferencesStateSchema } from "@unibooru/schemas";
+import { meSchema, type PreferencesState, postPageSchema, preferencesStateSchema } from "@unibooru/schemas";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -155,6 +155,17 @@ const me = async (web: Browser) =>
 const read = (response: { json: () => unknown }): PreferencesState =>
   preferencesStateSchema.parse(response.json());
 
+/** The Preferences of the Account behind the session, as `/me` carries them. */
+const preferencesOf = async (web: Browser): Promise<PreferencesState> => {
+  const { preferences } = meSchema.parse((await web.call("GET", "/me")).json());
+
+  if (!preferences) {
+    throw new Error("A signed-in session has Preferences.");
+  }
+
+  return preferences;
+};
+
 const ratings = async (web: Browser, path = "/posts?limit=100") =>
   new Set(postPageSchema.parse((await web.call("GET", path)).json()).items.map((p) => p.rating));
 const unsafe = (set: Set<string>) => [...set].some((rating) => rating !== "g" && rating !== "s");
@@ -208,7 +219,7 @@ describe("sign up, verification and log in", () => {
       const { web, response } = await logIn(instance, person, by);
 
       expect(response.statusCode).toBe(200);
-      expect(await me(web)).toMatchObject({ username: person.username, emailVerified: true });
+      expect(await me(web)).toMatchObject({ username: person.username, email: person.email });
     }
 
     const wrong = await logIn(instance, { ...person, password: "not the password" }, "email");
@@ -348,10 +359,9 @@ describe("recovering a password", () => {
 describe("Preferences", () => {
   it("is for Accounts only", async () => {
     const instance = await boot();
-    const response = await browser(instance).call("GET", "/preferences");
+    const response = await browser(instance).call("GET", "/me");
 
-    expect(response.statusCode).toBe(401);
-    expect(response.json()).toMatchObject({ code: "unauthorized" });
+    expect(response.json()).toEqual({ account: null, preferences: null });
     expect((await browser(instance).call("PUT", "/preferences", {})).statusCode).toBe(401);
   });
 
@@ -360,7 +370,7 @@ describe("Preferences", () => {
     const person = newPerson();
     const first = await verified(instance, person);
 
-    expect(read(await first.call("GET", "/preferences"))).toMatchObject({
+    expect(await preferencesOf(first)).toMatchObject({
       initialized: false,
       preferences: { theme: "dark", density: 7, safeMode: true },
     });
@@ -373,7 +383,7 @@ describe("Preferences", () => {
 
     const second = (await logIn(instance, person, "username")).web;
 
-    expect(read(await second.call("GET", "/preferences"))).toEqual(saved);
+    expect(await preferencesOf(second)).toEqual(saved);
   });
 
   it("rejects values outside the schema", async () => {
@@ -464,7 +474,7 @@ describe("Safe mode", () => {
 
     expect(again.response.statusCode).toBe(200);
     expect(unsafe(await ratings(again.web))).toBe(false);
-    expect(read(await again.web.call("GET", "/preferences"))).toMatchObject({ safeModeLocked: true });
+    expect(await preferencesOf(again.web)).toMatchObject({ safeModeLocked: true });
 
     const refused = await again.web.call("POST", "/preferences/safe-mode/disable", { confirmAdult: true });
 

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
 /**
@@ -188,7 +189,8 @@ export function search(kind: FakeKind, dataset: FakePost[], text: string): Searc
   return { posts, tooManyTags: kind === "e621" && terms.length > 40 };
 }
 
-export type Failure = { status: number; headers?: Record<string, string>; body?: string };
+/** `path` limits the failure to requests whose path starts with it. */
+export type Failure = { status: number; headers?: Record<string, string>; body?: string; path?: string };
 
 export type FakeBooru = {
   /** Origin to hand to the adapter as the Source's base URL. */
@@ -198,6 +200,10 @@ export type FakeBooru = {
   /** The headers of each API request, in the same order. */
   headers: IncomingMessage["headers"][];
   fail(failure: Failure, times?: number): void;
+  /** e621 only: the next tags export is listed with a checksum that does not match the file. Cleared by `reset`. */
+  corruptExport(): void;
+  /** e621 only: replaces the active aliases and implications. Cleared by `reset`. */
+  setRelations(relations: { aliases?: FakeE621Relation[]; implications?: FakeE621Relation[] }): void;
   reset(): void;
   close(): Promise<void>;
 };
@@ -250,14 +256,38 @@ export type FakeBooruOptions = {
   cdnOrigin?: string;
 };
 
+/** e621 category codes the tags export carries beyond the dataset's own: a contributor, an invalid tag, a tag with no Posts. */
+export const E621_EXPORT_EXTRAS = [
+  { id: 9001, name: "contrib_user", category: 2, count: 3 },
+  { id: 9002, name: "invalid_tag", category: 6, count: 2 },
+  { id: 9003, name: "unused_tag", category: 0, count: 0 },
+];
+/**
+ * What a DAPI catalog sweep (`after_id`) finds beyond the dataset's own tags: two tags with no Posts, one tag in each
+ * of the deprecated type codes 2 and 6, and filler enough to need three pages at Gelbooru's 100 rows a page.
+ */
+export const DAPI_CATALOG_EXTRAS = [
+  { id: 900, name: "unused_tag", type: 0, count: 0 },
+  { id: 901, name: "unused_artist", type: 1, count: 0 },
+  { id: 902, name: "deprecated_two", type: 2, count: 4 },
+  { id: 903, name: "deprecated_six", type: 6, count: 5 },
+  ...Array.from({ length: 230 }, (_, i) => ({ id: 1000 + i, name: `filler_tag_${i}`, type: i % 5 === 0 ? 4 : 0, count: 1 + (i % 7) })),
+];
+export const E621_EXPORT_PATH = "/data/db_export/tags.csv.gz";
+
 /** The post only a reader signed in with the fake's key sees. */
 export const KEYED_POST_ID = 6000;
 
 type Signing = "valid" | "absent" | "invalid";
 
-/** e621's applied renames and implications, `[antecedent, consequent]`. */
-const E621_ALIASES: [string, string][] = [["landscape", "scenery"]];
-const E621_IMPLICATIONS: [string, string][] = [["scenery", "outdoors"], ["outdoors", "nature"]];
+/** An e621 alias or implication. An edge with no `created_at` is from 2020; ids follow the order given. */
+export type FakeE621Relation = { antecedent: string; consequent: string; created_at?: string };
+
+const defaultE621Aliases = (): FakeE621Relation[] => [{ antecedent: "landscape", consequent: "scenery" }];
+const defaultE621Implications = (): FakeE621Relation[] => [
+  { antecedent: "scenery", consequent: "outdoors" },
+  { antecedent: "outdoors", consequent: "nature" },
+];
 
 export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions = {}): Promise<FakeBooru> {
   const dataset = buildDataset();
@@ -265,6 +295,9 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
   const requests: string[] = [];
   const headers: IncomingMessage["headers"][] = [];
   let failures: { failure: Failure; remaining: number } | null = null;
+  let corruptExport = false;
+  let e621Aliases = defaultE621Aliases();
+  let e621Implications = defaultE621Implications();
   let origin = "";
   const moebooru = kind === "yandere" || kind === "konachan";
   const [template] = dataset;
@@ -488,6 +521,22 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     };
   };
 
+  const exportFile = gzipSync(
+    [
+      "id,name,category,post_count,is_locked,created_at,updated_at",
+      ...[
+        ...tags.map((tag) => ({
+          id: tag.id,
+          name: tag.name,
+          category: { general: 0, artist: 1, copyright: 3, character: 4, species: 5, meta: 7, lore: 8 }[tag.kind],
+          count: tag.count,
+        })),
+        ...E621_EXPORT_EXTRAS,
+      ].map((tag) => `${tag.id},${tag.name},${tag.category},${tag.count},f,2020-01-01 00:00:00.000000,2020-01-01 00:00:00.000000`),
+      "",
+    ].join("\n")
+  );
+
   const render = (post: FakePost) =>
     kind === "gelbooru" ? dapiPost(post) : kind === "safebooru" ? safebooruPost(post) : kind === "e621" ? e621Post(post) : moebooruPost(post);
 
@@ -514,7 +563,7 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
 
     const visible = who === "valid" ? withKeyed : dataset;
 
-    if (failures && failures.remaining > 0) {
+    if (failures && failures.remaining > 0 && (!failures.failure.path || url.pathname.startsWith(failures.failure.path))) {
       failures.remaining -= 1;
       res.writeHead(failures.failure.status, failures.failure.headers);
       res.end(failures.failure.body ?? "");
@@ -567,6 +616,25 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
         return;
       }
 
+      if (wanted === "tag" && q.has("after_id")) {
+        // A sweep: ids ascending past the cursor, at most 100 a page whatever `limit` asks (Gelbooru's JSON caps there).
+        const after = Number(q.get("after_id"));
+        const matching = [...tags.map((tag) => ({ id: tag.id, name: tag.name, type: code(tag.kind), count: tag.count })), ...DAPI_CATALOG_EXTRAS]
+          .filter((tag) => tag.id > after)
+          .toSorted((a, b) => a.id - b.id);
+        const page = matching.slice(0, kind === "safebooru" ? limit : Math.min(limit, 100));
+
+        if (kind === "safebooru") {
+          const body = page.map((tag) => `<tag type="${tag.type}" count="${tag.count}" name="${tag.name}" ambiguous="false" id="${tag.id}"/>`).join("");
+
+          send(res, 200, `<?xml version="1.0" encoding="UTF-8"?><tags type="array">${body}</tags>`, "text/xml");
+        } else {
+          send(res, 200, { "@attributes": { limit: page.length, offset: 0, count: matching.length }, ...(page.length > 0 ? { tag: page.map((tag) => Object.assign({ ambiguous: 0 }, tag)) } : {}) });
+        }
+
+        return;
+      }
+
       if (wanted === "tag") {
         // Gelbooru 0.2 (Safebooru) ignores `names`, as its live answer showed; only `name` filters there.
         const names = [...(kind === "safebooru" ? [] : (q.get("names")?.split(/\s+/) ?? [])), ...(q.get("name") ? [q.get("name") ?? ""] : [])].filter(Boolean);
@@ -593,6 +661,20 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     }
 
     if (kind === "e621") {
+      if (url.pathname === "/db_exports.json") {
+        send(res, 200, [
+          { name: "posts", file_name: "posts.csv.gz", file_size: 1, checksum: "0".repeat(64), url: `${origin}/data/db_export/posts.csv.gz` },
+          {
+            name: "tags",
+            file_name: "tags.csv.gz",
+            file_size: exportFile.length,
+            checksum: corruptExport ? "f".repeat(64) : createHash("sha256").update(exportFile).digest("hex"),
+            url: `${origin}${E621_EXPORT_PATH}`,
+          },
+        ]);
+        return;
+      }
+
       const single = /^\/posts\/(\d+)\.json$/.exec(url.pathname);
 
       if (url.pathname === "/posts.json") {
@@ -676,20 +758,31 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       const relation = /^\/tag_(aliases|implications)\.json$/.exec(url.pathname);
 
       if (relation) {
-        // e621ng splits `search[antecedent_name]` at a space or a comma, and only lists rows of the asked status.
-        const names = new Set((q.get("search[antecedent_name]") ?? "").split(/[ ,]/).filter(Boolean));
-        const table = relation[1] === "aliases" ? E621_ALIASES : E621_IMPLICATIONS;
+        // e621ng splits `search[antecedent_name]` at a space or a comma, lists only rows of the asked status, newest
+        // id first, and `page=b<id>` keeps the ids below it.
+        const asked = q.get("search[antecedent_name]");
+        const names = new Set((asked ?? "").split(/[ ,]/).filter(Boolean));
+        const before = /^b(\d+)$/.exec(q.get("page") ?? "")?.[1];
+        const table = relation[1] === "aliases" ? e621Aliases : e621Implications;
 
         send(
           res,
           200,
           q.get("search[status]") === "active"
             ? table
-                .filter(([antecedent]) => names.has(antecedent))
-                .map(([antecedent, consequent]) => ({
-                  antecedent_name: antecedent,
-                  consequent_name: consequent,
+                .map((edge, index) => ({ edge, id: index + 1 }))
+                .filter(
+                  ({ edge, id }) =>
+                    (asked === null || names.has(edge.antecedent)) && (before === undefined || id < Number(before))
+                )
+                .toReversed()
+                .slice(0, limit)
+                .map(({ edge, id }) => ({
+                  id,
+                  antecedent_name: edge.antecedent,
+                  consequent_name: edge.consequent,
                   status: "active",
+                  created_at: edge.created_at ?? "2020-01-01T00:00:00.000-05:00",
                 }))
             : []
         );
@@ -776,7 +869,8 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       const rows = tags
         .filter((tag) => like.test(tag.name))
         .toSorted((a, b) => (q.get("order") === "count" ? b.count - a.count : a.name.localeCompare(b.name)))
-        .slice(0, limit || 50);
+        // Moebooru reads `limit=0` as no limit at all.
+        .slice(0, q.get("limit") === "0" ? undefined : limit || 50);
 
       send(res, 200, rows.map(tagRow));
       return;
@@ -800,6 +894,11 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
       requests.push(`${url.pathname}${url.search}`);
       headers.push(req.headers);
       handleApi(url, req, res);
+    } else if (kind === "e621" && url.pathname === E621_EXPORT_PATH) {
+      requests.push(url.pathname);
+      headers.push(req.headers);
+      res.writeHead(200, { "content-type": "application/gzip", "content-length": exportFile.length });
+      res.end(exportFile);
     } else if (url.pathname.endsWith(".webm")) {
       res.writeHead(200, { "content-type": "video/webm", "content-length": VIDEO_SIZE });
       res.end(req.method === "HEAD" ? undefined : Buffer.alloc(VIDEO_SIZE));
@@ -825,8 +924,18 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     fail(failure, times = 1) {
       failures = { failure, remaining: times };
     },
+    corruptExport() {
+      corruptExport = true;
+    },
+    setRelations(relations) {
+      e621Aliases = relations.aliases ?? [];
+      e621Implications = relations.implications ?? [];
+    },
     reset() {
       failures = null;
+      corruptExport = false;
+      e621Aliases = defaultE621Aliases();
+      e621Implications = defaultE621Implications();
       requests.length = 0;
       headers.length = 0;
     },

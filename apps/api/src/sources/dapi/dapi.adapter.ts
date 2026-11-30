@@ -1,3 +1,4 @@
+import { chunk, uniq } from "es-toolkit";
 import {
   makePostId,
   type MediaKind,
@@ -8,10 +9,13 @@ import type { QueryCapabilities } from "@unibooru/query";
 import { z } from "zod";
 
 import type {
+  CatalogResume,
+  CatalogTag,
   ListPostsParams,
   SourceAdapter,
   SourceReads,
   SourceWrites,
+  SweepPacing,
   SourcePage,
   SourcePost,
   TagKnowledge,
@@ -26,7 +30,6 @@ import { SourceError } from "../errors";
 import {
   TagMemo,
   VIDEO_MIME,
-  chunk,
   decodeEntities,
   extensionOf,
   fitWithin,
@@ -61,6 +64,11 @@ export type DapiSite = {
   depthLimit: number | null;
   /** Largest `limit` one request takes. */
   maxLimit: number;
+  /**
+   * Present when the site's tags are swept into the Tag catalog. `pageSize` is the most tag rows one request
+   * returns (Gelbooru caps it at 100 whatever `limit` asks; Safebooru's XML answers 1000).
+   */
+  catalog?: { pageSize: number; pacing?: SweepPacing };
 };
 
 const cursorSchema = z.object({ pid: z.number().int().min(1).max(100_000) });
@@ -129,7 +137,7 @@ export class DapiAdapter implements SourceAdapter {
   readonly info: SourceInfo;
   readonly writes: SourceWrites = {};
   /** DAPI documents posts, tags, users and comments only: no pools, notes or image search. */
-  readonly reads: SourceReads = {};
+  readonly reads: SourceReads;
   readonly query: QueryCapabilities;
   private readonly memo = new TagMemo();
   private readonly videoSizes = new Map<string, number>();
@@ -139,6 +147,14 @@ export class DapiAdapter implements SourceAdapter {
     private readonly client: UpstreamClient,
     private readonly authOf: AuthResolver
   ) {
+    this.reads = site.catalog
+      ? {
+          catalog: {
+            ...(site.catalog.pacing ? { pacing: site.catalog.pacing } : {}),
+            scan: (_since, resume) => this.scanCatalog(site.catalog?.pageSize ?? 100, resume),
+          },
+        }
+      : {};
     this.info = { ...site.info, capabilities: capabilitiesOf(this.writes, true) };
     this.query = site.query;
   }
@@ -183,7 +199,11 @@ export class DapiAdapter implements SourceAdapter {
     return { items, nextCursor: this.nextCursor(page, pid, limit) };
   }
 
-  async getPost(sourceId: string, context?: RequestContext): Promise<SourcePost> {
+  async getPost(
+    sourceId: string,
+    context?: RequestContext,
+    options?: { localCounts?: (names: string[]) => Promise<Record<string, number>> }
+  ): Promise<SourcePost> {
     if (!/^\d+$/.test(sourceId)) {
       throw notFound("No such post.");
     }
@@ -197,7 +217,7 @@ export class DapiAdapter implements SourceAdapter {
       throw notFound("No such post.");
     }
 
-    return { ...normalized, tags: await this.withCategories(normalized.tags, context) };
+    return { ...normalized, tags: await this.withCategories(normalized.tags, context, options?.localCounts) };
   }
 
   async getTag(name: string, context?: RequestContext): Promise<Tag> {
@@ -226,15 +246,24 @@ export class DapiAdapter implements SourceAdapter {
       .slice(0, limit);
   }
 
-  async tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge> {
+  async tagKnowledge(
+    names: readonly string[],
+    context?: RequestContext,
+    options?: { localCounts?: (names: string[]) => Promise<Record<string, number>> }
+  ): Promise<TagKnowledge> {
     // The site documents no alias or implication lookup: posts carry the tags they carry, and counts are all we learn.
-    const tags = await this.tagsByName([...new Set(names)].slice(0, TAG_LOOKUP_CHUNK), context);
+    const unique = uniq(names).slice(0, TAG_LOOKUP_CHUNK);
+    const counts: Record<string, number> = { ...(await options?.localCounts?.(unique)) };
+    const tags = await this.tagsByName(
+      unique.filter((name) => counts[name] === undefined),
+      context
+    );
 
-    return {
-      aliases: {},
-      implications: {},
-      counts: Object.fromEntries(tags.map((tag) => [tag.name, tag.postCount ?? 0])),
-    };
+    for (const tag of tags) {
+      counts[tag.name] = tag.postCount ?? 0;
+    }
+
+    return { aliases: {}, implications: {}, counts };
   }
 
   private nextCursor(
@@ -337,10 +366,16 @@ export class DapiAdapter implements SourceAdapter {
     return { url, mimeType, size };
   }
 
-  private async withCategories(tags: Tag[], context: RequestContext | undefined): Promise<Tag[]> {
-    const names = tags
-      .filter((tag) => tag.postCount === null)
-      .map((tag) => tag.name)
+  private async withCategories(
+    tags: Tag[],
+    context: RequestContext | undefined,
+    localCounts?: (names: string[]) => Promise<Record<string, number>>
+  ): Promise<Tag[]> {
+    const unknown = tags.filter((tag) => tag.postCount === null).map((tag) => tag.name);
+    // What the Tag catalog holds is dressed on in by the service, so only the names it misses cost a request.
+    const held = unknown.length > 0 ? ((await localCounts?.(unknown)) ?? {}) : {};
+    const names = unknown
+      .filter((name) => held[name] === undefined)
       // With one request per name, the tags most likely to be artists, characters and series come first: they carry a qualifier.
       .toSorted((a, b) => Number(b.includes("_(")) - Number(a.includes("_(")))
       .slice(0, this.site.tags === "xml" ? SINGLE_LOOKUP_BUDGET : TAG_LOOKUP_MAX);
@@ -368,15 +403,65 @@ export class DapiAdapter implements SourceAdapter {
     return found.flat().filter((tag) => wanted.has(tag.name));
   }
 
+  private async tagPage(
+    params: Record<string, string | number>,
+    context: RequestContext | undefined
+  ): Promise<DapiTag[]> {
+    const base = { page: "dapi", s: "tag", q: "index", ...params };
+
+    return this.site.tags === "xml"
+      ? parseTagXml(await this.requestText("/index.php", base, context))
+      : dapiTagPageSchema.parse(await this.request("/index.php", { ...base, json: 1 }, context));
+  }
+
+  /**
+   * Every tag the site has, for the Catalog refresh, signed with the server key only (a reader's own key never fills
+   * a catalog everyone reads). Paged by `after_id` over ascending ids: `pid` would also reach the end, but a page
+   * boundary shifts when a tag is added mid-sweep, and an id bound does not. An empty page is the end. The last id
+   * seen is the resume cursor.
+   */
+  private async *scanCatalog(pageSize: number, resume: CatalogResume | undefined): AsyncGenerator<CatalogTag[]> {
+    let after = Number(resume?.cursor ?? 0);
+
+    if (!Number.isSafeInteger(after) || after < 0) {
+      throw new SourceError("unsupported_query", `${this.info.name} cannot resume a sweep from ${resume?.cursor}.`);
+    }
+
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop
+      const rows = await this.tagPage(
+        { orderby: "id", order: "ASC", after_id: after, limit: pageSize },
+        undefined
+      );
+
+      if (rows.length === 0) {
+        return;
+      }
+
+      const last = Math.max(...rows.map((row) => row.id ?? 0));
+
+      // A site that ignores `after_id` would answer the same page forever.
+      if (last <= after) {
+        throw new SourceError("upstream_unavailable", `${this.info.name} did not advance its tag list.`);
+      }
+
+      after = last;
+      resume?.report(String(after));
+
+      yield rows.map((row) => ({
+        name: decodeEntities(row.name),
+        category: dapiCategory(row.type),
+        postCount: row.count,
+        sourceCategory: String(row.type),
+      }));
+    }
+  }
+
   private async tagRows(
     params: Record<string, string | number>,
     context: RequestContext | undefined
   ): Promise<Tag[]> {
-    const base = { page: "dapi", s: "tag", q: "index", ...params };
-    const rows: DapiTag[] =
-      this.site.tags === "xml"
-        ? parseTagXml(await this.requestText("/index.php", base, context))
-        : dapiTagPageSchema.parse(await this.request("/index.php", { ...base, json: 1 }, context));
+    const rows = await this.tagPage(params, context);
     const tags = rows.map((row) => ({
       name: decodeEntities(row.name),
       category: dapiCategory(row.type),

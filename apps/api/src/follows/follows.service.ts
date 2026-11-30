@@ -7,6 +7,7 @@ import {
   type FollowList,
   followKindSchema,
   followStateSchema,
+  type SourceId,
   sourceIdSchema,
 } from "@unibooru/schemas";
 import { and, asc, count, eq, sql } from "drizzle-orm";
@@ -56,6 +57,23 @@ export class FollowsService {
       .orderBy(asc(follows.createdAt), asc(follows.id));
 
     return { items: rows.map(toFollow) };
+  }
+
+  /** The Account's Follow of a target, matched by the key the target is stored under, or null. */
+  async find(accountId: string, target: { source: SourceId; q: string; raw: boolean }): Promise<{ id: string } | null> {
+    const [row] = await this.db
+      .select({ id: follows.id })
+      .from(follows)
+      .innerJoin(followTargets, eq(follows.targetId, followTargets.id))
+      .where(
+        and(
+          eq(follows.userId, accountId),
+          eq(followTargets.source, target.source),
+          eq(followTargets.key, followKey(target.q, target.raw))
+        )
+      );
+
+    return row ?? null;
   }
 
   async create(accountId: string, input: CreateFollow): Promise<Follow> {

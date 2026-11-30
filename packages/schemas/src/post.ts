@@ -1,8 +1,9 @@
 import { z } from "zod";
 
+import { voteValueSchema } from "./actions";
 import { postIdSchema } from "./post-id";
 import { sourceIdSchema } from "./source";
-import { tagSchema } from "./tag";
+import { tagCountSchema, tagSchema } from "./tag";
 
 export const ratingSchema = z.enum(["g", "s", "q", "e"]);
 export type Rating = z.infer<typeof ratingSchema>;
@@ -63,6 +64,34 @@ export const postSchema = z.object({
 });
 export type Post = z.infer<typeof postSchema>;
 
+/** What the grid shows of the viewer's own state on a Post: whether it is in their Favorites, and their Vote. */
+export const postCardMineSchema = z.object({
+  favorite: z.boolean(),
+  vote: voteValueSchema,
+});
+export type PostCardMine = z.infer<typeof postCardMineSchema>;
+
+/**
+ * A Post as a grid tile draws it: the still, the badges, the tags the sidebar counts and the viewer's own state.
+ * What only the detail view reads (the large renditions, dates, addresses, tag counts) comes with `GET /posts/:id/detail`.
+ */
+export const postCardSchema = postSchema
+  .omit({ createdAt: true, originUrl: true, pageUrl: true, tags: true, renditions: true })
+  .extend({
+    /** The first artist and first character the Post carries, which the tile names. */
+    artist: z.string().nullable(),
+    character: z.string().nullable(),
+    /** The names of every tag, for a visitor only: their Blacklist lives in the browser and matches on them. Null for an Account, whose Blacklist the API applies. */
+    tagNames: z.array(z.string()).nullable(),
+    renditions: postSchema.shape.renditions.pick({ thumb: true, poster: true, placeholder: true }).extend({
+      /** A gif's moving rendition, shown while the pointer is over its tile. Null for everything else. */
+      animated: postSchema.shape.renditions.shape.display.nullable(),
+    }),
+    /** Null for a visitor, who keeps nothing here. */
+    mine: postCardMineSchema.nullable(),
+  });
+export type PostCard = z.infer<typeof postCardSchema>;
+
 export function pageSchema<TItem extends z.ZodType>(item: TItem) {
   return z.object({
     items: z.array(item),
@@ -84,14 +113,22 @@ export const appliedQuerySchema = z.object({
 });
 export type AppliedQuery = z.infer<typeof appliedQuerySchema>;
 
+/** A page of cards, as a grid draws them. */
+export const cardPageSchema = pageSchema(postCardSchema).extend({
+  /** The tags of the Posts of this page with how many carry each, the most common first, at most 40 per category. Add pages together to count a list. */
+  tagCounts: z.array(tagCountSchema),
+});
+
 /**
  * A page can hold fewer Posts than asked, even none, while `nextCursor` is set: local filtering dropped the
  * rest of what the Source returned. Keep loading until the cursor is null.
  */
-export const postPageSchema = pageSchema(postSchema).extend({
+export const postPageSchema = cardPageSchema.extend({
   applied: appliedQuerySchema,
   /** Posts of this page the Blacklist removed (mode hide). They do not count toward the page size. */
   hidden: z.number().int().nonnegative(),
+  /** On the first page for an Account: the id of its Follow of this exact search, or null. Absent on later pages and for a visitor. */
+  follow: z.object({ id: z.string() }).nullable().optional(),
 });
 export type PostPage = z.infer<typeof postPageSchema>;
 

@@ -30,5 +30,6 @@ import { FOLLOW_SCHEDULER } from "./tokens";
     FollowsService,
     FeedService,
   ],
+  exports: [FollowsService],
 })
 export class FollowsModule {}

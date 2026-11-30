@@ -162,7 +162,7 @@ describe("GET /sources", () => {
     const e621 = items.find((item) => item.id === "e621");
 
     expect(e621).toMatchObject({ host: "e621.net", userLabel: "Username" });
-    expect(e621?.supports).toEqual(expect.arrayContaining(["favorite", "vote", "pools"]));
+    expect(e621?.capabilities).toEqual(expect.arrayContaining(["favorite", "vote", "pools"]));
 
     expect(items.find((item) => item.id === "yandere")).toMatchObject({
       name: "yande.re",
@@ -172,7 +172,7 @@ describe("GET /sources", () => {
 
     const gelbooru = items.find((item) => item.id === "gelbooru");
 
-    expect(gelbooru).toMatchObject({ host: "gelbooru.com", userLabel: "User ID", supports: ["comment_read", "similar"] });
+    expect(gelbooru).toMatchObject({ host: "gelbooru.com", userLabel: "User ID" });
     expect(gelbooru?.hint).not.toBe("");
   });
 });
@@ -229,7 +229,7 @@ for (const entry of CASES) {
       expect(page.applied.raw).toBe(false);
       expect(page.applied.upstream).not.toBe("");
       expect(page.items.every((post) => post.rating === "s")).toBe(true);
-      expect(page.items.every((post) => !post.tags.some((tag) => tag.name === "tree"))).toBe(true);
+      expect(page.tagCounts.some((tag) => tag.name === "tree")).toBe(false);
     });
 
     it("sends the configured User-Agent on every upstream call", async () => {

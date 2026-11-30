@@ -32,10 +32,10 @@ export class SessionGuard implements CanActivate {
       const session = await this.auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
 
       if (session) {
-        const { id, email, emailVerified, username } = session.user;
+        const { id, email, username } = session.user;
 
         request.viewer = {
-          account: { id, email, emailVerified, username: username ?? email },
+          account: { id, email, username: username ?? email },
           credentialSession,
         };
       }

@@ -14,6 +14,8 @@ process.env.REDIS_URL ??= "redis://unused";
 process.env.IMAGOR_SECRET ??= "unused-by-the-dump-0000";
 process.env.WRITEBACK_WORKER ??= "false";
 process.env.FOLLOW_WORKER ??= "false";
+process.env.HISTORY_WORKER ??= "false";
+process.env.CATALOG_WORKER ??= "false";
 process.env.LOG_LEVEL ??= "silent";
 process.env.AUTH_SECRET ??= "unused-by-the-dump-00000000000000000000";
 

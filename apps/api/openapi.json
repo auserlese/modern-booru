@@ -17,43 +17,13 @@
             }
           }
         },
-        "summary": "The Account behind the session cookie, or null for an anonymous visitor",
+        "summary": "The Account behind the session cookie with its Preferences, both null for an anonymous visitor",
         "tags": [
           "accounts"
         ]
       }
     },
     "/preferences": {
-      "get": {
-        "operationId": "getPreferences",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PreferencesStateDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The Account's Preferences",
-        "tags": [
-          "preferences"
-        ]
-      },
       "put": {
         "operationId": "putPreferences",
         "parameters": [],
@@ -340,7 +310,7 @@
             }
           }
         },
-        "summary": "Sources and what each can do",
+        "summary": "Sources, what each can do, and the key this visitor connected for each (never the key itself)",
         "tags": [
           "sources"
         ]
@@ -755,154 +725,6 @@
           }
         },
         "summary": "Where else this Post's image appears, by IQDB and SauceNAO where configured",
-        "tags": [
-          "posts"
-        ]
-      }
-    },
-    "/posts": {
-      "get": {
-        "operationId": "listPosts",
-        "parameters": [
-          {
-            "name": "source",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "danbooru",
-              "type": "string",
-              "enum": [
-                "danbooru",
-                "gelbooru",
-                "e621",
-                "yandere",
-                "safebooru",
-                "konachan"
-              ]
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 500,
-              "default": "",
-              "type": "string"
-            }
-          },
-          {
-            "name": "raw",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PostPageDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "invalid_cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "tag_limit_exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "credentials_required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "upstream_rate_limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "upstream_unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "upstream_timeout",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "A page of Posts from one Source",
         "tags": [
           "posts"
         ]
@@ -1668,28 +1490,6 @@
         ]
       }
     },
-    "/credentials": {
-      "get": {
-        "operationId": "listCredentials",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialListDto_Output"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The Sources this visitor has connected, without their keys",
-        "tags": [
-          "credentials"
-        ]
-      }
-    },
     "/credentials/{source}": {
       "post": {
         "operationId": "connectCredential",
@@ -1797,7 +1597,7 @@
             "description": ""
           }
         },
-        "summary": "Forget this visitor's key for a Source (the session key, the saved key, or both)",
+        "summary": "Forget this visitor's key for a Source (the session key, the saved key, or both). Forgetting the saved key also removes the Favorites and Votes its history import brought in.",
         "tags": [
           "credentials"
         ]
@@ -2082,6 +1882,236 @@
         "summary": "Post a comment straight to the Source with the visitor's own key. Not saved here.",
         "tags": [
           "actions"
+        ]
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "streamEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "a stream of messages, each named by its `type`; the data of `history` and `taste` is HistoryEventDto and TasteEventDto"
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too many streams open for this Account",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Server-sent events for the Account's open pages: `history` when an import changes, `taste` when Favorites or Votes do. `ready` opens the stream, `ping` keeps it alive.",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/history": {
+      "get": {
+        "operationId": "listHistory",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryListDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Where the import of the Account's own history stands, per Source",
+        "tags": [
+          "history"
+        ]
+      }
+    },
+    "/history/{source}": {
+      "post": {
+        "operationId": "startHistoryImport",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryStatusDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "credentials_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Import the Account's Favorites and Votes from a Source with its saved key. Starting a running import changes nothing.",
+        "tags": [
+          "history"
+        ]
+      },
+      "delete": {
+        "operationId": "cancelHistoryImport",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryStatusDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stop the import and remove what it brought in. The key and what was done here stay.",
+        "tags": [
+          "history"
+        ]
+      },
+      "patch": {
+        "operationId": "setHistorySettings",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistorySettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryStatusDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the import keeps reading the Source every few hours",
+        "tags": [
+          "history"
         ]
       }
     },
@@ -3073,6 +3103,154 @@
         ]
       }
     },
+    "/posts": {
+      "get": {
+        "operationId": "listPosts",
+        "parameters": [
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "danbooru",
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 500,
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "raw",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostPageDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "tag_limit_exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "credentials_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "upstream_rate_limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "upstream_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "upstream_timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A page of Posts from one Source, as a grid draws them, with the viewer's own heart and Vote on each",
+        "tags": [
+          "posts"
+        ]
+      }
+    },
     "/follows": {
       "get": {
         "operationId": "listFollows",
@@ -3363,6 +3541,38 @@
         ]
       }
     },
+    "/catalog/refresh": {
+      "post": {
+        "operationId": "refreshCatalog",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogNudgeDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Ask for the Tag catalog to be refreshed now instead of at the next daily run",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/for-you": {
       "get": {
         "operationId": "getForYou",
@@ -3437,7 +3647,7 @@
             }
           }
         },
-        "summary": "Posts ranked by the Account's taste, learned from its Favorites and Votes, from every Source",
+        "summary": "Posts ranked by the Account's taste, learned from its Favorites and Votes on that Source",
         "tags": [
           "taste"
         ]
@@ -3487,7 +3697,7 @@
             }
           }
         },
-        "summary": "The tags the Account's Favorites and Votes lean to and away from",
+        "summary": "The tags the Account's Favorites and Votes on a Source lean to and away from",
         "tags": [
           "taste"
         ]
@@ -3518,23 +3728,99 @@
               },
               "email": {
                 "type": "string"
-              },
-              "emailVerified": {
-                "type": "boolean"
               }
             },
             "required": [
               "id",
               "username",
-              "email",
-              "emailVerified"
+              "email"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "preferences": {
+                "type": "object",
+                "properties": {
+                  "theme": {
+                    "default": "dark",
+                    "type": "string",
+                    "enum": [
+                      "dark",
+                      "dim",
+                      "mocha",
+                      "light"
+                    ]
+                  },
+                  "density": {
+                    "default": 7,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "safeMode": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "blacklistMode": {
+                    "default": "blur",
+                    "type": "string",
+                    "enum": [
+                      "blur",
+                      "hide",
+                      "show"
+                    ]
+                  },
+                  "translationNotes": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "visitedMarks": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "hoverPeek": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "animateGifsOnHover": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "theme",
+                  "density",
+                  "safeMode",
+                  "blacklistMode",
+                  "translationNotes",
+                  "visitedMarks",
+                  "hoverPeek",
+                  "animateGifsOnHover"
+                ],
+                "additionalProperties": false
+              },
+              "initialized": {
+                "type": "boolean"
+              },
+              "safeModeLocked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "preferences",
+              "initialized",
+              "safeModeLocked"
             ],
             "additionalProperties": false,
             "nullable": true
           }
         },
         "required": [
-          "account"
+          "account",
+          "preferences"
         ],
         "additionalProperties": false
       },
@@ -3587,6 +3873,56 @@
           "code",
           "message"
         ]
+      },
+      "PreferencesDto": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "default": "dark",
+            "type": "string",
+            "enum": [
+              "dark",
+              "dim",
+              "mocha",
+              "light"
+            ]
+          },
+          "density": {
+            "default": 7,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "safeMode": {
+            "default": true,
+            "type": "boolean"
+          },
+          "blacklistMode": {
+            "default": "blur",
+            "type": "string",
+            "enum": [
+              "blur",
+              "hide",
+              "show"
+            ]
+          },
+          "translationNotes": {
+            "default": true,
+            "type": "boolean"
+          },
+          "visitedMarks": {
+            "default": true,
+            "type": "boolean"
+          },
+          "hoverPeek": {
+            "default": true,
+            "type": "boolean"
+          },
+          "animateGifsOnHover": {
+            "default": false,
+            "type": "boolean"
+          }
+        }
       },
       "PreferencesStateDto_Output": {
         "type": "object",
@@ -3665,56 +4001,6 @@
           "safeModeLocked"
         ],
         "additionalProperties": false
-      },
-      "PreferencesDto": {
-        "type": "object",
-        "properties": {
-          "theme": {
-            "default": "dark",
-            "type": "string",
-            "enum": [
-              "dark",
-              "dim",
-              "mocha",
-              "light"
-            ]
-          },
-          "density": {
-            "default": 7,
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10
-          },
-          "safeMode": {
-            "default": true,
-            "type": "boolean"
-          },
-          "blacklistMode": {
-            "default": "blur",
-            "type": "string",
-            "enum": [
-              "blur",
-              "hide",
-              "show"
-            ]
-          },
-          "translationNotes": {
-            "default": true,
-            "type": "boolean"
-          },
-          "visitedMarks": {
-            "default": true,
-            "type": "boolean"
-          },
-          "hoverPeek": {
-            "default": true,
-            "type": "boolean"
-          },
-          "animateGifsOnHover": {
-            "default": false,
-            "type": "boolean"
-          }
-        }
       },
       "ConfirmAdultDto": {
         "type": "object",
@@ -3960,10 +4246,6 @@
                 "name": {
                   "type": "string"
                 },
-                "siteUrl": {
-                  "type": "string",
-                  "format": "uri"
-                },
                 "host": {
                   "type": "string"
                 },
@@ -4001,45 +4283,72 @@
                     ]
                   }
                 },
-                "supports": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "favorite",
-                      "vote",
-                      "comment",
-                      "comment_read",
-                      "notes",
-                      "pools",
-                      "similar",
-                      "reverse_search"
-                    ]
-                  }
-                },
                 "serverKey": {
                   "type": "boolean"
+                },
+                "credential": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "danbooru",
+                        "gelbooru",
+                        "e621",
+                        "yandere",
+                        "safebooru",
+                        "konachan"
+                      ]
+                    },
+                    "user": {
+                      "type": "string"
+                    },
+                    "storage": {
+                      "type": "string",
+                      "enum": [
+                        "saved",
+                        "session"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "user",
+                    "storage",
+                    "expiresAt"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
                 }
               },
               "required": [
                 "id",
                 "name",
-                "siteUrl",
                 "host",
                 "auth",
                 "userLabel",
                 "hint",
                 "perk",
                 "capabilities",
-                "supports",
-                "serverKey"
+                "serverKey",
+                "credential"
               ],
               "additionalProperties": false
             }
+          },
+          "savingEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "savingEnabled"
         ],
         "additionalProperties": false
       },
@@ -4937,372 +5246,6 @@
         "required": [
           "providers",
           "items"
-        ],
-        "additionalProperties": false
-      },
-      "PostPageDto_Output": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
-                },
-                "source": {
-                  "type": "string",
-                  "enum": [
-                    "danbooru",
-                    "gelbooru",
-                    "e621",
-                    "yandere",
-                    "safebooru",
-                    "konachan"
-                  ]
-                },
-                "sourceId": {
-                  "type": "string"
-                },
-                "rating": {
-                  "type": "string",
-                  "enum": [
-                    "g",
-                    "s",
-                    "q",
-                    "e"
-                  ]
-                },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                },
-                "score": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "favCount": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991,
-                  "nullable": true
-                },
-                "width": {
-                  "type": "integer",
-                  "exclusiveMinimum": true,
-                  "maximum": 9007199254740991,
-                  "minimum": 0
-                },
-                "height": {
-                  "type": "integer",
-                  "exclusiveMinimum": true,
-                  "maximum": 9007199254740991,
-                  "minimum": 0
-                },
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "image",
-                    "gif",
-                    "video"
-                  ]
-                },
-                "tags": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string"
-                      },
-                      "category": {
-                        "type": "string",
-                        "enum": [
-                          "artist",
-                          "character",
-                          "copyright",
-                          "meta",
-                          "general"
-                        ]
-                      },
-                      "postCount": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "nullable": true
-                      }
-                    },
-                    "required": [
-                      "name",
-                      "category",
-                      "postCount"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "originUrl": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "pageUrl": {
-                  "type": "string"
-                },
-                "duration": {
-                  "type": "number",
-                  "minimum": 0,
-                  "nullable": true
-                },
-                "video": {
-                  "type": "object",
-                  "properties": {
-                    "mimeType": {
-                      "type": "string",
-                      "enum": [
-                        "video/mp4",
-                        "video/webm"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "mimeType"
-                  ],
-                  "additionalProperties": false,
-                  "nullable": true
-                },
-                "blacklistedBy": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "renditions": {
-                  "type": "object",
-                  "properties": {
-                    "thumb": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "display": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "displayAvif": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "nullable": true
-                    },
-                    "poster": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "nullable": true
-                    },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "thumb",
-                    "display",
-                    "displayAvif",
-                    "poster",
-                    "placeholder"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "id",
-                "source",
-                "sourceId",
-                "rating",
-                "createdAt",
-                "score",
-                "favCount",
-                "width",
-                "height",
-                "kind",
-                "tags",
-                "originUrl",
-                "pageUrl",
-                "duration",
-                "video",
-                "blacklistedBy",
-                "renditions"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true
-          },
-          "applied": {
-            "type": "object",
-            "properties": {
-              "raw": {
-                "type": "boolean"
-              },
-              "upstream": {
-                "type": "string"
-              },
-              "local": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "safe": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "raw",
-              "upstream",
-              "local",
-              "safe"
-            ],
-            "additionalProperties": false
-          },
-          "hidden": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "applied",
-          "hidden"
         ],
         "additionalProperties": false
       },
@@ -7528,67 +7471,6 @@
         ],
         "additionalProperties": false
       },
-      "CredentialListDto_Output": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "source": {
-                  "type": "string",
-                  "enum": [
-                    "danbooru",
-                    "gelbooru",
-                    "e621",
-                    "yandere",
-                    "safebooru",
-                    "konachan"
-                  ]
-                },
-                "user": {
-                  "type": "string"
-                },
-                "verifiedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                },
-                "storage": {
-                  "type": "string",
-                  "enum": [
-                    "saved",
-                    "session"
-                  ]
-                },
-                "expiresAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-                  "nullable": true
-                }
-              },
-              "required": [
-                "source",
-                "user",
-                "verifiedAt",
-                "storage",
-                "expiresAt"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "savingEnabled": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "savingEnabled"
-        ],
-        "additionalProperties": false
-      },
       "CredentialInputDto": {
         "type": "object",
         "properties": {
@@ -7629,11 +7511,6 @@
           "user": {
             "type": "string"
           },
-          "verifiedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          },
           "storage": {
             "type": "string",
             "enum": [
@@ -7651,7 +7528,6 @@
         "required": [
           "source",
           "user",
-          "verifiedAt",
           "storage",
           "expiresAt"
         ],
@@ -8034,6 +7910,411 @@
         },
         "required": [
           "body"
+        ]
+      },
+      "HistoryEventDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "history"
+            ]
+          },
+          "status": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "danbooru",
+                  "gelbooru",
+                  "e621",
+                  "yandere",
+                  "safebooru",
+                  "konachan"
+                ]
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "waiting",
+                      "done",
+                      "failed"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "idle"
+                    ]
+                  }
+                ]
+              },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "favorites",
+                    "upVotes",
+                    "downVotes"
+                  ]
+                }
+              },
+              "kindIndex": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "read": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "resumeAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "finishedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "keepSynced": {
+                "type": "boolean"
+              },
+              "error": {
+                "type": "string",
+                "enum": [
+                  "upstream_rate_limited",
+                  "upstream_unavailable",
+                  "upstream_timeout",
+                  "tag_limit_exceeded",
+                  "invalid_query",
+                  "unsupported_query",
+                  "not_found",
+                  "invalid_cursor",
+                  "unknown_source",
+                  "credentials_required",
+                  "credentials_unsupported",
+                  "forbidden",
+                  "unauthorized",
+                  "adult_confirmation_required",
+                  "too_many_requests",
+                  "conflict",
+                  "limit_reached",
+                  "unsupported_capability",
+                  "saving_unavailable",
+                  "upstream_rejected",
+                  "reverse_search_unavailable",
+                  null
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "source",
+              "state",
+              "kinds",
+              "kindIndex",
+              "read",
+              "total",
+              "resumeAt",
+              "finishedAt",
+              "keepSynced",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "status"
+        ]
+      },
+      "TasteEventDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "taste"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "HistoryListDto_Output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "danbooru",
+                    "gelbooru",
+                    "e621",
+                    "yandere",
+                    "safebooru",
+                    "konachan"
+                  ]
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "running",
+                        "waiting",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "idle"
+                      ]
+                    }
+                  ]
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "favorites",
+                      "upVotes",
+                      "downVotes"
+                    ]
+                  }
+                },
+                "kindIndex": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "read": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "resumeAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "finishedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "keepSynced": {
+                  "type": "boolean"
+                },
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "upstream_rate_limited",
+                    "upstream_unavailable",
+                    "upstream_timeout",
+                    "tag_limit_exceeded",
+                    "invalid_query",
+                    "unsupported_query",
+                    "not_found",
+                    "invalid_cursor",
+                    "unknown_source",
+                    "credentials_required",
+                    "credentials_unsupported",
+                    "forbidden",
+                    "unauthorized",
+                    "adult_confirmation_required",
+                    "too_many_requests",
+                    "conflict",
+                    "limit_reached",
+                    "unsupported_capability",
+                    "saving_unavailable",
+                    "upstream_rejected",
+                    "reverse_search_unavailable",
+                    null
+                  ],
+                  "nullable": true
+                }
+              },
+              "required": [
+                "source",
+                "state",
+                "kinds",
+                "kindIndex",
+                "read",
+                "total",
+                "resumeAt",
+                "finishedAt",
+                "keepSynced",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "HistoryStatusDto_Output": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "danbooru",
+              "gelbooru",
+              "e621",
+              "yandere",
+              "safebooru",
+              "konachan"
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "waiting",
+                  "done",
+                  "failed"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "idle"
+                ]
+              }
+            ]
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "favorites",
+                "upVotes",
+                "downVotes"
+              ]
+            }
+          },
+          "kindIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "read": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "resumeAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
+          "keepSynced": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "upstream_rate_limited",
+              "upstream_unavailable",
+              "upstream_timeout",
+              "tag_limit_exceeded",
+              "invalid_query",
+              "unsupported_query",
+              "not_found",
+              "invalid_cursor",
+              "unknown_source",
+              "credentials_required",
+              "credentials_unsupported",
+              "forbidden",
+              "unauthorized",
+              "adult_confirmation_required",
+              "too_many_requests",
+              "conflict",
+              "limit_reached",
+              "unsupported_capability",
+              "saving_unavailable",
+              "upstream_rejected",
+              "reverse_search_unavailable",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "source",
+          "state",
+          "kinds",
+          "kindIndex",
+          "read",
+          "total",
+          "resumeAt",
+          "finishedAt",
+          "keepSynced",
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "HistorySettingsDto": {
+        "type": "object",
+        "properties": {
+          "keepSynced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keepSynced"
         ]
       },
       "CollectionListDto_Output": {
@@ -9853,6 +10134,394 @@
         ],
         "additionalProperties": false
       },
+      "PostPageDto_Output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "danbooru",
+                    "gelbooru",
+                    "e621",
+                    "yandere",
+                    "safebooru",
+                    "konachan"
+                  ]
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "string",
+                  "enum": [
+                    "g",
+                    "s",
+                    "q",
+                    "e"
+                  ]
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "favCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "width": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                },
+                "height": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "gif",
+                    "video"
+                  ]
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "video": {
+                  "type": "object",
+                  "properties": {
+                    "mimeType": {
+                      "type": "string",
+                      "enum": [
+                        "video/mp4",
+                        "video/webm"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mimeType"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "blacklistedBy": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "artist": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "character": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "tagNames": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true
+                },
+                "renditions": {
+                  "type": "object",
+                  "properties": {
+                    "thumb": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "poster": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    },
+                    "placeholder": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "animated": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "thumb",
+                    "poster",
+                    "placeholder",
+                    "animated"
+                  ],
+                  "additionalProperties": false
+                },
+                "mine": {
+                  "type": "object",
+                  "properties": {
+                    "favorite": {
+                      "type": "boolean"
+                    },
+                    "vote": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            -1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            0
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "favorite",
+                    "vote"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "sourceId",
+                "rating",
+                "score",
+                "favCount",
+                "width",
+                "height",
+                "kind",
+                "duration",
+                "video",
+                "blacklistedBy",
+                "artist",
+                "character",
+                "tagNames",
+                "renditions",
+                "mine"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "tagCounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "artist",
+                    "character",
+                    "copyright",
+                    "meta",
+                    "general"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "name",
+                "category",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "applied": {
+            "type": "object",
+            "properties": {
+              "raw": {
+                "type": "boolean"
+              },
+              "upstream": {
+                "type": "string"
+              },
+              "local": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "safe": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "raw",
+              "upstream",
+              "local",
+              "safe"
+            ],
+            "additionalProperties": false
+          },
+          "hidden": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "follow": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "tagCounts",
+          "applied",
+          "hidden"
+        ],
+        "additionalProperties": false
+      },
       "FollowListDto_Output": {
         "type": "object",
         "properties": {
@@ -10424,6 +11093,69 @@
           "postIds"
         ]
       },
+      "CatalogNudgeDto_Output": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "sweeps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "running",
+                    "waiting"
+                  ]
+                },
+                "pagesDone": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "startedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "lastProgressAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "resumeAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "source",
+                "status",
+                "pagesDone",
+                "startedAt",
+                "lastProgressAt",
+                "resumeAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "queued",
+          "sweeps"
+        ],
+        "additionalProperties": false
+      },
       "ForYouPageDto_Output": {
         "type": "object",
         "properties": {
@@ -10459,11 +11191,6 @@
                     "e"
                   ]
                 },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                },
                 "score": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -10495,46 +11222,6 @@
                     "video"
                   ]
                 },
-                "tags": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string"
-                      },
-                      "category": {
-                        "type": "string",
-                        "enum": [
-                          "artist",
-                          "character",
-                          "copyright",
-                          "meta",
-                          "general"
-                        ]
-                      },
-                      "postCount": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "nullable": true
-                      }
-                    },
-                    "required": [
-                      "name",
-                      "category",
-                      "postCount"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "originUrl": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "pageUrl": {
-                  "type": "string"
-                },
                 "duration": {
                   "type": "number",
                   "minimum": 0,
@@ -10559,6 +11246,21 @@
                 },
                 "blacklistedBy": {
                   "type": "string",
+                  "nullable": true
+                },
+                "artist": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "character": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "tagNames": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
                   "nullable": true
                 },
                 "renditions": {
@@ -10593,67 +11295,6 @@
                         ],
                         "additionalProperties": false
                       }
-                    },
-                    "display": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "displayAvif": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "nullable": true
                     },
                     "poster": {
                       "minItems": 1,
@@ -10711,16 +11352,82 @@
                         "height"
                       ],
                       "additionalProperties": false
+                    },
+                    "animated": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
                     }
                   },
                   "required": [
                     "thumb",
-                    "display",
-                    "displayAvif",
                     "poster",
-                    "placeholder"
+                    "placeholder",
+                    "animated"
                   ],
                   "additionalProperties": false
+                },
+                "mine": {
+                  "type": "object",
+                  "properties": {
+                    "favorite": {
+                      "type": "boolean"
+                    },
+                    "vote": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            -1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            0
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "favorite",
+                    "vote"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
                 }
               },
               "required": [
@@ -10728,19 +11435,19 @@
                 "source",
                 "sourceId",
                 "rating",
-                "createdAt",
                 "score",
                 "favCount",
                 "width",
                 "height",
                 "kind",
-                "tags",
-                "originUrl",
-                "pageUrl",
                 "duration",
                 "video",
                 "blacklistedBy",
-                "renditions"
+                "artist",
+                "character",
+                "tagNames",
+                "renditions",
+                "mine"
               ],
               "additionalProperties": false
             }
@@ -10748,6 +11455,39 @@
           "nextCursor": {
             "type": "string",
             "nullable": true
+          },
+          "tagCounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "artist",
+                    "character",
+                    "copyright",
+                    "meta",
+                    "general"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "name",
+                "category",
+                "count"
+              ],
+              "additionalProperties": false
+            }
           },
           "why": {
             "type": "object",
@@ -10783,6 +11523,7 @@
         "required": [
           "items",
           "nextCursor",
+          "tagCounts",
           "why",
           "ready",
           "hidden"

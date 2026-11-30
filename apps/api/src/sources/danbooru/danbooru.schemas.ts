@@ -66,6 +66,9 @@ export const danbooruTagSchema = z.object({
 
 export const danbooruTagListSchema = z.array(danbooruTagSchema);
 
+/** A tag row of the catalog scan; the id is the cursor the next page continues from. */
+export const danbooruCatalogRowSchema = danbooruTagSchema.extend({ id: z.number().int() });
+
 export const danbooruAutocompleteSchema = z.array(
   z.object({
     value: z.string(),
@@ -82,3 +85,11 @@ export const danbooruErrorSchema = z.object({
 export const danbooruRelationListSchema = z.array(
   z.object({ antecedent_name: z.string(), consequent_name: z.string(), status: z.string() })
 );
+
+/** A row of the relation sweep; the id is the cursor the next page continues from. */
+export const danbooruRelationRowSchema = z.object({
+  id: z.number().int(),
+  antecedent_name: z.string(),
+  consequent_name: z.string(),
+  created_at: z.iso.datetime({ offset: true }),
+});

@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 
 import type {
+  CatalogTag,
   ListPostsParams,
   SourceAdapter,
   SourcePool,
@@ -51,6 +52,7 @@ import {
   moebooruPostListSchema,
   moebooruSummarySchema,
   moebooruTagListSchema,
+  moebooruTagSchema,
 } from "./moebooru.schemas";
 import { inMilliseconds, TIME_UNIT } from "../../platform/duration";
 
@@ -69,6 +71,8 @@ const poolCursorSchema = z.object({ page: z.number().int().min(2).max(100_000), 
 const SUMMARY_TTL_MS = inMilliseconds(6, TIME_UNIT.HOUR);
 const SUMMARY_RETRY_MS = inMilliseconds(10, TIME_UNIT.MINUTE);
 const SUMMARY_TIMEOUT_MS = inMilliseconds(1, TIME_UNIT.MINUTE);
+/** `tag.json?limit=0` is the whole tag table in one answer (about 7 MB on yande.re). */
+const CATALOG_TIMEOUT_MS = inMilliseconds(3, TIME_UNIT.MINUTE);
 
 function originOf(post: MoebooruPost): string | null {
   return post.source && /^https?:\/\//.test(post.source) ? post.source : null;
@@ -119,6 +123,9 @@ export class MoebooruAdapter implements SourceAdapter {
     };
     // Documented at /help/api: `pool.xml` (query, page), `pool/show.xml` (id, page) and `note.xml` (post_id), all served as .json too.
     this.reads = {
+      catalog: { scan: () => this.scanCatalog() },
+      // A favorite is score 3 of the one vote Moebooru keeps per user and Post, so only favorites can be told apart.
+      history: { searches: (login) => ({ favorites: `vote:3:${login}` }) },
       pools: {
         listPools: async ({ q, cursor, context }) => {
           const page = cursor ? decodeCursor(cursor, cursorSchema).page : 1;
@@ -169,6 +176,31 @@ export class MoebooruAdapter implements SourceAdapter {
       },
     };
     this.info = { ...site.info, capabilities: capabilitiesOf(this.writes, true, this.reads) };
+  }
+
+  /** `limit=0` means no limit on Moebooru, so the whole catalog is one request and one page. */
+  private async *scanCatalog(): AsyncGenerator<CatalogTag[]> {
+    const rows = await this.request("/tag.json", { limit: 0 }, undefined, CATALOG_TIMEOUT_MS);
+
+    if (!Array.isArray(rows)) {
+      throw new SourceError("upstream_unavailable", `${this.info.name} sent no tag list.`);
+    }
+
+    // One odd row must not stop the whole refresh, so rows are read one by one.
+    yield rows.flatMap((row): CatalogTag[] => {
+      const parsed = moebooruTagSchema.safeParse(row);
+
+      return parsed.success
+        ? [
+            {
+              name: parsed.data.name,
+              category: moebooruCategory(parsed.data.type),
+              postCount: parsed.data.count,
+              sourceCategory: String(parsed.data.type),
+            },
+          ]
+        : [];
+    });
   }
 
   private showPool(nativeId: string, page: number, context: RequestContext | undefined) {
@@ -413,12 +445,13 @@ export class MoebooruAdapter implements SourceAdapter {
   private async request(
     path: string,
     params: Record<string, string | number | undefined>,
-    context: RequestContext | undefined
+    context: RequestContext | undefined,
+    timeoutMs?: number
   ): Promise<unknown> {
     const auth = this.authOf(context);
 
     try {
-      return await this.client.getJson(path, params, { auth });
+      return await this.client.getJson(path, params, { auth, ...(timeoutMs ? { timeoutMs } : {}) });
     } catch (error) {
       if (!(error instanceof UpstreamStatusError)) {
         throw error;

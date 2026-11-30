@@ -49,6 +49,11 @@ export function credentialScope(credential: SourceCredential): string {
   return `k${createHash("sha256").update(JSON.stringify(credential)).digest("hex").slice(0, 24)}`;
 }
 
+/** The account name a Credential signs in as, which history searches name (`ordfav:<login>`). */
+export function loginOf(credential: SourceCredential): string {
+  return credential.kind === "gelbooru" ? credential.userId : credential.login;
+}
+
 /** The one place a Credential becomes headers or query parameters. */
 export function injectCredential(credential: SourceCredential): RequestAuth {
   if (credential.kind === "gelbooru") {

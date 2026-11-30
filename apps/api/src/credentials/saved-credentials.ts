@@ -104,7 +104,6 @@ export class SavedCredentials {
       .select({
         source: credentials.source,
         userLabel: credentials.userLabel,
-        verifiedAt: credentials.verifiedAt,
       })
       .from(credentials)
       .where(eq(credentials.accountId, accountId));
@@ -117,7 +116,6 @@ export class SavedCredentials {
             {
               source: source.data,
               user: row.userLabel,
-              verifiedAt: row.verifiedAt.toISOString(),
               storage: "saved" as const,
               expiresAt: null,
             },

@@ -103,3 +103,41 @@ export const e621RelationListSchema = z.union([
   z.array(z.object({ antecedent_name: z.string(), consequent_name: z.string(), status: z.string() })),
   z.unknown().transform((): { antecedent_name: string; consequent_name: string; status: string }[] => []),
 ]);
+
+/** One row of a relations sweep. `created_at` carries an offset (`-05:00`), which `Date` reads. */
+export const e621RelationRowSchema = z.object({
+  id: z.number().int(),
+  antecedent_name: z.string(),
+  consequent_name: z.string(),
+  status: z.string(),
+  created_at: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+});
+
+/** `/db_exports.json`: one row per daily export. `checksum` is the SHA-256 of the `.csv.gz` file as served. */
+export const e621ExportListSchema = z.array(
+  z.object({
+    name: z.string(),
+    checksum: z.string().regex(/^[0-9a-f]{64}$/i),
+    url: z.string().url(),
+  })
+);
+
+// The catalog folds categories differently from the live tag endpoints above: the export is read for display and
+// ranking, so species and lore are general (the code is kept as `source_category`), a contributor is credited as an
+// artist, and an invalid tag is not a tag anyone can search by, so it is left out.
+const exportCategoryByCode = new Map<number, TagCategory | null>([
+  [0, "general"],
+  [1, "artist"],
+  [2, "artist"],
+  [3, "copyright"],
+  [4, "character"],
+  [5, "general"],
+  [6, null],
+  [7, "meta"],
+  [8, "general"],
+]);
+
+/** Null for a tag the catalog skips. A code e621 adds later reads as general rather than stopping the refresh. */
+export function e621ExportCategory(code: number): TagCategory | null {
+  return exportCategoryByCode.has(code) ? (exportCategoryByCode.get(code) ?? null) : "general";
+}

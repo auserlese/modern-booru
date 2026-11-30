@@ -9,10 +9,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { AppModule } from "../../app.module";
 import { configureApp, createAdapter } from "../../configure-app";
+import { MemoryCatalogScheduler } from "../../catalog/catalog-scheduler";
+import { CATALOG_SCHEDULER } from "../../catalog/tokens";
 import { ENV } from "../../config/tokens";
 import { PG_POOL } from "../../db/tokens";
 import { MemoryFollowScheduler } from "../../follows/follow-scheduler";
 import { FOLLOW_SCHEDULER } from "../../follows/tokens";
+import { MemoryHistoryScheduler } from "../../history/history-scheduler";
+import { HISTORY_SCHEDULER } from "../../history/tokens";
 import { REDIS } from "../../redis/tokens";
 import { WRITEBACK_QUEUE } from "../../writeback/jobs";
 import { MemoryWritebackQueue } from "../../writeback/writeback-queue";
@@ -42,6 +46,10 @@ async function createApp(deps: { postgresUp: boolean; redisUp: boolean }, overri
     .useValue(new MemoryWritebackQueue())
     .overrideProvider(FOLLOW_SCHEDULER)
     .useValue(new MemoryFollowScheduler())
+    .overrideProvider(HISTORY_SCHEDULER)
+    .useValue(new MemoryHistoryScheduler())
+    .overrideProvider(CATALOG_SCHEDULER)
+    .useValue(new MemoryCatalogScheduler())
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(env));

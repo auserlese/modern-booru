@@ -22,6 +22,12 @@ import { RATE_LIMITER, UPSTREAM_CACHE } from "../src/sources/tokens";
 import { FollowPoller } from "../src/follows/follow-poller";
 import { MemoryFollowScheduler } from "../src/follows/follow-scheduler";
 import { FOLLOW_SCHEDULER } from "../src/follows/tokens";
+import { MemoryAccountEvents } from "../src/events/account-events";
+import { ACCOUNT_EVENTS } from "../src/events/tokens";
+import { CATALOG_SCHEDULER } from "../src/catalog/tokens";
+import { MemoryCatalogScheduler } from "../src/catalog/catalog-scheduler";
+import { MemoryHistoryScheduler } from "../src/history/history-scheduler";
+import { HISTORY_SCHEDULER } from "../src/history/tokens";
 import { WRITEBACK_QUEUE } from "../src/writeback/jobs";
 import { MemoryWritebackQueue } from "../src/writeback/writeback-queue";
 import { WritebackRunner } from "../src/writeback/writeback-runner";
@@ -40,11 +46,19 @@ export async function createTestApp(
     cacheStore,
     logStream,
   }: { databaseUrl?: string; credentialNow?: () => number; cacheStore?: CacheStore; logStream?: DestinationStream } = {}
-): Promise<{ app: NestFastifyApplication; env: Env; mail: MailBox; queue: MemoryWritebackQueue; follows: MemoryFollowScheduler }> {
+): Promise<{
+  app: NestFastifyApplication;
+  env: Env;
+  mail: MailBox;
+  queue: MemoryWritebackQueue;
+  follows: MemoryFollowScheduler;
+  events: MemoryAccountEvents;
+}> {
   const env = testEnv(databaseUrl ? { DATABASE_URL: databaseUrl, ...overrides } : overrides);
   const mail = new MailBox();
   const queue = new MemoryWritebackQueue(env.WRITEBACK_MAX_ATTEMPTS);
   const follows = new MemoryFollowScheduler();
+  const events = new MemoryAccountEvents();
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(LOG_STREAM)
     .useValue(logStream)
@@ -65,6 +79,12 @@ export async function createTestApp(
     .useValue(queue)
     .overrideProvider(FOLLOW_SCHEDULER)
     .useValue(follows)
+    .overrideProvider(HISTORY_SCHEDULER)
+    .useValue(new MemoryHistoryScheduler())
+    .overrideProvider(CATALOG_SCHEDULER)
+    .useValue(new MemoryCatalogScheduler())
+    .overrideProvider(ACCOUNT_EVENTS)
+    .useValue(events)
     .overrideProvider(CREDENTIAL_STORE)
     .useValue(new MemoryCredentialStore(credentialNow))
     .overrideProvider(UPSTREAM_CACHE)
@@ -86,5 +106,5 @@ export async function createTestApp(
   follows.attach(app.get(FollowPoller));
   await app.getHttpAdapter().getInstance().ready();
 
-  return { app, env, mail, queue, follows };
+  return { app, env, mail, queue, follows, events };
 }

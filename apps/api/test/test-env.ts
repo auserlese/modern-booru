@@ -43,6 +43,8 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     WRITEBACK_MAX_ATTEMPTS: 3,
     WRITEBACK_BACKOFF_MS: 10,
     FOLLOW_WORKER: false,
+    HISTORY_WORKER: false,
+    CATALOG_WORKER: false,
     FOLLOW_POLL_INTERVAL_SECONDS: 900,
     FOLLOW_TICK_SECONDS: 60,
     FOLLOW_BACKOFF_SECONDS: 60,

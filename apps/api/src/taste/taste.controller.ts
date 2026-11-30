@@ -8,6 +8,7 @@ import { UserRateLimit } from "../auth/user-rate-limit";
 import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
 import { accountIdOf } from "../personal/account-id";
 import { PersonalErrorDto } from "../personal/personal.dto";
+import { PostCards } from "../post-list/post-cards.service";
 import { TasteService } from "./taste.service";
 
 class ForYouPageDto extends createZodDto(forYouPageSchema) {}
@@ -30,23 +31,28 @@ const READ_LIMIT = { name: "for-you", max: 30, windowSeconds: 60 };
 @Controller()
 @ApiResponse({ status: 401, type: PersonalErrorDto, description: "unauthorized" })
 export class TasteController {
-  constructor(@Inject(TasteService) private readonly taste: TasteService) {}
+  constructor(
+    @Inject(TasteService) private readonly taste: TasteService,
+    @Inject(PostCards) private readonly cards: PostCards
+  ) {}
 
   @Get("for-you")
   @RequireSession()
   @UserRateLimit(READ_LIMIT)
   @ApiOperation({
     operationId: "getForYou",
-    summary: "Posts ranked by the Account's taste, learned from its Favorites and Votes, from every Source",
+    summary: "Posts ranked by the Account's taste, learned from its Favorites and Votes on that Source",
   })
   @ZodResponse({ status: 200, type: ForYouPageDto })
-  forYou(@CurrentViewer() viewer: Viewer, @Query() query: ForYouQueryDto) {
-    return this.taste.page(viewer, accountIdOf(viewer), {
+  async forYou(@CurrentViewer() viewer: Viewer, @Query() query: ForYouQueryDto) {
+    const { items, ...page } = await this.taste.page(viewer, accountIdOf(viewer), {
       cursor: query.cursor ?? null,
       limit: query.limit,
       seed: query.seed,
       source: query.source,
     });
+
+    return { ...page, ...(await this.cards.page(items, viewer)) };
   }
 
   @Get("taste")
@@ -54,7 +60,7 @@ export class TasteController {
   @UserRateLimit(READ_LIMIT)
   @ApiOperation({
     operationId: "getTaste",
-    summary: "The tags the Account's Favorites and Votes lean to and away from",
+    summary: "The tags the Account's Favorites and Votes on a Source lean to and away from",
   })
   @ZodResponse({ status: 200, type: TasteProfileDto })
   profile(@CurrentViewer() viewer: Viewer, @Query() query: TasteQueryDto) {

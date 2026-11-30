@@ -1,4 +1,4 @@
-// Scores the For You model against an Account's own ratings, and counts how served picks were received.
+// Scores the For You model against an Account's own ratings, one Source at a time (taste is per Source), and counts how served picks were received.
 // It reads the database and makes two public requests for the newest Danbooru Posts, a neutral pool to rank against.
 // Real tag post counts are not available here, so the "rarity" row uses how common a tag is in that pool as a stand-in.
 //
@@ -17,6 +17,7 @@ const tagSchema = z.object({ name: z.string(), category: z.enum(["artist", "char
 const actionRow = z.object({
   account_id: z.string(),
   post_id: z.string(),
+  source: z.string(),
   kind: z.enum(["favorite", "vote"]),
   value: z.number(),
   reason: z.string().nullable(),
@@ -87,6 +88,8 @@ const variants: Variant[] = [
   { name: "no forgiveness", config: { ...DEFAULT_CONFIG, dislikeForgiveness: 0 } },
   { name: "no pairs", config: { ...DEFAULT_CONFIG, pairWeight: 0 } },
   { name: "pairs x2", config: { ...DEFAULT_CONFIG, pairWeight: 1.2 } },
+  { name: "pairs beyond tags only", config: { ...DEFAULT_CONFIG, pairBaseline: 1 } },
+  { name: "pairs half beyond", config: { ...DEFAULT_CONFIG, pairBaseline: 0.5 } },
   { name: "pairs from 2 posts", config: { ...DEFAULT_CONFIG, minPairPosts: 2 } },
   { name: "down -3", config: { ...DEFAULT_CONFIG, downWeight: -3 } },
   { name: "favorite 3", config: { ...DEFAULT_CONFIG, favoriteWeight: 3 } },
@@ -216,53 +219,59 @@ async function main() {
     }
 
     const rows = z.array(actionRow).parse((await pool.query("select * from post_actions where account_id = $1", [account.data.account_id])).rows);
-    const rated = ratingsOf(rows);
-    const rating = new Set(rows.map((row) => row.post_id));
-    const feed = z
+    const allFeed = z
       .array(snapshotRow)
       .parse((await pool.query("select snapshot from feed_items fi join follows f on f.target_id = fi.target_id where f.user_id = $1", [account.data.account_id])).rows)
-      .map((row) => row.snapshot)
-      .filter((post) => !rating.has(post.id));
-    const unique = [...new Map(feed.map((post) => [post.id, post])).values()];
-    const likedCount = rated.filter((entry) => weightOf(entry) > 0).length;
-    const dislikedCount = rated.length - likedCount;
-
-    process.stdout.write(
-      `Account ${account.data.username ?? account.data.account_id}: ${rated.length} rated Posts with tags (${likedCount} liked, ${dislikedCount} disliked), ${unique.length} unrated Posts in the follow feed as the comparison pool.\n`
-    );
-
-    if (likedCount < 10) {
-      process.stdout.write("Too little data for the numbers below to mean much (want 10+ liked).\n");
-    }
-
+      .map((row) => row.snapshot);
     const neutral = await latestDanbooru().catch(() => []);
-    const pools: { name: string; posts: Pooled[]; note: string }[] = [
-      { name: "neutral: latest Danbooru Posts", posts: neutral, note: "a plain sample of the Source; this is the one to trust" },
-      {
-        name: "follow feed",
-        posts: unique.map((post) => ({ id: post.id, score: post.score, tags: withCount(post.tags) })),
-        note: "biased: these Posts match tags the Account follows, so they outscore its own favorites and rarity from them is meaningless",
-      },
-    ];
 
-    for (const { name, posts, note } of pools) {
-      if (posts.length < 30 || rated.length === 0) {
-        process.stdout.write(`\nPool ${name}: only ${posts.length} Posts, skipped.\n`);
-        continue;
+    // Taste is per Source, so each Source gets its own model from its own ratings, as the feed builds it.
+    for (const source of [...new Set(rows.map((row) => row.source))].toSorted()) {
+      const sourceRows = rows.filter((row) => row.source === source);
+      const rated = ratingsOf(sourceRows);
+      const rating = new Set(sourceRows.map((row) => row.post_id));
+      const unique = [...new Map(allFeed.filter((post) => post.id.startsWith(`${source}:`) && !rating.has(post.id)).map((post) => [post.id, post])).values()];
+      const likedCount = rated.filter((entry) => weightOf(entry) > 0).length;
+      const dislikedCount = rated.length - likedCount;
+
+      process.stdout.write(
+        `\n== ${source} ==\nAccount ${account.data.username ?? account.data.account_id}: ${rated.length} rated Posts with tags (${likedCount} liked, ${dislikedCount} disliked), ${unique.length} unrated Posts in the follow feed as the comparison pool.\n`
+      );
+
+      if (likedCount < 10) {
+        process.stdout.write("Too little data for the numbers below to mean much (want 10+ liked).\n");
       }
 
-      const now = new Date();
+      const pools: { name: string; posts: Pooled[]; note: string }[] = [
+        ...(source === "danbooru"
+          ? [{ name: "neutral: latest Danbooru Posts", posts: neutral, note: "a plain sample of the Source; this is the one to trust" }]
+          : []),
+        {
+          name: "follow feed",
+          posts: unique.map((post) => ({ id: post.id, score: post.score, tags: withCount(post.tags) })),
+          note: "biased: these Posts match tags the Account follows, so they outscore its own favorites and rarity from them is meaningless",
+        },
+      ];
 
-      process.stdout.write(`\nPool ${name} (${posts.length} Posts, ${note})\n`);
-      process.stdout.write("variant               | LOO liked mean  top10% (n) | LOO disliked mean | temporal liked mean  top10% (n)\n");
+      for (const { name, posts, note } of pools) {
+        if (posts.length < 30 || rated.length === 0) {
+          process.stdout.write(`\nPool ${name}: only ${posts.length} Posts, skipped.\n`);
+          continue;
+        }
 
-      for (const variant of variants) {
-        const loo = leaveOneOut(variant, rated, posts, now);
-        const later = temporal(variant, rated, posts);
+        const now = new Date();
 
-        process.stdout.write(
-          `${variant.name.padEnd(21)} | ${fmt(loo.liked.mean)}  ${fmt(loo.liked.top10)} (${String(loo.liked.n).padStart(3)})     | ${fmt(loo.disliked.mean)} (${String(loo.disliked.n).padStart(3)})     | ${fmt(later.mean)}  ${fmt(later.top10)} (${String(later.n).padStart(3)})\n`
-        );
+        process.stdout.write(`\nPool ${name} (${posts.length} Posts, ${note})\n`);
+        process.stdout.write("variant               | LOO liked mean  top10% (n) | LOO disliked mean | temporal liked mean  top10% (n)\n");
+
+        for (const variant of variants) {
+          const loo = leaveOneOut(variant, rated, posts, now);
+          const later = temporal(variant, rated, posts);
+
+          process.stdout.write(
+            `${variant.name.padEnd(21)} | ${fmt(loo.liked.mean)}  ${fmt(loo.liked.top10)} (${String(loo.liked.n).padStart(3)})     | ${fmt(loo.disliked.mean)} (${String(loo.disliked.n).padStart(3)})     | ${fmt(later.mean)}  ${fmt(later.top10)} (${String(later.n).padStart(3)})\n`
+          );
+        }
       }
     }
 

@@ -71,3 +71,30 @@ describe("the upstream cache across upstreams", () => {
     expect(first.requests).toHaveLength(calls);
   });
 });
+
+describe("Danbooru User-Agent", () => {
+  it.each([
+    ["its own DANBOORU_USER_AGENT when set", { DANBOORU_USER_AGENT: "Unibooru-e2e (contact: me)" }, "Unibooru-e2e (contact: me)"],
+    ["UPSTREAM_USER_AGENT when it has none", {}, "Unibooru-fallback"],
+  ])("sends %s on every request", async (_name, env, expected) => {
+    const server = await startFakeDanbooru();
+
+    try {
+      const { app } = await createTestApp(
+        { DANBOORU_BASE_URL: server.url, UPSTREAM_USER_AGENT: "Unibooru-fallback", UPSTREAM_RATE_SCALE: 100, ...env },
+        { cacheStore: new MemoryCacheStore() }
+      );
+
+      apps.push(app);
+      server.reset();
+      await app.inject({ method: "GET", url: "/posts?source=danbooru&q=scenery&limit=3" });
+      await app.inject({ method: "GET", url: "/tags/autocomplete?source=danbooru&q=sce" });
+      await app.inject({ method: "GET", url: "/posts/danbooru:12607104" });
+
+      expect(server.userAgents.length).toBeGreaterThan(2);
+      expect(new Set(server.userAgents)).toEqual(new Set([expected]));
+    } finally {
+      await server.close();
+    }
+  });
+});

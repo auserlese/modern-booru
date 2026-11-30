@@ -46,6 +46,13 @@ export class MetricsService {
     registers: [this.registry],
   });
 
+  private readonly catalogRefreshes = new Counter({
+    name: "catalog_refresh_total",
+    help: "Catalog refreshes by Source and result (ok, failed, skipped).",
+    labelNames: ["source", "result"],
+    registers: [this.registry],
+  });
+
   constructor(@Inject(QueueMonitor) monitor: QueueMonitor) {
     collectDefaultMetrics({ register: this.registry });
 
@@ -81,6 +88,10 @@ export class MetricsService {
 
   observeCache(event: { resource: string; result: CacheResult }) {
     this.cache.inc(event);
+  }
+
+  observeCatalogRefresh(sample: { source: string; result: "ok" | "failed" | "skipped" }) {
+    this.catalogRefreshes.inc(sample);
   }
 
   render(): Promise<string> {

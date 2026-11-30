@@ -20,6 +20,8 @@ import { CredentialVault, SHARED_SCOPE } from "../credentials/credential-vault";
 import type { Database } from "../db/db.module";
 import { postActions } from "../db/schema";
 import { DB } from "../db/tokens";
+import type { AccountEvents } from "../events/account-events";
+import { ACCOUNT_EVENTS } from "../events/tokens";
 import { SourceError } from "../sources/errors";
 import { cacheKeys } from "../sources/cache-keys";
 import { credentialScope } from "../sources/credentials";
@@ -50,7 +52,8 @@ export class ActionsService {
     @Inject(CredentialVault) private readonly vault: CredentialVault,
     @Inject(WRITEBACK_QUEUE) private readonly queue: WritebackQueue,
     @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache,
-    @Inject(SourcesService) private readonly sources: SourcesService
+    @Inject(SourcesService) private readonly sources: SourcesService,
+    @Inject(ACCOUNT_EVENTS) private readonly events: AccountEvents
   ) {}
 
   /**
@@ -139,6 +142,9 @@ export class ActionsService {
       .insert(postActions)
       .values({ accountId, postId, kind, ...row })
       .onConflictDoUpdate({ target: [postActions.accountId, postActions.postId, postActions.kind], set: row });
+
+    // What the Account rates is what its taste is made of: pages showing the taste read it again.
+    this.events.publish(accountId, { type: "taste" });
 
     if (state === "pending") {
       await this.queue.enqueue({ accountId, postId, kind, credentialSession: viewer.credentialSession });

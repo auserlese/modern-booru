@@ -50,7 +50,110 @@ runAdapterContract("Gelbooru", () => ({
   autocompletePrefix: "scen",
   pagedQuery: "scenery",
   holdsUnsafePosts: true,
+  catalogTag: { name: "artist_one", category: "artist" },
 }));
+
+async function sweep(a: SourceAdapter) {
+  const pages = [];
+
+  for await (const page of a.reads.catalog?.scan() ?? []) {
+    pages.push(page);
+  }
+
+  return pages;
+}
+
+describe("Gelbooru catalog scan", () => {
+  it("pages by ascending id, 100 rows at a time, ends on the empty page, and keeps the site's own type code", async () => {
+    const pages = await sweep(adapter());
+    const tags = pages.flat();
+
+    // 12 dataset tags and 234 extras: 100, 100, 46, then the empty page that ends it.
+    expect(pages.map((page) => page.length)).toEqual([100, 100, 46]);
+
+    const queries = upstream.requests.map((path) => Object.fromEntries(new URL(path, "http://x").searchParams));
+
+    expect(queries).toHaveLength(4);
+    expect(queries[0]).toMatchObject({ s: "tag", json: "1", orderby: "id", order: "ASC", after_id: "0", limit: "100", user_id: "42" });
+    expect(Number(queries[1]?.after_id)).toBeGreaterThan(0);
+    expect(tags.find((tag) => tag.name === "deprecated_two")).toMatchObject({ category: "general", sourceCategory: "2" });
+    expect(tags.find((tag) => tag.name === "deprecated_six")).toMatchObject({ category: "general", sourceCategory: "6" });
+    expect(tags.find((tag) => tag.name === "char_a")).toMatchObject({ category: "character", sourceCategory: "4" });
+    expect(tags.find((tag) => tag.name === "highres")).toMatchObject({ category: "meta" });
+    expect(tags.some((tag) => tag.postCount === 0)).toBe(true);
+  });
+
+  it("reports its position after each page and resumes after a given one, and declares its pacing", async () => {
+    const catalog = adapter().reads.catalog;
+    const reported: string[] = [];
+    const first: unknown[] = [];
+
+    for await (const page of catalog?.scan(undefined, { report: (cursor) => reported.push(cursor) }) ?? []) {
+      first.push(page);
+
+      if (first.length === 2) {
+        break;
+      }
+    }
+
+    expect(reported).toHaveLength(2);
+    upstream.reset();
+
+    const resumed = [];
+
+    for await (const page of catalog?.scan(undefined, { cursor: reported[1], report: () => undefined }) ?? []) {
+      resumed.push(page);
+    }
+
+    expect(upstream.requests.map((path) => new URL(path, "http://x").searchParams.get("after_id"))).toEqual([
+      reported[1],
+      expect.any(String),
+    ]);
+    expect(resumed.flat()).toHaveLength(46);
+    expect(catalog?.pacing).toMatchObject({ pagesPerBurst: 500, jitter: 0.25 });
+  });
+
+  it("signs with the server key even when the request context would carry another", async () => {
+    await sweep(adapter());
+
+    expect(upstream.requests.every((path) => new URL(path, "http://x").searchParams.get("api_key") === "secret-key")).toBe(true);
+  });
+
+  it("refuses without sending anything when the server has no key", async () => {
+    await expect(sweep(adapter(null))).rejects.toMatchObject({ code: "credentials_required" });
+    expect(upstream.requests).toEqual([]);
+  });
+
+  it("reports a refused key as forbidden", async () => {
+    const strict = await startFakeBooru("gelbooru", { key: { user: "1", secret: "other" } });
+
+    try {
+      const registry = createRegistry({
+        limiter: new RateLimiter(new MemoryBucketStore(), { now: () => Date.now(), sleep: () => Promise.resolve() }),
+        userAgent: "Unibooru-test",
+        baseUrls: baseUrls({ gelbooru: strict.url }),
+        credentials: { gelbooru: KEY },
+      });
+
+      await expect(sweep(registry.get("gelbooru"))).rejects.toMatchObject({ code: "forbidden" });
+    } finally {
+      await strict.close();
+    }
+  });
+
+  it("fails when the site answers a server error, rather than ending quietly", async () => {
+    upstream.fail({ status: 500 });
+    await expect(sweep(adapter())).rejects.toMatchObject({ code: "upstream_unavailable" });
+  });
+
+  it("makes no per-name request for a post's tags the catalog holds", async () => {
+    await adapter().getPost("4990", undefined, {
+      localCounts: (names) => Promise.resolve(Object.fromEntries(names.map((name) => [name, 10]))),
+    });
+
+    expect(upstream.requests.filter((path) => path.includes("s=tag"))).toEqual([]);
+  });
+});
 
 describe("Gelbooru adapter", () => {
   it("answers credentials_required without sending anything when it has no key", async () => {

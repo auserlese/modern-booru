@@ -108,6 +108,14 @@ const envSchema = z.object({
   WRITEBACK_BACKOFF_MS: z.coerce.number().int().min(1).default(inMilliseconds(5, TIME_UNIT.SECOND)),
   /** Run the Follow poller (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @unibooru/api worker` runs separately. */
   FOLLOW_WORKER: flag("true"),
+  /** Run the history import (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @unibooru/api worker` runs separately. */
+  HISTORY_WORKER: flag("true"),
+  /** Run the Catalog refresh (scheduler and worker) inside the API process. Turn it off when `pnpm --filter @unibooru/api worker` runs separately. */
+  CATALOG_WORKER: flag("true"),
+  /** Pages one burst of a paced Catalog refresh reads before it pauses. Unset: the Source's own pacing (Gelbooru: 500). */
+  CATALOG_SWEEP_PAGES_PER_BURST: z.coerce.number().int().min(1).optional(),
+  /** Pause between bursts of a paced Catalog refresh, give or take its jitter. Unset: the Source's own pacing (Gelbooru: one hour). */
+  CATALOG_SWEEP_PAUSE_SECONDS: z.coerce.number().int().min(0).optional(),
   /** How often each followed search is read from its Source, give or take a tenth. */
   FOLLOW_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).default(inSeconds(15, TIME_UNIT.MINUTE)),
   /** How often the scheduler looks for searches that are due. */
@@ -142,6 +150,8 @@ const envSchema = z.object({
   E621_BASE_URL: z.url().default("https://e621.net"),
   /** e621 asks every client for a User-Agent that names the project and a contact, like `Unibooru/0.1 (by yourname on e621)`. Defaults to UPSTREAM_USER_AGENT. */
   E621_USER_AGENT: z.string().min(1).optional(),
+  /** Danbooru asks clients to name the app and a contact. Defaults to UPSTREAM_USER_AGENT. */
+  DANBOORU_USER_AGENT: z.string().min(1).optional(),
   /** Server-level e621 login and API key (HTTP Basic). Used when a request brings no Credential of its own. */
   E621_LOGIN: z.string().min(1).optional(),
   E621_API_KEY: z.string().min(1).optional(),

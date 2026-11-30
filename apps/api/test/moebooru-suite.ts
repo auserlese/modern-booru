@@ -63,6 +63,7 @@ export function runMoebooruSuite(site: Site) {
     countsOnPost: false,
     pool: { id: "31", unknownId: "9999", orderedPostIds: ["4996", "4990", "4998", "4991", "4999"] },
     notesPostId: "4990",
+    catalogTag: { name: "artist_one", category: "artist" },
   }));
 
   describe(`${site.name} adapter`, () => {
@@ -171,6 +172,23 @@ export function runMoebooruSuite(site: Site) {
 
       expect(first.tags.find((tag) => tag.name === "artist_one")).toMatchObject({ category: "general" });
       expect(summaries).toBe(1);
+    });
+
+    it("reads the whole catalog in one tag.json?limit=0 request and keeps the site's own category code", async () => {
+      const scanned = [];
+
+      for await (const page of adapter().reads.catalog?.scan() ?? []) {
+        scanned.push(...page);
+      }
+
+      expect(upstream.requests.filter((path) => path.startsWith("/tag"))).toEqual(["/tag.json?limit=0"]);
+      expect(scanned.find((tag) => tag.name === "artist_one")).toMatchObject({ sourceCategory: "1" });
+    });
+
+    it("reports a catalog it cannot read as an error, never as an empty one", async () => {
+      upstream.fail({ status: 500 });
+
+      await expect(adapter().reads.catalog?.scan()[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "upstream_unavailable" });
     });
 
     it("finds a tag by exact name among the LIKE matches Moebooru returns", async () => {

@@ -1,5 +1,16 @@
-import type { QueryCapabilities } from "@unibooru/query";
-import type { Capability, Comment, Post, PostPage, SourceId, SourceInfo, Tag, VoteValue } from "@unibooru/schemas";
+import type { QueryCapabilities, TagRelations } from "@unibooru/query";
+import type {
+  Capability,
+  Comment,
+  HistoryKind,
+  Post,
+  PostPage,
+  SourceId,
+  SourceInfo,
+  Tag,
+  TagCategory,
+  VoteValue,
+} from "@unibooru/schemas";
 import { poolSchema, postSchema, tagSchema, videoMimeTypeSchema } from "@unibooru/schemas";
 import { z } from "zod";
 
@@ -75,6 +86,8 @@ export const upstreamNoteListSchema = z.array(upstreamNoteSchema);
 export const tagKnowledgeSchema = z.object({
   aliases: z.record(z.string(), z.string()),
   implications: z.record(z.string(), z.array(z.string())),
+  /** Set when the relations came from the Tag catalog and left out implications too young to trust (ADR 0014). */
+  deferred: z.boolean().optional(),
   counts: z.record(z.string(), z.number().int().nonnegative()),
 });
 export type TagKnowledge = z.infer<typeof tagKnowledgeSchema>;
@@ -101,6 +114,36 @@ export type SourceWrites = {
   comment?(this: void, nativeId: string, body: string, credential: SourceCredential): Promise<void>;
 };
 
+/** How a long Catalog refresh is spread out: `pagesPerBurst` requests back to back, then a pause of `pauseMs` give or take `jitter`. */
+export type SweepPacing = {
+  pagesPerBurst: number;
+  pauseMs: number;
+  /** Fraction of the pause the wait may stray either way, so bursts do not land on a fixed beat. */
+  jitter: number;
+  /** A finished sweep is not started again by the schedule before this long (a nudge starts one anyway). */
+  sweepEveryMs: number;
+};
+
+export type CatalogResume = { cursor?: string; report(cursor: string): void };
+
+/** One tag as the Tag catalog stores it. */
+export type CatalogTag = {
+  name: string;
+  category: TagCategory;
+  postCount: number;
+  /** The Source's own category code or name when it tells apart more than our five categories. */
+  sourceCategory?: string | null;
+};
+
+/** One alias or implication as the Tag catalog stores it. */
+export type CatalogRelation = {
+  kind: "alias" | "implication";
+  antecedent: string;
+  consequent: string;
+  /** When the Source created it, not when we first saw it. */
+  createdAt: Date;
+};
+
 /** Read endpoints a Source offers beyond Posts and Tags. A member is present only when it is implemented and tested. */
 export type SourceReads = {
   pools?: {
@@ -116,6 +159,39 @@ export type SourceReads = {
   notes?: {
     /** Active notes of the Post, in the Source's pixels. */
     listNotes(nativeId: string, context?: RequestContext): Promise<UpstreamNote[]>;
+  };
+  /**
+   * Searches that list one account's own Favorites and Votes, by kind, in the Source's syntax. Only kinds the
+   * Source lets us tell apart; the history import reads them page by page with that Credential.
+   */
+  history?: {
+    searches(login: string): Partial<Record<HistoryKind, string>>;
+  };
+  /**
+   * Every tag the Source has, in pages, for the Catalog refresh. It is a full rescan: a tag the scan does not
+   * return is gone from the Source. Pages may include tags with no Posts; the refresh drops them. Throws `SourceError`
+   * when the Source cannot be read, so a failed scan never looks like an empty Source.
+   */
+  catalog?: {
+    /**
+     * Present when one full sweep is too long to run in one go: the refresh then reads it in bursts with a pause
+     * between them, resuming from the cursor `scan` reports, instead of one constant stream (ADR 0014).
+     */
+    pacing?: SweepPacing;
+    /**
+     * Whether `scan(since)` can return only what changed after `since`. Such a scan is a delta: tags it does not
+     * return are untouched, not gone, and a returned tag with no Posts left is removed from the catalog.
+     */
+    incremental?: boolean;
+    /**
+     * `resume` is only for a paced catalog: `cursor` is where an earlier scan stopped (absent for the start), and
+     * the scan calls `report` with the position after each page it is about to yield. Other adapters ignore it.
+     */
+    scan(since?: Date, resume?: CatalogResume): AsyncIterable<CatalogTag[]>;
+  };
+  /** Every active alias and implication the Source has, in pages, for the Catalog refresh. Throws `SourceError` when it cannot be read. */
+  relations?: {
+    scan(): AsyncIterable<CatalogRelation[]>;
   };
   /** The Source's own image search by Post id (Danbooru IQDB). Never signed with a Credential. */
   imageSearch?: {
@@ -154,14 +230,30 @@ export type SourceAdapter = {
   readonly query: QueryCapabilities;
   listPosts(params: ListPostsParams): Promise<SourcePage>;
   /** Throws `not_found` for a missing Post. */
-  getPost(sourceId: string, context?: RequestContext): Promise<SourcePost>;
+  getPost(
+    sourceId: string,
+    context?: RequestContext,
+    options?: {
+      /** Counts the caller already holds (the Tag catalog); an adapter that patches the Post's tags asks its Source only for the names this misses. */
+      localCounts?: (names: string[]) => Promise<Record<string, number>>;
+    }
+  ): Promise<SourcePost>;
   /** Throws `not_found` for a missing Tag. */
   getTag(name: string, context?: RequestContext): Promise<Tag>;
   autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]>;
   /** The Post's comments, oldest first. Absent when the Source gives no read access. */
   listComments?(nativeId: string, context?: RequestContext): Promise<Comment[]>;
   /** Aliases, implications and counts for tag names, used when a Query must be split between Source and us. */
-  tagKnowledge(names: readonly string[], context?: RequestContext): Promise<TagKnowledge>;
+  tagKnowledge(
+    names: readonly string[],
+    context?: RequestContext,
+    /** Counts the caller already holds (the Tag catalog); an adapter that honours it asks its Source only for the names this misses. */
+    options?: {
+      localCounts?: (names: string[]) => Promise<Record<string, number>>;
+      /** Aliases and implications the caller already holds (the Tag catalog); an adapter that honours it does not ask its Source for them. */
+      localRelations?: (names: string[]) => Promise<TagRelations & { deferred: boolean }>;
+    }
+  ): Promise<TagKnowledge>;
 };
 
 export type { Post, PostPage, SourceId };

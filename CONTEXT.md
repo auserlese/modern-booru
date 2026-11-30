@@ -25,6 +25,22 @@ _Avoid_: Keyword
 **TagCategory**:
 artist, character, copyright, meta or general.
 
+**Alias**:
+A tag name a Source replaced with another. Posts never carry the old form.
+_Avoid_: Rename, synonym
+
+**Implication**:
+A rule that every Post carrying one tag also carries another; the Post carries both.
+_Avoid_: Hierarchy, inheritance
+
+**Tag catalog**:
+Our own copy of the tags a Source publishes: category, how many Posts carry each one, and its aliases and implications. Read for display and ranking, never written back.
+_Avoid_: Tag index, tag mirror, tag database
+
+**Catalog refresh**:
+The daily job that copies a Source's tags, counts and relations into the Tag catalog. Resumable, paced under the Source's rate limit, never writing to the Source. A Source whose full sweep is long (Gelbooru) is refreshed weekly, in bursts with a pause between them, and keeps its place across restarts.
+_Avoid_: Tag sync, backfill
+
 **Pool**:
 An ordered set of Posts curated on a Source. Read-only for us.
 _Avoid_: Album, series
@@ -61,12 +77,16 @@ _Avoid_: Folder, album, board
 Actions on a Post. Saved locally first, then pushed to the Source by a background job when a Credential and the Capability exist.
 
 **Taste**:
-What an Account's Favorites and Votes say about it, per Tag: a Favorite counts +2, an up Vote +1, a down Vote -2 (unless its reason is "low quality", which counts 0). Older ratings count less. It lives in our database only and never goes upstream except as tag names in searches. Each rating keeps the Post's tags as they were when the Account acted.
+What an Account's Favorites and Votes on one Source say about it, per Tag: a Favorite counts +2, an up Vote +1, a down Vote -2 (unless its reason is "low quality", which counts 0). Older ratings count less. It lives in our database only and never goes upstream except as tag names in searches. Each rating keeps the Post's tags as they were when the Account acted. Each Source has its own Taste: what an Account likes on one says nothing about another.
 _Avoid_: Recommendation profile, preferences (that word is display settings)
 
 **For You**:
-A feed of Posts from every Source ranked by Taste, each with the tags that put it there. A few slots are exploration picks outside the Account's strongest tags. Needs an Account and at least five liked Posts.
+A feed of Posts from every Source ranked by Taste, each with the tags that put it there. A few slots are exploration picks outside the Account's strongest tags. Needs an Account and at least five liked Posts on the Source being read.
 _Avoid_: Recommendations, discover
+
+**History import**:
+Bringing an Account's own Favorites and Votes in from a Source with its saved Credential, so For You knows its taste from the start. It runs in the background, paced under the Source's rate limit, and keeps in sync every 6 hours unless turned off. What it brings in is marked as imported: a later pass removes what the Source no longer has, and cancelling it or forgetting the saved Credential removes all of it, since the Account is no longer synced with that Source. It never changes what the Account did here, and nothing is written to the Source.
+_Avoid_: Sync (alone), backfill
 
 **Follow**:
 A tag or a saved Query the user watches per Source. A background job polls for new Posts and feeds the Following tab.

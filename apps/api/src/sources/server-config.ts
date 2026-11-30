@@ -41,7 +41,17 @@ export function credentialsOf(env: Env): Partial<Record<SourceId, SourceCredenti
 }
 
 export function userAgentsOf(env: Env): Partial<Record<SourceId, string>> {
-  return env.E621_USER_AGENT ? { e621: env.E621_USER_AGENT } : {};
+  const agents: Partial<Record<SourceId, string>> = {};
+
+  if (env.E621_USER_AGENT) {
+    agents.e621 = env.E621_USER_AGENT;
+  }
+
+  if (env.DANBOORU_USER_AGENT) {
+    agents.danbooru = env.DANBOORU_USER_AGENT;
+  }
+
+  return agents;
 }
 
 const DEFAULT_BASE_URLS: Record<SourceId, string> = {

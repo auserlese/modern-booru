@@ -1,3 +1,4 @@
+import { sumBy, uniq } from "es-toolkit";
 import type { Post, TagCategory, TasteAffinity, TasteTag } from "@unibooru/schemas";
 
 /** Everything that tunes the model, in one place so an offline run can compare settings with the same code the feed runs. */
@@ -13,8 +14,13 @@ export type TasteConfig = {
    * `1 / (1 + dislikeForgiveness * affinity)` of the blame, so one bad image does not sour an artist they love.
    */
   dislikeForgiveness: number;
-  /** How much a tag pair that is liked (or disliked) beyond its two tags adds to a Post's score. */
+  /** How much a tag pair the Account likes (or dislikes) adds to a Post's score, like a tag does. */
   pairWeight: number;
+  /**
+   * Share of its two tags' average a pair is measured against. 0: a pair liked often counts in full, even when each
+   * tag is liked already. 1: only what the pair adds beyond its tags counts.
+   */
+  pairBaseline: number;
   /** A pair seen on fewer rated Posts than this teaches nothing: a single image is not a combination. */
   minPairPosts: number;
   /** How much a tag of each category says about taste. Meta tags (`highres`, `tagme`) say almost nothing. */
@@ -39,6 +45,7 @@ export const DEFAULT_CONFIG: TasteConfig = {
   downWeight: -1,
   dislikeForgiveness: 3,
   pairWeight: 0.6,
+  pairBaseline: 0,
   minPairPosts: 3,
   // Six, so a tag takes about ten ratings to reach full strength: three likes in a new theme do not outrank years of another.
   shrink: 6,
@@ -84,8 +91,8 @@ export type Rated = {
 
 export type Affinity = TasteAffinity;
 
-/** `residual` is the pair's own affinity minus the average of its two tags': positive when the two together are liked beyond what each is. */
-export type Pair = { a: string; b: string; residual: number; posts: number };
+/** `strength` is the pair's affinity, like a tag's, less `pairBaseline` of its two tags' average. */
+export type Pair = { a: string; b: string; strength: number; posts: number };
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
 
@@ -207,13 +214,14 @@ const affinityOf = (sum: number, posts: number, config: TasteConfig): number =>
   (sum / (posts + config.shrink) / (config.favoriteWeight + config.upWeight)) * 1.5;
 
 /**
- * Which tag pairs the Account likes beyond their parts. Each rated Post pairs its strongest tags; a pair's average
- * weight, less its two tags' average, is the combination's share, trusted more the more Posts show it. Pairs on too
+ * Which tag pairs the Account likes. Each rated Post pairs its strongest tags, so a combination liked on many Posts
+ * builds up evidence the way a tag does. A pair's average weight, less `pairBaseline` of its tags' average, is its
+ * strength, trusted more the more Posts show it. Pairs on too
  * few Posts are dropped, so one image never makes a combination.
  */
 function learnPairs(
   posts: readonly { tags: readonly TasteTag[]; weight: number }[],
-  singles: ReadonlyMap<string, { sum: number; posts: number }>,
+  singles: ReadonlyMap<string, { tag: TasteTag; sum: number; posts: number }>,
   config: TasteConfig
 ): Map<string, Pair> {
   const sums = new Map<string, { a: string; b: string; sum: number; posts: number }>();
@@ -222,12 +230,16 @@ function learnPairs(
 
     return entry && entry.posts > 0 ? entry.sum / entry.posts : 0;
   };
-  const strength = (name: string) => Math.abs(mean(name)) * Math.sqrt(singles.get(name)?.posts ?? 0);
+  const pull = (name: string) => {
+    const entry = singles.get(name);
+
+    return entry ? Math.abs(mean(name)) * Math.sqrt(entry.posts) * config.categoryWeight[entry.tag.category] : 0;
+  };
 
   for (const { tags, weight } of posts) {
-    const names = [...new Set(tags.map((t) => t.name))]
+    const names = uniq(tags.map((t) => t.name))
       .filter((name) => singles.has(name))
-      .toSorted((x, y) => strength(y) - strength(x))
+      .toSorted((x, y) => pull(y) - pull(x))
       .slice(0, PAIR_TAGS);
 
     for (const [i, first] of names.entries()) {
@@ -250,11 +262,13 @@ function learnPairs(
     }
 
     // Compared as plain averages: shrinking a pair seen on few Posts harder than its tags would make every pair look worse than its parts.
-    const residual =
-      ((sum / count - (mean(a) + mean(b)) / 2) / (config.favoriteWeight + config.upWeight)) * 1.5 * (count / (count + config.shrink));
+    const strength =
+      ((sum / count - (config.pairBaseline * (mean(a) + mean(b))) / 2) / (config.favoriteWeight + config.upWeight)) *
+      1.5 *
+      (count / (count + config.shrink));
 
-    if (Math.abs(residual) >= 0.05) {
-      pairs.set(key, { a, b, residual, posts: count });
+    if (Math.abs(strength) >= 0.05) {
+      pairs.set(key, { a, b, strength, posts: count });
     }
   }
 
@@ -288,6 +302,12 @@ export function withRarity(model: TasteModel, counts: Readonly<Record<string, nu
 
   return { ...model, rarity };
 }
+
+/** A pair of rare tags says more than a pair of common ones: the geometric mean of the two tags' rarity. */
+const pairRarity = (model: TasteModel, pair: Pair): number =>
+  Math.sqrt((model.rarity.get(pair.a) ?? 1) * (model.rarity.get(pair.b) ?? 1));
+
+const pairContribution = (model: TasteModel, pair: Pair): number => model.config.pairWeight * pair.strength * pairRarity(model, pair);
 
 const contribution = (model: TasteModel, affinity: Affinity) =>
   model.config.categoryWeight[affinity.category] * affinity.affinity * (model.rarity.get(affinity.name) ?? 1);
@@ -325,7 +345,11 @@ export function scorePost(model: TasteModel, post: Pick<Post, "tags" | "score">)
 
     for (const [i, first] of names.entries()) {
       for (const second of names.slice(i + 1)) {
-        total += model.config.pairWeight * (model.pairs.get(pairKey(first, second))?.residual ?? 0);
+        const pair = model.pairs.get(pairKey(first, second));
+
+        if (pair) {
+          total += pairContribution(model, pair);
+        }
       }
     }
   }
@@ -429,7 +453,7 @@ export function rank(model: TasteModel, candidates: readonly Candidate[]): Ranke
     let bestValue = -Infinity;
 
     for (const [index, entry] of pool.entries()) {
-      const repeats = artistsOf(entry.post).reduce((sum, name) => sum + (artistCounts.get(name) ?? 0), 0);
+      const repeats = sumBy(artistsOf(entry.post), (name) => artistCounts.get(name) ?? 0);
       const themed = entry.theme === null ? 0 : (themeCounts.get(entry.theme) ?? 0);
       const value = entry.score - model.config.repeatPenalty * repeats - model.config.themePenalty * themed;
 
@@ -461,7 +485,7 @@ export type PlannedQuery = { q: string; explore: boolean };
 
 export const EXPLOIT_QUERIES = 6;
 export const BROAD_QUERIES = 2;
-/** Searches for two tags the Account likes together, beyond how much it likes each. */
+/** Searches for two tags the Account likes together, rarer pairs favored. */
 export const PAIR_QUERIES = 2;
 export const EXPLORE_TAGS = 2;
 /** More tags than this and a search is too narrow to find anything, whatever the Source allows. */
@@ -473,7 +497,7 @@ function sampleWeighted<T>(items: readonly T[], weight: (item: T) => number, cou
   const picked: T[] = [];
 
   while (picked.length < count && pool.length > 0) {
-    const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    const total = sumBy(pool, (entry) => entry.weight);
     let target = random() * total;
     let index = pool.findIndex((entry) => (target -= entry.weight) <= 0);
 
@@ -529,9 +553,9 @@ export function planQueries(model: TasteModel, maxTags: number, random: () => nu
   }
 
   if (width > 1) {
-    const together = [...model.pairs.values()].filter((pair) => pair.residual > 0);
+    const together = [...model.pairs.values()].filter((pair) => pair.strength > 0);
 
-    for (const pair of sampleWeighted(together, (p) => p.residual * Math.sqrt(p.posts), PAIR_QUERIES, random)) {
+    for (const pair of sampleWeighted(together, (p) => p.strength * pairRarity(model, p) * Math.sqrt(p.posts), PAIR_QUERIES, random)) {
       add(`${pair.a} ${pair.b}`, false);
     }
   }

@@ -1,12 +1,15 @@
 import type {
   ActionKind,
+  ActionOrigin,
   ApiErrorCode,
   CollectionItemStatus,
   CollectionKind,
   FollowKind,
   FollowState,
+  HistoryImportState,
   Preferences,
   SyncState,
+  TagCategory,
   TasteTag,
   VoteReason,
 } from "@unibooru/schemas";
@@ -257,6 +260,10 @@ export const postActions = pgTable(
     tags: jsonb("tags").$type<TasteTag[]>(),
     /** Why a down Vote was cast. Null for anything else, and for votes from before the reason existed (read as "taste"). */
     reason: text("reason").$type<VoteReason>(),
+    /** `import`: read from the Source's own history, not made here. An import may remove these again; it never touches `local` rows. */
+    origin: text("origin").$type<ActionOrigin>().notNull().default("local"),
+    /** When an import last found this rating on the Source. An imported row a finished pass did not see was removed there. */
+    importSeenAt: timestamp("import_seen_at"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     syncedAt: timestamp("synced_at"),
   },
@@ -368,3 +375,88 @@ export const forYouPicks = pgTable(
   },
   (table) => [primaryKey({ columns: [table.accountId, table.postId] })]
 );
+
+/**
+ * One Account's import of its own history (Favorites and Votes) from one Source, as a resumable job. A row exists
+ * once an import was asked for. `kindIndex` and `cursor` say where the pass stands, so a crash or restart carries on
+ * from the last page read. `nextRunAt` paces the job and doubles as its lease while a worker reads a page.
+ */
+export const historyImports = pgTable(
+  "history_imports",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    state: text("state").$type<HistoryImportState>().notNull(),
+    kindIndex: integer("kind_index").notNull().default(0),
+    cursor: text("cursor"),
+    /** Ratings read in the current pass. */
+    read: integer("read").notNull().default(0),
+    /** Ratings the last finished pass read. */
+    total: integer("total"),
+    passStartedAt: timestamp("pass_started_at", { withTimezone: true }).notNull().defaultNow(),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    keepSynced: boolean("keep_synced").notNull().default(true),
+    lastError: text("last_error").$type<ApiErrorCode>(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.source] }), index("history_imports_due_idx").on(table.state, table.nextRunAt)]
+);
+
+/**
+ * The Tag catalog (ADR 0014): one row per tag per Source, copied by the Catalog refresh. Only tags with Posts are
+ * kept. It answers display and ranking, never a number that is shown as a fact, and a missing row means "ask the Source".
+ */
+export const tags = pgTable(
+  "tags",
+  {
+    source: text("source").notNull(),
+    name: text("name").notNull(),
+    category: text("category").$type<TagCategory>().notNull(),
+    postCount: integer("post_count").notNull(),
+    /** The Source's own category, where it has more kinds than ours. */
+    sourceCategory: text("source_category"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Last refresh that saw the tag; a full rescan removes the rows an older refresh left. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.name] })]
+);
+
+/**
+ * Danbooru's active aliases and implications (ADR 0014), copied by the Catalog refresh. Unfiltered: an old name is
+ * what a reader types. `createdAt` is the Source's own, which decides whether an implication is trusted yet.
+ */
+export const tagRelations = pgTable(
+  "tag_relations",
+  {
+    source: text("source").notNull(),
+    kind: text("kind").$type<"alias" | "implication">().notNull(),
+    antecedent: text("antecedent").notNull(),
+    consequent: text("consequent").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    /** Last sweep that saw the edge; the oldest row dates the last complete sweep. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.kind, table.antecedent, table.consequent] })]
+);
+
+export type CatalogSweepStatus = "running" | "waiting" | "done";
+
+/**
+ * Where a paced Catalog refresh stands, one row per Source (ADR 0014). `cursor` is the Source's own position, so a
+ * restart resumes there instead of from the start. Rows the sweep wrote carry `startedAt` as their stamp, and what
+ * is still older when the sweep completes is pruned.
+ */
+export const catalogSweeps = pgTable("catalog_sweeps", {
+  source: text("source").primaryKey(),
+  cursor: text("cursor"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  lastProgressAt: timestamp("last_progress_at", { withTimezone: true }).notNull().defaultNow(),
+  pagesDone: integer("pages_done").notNull().default(0),
+  status: text("status").$type<CatalogSweepStatus>().notNull(),
+  /** When the next burst may run; a trigger before then changes nothing. */
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull().defaultNow(),
+  lastError: text("last_error").$type<ApiErrorCode>(),
+});

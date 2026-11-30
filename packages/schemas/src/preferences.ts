@@ -37,12 +37,8 @@ export const accountSchema = z.object({
   id: z.string(),
   username: z.string(),
   email: z.string(),
-  emailVerified: z.boolean(),
 });
 export type Account = z.infer<typeof accountSchema>;
-
-export const meSchema = z.object({ account: accountSchema.nullable() });
-export type Me = z.infer<typeof meSchema>;
 
 /** Body of the explicit 18+ confirmation that turns Safe mode off. */
 export const confirmAdultSchema = z.object({ confirmAdult: z.literal(true) });
@@ -55,3 +51,10 @@ export const preferencesStateSchema = z.object({
   safeModeLocked: z.boolean(),
 });
 export type PreferencesState = z.infer<typeof preferencesStateSchema>;
+
+/** Who the session belongs to and what is kept for them, in one answer: the Account and its Preferences, both null for a visitor. */
+export const meSchema = z.object({
+  account: accountSchema.nullable(),
+  preferences: preferencesStateSchema.nullable(),
+});
+export type Me = z.infer<typeof meSchema>;

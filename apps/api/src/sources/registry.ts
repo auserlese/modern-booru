@@ -39,6 +39,8 @@ export type SourceRegistry = {
   hasServerKey(id: SourceId): boolean;
   /** `source@hash` of the host this Source's adapter really calls: what keeps one upstream's cached answers from another's. */
   upstreamId(id: SourceId): string;
+  /** The request budget one reader's key gets on this Source, as the limiter enforces it. Background jobs pace themselves under it. */
+  bucket(id: SourceId): BucketConfig;
 };
 
 const scaled = (bucket: BucketConfig, factor: number): BucketConfig => ({
@@ -66,24 +68,33 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
       ...(options.observer ? { observer: options.observer } : {}),
     });
 
+  const buckets: Record<SourceId, BucketConfig> = {
+    danbooru: DANBOORU_BUCKET,
+    gelbooru: GELBOORU_BUCKET,
+    e621: E621_BUCKET,
+    yandere: YANDERE_BUCKET,
+    safebooru: SAFEBOORU_BUCKET,
+    konachan: YANDERE_BUCKET,
+  };
+
   const adapters: Record<SourceId, SourceAdapter> = {
-    danbooru: new DanbooruAdapter(client("danbooru", DANBOORU_BUCKET)),
+    danbooru: new DanbooruAdapter(client("danbooru", buckets.danbooru)),
     gelbooru: createGelbooruAdapter(
-      client("gelbooru", GELBOORU_BUCKET),
+      client("gelbooru", buckets.gelbooru),
       options.credentials?.gelbooru ?? null
     ),
     e621: createE621Adapter(
-      client("e621", E621_BUCKET, { rateLimitedStatuses: E621_RATE_LIMITED }),
+      client("e621", buckets.e621, { rateLimitedStatuses: E621_RATE_LIMITED }),
       options.credentials?.e621 ?? null
     ),
     yandere: createYandereAdapter(
-      client("yandere", YANDERE_BUCKET, { rateLimitedStatuses: MOEBOORU_RATE_LIMITED }),
+      client("yandere", buckets.yandere, { rateLimitedStatuses: MOEBOORU_RATE_LIMITED }),
       options.credentials?.yandere ?? null,
       options.baseUrls.yandere
     ),
-    safebooru: createSafebooruAdapter(client("safebooru", SAFEBOORU_BUCKET), options.baseUrls.safebooru),
+    safebooru: createSafebooruAdapter(client("safebooru", buckets.safebooru), options.baseUrls.safebooru),
     konachan: createKonachanAdapter(
-      client("konachan", YANDERE_BUCKET, { rateLimitedStatuses: MOEBOORU_RATE_LIMITED }),
+      client("konachan", buckets.konachan, { rateLimitedStatuses: MOEBOORU_RATE_LIMITED }),
       options.credentials?.konachan ?? null,
       options.baseUrls.konachan
     ),
@@ -102,5 +113,6 @@ export function createRegistry(options: RegistryOptions): SourceRegistry {
     all: () => Object.values(adapters),
     hasServerKey: (id) => options.credentials?.[id] !== undefined,
     upstreamId: (id) => upstreamIdOf(id, options.baseUrls[id]),
+    bucket: (id) => scaled(buckets[id], options.rateScale ?? 1),
   };
 }

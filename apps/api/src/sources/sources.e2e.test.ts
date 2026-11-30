@@ -139,7 +139,7 @@ describe("GET /posts", () => {
     expect(page.nextCursor).toEqual(expect.any(String));
 
     const urls = page.items.flatMap((post) =>
-      [...post.renditions.thumb, ...post.renditions.display].map((r) => r.url)
+      post.renditions.thumb.map((r) => r.url)
     );
 
     expect(urls.length).toBeGreaterThan(0);

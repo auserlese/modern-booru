@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { pageSchema, postSchema } from "./post";
+import { cardPageSchema, postSchema } from "./post";
 import { tagCategorySchema } from "./tag";
 
 /** What the For You feed needs to know about a Tag of a rated Post: its name and category, no counts. */
@@ -46,7 +46,7 @@ export const forYouWhySchema = z.object({
   explore: z.boolean(),
 });
 
-export const forYouPageSchema = pageSchema(postSchema).extend({
+export const forYouPageSchema = cardPageSchema.extend({
   /** Why each Post of `items` is there, by id. */
   why: z.record(z.string(), forYouWhySchema),
   /** False while the Account has too few Favorites and Votes; the feed is empty then. */

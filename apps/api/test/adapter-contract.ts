@@ -1,4 +1,4 @@
-import { safeRatings } from "@unibooru/schemas";
+import { safeRatings, tagCategorySchema, type TagCategory } from "@unibooru/schemas";
 import { describe, expect, it } from "vitest";
 
 import { type SourceAdapter, sourcePostSchema } from "../src/sources/adapter";
@@ -23,6 +23,8 @@ export type ContractHarness = {
   pool?: { id: string; unknownId: string; orderedPostIds: string[] };
   /** Required when the adapter reads notes: a Post that has at least one active note. */
   notesPostId?: string;
+  /** Required when the adapter reads a catalog: a tag the scan must return, with the category the Source gives it. */
+  catalogTag?: { name: string; category: TagCategory };
 };
 
 async function expectSourceError(promise: Promise<unknown>, code: string) {
@@ -249,6 +251,34 @@ export function runAdapterContract(
         expect(note.width).toBeGreaterThan(0);
         expect(note.height).toBeGreaterThan(0);
       }
+    });
+
+    it("scans its catalog: tags with names, categories and counts, the known tag among them", async () => {
+      const { adapter, catalogTag } = await create();
+      const { catalog } = adapter.reads;
+
+      if (!catalog) {
+        return;
+      }
+
+      expect(catalogTag).toBeDefined();
+
+      const scanned = [];
+
+      for await (const page of catalog.scan()) {
+        scanned.push(...page);
+      }
+
+      expect(scanned.length).toBeGreaterThan(0);
+
+      for (const tag of scanned) {
+        expect(tag.name.length).toBeGreaterThan(0);
+        expect(tagCategorySchema.safeParse(tag.category).success).toBe(true);
+        expect(Number.isInteger(tag.postCount)).toBe(true);
+        expect(tag.postCount).toBeGreaterThanOrEqual(0);
+      }
+
+      expect(scanned.find((tag) => tag.name === catalogTag?.name)?.category).toBe(catalogTag?.category);
     });
   });
 }

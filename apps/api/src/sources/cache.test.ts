@@ -15,6 +15,7 @@ function clocked(options: { staleSeconds?: number; negativeSeconds?: number } = 
   return { clock, store, cache };
 }
 
+const missing = () => Promise.reject(new SourceError("not_found", "gone"));
 const unavailable = () => new SourceError("upstream_unavailable", "down");
 
 describe("UpstreamCache", () => {
@@ -224,5 +225,41 @@ describe("UpstreamCache state", () => {
     clock.now += 11_000;
 
     expect(await cache.peek("state", schema)).toBeNull();
+  });
+
+  describe("with a failure key", () => {
+    const anon = { failureKey: "failure:k:anon" };
+    const keyed = { failureKey: "failure:k:keyed" };
+
+    it("shares the data between readers with different failure keys", async () => {
+      const cache = new UpstreamCache(new MemoryCacheStore());
+      const load = vi.fn(() => Promise.resolve({ n: 1 }));
+
+      await cache.remember("k", 60, schema, load, anon);
+      await cache.remember("k", 60, schema, load, keyed);
+
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not serve an anonymous 'not found' to a keyed reader", async () => {
+      const cache = new UpstreamCache(new MemoryCacheStore());
+
+      await expect(cache.remember("k", 60, schema, missing, anon)).rejects.toMatchObject({ code: "not_found" });
+      await expect(cache.remember("k", 60, schema, missing, anon)).rejects.toMatchObject({ code: "not_found" });
+
+      const load = vi.fn(() => Promise.resolve({ n: 2 }));
+
+      await expect(cache.remember("k", 60, schema, load, keyed)).resolves.toEqual({ n: 2 });
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not hand an in-flight anonymous failure to a keyed reader", async () => {
+      const cache = new UpstreamCache(new MemoryCacheStore());
+      const denied = cache.remember("k", 60, schema, () => Promise.reject(new SourceError("credentials_required", "401")), anon);
+      const served = cache.remember("k", 60, schema, () => Promise.resolve({ n: 3 }), keyed);
+
+      await expect(denied).rejects.toMatchObject({ code: "credentials_required" });
+      await expect(served).resolves.toEqual({ n: 3 });
+    });
   });
 });

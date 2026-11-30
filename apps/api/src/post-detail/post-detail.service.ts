@@ -23,7 +23,7 @@ export class PostDetailService {
   async get(id: string, viewer: Viewer): Promise<PostDetail> {
     // The Post decides the answer: when it fails, so does this, with the same typed error.
     const post = await this.sources.getPost(id, viewer);
-    const capabilities = this.sources.listSources().items.find((source) => source.id === post.source)?.capabilities ?? [];
+    const capabilities = this.sources.declaredSources().find((source) => source.id === post.source)?.capabilities ?? [];
     const [notes, mine] = await Promise.all([
       capabilities.includes("notes") ? this.notesOf(id, viewer) : null,
       viewer.account ? this.mineOf(viewer.account.id, post.id) : null,

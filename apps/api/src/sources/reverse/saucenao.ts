@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import type { ReverseMatch } from "@unibooru/schemas";
 import { z } from "zod";
 
@@ -146,7 +147,7 @@ export class SauceNaoClient {
           provider: "saucenao" as const,
           sourceName: nameOf(new URL(link), result.header.index_name),
           url: link,
-          similarity: Math.min(100, Math.max(0, similarity)),
+          similarity: clamp(similarity, 0, 100),
           width: width && width > 0 ? Math.trunc(width) : null,
           height: height && height > 0 ? Math.trunc(height) : null,
         },

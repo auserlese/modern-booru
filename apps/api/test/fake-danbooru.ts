@@ -166,9 +166,11 @@ function png(width: number, height: number, hue: number): Buffer {
   ]);
 }
 
+export type FakeRelation = { antecedent: string; consequent: string; created_at?: string };
+
 /** Tag relations the fake knows: `landscape` is an alias of `scenery`, and `tree` implies `nature`. */
-const aliases: [string, string][] = [["landscape", "scenery"]];
-const implications: [string, string][] = [["tree", "nature"]];
+const defaultAliases = (): FakeRelation[] => [{ antecedent: "landscape", consequent: "scenery" }];
+const defaultImplications = (): FakeRelation[] => [{ antecedent: "tree", consequent: "nature" }];
 
 const poolDate = "2026-02-03T04:05:06.000-05:00";
 
@@ -323,10 +325,20 @@ export type FakeDanbooru = {
   state: { favorites: number[]; votes: Record<string, number>; comments: FakeComment[] };
   /** The next `times` write requests fail with this answer. */
   failWrites(failure: Failure, times?: number): void;
+  /** Replaces what the signed-in user favorited and voted on the site, as if done there. */
+  setHistory(history: { favorites: number[]; votes?: Record<number, 1 | -1> }): void;
+  /** Replaces the tags `/tags.json` lists when no names are asked for, as the Tag catalog scan reads them. Ids and `updated_at` decide paging and deltas. */
+  setCatalog(tags: FakeCatalogTag[]): void;
+  /** Replaces the active aliases and implications. An edge with no `created_at` is from 2020; ids follow the order given. */
+  setRelations(relations: { aliases?: FakeRelation[]; implications?: FakeRelation[] }): void;
+  /** While on, `/tags.json` answers a lookup by name with a 500, as when a test forbids asking the Source for counts. */
+  refuseTagLookups(on: boolean): void;
   /** Origin to hand to the adapter as DANBOORU_BASE_URL. */
   url: string;
   /** Every request received, as `path?query`. */
   requests: string[];
+  /** The User-Agent of each API request in `requests`, in the same order. */
+  userAgents: (string | null)[];
   /** Every video and gif file request received. */
   media: MediaRequest[];
   /** The next `times` API requests fail with this answer. */
@@ -340,6 +352,8 @@ export type FakeDanbooru = {
 };
 
 export const FAKE_CLIP = { size: clip.length, duration: CLIP_DURATION };
+
+export type FakeCatalogTag = { id: number; name: string; category: number; post_count: number; updated_at: string };
 
 export type FakeDanbooruOptions = {
   port?: number;
@@ -359,7 +373,21 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     .array(z.looseObject({ value: z.string() }))
     .parse(fixture("autocomplete.json"));
   const tagLimitError = fixture("error-tag-limit.json");
+  // A renamed tag keeps no Posts on the real site, so an alias's old name is not in what it lists.
+  const defaultCatalog = (): FakeCatalogTag[] =>
+    tagTable.filter((tag) => !defaultAliases().some(({ antecedent }) => antecedent === tag.name)).map((tag, index) => ({
+      id: index + 1,
+      name: tag.name,
+      category: Number(tag.category ?? 0),
+      post_count: Number(tag.post_count ?? 0),
+      updated_at: "2020-01-01T00:00:00.000Z",
+    }));
+  let catalog = defaultCatalog();
+  let aliases = defaultAliases();
+  let implications = defaultImplications();
+  let refuseLookups = false;
   const requests: string[] = [];
+  const userAgents: (string | null)[] = [];
   const added: number[] = [];
   // "self" points file URLs back at this server, whose port is only known once it listens.
   let cdnOrigin = options.cdnOrigin === "self" ? undefined : options.cdnOrigin;
@@ -514,7 +542,7 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     return id;
   };
 
-  const handleApi = (url: URL, res: ServerResponse) => {
+  const handleApi = (req: IncomingMessage, url: URL, res: ServerResponse) => {
     if (failures && failures.remaining > 0) {
       failures.remaining -= 1;
       res.writeHead(failures.failure.status, failures.failure.headers);
@@ -551,7 +579,22 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
           (!ratings || ratings.includes(post.rating)) &&
           (!post.tag_string.includes(GIF_TAG) || terms.includes(GIF_TAG))
       );
-      const conditions = searched.map((term) => {
+      // The signed-in user's own history, as `ordfav:`, `upvote:` and `downvote:` search it. Anyone else sees none of it.
+      const own = searched.find((term) => /^(ordfav|upvote|downvote):/.test(term));
+
+      if (own) {
+        const mine = signedIn(req) === "valid" && own.endsWith(`:${FAKE_DANBOORU_KEY.user}`);
+
+        matches = matches.filter((post) =>
+          !mine
+            ? false
+            : own.startsWith("ordfav:")
+              ? favorites.has(post.id)
+              : votes.get(post.id) === (own.startsWith("upvote:") ? 1 : -1)
+        );
+      }
+
+      const conditions = searched.filter((term) => term !== own).map((term) => {
         const mode = term.startsWith("-") ? "not" : term.startsWith("~") ? "or" : "and";
 
         return { mode, test: conditionOf(mode === "and" ? term : term.slice(1)) };
@@ -636,20 +679,27 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     const relation = /^\/tag_(aliases|implications)\.json$/.exec(url.pathname);
 
     if (relation) {
-      const names = (url.searchParams.get("search[antecedent_name_comma]") ?? "").split(",");
       const table = relation[1] === "aliases" ? aliases : implications;
+      const asked = url.searchParams.get("search[antecedent_name_comma]");
+      const before = /^<(\d+)$/.exec(url.searchParams.get("search[id]") ?? "")?.[1];
+      const rows = table
+        .map((edge, index) => ({ edge, id: index + 1 }))
+        .filter(
+          ({ edge, id }) =>
+            (asked === null || asked.split(",").includes(edge.antecedent)) &&
+            (before === undefined || id < Number(before))
+        )
+        .toReversed()
+        .slice(0, limit)
+        .map(({ edge, id }) => ({
+          id,
+          antecedent_name: edge.antecedent,
+          consequent_name: edge.consequent,
+          status: "active",
+          created_at: edge.created_at ?? "2020-01-01T00:00:00.000Z",
+        }));
 
-      json(
-        res,
-        200,
-        table
-          .filter(([antecedent]) => names.includes(antecedent))
-          .map(([antecedent, consequent]) => ({
-            antecedent_name: antecedent,
-            consequent_name: consequent,
-            status: "active",
-          }))
-      );
+      json(res, 200, rows);
       return;
     }
 
@@ -667,7 +717,33 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     }
 
     if (url.pathname === "/tags.json") {
-      const names = (url.searchParams.get("search[name_comma]") ?? "").split(",");
+      const asked = url.searchParams.get("search[name_comma]");
+
+      if (asked === null) {
+        // The catalog scan: newest id first, bounded by an id cursor and an update time, like the real site.
+        const before = /^<(\d+)$/.exec(url.searchParams.get("search[id]") ?? "")?.[1];
+        const after = /^>(.+)$/.exec(url.searchParams.get("search[updated_at]") ?? "")?.[1];
+        const hideEmpty = url.searchParams.get("search[hide_empty]") === "true";
+        const page = catalog
+          .filter(
+            (tag) =>
+              (before === undefined || tag.id < Number(before)) &&
+              (after === undefined || Date.parse(tag.updated_at) > Date.parse(after)) &&
+              (!hideEmpty || tag.post_count > 0)
+          )
+          .toSorted((a, b) => b.id - a.id)
+          .slice(0, Math.min(limit, 1000));
+
+        json(res, 200, page);
+        return;
+      }
+
+      if (refuseLookups) {
+        json(res, 500, { success: false, error: "tag lookups are refused" });
+        return;
+      }
+
+      const names = asked.split(",");
       json(
         res,
         200,
@@ -779,7 +855,8 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
       }
 
       requests.push(`${url.pathname}${url.search}`);
-      handleApi(url, res);
+      userAgents.push(req.headers["user-agent"] ?? null);
+      handleApi(req, url, res);
     } else if (/\/original\/.*\.webm$/.test(url.pathname)) {
       handleFile(req, url, res, { bytes: clip, type: "video/webm" });
     } else if (/\/original\/.*\.gif$/.test(url.pathname)) {
@@ -810,8 +887,31 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
     failWrites(failure, times = 1) {
       writeFailures = { failure, remaining: times };
     },
+    setHistory(history) {
+      favorites.clear();
+      votes.clear();
+
+      for (const id of history.favorites) {
+        favorites.add(id);
+      }
+
+      for (const [id, value] of Object.entries(history.votes ?? {})) {
+        votes.set(Number(id), value);
+      }
+    },
+    setCatalog(tags) {
+      catalog = tags;
+    },
+    setRelations(relations) {
+      aliases = relations.aliases ?? [];
+      implications = relations.implications ?? [];
+    },
+    refuseTagLookups(on) {
+      refuseLookups = on;
+    },
     url: `http://127.0.0.1:${port}`,
     requests,
+    userAgents,
     media,
     fail(failure, times = 1) {
       failures = { failure, remaining: times };
@@ -832,7 +932,12 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
       votes.clear();
       comments.splice(1);
       requests.length = 0;
+      userAgents.length = 0;
       media.length = 0;
+      catalog = defaultCatalog();
+      aliases = defaultAliases();
+      implications = defaultImplications();
+      refuseLookups = false;
 
       for (const id of added.splice(0)) {
         dataset.splice(dataset.findIndex((post) => post.id === id), 1);

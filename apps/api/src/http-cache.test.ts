@@ -26,12 +26,12 @@ describe("httpCachePolicy", () => {
     ["/posts/danbooru:1/similar", "private, no-cache"],
     ["/pools/danbooru:9/posts", "private, no-cache"],
     ["/tags/autocomplete", "private, max-age=300, stale-while-revalidate=600"],
-    ["/sources", "public, max-age=300, stale-while-revalidate=600"],
+    ["/sources", "private, no-cache"],
   ])("%s is %s", (path, control) => {
     expect(httpCachePolicy(path)?.control).toBe(control);
   });
 
-  it.each(["/posts/danbooru:1/comments", "/posts/danbooru:1/reverse-search", "/posts/danbooru:1/download", "/me", "/collections/favorites/items", "/credentials"])(
+  it.each(["/posts/danbooru:1/comments", "/posts/danbooru:1/reverse-search", "/posts/danbooru:1/download", "/me", "/collections/favorites/items"])(
     "%s is left alone",
     (path) => {
       expect(httpCachePolicy(path)).toBeNull();
@@ -48,11 +48,11 @@ describe("registerHttpCache", () => {
     expect(response.headers.etag).toMatch(/^W\/"/);
   });
 
-  it("does not put Vary: Cookie on the public Source list", async () => {
+  it("files the Source list under the cookie, since it carries the visitor's own keys", async () => {
     const response = await (await server()).inject({ method: "GET", url: "/sources" });
 
-    expect(response.headers["cache-control"]).toMatch(/^public/);
-    expect(response.headers.vary).toBeUndefined();
+    expect(response.headers["cache-control"]).toBe("private, no-cache");
+    expect(response.headers.vary).toContain("Cookie");
   });
 
   it("answers 304 with no body when the ETag still matches, and 200 when the body changed", async () => {

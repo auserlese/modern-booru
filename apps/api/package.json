@@ -16,6 +16,7 @@
     "db:migrate": "node --env-file-if-exists=../../.env dist/migrate.cjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1168.0",
     "@better-auth/drizzle-adapter": "1.7.27",
     "@fastify/helmet": "13.2.0",
     "@nestjs/common": "11.2.11",
@@ -23,12 +24,13 @@
     "@nestjs/platform-fastify": "11.2.11",
     "@nestjs/swagger": "11.4.8",
     "@nestjs/terminus": "12.2.0",
+    "@prometheus-io/client": "0.16.1",
     "@unibooru/query": "workspace:*",
     "@unibooru/schemas": "workspace:*",
-    "@prometheus-io/client": "0.16.1",
     "better-auth": "1.7.27",
     "bullmq": "6.7.8",
     "drizzle-orm": "0.45.4",
+    "es-toolkit": "^1.53.2",
     "fastify": "5.12.8",
     "ioredis": "6.0.0",
     "nestjs-cls": "7.0.2",

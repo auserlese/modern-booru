@@ -8,6 +8,7 @@ import {
   feedSummarySchema,
   followListSchema,
   followSchema,
+  postPageSchema,
 } from "@unibooru/schemas";
 import { Pool } from "pg";
 import { z } from "zod";
@@ -153,6 +154,14 @@ const follow = async (web: Web, q = TAG, kind: "tag" | "search" = "tag") => {
   return { response, follow: response.statusCode === 201 ? followSchema.parse(response.json()) : null };
 };
 
+const firstPage = async (web: Web, q: string, extra = "&limit=5") => {
+  const response = await web.call("GET", `/posts?source=danbooru&q=${encodeURIComponent(q)}${extra}`);
+
+  expect(response.statusCode).toBe(200);
+
+  return postPageSchema.parse(response.json());
+};
+
 const feed = async (web: Web): Promise<FeedPage> => {
   const response = await web.call("GET", "/feed?limit=100");
 
@@ -184,6 +193,37 @@ const counts = () =>
 
 const pollAll = () => app?.get(FollowPoller).runDue({ force: true });
 const reads = () => upstream.requests.filter((path) => path.startsWith("/posts.json") && path.includes(TAG)).length;
+
+describe("GET /posts and Follows", () => {
+  it("says on the first page whether the Account follows that search, in whatever spelling", async () => {
+    const web = await account(await boot());
+
+    upstream.addPost({ tags: TAG });
+    upstream.addPost({ tags: TAG });
+
+    expect((await firstPage(web, TAG)).follow).toBeNull();
+
+    const { follow: created } = await follow(web);
+
+    expect((await firstPage(web, ` ${TAG.toUpperCase()} `)).follow).toEqual({ id: created?.id });
+    expect((await firstPage(web, `${TAG} other`)).follow).toBeNull();
+
+    const { nextCursor } = await firstPage(web, TAG, "&limit=1");
+
+    expect(nextCursor).not.toBeNull();
+    expect((await firstPage(web, TAG, `&limit=1&cursor=${nextCursor}`)).follow).toBeUndefined();
+  });
+
+  it("leaves the answer out for a visitor", async () => {
+    const instance = await boot();
+
+    upstream.addPost({ tags: TAG });
+
+    const response = await instance.inject({ method: "GET", url: `/posts?source=danbooru&q=${TAG}&limit=5` });
+
+    expect(postPageSchema.parse(response.json()).follow).toBeUndefined();
+  });
+});
 
 describe("follows and the feed", () => {
   it("takes the baseline on the first poll, then shows only newer Posts as new", async () => {

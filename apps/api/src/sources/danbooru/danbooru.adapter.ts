@@ -1,3 +1,4 @@
+import { clamp, uniq } from "es-toolkit";
 import {
   makePostId,
   type MediaKind,
@@ -6,7 +7,7 @@ import {
   type TagCategory,
   type VideoMimeType,
 } from "@unibooru/schemas";
-import { danbooruQuery } from "@unibooru/query";
+import { danbooruQuery, type TagRelations } from "@unibooru/query";
 import { z } from "zod";
 
 import type {
@@ -14,6 +15,8 @@ import type {
   SourceAdapter,
   SourceReads,
   SourceWrites,
+  CatalogRelation,
+  CatalogTag,
   SourcePage,
   SourcePost,
   TagKnowledge,
@@ -38,6 +41,8 @@ import {
   danbooruPostListSchema,
   danbooruPostSchema,
   danbooruRelationListSchema,
+  danbooruCatalogRowSchema,
+  danbooruRelationRowSchema,
   danbooruTagListSchema,
 } from "./danbooru.schemas";
 
@@ -59,6 +64,9 @@ export const DANBOORU_INFO: SourceInfo = {
 export const DANBOORU_BUCKET: BucketConfig = { capacity: 10, refillPerSecond: 1 };
 
 const TAG_FIELDS = "name,category,post_count";
+const CATALOG_FIELDS = `id,${TAG_FIELDS}`;
+/** The most `/tags.json` returns in a page. */
+const CATALOG_PAGE = 1000;
 
 // `before` pages by id (stable, no depth limit) and only works for the default newest-first order.
 // Any other order has no id to pivot on, so it pages by number.
@@ -258,6 +266,16 @@ export class DanbooruAdapter implements SourceAdapter {
     // Documented at /wiki_pages/api:pools (index search `name_contains`, `post_ids` in Pool order), the `notes.json`
     // route in help:api, and the `iqdb_queries` routes. IQDB is read without a key: it spends no account state.
     this.reads = {
+      catalog: { incremental: true, scan: (since) => this.scanCatalog(since) },
+      relations: { scan: () => this.scanRelations() },
+      // `upvote:` and `downvote:` only answer for the account the request signs in as, which is the history's owner.
+      history: {
+        searches: (login) => ({
+          favorites: `ordfav:${login}`,
+          upVotes: `upvote:${login}`,
+          downVotes: `downvote:${login}`,
+        }),
+      },
       pools: idListPools({
         source: "danbooru",
         request: (path, params, context) => this.request(path, params, context),
@@ -299,7 +317,7 @@ export class DanbooruAdapter implements SourceAdapter {
             const parsed = danbooruPostSchema.safeParse(post);
             const normalized = parsed.success ? normalizePost(parsed.data) : null;
 
-            return normalized ? [{ post: normalized, similarity: Math.min(100, Math.max(0, score)) }] : [];
+            return normalized ? [{ post: normalized, similarity: clamp(score, 0, 100) }] : [];
           });
         },
       },
@@ -387,29 +405,54 @@ export class DanbooruAdapter implements SourceAdapter {
       );
   }
 
-  async tagKnowledge(names: readonly string[]): Promise<TagKnowledge> {
-    const unique = [...new Set(names)].slice(0, 50);
+  async tagKnowledge(
+    names: readonly string[],
+    _context?: RequestContext,
+    options?: {
+      localCounts?: (names: string[]) => Promise<Record<string, number>>;
+      localRelations?: (names: string[]) => Promise<TagRelations & { deferred: boolean }>;
+    }
+  ): Promise<TagKnowledge> {
+    const unique = uniq(names).slice(0, 50);
 
     if (unique.length === 0) {
       return { aliases: {}, implications: {}, counts: {} };
     }
 
-    const aliasRows = danbooruRelationListSchema.parse(
-      await this.request("/tag_aliases.json", {
-        "search[antecedent_name_comma]": unique.join(","),
-        "search[status]": "active",
-        limit: 100,
-      })
-    );
-    const aliases = Object.fromEntries(
-      aliasRows.map((row) => [row.antecedent_name, row.consequent_name])
-    );
-    const canonical = [...new Set(unique.map((name) => aliases[name] ?? name))];
-    const counts = Object.fromEntries(
-      (await this.tagsByName(canonical)).flatMap((tag) =>
-        tag.postCount === null ? [] : [[tag.name, tag.postCount]]
-      )
-    );
+    const local = await options?.localRelations?.(unique);
+    const aliases = local
+      ? { ...local.aliases }
+      : Object.fromEntries(
+          danbooruRelationListSchema
+            .parse(
+              await this.request("/tag_aliases.json", {
+                "search[antecedent_name_comma]": unique.join(","),
+                "search[status]": "active",
+                limit: 100,
+              })
+            )
+            .map((row) => [row.antecedent_name, row.consequent_name])
+        );
+    const canonical = uniq(unique.map((name) => aliases[name] ?? name));
+    const counts: Record<string, number> = await (options?.localCounts?.(canonical) ?? {});
+    const missing = canonical.filter((name) => counts[name] === undefined);
+
+    if (missing.length > 0) {
+      for (const tag of await this.tagsByName(missing)) {
+        if (tag.postCount !== null) {
+          counts[tag.name] = tag.postCount;
+        }
+      }
+    }
+
+    if (local) {
+      return {
+        aliases,
+        implications: Object.fromEntries(Object.entries(local.implications).map(([name, implied]) => [name, [...implied]])),
+        counts,
+        ...(local.deferred ? { deferred: true } : {}),
+      };
+    }
 
     const implications = await implicationClosure(canonical, async (frontier) =>
       danbooruRelationListSchema.parse(
@@ -422,6 +465,97 @@ export class DanbooruAdapter implements SourceAdapter {
     );
 
     return { aliases, implications, counts };
+  }
+
+  /**
+   * `/tags.json` newest id first, `CATALOG_PAGE` at a time: the `page` parameter stops at 1000 pages, an id bound
+   * does not. A full sweep skips empty tags; a delta (`since`) keeps them, so a tag that lost its last Post is seen.
+   */
+  private async *scanCatalog(since?: Date): AsyncGenerator<CatalogTag[]> {
+    let before: number | null = null;
+
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop
+      const raw = await this.request("/tags.json", {
+        only: CATALOG_FIELDS,
+        limit: CATALOG_PAGE,
+        ...(since ? { "search[updated_at]": `>${since.toISOString()}` } : { "search[hide_empty]": "true" }),
+        ...(before === null ? {} : { "search[id]": `<${before}` }),
+      });
+      const rows = Array.isArray(raw) ? raw : null;
+
+      if (!rows) {
+        throw new SourceError("upstream_unavailable", "Danbooru sent no tag list.");
+      }
+
+      // One odd row must not stop the whole refresh, so rows are read one by one.
+      const parsed = rows.flatMap((row) => {
+        const result = danbooruCatalogRowSchema.safeParse(row);
+
+        return result.success ? [result.data] : [];
+      });
+
+      yield parsed.map((row) => ({
+        name: row.name,
+        category: row.category,
+        postCount: row.post_count,
+      }));
+
+      // The cursor comes from the raw page's smallest id; a short page is the end.
+      const ids = parsed.map((row) => row.id);
+
+      if (rows.length < CATALOG_PAGE || ids.length === 0) {
+        return;
+      }
+
+      before = Math.min(...ids);
+    }
+  }
+
+  /** Every active alias, then every active implication, newest id first by id bound like the tag scan. */
+  private async *scanRelations(): AsyncGenerator<CatalogRelation[]> {
+    for (const [kind, path] of [
+      ["alias", "/tag_aliases.json"],
+      ["implication", "/tag_implications.json"],
+    ] as const) {
+      let before: number | null = null;
+
+      for (;;) {
+        // oxlint-disable-next-line no-await-in-loop
+        const raw = await this.request(path, {
+          only: "id,antecedent_name,consequent_name,created_at",
+          limit: CATALOG_PAGE,
+          "search[status]": "active",
+          ...(before === null ? {} : { "search[id]": `<${before}` }),
+        });
+        const rows = Array.isArray(raw) ? raw : null;
+
+        if (!rows) {
+          throw new SourceError("upstream_unavailable", `Danbooru sent no ${kind} list.`);
+        }
+
+        const parsed = rows.flatMap((row) => {
+          const result = danbooruRelationRowSchema.safeParse(row);
+
+          return result.success ? [result.data] : [];
+        });
+
+        yield parsed.map((row) => ({
+          kind,
+          antecedent: row.antecedent_name,
+          consequent: row.consequent_name,
+          createdAt: new Date(row.created_at),
+        }));
+
+        const ids = parsed.map((row) => row.id);
+
+        if (rows.length < CATALOG_PAGE || ids.length === 0) {
+          break;
+        }
+
+        before = Math.min(...ids);
+      }
+    }
   }
 
   private nextCursor(

@@ -136,8 +136,8 @@ describe("Safebooru adapter", () => {
     );
 
     expect(rows).toEqual([
-      { name: "a&amp;b", count: 8, type: 1 },
-      { name: "x", count: 2, type: 0 },
+      { id: 3, name: "a&amp;b", count: 8, type: 1 },
+      { id: 4, name: "x", count: 2, type: 0 },
     ]);
   });
 

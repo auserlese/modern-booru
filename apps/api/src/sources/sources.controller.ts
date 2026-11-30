@@ -1,3 +1,4 @@
+import { uniq } from "es-toolkit";
 import { applyDecorators, Controller, Get, Inject, Param, Query } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { type ApiErrorCode, apiErrorStatus } from "@unibooru/schemas";
@@ -10,7 +11,6 @@ import {
   ApiErrorDto,
   AutocompleteQueryDto,
   ListPoolsQueryDto,
-  ListPostsQueryDto,
   MoreFromArtistDto,
   NoteListDto,
   PoolDto,
@@ -19,7 +19,6 @@ import {
   PoolPostsDto,
   PoolPostsQueryDto,
   PostDto,
-  PostPageDto,
   PostParamsDto,
   RelatedQueryDto,
   ReverseSearchDto,
@@ -37,7 +36,7 @@ import { SourcesService } from "./sources.service";
 
 /** Documents each typed failure, so the generated client knows the status and body the UI will see. */
 export function ApiSourceErrors(...codes: ApiErrorCode[]) {
-  const statuses = [...new Set(codes.map((code) => apiErrorStatus[code]))];
+  const statuses = uniq(codes.map((code) => apiErrorStatus[code]));
 
   return applyDecorators(
     ...statuses.map((status) =>
@@ -65,10 +64,10 @@ export class SourcesController {
   constructor(@Inject(SourcesService) private readonly sources: SourcesService) {}
 
   @Get()
-  @ApiOperation({ operationId: "listSources", summary: "Sources and what each can do" })
+  @ApiOperation({ operationId: "listSources", summary: "Sources, what each can do, and the key this visitor connected for each (never the key itself)" })
   @ZodResponse({ status: 200, type: SourceListDto })
-  list() {
-    return this.sources.listSources();
+  list(@CurrentViewer() viewer: Viewer) {
+    return this.sources.listSources(viewer);
   }
 }
 
@@ -162,23 +161,6 @@ export class PoolsController {
 @Controller("posts")
 export class PostsController {
   constructor(@Inject(SourcesService) private readonly sources: SourcesService) {}
-
-  @Get()
-  @ApiOperation({ operationId: "listPosts", summary: "A page of Posts from one Source" })
-  @ZodResponse({ status: 200, type: PostPageDto })
-  @ApiSourceErrors(...UPSTREAM_ERRORS, "tag_limit_exceeded", "invalid_cursor", "credentials_required", "forbidden")
-  list(@Query() query: ListPostsQueryDto, @CurrentViewer() viewer: Viewer) {
-    return this.sources.listPosts(
-      {
-        source: query.source,
-        q: query.q,
-        raw: query.raw,
-        cursor: query.cursor ?? null,
-        limit: query.limit,
-      },
-      viewer
-    );
-  }
 
   // Declared before `:id`, which would otherwise swallow "showcase".
   @Get("showcase")

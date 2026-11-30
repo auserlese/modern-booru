@@ -94,6 +94,11 @@ export class CredentialVault {
     }
   }
 
+  /** The operator configured a master key, so an Account may keep a key encrypted. */
+  get savingEnabled(): boolean {
+    return this.saved.enabled;
+  }
+
   /** What is connected, without extending any of it: this session's keys, then the Account's saved ones. */
   async statuses(sessionId: string | null, accountId: string | null = null): Promise<CredentialStatus[]> {
     return [...(await this.sessionStatuses(sessionId)), ...(accountId ? await this.saved.list(accountId) : [])];
@@ -110,7 +115,6 @@ export class CredentialVault {
             {
               source,
               user: entry.user,
-              verifiedAt: iso(entry.verifiedAt),
               storage: "session" as const,
               expiresAt: iso(set.expiresAt),
             },

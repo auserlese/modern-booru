@@ -43,22 +43,11 @@ export const sourceInfoSchema = z.object({
 });
 export type SourceInfo = z.infer<typeof sourceInfoSchema>;
 
-/** What `GET /sources` lists: the adapter's declaration plus whether the operator's own key already unlocks it. */
-export const sourceSummarySchema = sourceInfoSchema.extend({
-  /** The server has a key for this Source in its environment, so a reader needs none of their own. */
-  serverKey: z.boolean(),
-});
-export type SourceSummary = z.infer<typeof sourceSummarySchema>;
-
-export const sourceListSchema = z.object({ items: z.array(sourceSummarySchema) });
-export type SourceList = z.infer<typeof sourceListSchema>;
-
 /** What the API says about a Credential the visitor connected. It never carries the key. */
 export const credentialStatusSchema = z.object({
   source: sourceIdSchema,
   /** The user id, login or username the visitor typed; shown as "Connected as ...". */
   user: z.string(),
-  verifiedAt: z.iso.datetime(),
   /** Where the key lives: `saved` is encrypted in the database for the Account; `session` is in Redis behind the cookie and lapses. */
   storage: z.enum(["saved", "session"]),
   /** When a `session` Credential lapses if nothing uses it (every use pushes it back). Null for a `saved` one, which stays until forgotten. */
@@ -66,12 +55,25 @@ export const credentialStatusSchema = z.object({
 });
 export type CredentialStatus = z.infer<typeof credentialStatusSchema>;
 
-export const credentialListSchema = z.object({
-  items: z.array(credentialStatusSchema),
+/**
+ * What `GET /sources` lists for the asking visitor: the adapter's declaration, whether the operator's own key already
+ * unlocks it, and the key the visitor connected for it. The Source's site and what the adapter could support later
+ * stay on the server.
+ */
+export const sourceSummarySchema = sourceInfoSchema.omit({ siteUrl: true, supports: true }).extend({
+  /** The server has a key for this Source in its environment, so a reader needs none of their own. */
+  serverKey: z.boolean(),
+  /** This visitor's key for the Source (the session's before the Account's saved one), or null. */
+  credential: credentialStatusSchema.nullable(),
+});
+export type SourceSummary = z.infer<typeof sourceSummarySchema>;
+
+export const sourceListSchema = z.object({
+  items: z.array(sourceSummarySchema),
   /** The operator configured a master key, so a logged-in Account may choose "Remember on this account". */
   savingEnabled: z.boolean(),
 });
-export type CredentialList = z.infer<typeof credentialListSchema>;
+export type SourceList = z.infer<typeof sourceListSchema>;
 
 export const credentialInputSchema = z.object({
   user: z.string().trim().min(1).max(200),

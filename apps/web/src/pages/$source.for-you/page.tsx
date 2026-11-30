@@ -5,15 +5,14 @@ import { Outlet } from "react-router";
 
 import { useAccount } from "~/entities/account";
 import { quickButtonClass } from "~/entities/post";
-import { TopProgress } from "~/features/top-progress";
 import { useVote } from "~/entities/post-action";
 import { sourcesQuery } from "~/entities/source";
 import { forYouQuery, tasteKey, tasteQuery } from "~/entities/taste";
-import type { Post, TasteProfile, VoteReason } from "~/shared/api";
+import type { PostTile, TasteProfile, VoteReason } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { tagLabel } from "~/shared/lib/format";
 import { useBrowseParams } from "~/shared/lib/browse-params";
-import { browseHref, forYouHref, forYouPostHref } from "~/shared/lib/routes";
+import { browseHref, forYouHref, forYouPostHref, historySetupHref } from "~/shared/lib/routes";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { Spinner } from "~/shared/ui/components/Spinner";
@@ -78,7 +77,7 @@ function Leanings({ taste }: { taste: TasteProfile }) {
 
 type Why = Record<string, { because: string[]; explore: boolean }>;
 
-function reasonBadge(why: Why, post: Post) {
+function reasonBadge(why: Why, post: PostTile) {
   const reason = why[post.id];
 
   return reason ? (
@@ -97,7 +96,7 @@ function ReasonBadge({ reason }: { reason: Why[string] }) {
   );
 }
 
-const dislikeButton = (post: Post, dismiss: (id: string) => void) => (
+const dislikeButton = (post: PostTile, dismiss: (id: string) => void) => (
   <Dislike
     post={post}
     onDislike={() => {
@@ -107,7 +106,7 @@ const dislikeButton = (post: Post, dismiss: (id: string) => void) => (
 );
 
 /** One button for "not for me", with the reason as a choice: only "not my taste" teaches the feed, "low quality" just hides the Post. */
-function Dislike({ post, onDislike }: { post: Post; onDislike: () => void }) {
+function Dislike({ post, onDislike }: { post: PostTile; onDislike: () => void }) {
   const vote = useVote(post.id);
   const choose = (reason: VoteReason) => {
     vote.mutate({ value: -1, reason });
@@ -195,7 +194,6 @@ export default function ForYouPage() {
 
   return (
     <div className="mx-auto max-w-[1800px] px-4">
-      <TopProgress pending={feed.isFetchingNextPage} />
       <AppHeader />
       <div className="-mx-4">
         <main className="min-w-0 px-4 py-4 lg:px-6 lg:py-5">
@@ -237,14 +235,22 @@ export default function ForYouPage() {
                 <div className="flex flex-col items-center gap-2">
                   <EmptyState
                     title={m.for_you_cold_title()}
-                    body={m.for_you_cold_body({ count: 5, have: taste.data?.liked ?? 0 })}
+                    body={m.for_you_cold_body({ count: 5, source: sourceName, have: taste.data?.liked ?? 0 })}
                   />
-                  <AppLink
-                    to={browseHref({ source: search.source })}
-                    className={buttonVariants()}
-                  >
-                    {m.for_you_cold_browse()}
-                  </AppLink>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <AppLink
+                      to={historySetupHref(search.source)}
+                      className={buttonVariants()}
+                    >
+                      {m.for_you_cold_history({ source: sourceName })}
+                    </AppLink>
+                    <AppLink
+                      to={browseHref({ source: search.source })}
+                      className={buttonVariants({ variant: "outline" })}
+                    >
+                      {m.for_you_cold_browse()}
+                    </AppLink>
+                  </div>
                 </div>
               ) : (
                 <PostGrid

@@ -11,6 +11,7 @@ import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { ErrorBoundary } from "~/shared/ui/components/ErrorBoundary";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { Spinner } from "~/shared/ui/components/Spinner";
+import { Skeleton } from "~/shared/ui/primitives/skeleton";
 import { usePostDetail } from "../model/use-post-detail";
 import { PostActions } from "./PostActions";
 import { DetailsList, StatsStrip, TitleBlock } from "./PostInfo";
@@ -166,7 +167,12 @@ export function PostDetail({
                   sourceName={sourceName}
                   resetKey={post.id}
                 >
-                  {post.tags.length === 0 ? (
+                  {postResult.isPlaceholderData ? (
+                    <Skeleton
+                      aria-hidden
+                      className="h-32 w-full rounded-md"
+                    />
+                  ) : post.tags.length === 0 ? (
                     <p className="text-muted-foreground">{m.detail_tags_none()}</p>
                   ) : (
                     <TagRail
@@ -180,10 +186,17 @@ export function PostDetail({
                   sourceName={sourceName}
                   resetKey={post.id}
                 >
-                  <DetailsList
-                    post={post}
-                    sourceName={sourceName}
-                  />
+                  {postResult.isPlaceholderData ? (
+                    <Skeleton
+                      aria-hidden
+                      className="h-44 w-full rounded-md"
+                    />
+                  ) : (
+                    <DetailsList
+                      post={post}
+                      sourceName={sourceName}
+                    />
+                  )}
                 </ErrorBoundary>
                 <ErrorBoundary
                   sourceName={sourceName}

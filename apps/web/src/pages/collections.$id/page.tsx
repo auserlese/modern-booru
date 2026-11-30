@@ -1,3 +1,4 @@
+import { sumBy } from "es-toolkit";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Outlet, useNavigate, useParams } from "react-router";
@@ -14,7 +15,7 @@ import {
   useCollections,
   useSetMembership,
 } from "~/entities/collection";
-import { PostMedia, PostThumb, TileButton } from "~/entities/post";
+import { GridMedia, PostThumb, TileButton } from "~/entities/post";
 import { SyncBadge } from "~/entities/post-action";
 import { sourcesQuery } from "~/entities/source";
 import type { CollectionItem } from "~/shared/api";
@@ -90,9 +91,8 @@ function Item({
       className="group relative size-full overflow-hidden rounded-lg border bg-muted"
     >
       <div className="size-full opacity-40 grayscale">
-        <PostMedia
+        <GridMedia
           post={item.post}
-          variant="grid"
           sizes="240px"
         />
       </div>
@@ -229,7 +229,7 @@ export default function CollectionPage() {
   const collectionId =
     collection?.id ?? (id === FAVORITES ? favoritesOf(collections.data?.items)?.id : id);
   const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
-  const hidden = items.data?.pages.reduce((sum, page) => sum + page.hidden, 0) ?? 0;
+  const hidden = items.data ? sumBy(items.data.pages, (page) => page.hidden) : 0;
   const list: PostListContext = {
     // A tombstone has no Post to open; only the live rows are neighbors.
     ids: rows.filter((item) => item.status === "live").map((item) => item.postId),

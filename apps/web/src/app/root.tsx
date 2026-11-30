@@ -5,12 +5,14 @@ import "~/app/styles/global.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useNavigation } from "react-router";
 
 import { queryClient } from "~/shared/api";
 import { usePreferences, usePreferencesSync } from "~/entities/account";
 import { ImportLocalDialog } from "~/features/import-local";
+import { LiveUpdates } from "~/features/live-updates";
 import { ShortcutsHost } from "~/features/shortcuts";
+import { TopProgress } from "~/features/top-progress";
 import { baseLocale, m } from "~/shared/i18n";
 import { Toaster } from "~/shared/ui/primitives/sonner";
 import { TooltipProvider } from "~/shared/ui/primitives/tooltip";
@@ -75,6 +77,12 @@ function PreferencesSync() {
   return null;
 }
 
+function NavigationProgress() {
+  const navigation = useNavigation();
+
+  return <TopProgress pending={navigation.state !== "idle"} />;
+}
+
 function AppToaster() {
   const { preferences } = usePreferences();
 
@@ -87,6 +95,8 @@ export default function Root() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delay={250}>
           <PreferencesSync />
+          <NavigationProgress />
+          <LiveUpdates />
           <ImportLocalDialog />
           <ShortcutsHost />
           <Outlet />

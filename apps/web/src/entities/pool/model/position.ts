@@ -1,3 +1,5 @@
+import { clamp } from "es-toolkit";
+
 /** "01 / 12": both numbers padded to the width of the total, so the counter does not jump while paging. */
 export function positionLabel(index: number, total: number): string {
   const width = String(Math.max(total, 1)).length;
@@ -13,5 +15,5 @@ export function progressPercent(index: number, total: number): number {
 
 /** The next index after a step, clamped to the Posts loaded. */
 export function stepIndex(index: number, step: 1 | -1, loaded: number): number {
-  return Math.min(Math.max(index + step, 0), Math.max(loaded - 1, 0));
+  return clamp(index + step, 0, Math.max(loaded - 1, 0));
 }

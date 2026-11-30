@@ -1,3 +1,4 @@
+import { delay } from "es-toolkit";
 import { canViewTransition, runViewTransition } from "~/shared/lib/view-transition";
 
 /** The one shared name: the tile's image in the old state and the detail image in the new one (or the other way round). */
@@ -12,7 +13,7 @@ async function until(done: () => boolean, limitMs: number): Promise<void> {
 
   while (!done() && Date.now() < deadline) {
     // oxlint-disable-next-line no-await-in-loop -- polling is sequential by nature
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    await delay(POLL_MS);
   }
 }
 

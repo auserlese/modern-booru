@@ -1,18 +1,19 @@
-import { parse, serializeTerm } from "@unibooru/query";
+import { followTargetOf, parse, serializeTerm } from "@unibooru/query";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { LuPanelLeft } from "react-icons/lu";
 
-import { followTargetOf } from "~/entities/follow";
 import { postsQuery } from "~/entities/post";
 import { useBlacklistFilter } from "~/features/blacklist";
-import { FollowButton } from "~/features/follow-button";
+import { FollowButton, type KnownFollow } from "~/features/follow-button";
 import { GridDensityControl } from "~/features/grid-density";
+import type { PostPage } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import type { BrowseParams } from "~/shared/lib/routes";
 import { browseHref } from "~/shared/lib/routes";
 import { shortcuts } from "~/shared/lib/shortcuts/registry";
 import { cn } from "~/shared/lib/cn";
+import { FiltersMenu } from "~/widgets/browse-rail";
 import { useGridStyle } from "~/widgets/post-grid";
 
 import { type SortId, withSort } from "../model/sort";
@@ -22,6 +23,10 @@ import { Tip } from "~/shared/ui/components/Tip";
 import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 const RAIL_KEYS = shortcuts.find((shortcut) => shortcut.id === "rail")?.display[0] ?? "";
+
+/** What the first page of a search says about following it. A page without the answer leaves the button to the list of Follows. */
+const knownFollow = (page: PostPage | undefined): KnownFollow | undefined =>
+  !page ? "pending" : page.follow === undefined ? undefined : { id: page.follow?.id ?? null };
 
 /** The head of the main column: the filters toggle, the title and counts, then follow, sort and the grid style. */
 export function MainHead({
@@ -37,7 +42,7 @@ export function MainHead({
 }) {
   const navigate = useNavigate();
   const [style, setStyle] = useGridStyle();
-  // Shares the grid's query: nothing more is fetched for the head.
+  // Shares the grid's query: nothing more is fetched for the head, not even whether the search is followed.
   const query = useInfiniteQuery(postsQuery(search));
   const { posts, hidden } = useBlacklistFilter(query.data?.pages, search.source);
   // The sort has its own menu, so an `order:` term is not part of the title.
@@ -114,6 +119,7 @@ export function MainHead({
         <FollowButton
           variant="head"
           target={followTargetOf(search.source, search.q, search.raw)}
+          known={knownFollow(query.data?.pages[0])}
           sourceName={sourceName}
         />
         <SortMenu
@@ -124,11 +130,13 @@ export function MainHead({
             void navigate(browseHref({ ...search, q: withSort(search.q, id) }));
           }}
         />
-        <GridDensityControl />
+        {search.raw ? null : <FiltersMenu search={search} />}
         <ViewSwitch
           value={style}
           onChange={setStyle}
-        />
+        >
+          <GridDensityControl />
+        </ViewSwitch>
       </div>
     </div>
   );

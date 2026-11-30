@@ -1,22 +1,21 @@
-import { type InfiniteData, type UseInfiniteQueryResult, useQueries, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, type UseInfiniteQueryResult, useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LuArrowUp } from "react-icons/lu";
 
 import { useAccount, usePreferences } from "~/entities/account";
-import { useHasCredential } from "~/entities/credential";
 import { PostThumb } from "~/entities/post";
-import { postActionsQuery } from "~/entities/post-action";
-import { sourcesQuery } from "~/entities/source";
+import { sourcesQuery, useHasCredential } from "~/entities/source";
 import { useBlacklistFilter } from "~/features/blacklist";
-import { useFavorites } from "~/features/favorites";
+import { useCardFavorites } from "~/features/favorites";
 import { HoverPeek } from "~/features/hover-peek";
 import { ShortcutsButton } from "~/features/shortcuts";
 import { KeyRequired } from "~/features/source-keys";
-import { ApiError, type Post, type PostPage } from "~/shared/api";
+import { ApiError, type PostCard, type PostPage, type PostTile } from "~/shared/api";
 import { type BrowseParams, postHref } from "~/shared/lib/routes";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
+import { mergeTagCounts } from "~/shared/lib/tag-counts";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { visitedPosts } from "~/shared/storage";
@@ -45,8 +44,6 @@ const PILL_AFTER_PX = 700;
 /** The end marker's rules only show on a list long enough to have a bottom worth marking. */
 const END_RULES_AFTER = 12;
 
-/** Post ids asked of the actions endpoint at once; earlier groups keep their cache entries as the list grows. */
-const ACTIONS_CHUNK = 40;
 
 /** Read synchronously so the first render already has the final height; Back restores scroll against that height. */
 function initialWidth(): number {
@@ -64,7 +61,7 @@ function subscribeNarrow(notify: () => void) {
 }
 
 /** What the grid needs of a page: the Posts and how many the Blacklist hid. */
-export type GridPage = Pick<PostPage, "items" | "hidden">;
+export type GridPage = Pick<PostPage, "items" | "hidden" | "tagCounts">;
 
 /**
  * The grid of a feed. The caller owns the query, so a search and the For You feed share every bit of the layout:
@@ -84,11 +81,11 @@ export function PostGrid({
   sourceName: string;
   query: UseInfiniteQueryResult<InfiniteData<GridPage>>;
   /** The address of a tile: the route of the list the grid sits in, when it is not Browse. */
-  hrefFor?: (post: Post) => string;
+  hrefFor?: (post: PostTile) => string;
   /** The route of the detail opened over this grid, so its keys stay with the detail while it is open. */
   detailPattern?: string;
-  corner?: (post: Post) => React.ReactNode;
-  quickExtra?: (post: Post) => React.ReactNode;
+  corner?: (post: PostCard) => React.ReactNode;
+  quickExtra?: (post: PostCard) => React.ReactNode;
   /** What to show when the feed has no Posts at all; a search shows its own refine hints by default. */
   empty?: React.ReactNode;
 }) {
@@ -135,21 +132,14 @@ export function PostGrid({
 
   const metrics = gridMetrics(width, preferences.density, narrow);
   const { posts, hidden } = useBlacklistFilter(query.data?.pages, search.source);
-  const ids = posts.map((post) => post.id);
-  const favorites = useFavorites(ids);
+  const tagCounts = mergeTagCounts(query.data?.pages);
+  const favorites = useCardFavorites();
   const { account } = useAccount();
   const hasKey = useHasCredential(search.source);
   const sources = useQuery(sourcesQuery);
   const canVote =
     sources.data?.items.find((item) => item.id === search.source)?.capabilities.includes("vote") ??
     false;
-  const votes = useQueries({
-    queries: Array.from({ length: Math.ceil(ids.length / ACTIONS_CHUNK) }, (_, chunk) =>
-      postActionsQuery(ids.slice(chunk * ACTIONS_CHUNK, (chunk + 1) * ACTIONS_CHUNK), account !== null)
-    ),
-  });
-  const voteOf = (id: string) =>
-    votes.map((result) => result.data?.actions[id]?.vote?.value).find((value) => value !== undefined) ?? 0;
   // While the Source has more, placeholders continue the same grid after the last post: same columns, same gaps.
   const fillers = query.hasNextPage ? placeholderCount(posts.length, style, metrics.columns) : 0;
   const withFillers = placeTiles(
@@ -160,14 +150,20 @@ export function PostGrid({
   const placement = { tiles: withFillers.tiles.slice(0, posts.length), height: withFillers.height };
   // A post's detail renders over the grid through the route: the keys belong to it then.
   const detailOpen = useMatch(detailPattern) !== null;
-  const hrefOf = (post: Post) => hrefFor?.(post) ?? postHref(post.id, search);
+  const hrefOf = (post: PostTile) => hrefFor?.(post) ?? postHref(post.id, search);
   const cursor = useGridCursor({
     posts,
     placement,
     offsetTop,
     hrefFor: hrefOf,
     enabled: !detailOpen,
-    onFavorite: (postId) => void favorites.toggle(postId),
+    onFavorite: (postId) => {
+      const post = posts.find((candidate) => candidate.id === postId);
+
+      if (post) {
+        void favorites.toggle(post);
+      }
+    },
   });
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const loaded = posts.length;
@@ -272,7 +268,8 @@ export function PostGrid({
   return (
     <div>
       <RefineStrip
-        posts={posts}
+        counts={tagCounts}
+        posts={posts.length}
         search={search}
       />
       <HoverPeek
@@ -320,13 +317,12 @@ export function PostGrid({
                     <>
                       <QuickActions
                         post={post}
-                        search={search}
                         sourceName={sourceName}
-                        favorite={favorites.isFavorite(post.id)}
-                        onToggleFavorite={() => void favorites.toggle(post.id)}
+                        favorite={favorites.isFavorite(post)}
+                        onToggleFavorite={() => void favorites.toggle(post)}
                         canVote={canVote}
                         canAct={account !== null || (canVote && hasKey)}
-                        vote={voteOf(post.id)}
+                        vote={post.mine?.vote ?? 0}
                       />
                       {quickExtra?.(post)}
                     </>

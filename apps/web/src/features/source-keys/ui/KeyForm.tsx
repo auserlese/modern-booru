@@ -1,12 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { useAccount } from "~/entities/account";
-import { credentialsQuery, useConnectCredential } from "~/entities/credential";
-import { sourceCopy } from "~/entities/source";
+import { useConnectCredential } from "~/entities/credential";
+import { sourceCopy, useSavingEnabled } from "~/entities/source";
 import { ApiError, type CredentialStatus, type SourceInfo } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { describeError } from "~/shared/ui/components/describe-error";
@@ -52,7 +51,7 @@ export function KeyForm({
   const copy = sourceCopy(source);
   const connect = useConnectCredential();
   const { account } = useAccount();
-  const savingEnabled = useQuery(credentialsQuery).data?.savingEnabled ?? false;
+  const savingEnabled = useSavingEnabled();
   const {
     register,
     control,

@@ -9,7 +9,7 @@ import { describeError } from "~/shared/ui/components/describe-error";
 import { tagCardButton } from "~/entities/tag";
 import { Button } from "~/shared/ui/primitives/button";
 
-import { useFollow } from "../model/use-follow";
+import { type KnownFollow, useFollow } from "../model/use-follow";
 import { Tip } from "~/shared/ui/components/Tip";
 
 /**
@@ -18,17 +18,20 @@ import { Tip } from "~/shared/ui/components/Tip";
  */
 export function FollowButton({
   target,
+  known,
   sourceName,
   size = "sm",
   variant = "outline",
 }: {
   target: FollowTarget | null;
+  /** What the page already says about the target; without it the button reads the list of Follows. */
+  known?: KnownFollow;
   sourceName: string;
   size?: "sm" | "default";
   /** `ctx` is the quiet text control that sits in a section head; `card` is a button of the tag hover card's action row; `head` is the solid button of the main head. */
   variant?: "outline" | "ctx" | "card" | "head";
 }) {
-  const follow = useFollow(target);
+  const follow = useFollow(target, known);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isSearch = target?.kind === "search";

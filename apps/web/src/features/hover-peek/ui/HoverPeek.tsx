@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PostImage } from "~/entities/post";
-import type { Post } from "~/shared/api";
+import type { PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { formatCompact } from "~/shared/lib/format";
 
@@ -10,7 +10,7 @@ import { peekSize, placePeek } from "../model/place";
 /** How long the pointer rests on a tile before the card shows. */
 export const PEEK_DELAY_MS = 420;
 
-type Shown = { post: Post; left: number; top: number; width: number };
+type Shown = { post: PostTile; left: number; top: number; width: number };
 
 /**
  * A preview card beside a grid tile once the mouse rests on it. It wraps the grid and listens for pointers over
@@ -22,7 +22,7 @@ export function HoverPeek({
   enabled,
   children,
 }: {
-  posts: readonly Post[];
+  posts: readonly PostTile[];
   enabled: boolean;
   children: React.ReactNode;
 }) {
@@ -115,7 +115,7 @@ export function HoverPeek({
         >
           <PostImage
             alt=""
-            renditions={shown.post.renditions.display}
+            renditions={shown.post.renditions.thumb}
             placeholder={shown.post.renditions.placeholder}
             sizes="380px"
             eager

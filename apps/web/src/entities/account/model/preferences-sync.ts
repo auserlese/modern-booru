@@ -1,11 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { ANONYMOUS_OWNER, applyTheme, localPreferencesStore } from "~/shared/storage";
 
-import { preferencesKey, preferencesQuery, putPreferences } from "../api/account-queries";
+import { meKey, putPreferences, writePreferencesState } from "../api/account-queries";
 import { defaultPreferences, usePreferences } from "./use-preferences";
-import { useAccount } from "./use-account";
+import { useAccount, useMe } from "./use-account";
 import { useQueryClient } from "@tanstack/react-query";
 
 /**
@@ -17,9 +16,8 @@ export function usePreferencesSync(): void {
   const client = useQueryClient();
   const { account } = useAccount();
   const { preferences } = usePreferences();
-  const server = useQuery({ ...preferencesQuery, enabled: account !== null });
   const accountId = account?.id;
-  const state = server.data;
+  const state = useMe().data?.preferences;
 
   useEffect(() => {
     applyTheme(preferences.theme);
@@ -36,8 +34,8 @@ export function usePreferencesSync(): void {
       const adopted = { ...local.preferences, safeMode: true };
 
       if (JSON.stringify(adopted) !== JSON.stringify(defaultPreferences)) {
-        client.setQueryData(preferencesKey, { ...state, preferences: adopted, initialized: true });
-        putPreferences(adopted).catch(() => client.invalidateQueries({ queryKey: preferencesKey }));
+        writePreferencesState(client, () => ({ ...state, preferences: adopted, initialized: true }));
+        putPreferences(adopted).catch(() => client.invalidateQueries({ queryKey: meKey }));
         localPreferencesStore.write({ owner: accountId, preferences: adopted });
 
         return;

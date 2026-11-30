@@ -1,3 +1,5 @@
+import { clamp } from "es-toolkit";
+
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
 /** `x` and `y` are the pan in stage pixels, from the centred position. */
@@ -22,11 +24,11 @@ export function fitSize(stage: Size, natural: Size): Size {
 }
 
 // `+ 0` turns a -0 from the clamp into 0.
-const limit = (value: number, bound: number) => Math.min(Math.max(value, -bound), bound) + 0;
+const limit = (value: number, bound: number) => clamp(value, -bound, bound) + 0;
 
 /** Keeps the scale in range and the image from being dragged away: it may only move while it overflows the stage. */
 export function clampView(view: View, fit: Size, stage: Size): View {
-  const scale = Math.min(Math.max(view.scale, MIN_SCALE), MAX_SCALE);
+  const scale = clamp(view.scale, MIN_SCALE, MAX_SCALE);
   const maxX = Math.max(0, (fit.width * scale - stage.width) / 2);
   const maxY = Math.max(0, (fit.height * scale - stage.height) / 2);
 
@@ -38,7 +40,7 @@ export function clampView(view: View, fit: Size, stage: Size): View {
  * which is what makes the wheel feel anchored to the cursor.
  */
 export function zoomAt(view: View, scale: number, focus: Point, fit: Size, stage: Size): View {
-  const next = Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE);
+  const next = clamp(scale, MIN_SCALE, MAX_SCALE);
   const ratio = next / view.scale;
 
   return clampView(

@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 
 import { useAccount, usePreferences } from "~/entities/account";
 import { applyLocalBlacklist } from "~/entities/blacklist";
-import type { Post, PostPage, SourceId } from "~/shared/api";
+import type { PostCard, PostPage, SourceId } from "~/shared/api";
 import { localBlacklist } from "~/shared/storage";
 
 /**
@@ -12,7 +12,7 @@ import { localBlacklist } from "~/shared/storage";
 export function useBlacklistFilter(
   pages: readonly Pick<PostPage, "items" | "hidden">[] | undefined,
   source: SourceId
-): { posts: Post[]; hidden: number } {
+): { posts: PostCard[]; hidden: number } {
   const { account } = useAccount();
   const { preferences } = usePreferences();
   const entries = useSyncExternalStore(

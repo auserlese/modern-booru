@@ -1,3 +1,5 @@
+import { clamp } from "es-toolkit";
+
 export type Box = { left: number; top: number; width: number; height: number };
 export type Viewport = { width: number; height: number };
 export type Size = { width: number; height: number };
@@ -19,8 +21,7 @@ export function peekSize(post: Size, viewport: Viewport): Size {
   return { width, height: width * aspect + PEEK_CAPTION };
 }
 
-const clamp = (value: number, low: number, high: number) =>
-  Math.min(Math.max(value, low), Math.max(low, high));
+const within = (value: number, low: number, high: number) => clamp(value, low, Math.max(low, high));
 
 /**
  * Where the card goes: beside the tile (right, or left when the right has no room), centred on it vertically
@@ -38,8 +39,8 @@ export function placePeek(
   const x = fitsRight ? right : fitsLeft ? left : viewport.width - card.width - PEEK_MARGIN;
 
   return {
-    left: clamp(x, PEEK_MARGIN, viewport.width - card.width - PEEK_MARGIN),
-    top: clamp(
+    left: within(x, PEEK_MARGIN, viewport.width - card.width - PEEK_MARGIN),
+    top: within(
       tile.top + tile.height / 2 - card.height / 2,
       PEEK_MARGIN,
       viewport.height - card.height - PEEK_MARGIN

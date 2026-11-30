@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { LuMinus } from "react-icons/lu";
 
 import { categoryDot } from "~/entities/tag";
-import type { Post } from "~/shared/api";
+import type { TagCount } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import { tagLabel } from "~/shared/lib/format";
@@ -13,7 +13,16 @@ import { Skeleton } from "~/shared/ui/primitives/skeleton";
 import { refineChips } from "../model/refine";
 
 /** The tags that go with the posts on screen: click one to require it, its minus half to exclude it. */
-export function RefineStrip({ posts, search }: { posts: readonly Post[]; search: BrowseParams }) {
+export function RefineStrip({
+  counts,
+  posts,
+  search,
+}: {
+  counts: readonly TagCount[];
+  /** How many Posts the counts are over. */
+  posts: number;
+  search: BrowseParams;
+}) {
   const navigate = useNavigate();
   const query = parse(search.q).query;
   const named = new Set(
@@ -21,7 +30,7 @@ export function RefineStrip({ posts, search }: { posts: readonly Post[]; search:
       ? search.q.split(/\s+/).map((word) => word.replace(/^[-~]/, ""))
       : query.terms.flatMap((term) => (term.kind === "tag" ? [term.name] : []))
   );
-  const chips = refineChips(posts, named);
+  const chips = refineChips(counts, posts, named);
 
   if (chips.length === 0) {
     return null;

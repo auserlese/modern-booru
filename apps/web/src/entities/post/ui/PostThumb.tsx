@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { LuPlay, LuRepeat } from "react-icons/lu";
 
-import type { Post } from "~/shared/api";
+import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import { formatCompact, formatDuration, tagLabel } from "~/shared/lib/format";
@@ -10,12 +10,24 @@ import { canMorph, withMorph } from "~/shared/lib/morph";
 import { type BrowseParams, postHref } from "~/shared/lib/routes";
 
 import { BlurCover } from "./BlurCover";
-import { PostMedia } from "./PostMedia";
+import { GridMedia } from "./PostMedia";
 import { AppLink } from "~/shared/ui/components/app-link";
 
 const VIDEO_PEEK_DELAY_MS = 300;
 
 const ratingLabel = { s: m.rating_s, q: m.rating_q, e: m.rating_e } as const;
+
+/** The artist and character a tile names: a card carries them, a whole Post says them in its tags. */
+function namedBy(post: PostTile | Post) {
+  if ("tags" in post) {
+    return {
+      artist: post.tags.find((tag) => tag.category === "artist")?.name,
+      character: post.tags.find((tag) => tag.category === "character")?.name,
+    };
+  }
+
+  return { artist: post.artist ?? undefined, character: post.character ?? undefined };
+}
 
 /** One grid tile. It links to the detail route and tells the router to leave the grid's scroll alone. */
 export function PostThumb({
@@ -32,7 +44,7 @@ export function PostThumb({
   replace = false,
   to,
 }: {
-  post: Post;
+  post: PostTile | Post;
   /** The search the tile sits in; only needed when the tile builds its own address. */
   search?: BrowseParams;
   tileWidth: number;
@@ -62,8 +74,7 @@ export function PostThumb({
   const [revealed, setRevealed] = useState(false);
   const navigate = useNavigate();
   const href = to ?? postHref(post.id, search ?? {});
-  const artist = post.tags.find((tag) => tag.category === "artist")?.name;
-  const character = post.tags.find((tag) => tag.category === "character")?.name;
+  const { artist, character } = namedBy(post);
   const covered = post.blacklistedBy !== null && !revealed;
   // Marks sit in the corners and step aside for the overlay, unless a cover is up: it has no overlay.
   const marks = cn("transition-opacity", !covered && "group-hover:opacity-0");
@@ -134,9 +145,8 @@ export function PostThumb({
           revealed={revealed}
           onReveal={() => setRevealed(true)}
         >
-          <PostMedia
+          <GridMedia
             post={post}
-            variant="grid"
             sizes={`${Math.round(tileWidth)}px`}
             animate={hovered}
           />

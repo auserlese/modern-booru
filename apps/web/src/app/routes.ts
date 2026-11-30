@@ -24,6 +24,7 @@ export default [
   route("settings", "../pages/settings/page.tsx", [
     index("../pages/settings._index/page.tsx"),
     route("sources", "../pages/settings.sources/page.tsx"),
+    route("sources/:source/setup", "../pages/settings.sources.$source.setup/page.tsx"),
   ]),
   route("collections", "../pages/collections/page.tsx"),
   route("collections/:id", "../pages/collections.$id/page.tsx", [

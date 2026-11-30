@@ -11,4 +11,4 @@ export {
   markFeedSeen,
   markFeedSeenAll,
 } from "./api/follow-queries";
-export { type FollowTarget, followTargetOf, tagTarget } from "./model/target";
+export { type FollowTarget, tagTarget } from "./model/target";

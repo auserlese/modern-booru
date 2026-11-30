@@ -1,39 +1,42 @@
 import { describe, expect, it } from "vitest";
 
+import { mergeTagCounts } from "~/shared/lib/tag-counts";
+
 import { refineChips } from "./refine";
 
-const post = (...names: string[]) => ({
-  tags: names.map((name) => ({ name, category: "general" as const, postCount: null })),
+const page = (...names: string[]) => ({
+  tagCounts: names.map((name) => ({ name, category: "general" as const, count: 1 })),
 });
 
 describe("refineChips", () => {
-  const posts = [
-    post("a", "b", "c"),
-    post("a", "b"),
-    post("a", "d"),
-    post("a", "b"),
-    post("a", "e"),
-    post("a", "b", "q"),
+  const pages = [
+    page("a", "b", "c"),
+    page("a", "b"),
+    page("a", "d"),
+    page("a", "b"),
+    page("a", "e"),
+    page("a", "b", "q"),
   ];
+  const counts = mergeTagCounts(pages);
 
   it("ranks by how many posts carry the tag, and skips what is on every post", () => {
-    const chips = refineChips(posts, new Set());
+    const chips = refineChips(counts, 6, new Set());
 
     expect(chips.map((chip) => chip.tag.name)).toEqual(["b"]);
     expect(chips[0]?.share).toBeCloseTo(4 / 6);
   });
 
   it("skips the tags the search already has", () => {
-    expect(refineChips(posts, new Set(["b"]))).toEqual([]);
+    expect(refineChips(counts, 6, new Set(["b"]))).toEqual([]);
   });
 
   it("says nothing about fewer than six posts", () => {
-    expect(refineChips(posts.slice(0, 5), new Set())).toEqual([]);
+    expect(refineChips(counts, 5, new Set())).toEqual([]);
   });
 
   it("needs a tag on at least two posts", () => {
-    const lone = ["a", "b", "c", "d", "e", "f"].map((name) => post(name));
+    const lone = mergeTagCounts(["a", "b", "c", "d", "e", "f"].map((name) => page(name)));
 
-    expect(refineChips(lone, new Set())).toEqual([]);
+    expect(refineChips(lone, 6, new Set())).toEqual([]);
   });
 });

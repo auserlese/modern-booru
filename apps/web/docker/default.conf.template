@@ -101,6 +101,19 @@ server {
     add_header Cache-Control $api_cache_control always;
   }
 
+  # Live updates: one long-lived stream per open page, and every event has to reach the browser when it happens, not
+  # when a buffer fills. The read timeout only has to outlast the API's 25 second heartbeat.
+  location = /api/events {
+    include /etc/nginx/snippets/proxy.conf;
+    include /etc/nginx/snippets/security.conf;
+    proxy_pass http://$api_upstream$api_path;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 300s;
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-store" always;
+  }
+
   location /api/ {
     include /etc/nginx/snippets/proxy.conf;
     include /etc/nginx/snippets/security.conf;

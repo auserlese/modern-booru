@@ -7,6 +7,7 @@ import type {
   zGetFeedSummaryResponse,
   zGetForYouResponse,
   zGetTasteResponse,
+  zListHistoryResponse,
   zSetVoteBody,
   zGetPostActionsResponse,
   zGetPoolResponse,
@@ -23,7 +24,7 @@ import type {
   zListPostsResponse,
   zListSimilarPostsResponse,
   zReverseSearchPostResponse,
-  zListCredentialsResponse,
+  zConnectCredentialResponse,
   zListSourcesResponse,
 } from "@unibooru/api-client";
 import type { z } from "zod";
@@ -32,13 +33,19 @@ import type { z } from "zod";
 export type Post = z.infer<typeof zGetPostResponse>;
 export type PostDetail = z.infer<typeof zGetPostDetailResponse>;
 export type PostPage = z.infer<typeof zListPostsResponse>;
+/** A Post as a grid tile draws it, with the viewer's own heart and Vote. */
+export type PostCard = PostPage["items"][number];
+export type TagCount = PostPage["tagCounts"][number];
+export type PostCardMine = NonNullable<PostCard["mine"]>;
+/** What a tile draws of a Post; a whole Post and a card both fit it. */
+export type PostTile = Omit<PostCard, "mine">;
 export type Tag = z.infer<typeof zGetTagResponse>;
 export type TagCategory = Tag["category"];
 export type Rendition = Post["renditions"]["thumb"][number];
 export type SourceInfo = z.infer<typeof zListSourcesResponse>["items"][number];
 export type SourceId = SourceInfo["id"];
 export type Capability = SourceInfo["capabilities"][number];
-export type CredentialStatus = z.infer<typeof zListCredentialsResponse>["items"][number];
+export type CredentialStatus = z.infer<typeof zConnectCredentialResponse>;
 export type Collection = z.infer<typeof zListCollectionsResponse>["items"][number];
 export type CollectionItem = z.infer<typeof zAddCollectionItemResponse>;
 export type CollectionItemPage = z.infer<typeof zListCollectionItemsResponse>;
@@ -66,3 +73,6 @@ export type ReverseMatch = ReverseSearch["items"][number];
 export type ForYouPage = z.infer<typeof zGetForYouResponse>;
 export type ForYouItem = ForYouPage["items"][number];
 export type TasteProfile = z.infer<typeof zGetTasteResponse>;
+export type TasteTag = TasteProfile["likes"][number];
+export type HistoryStatus = z.infer<typeof zListHistoryResponse>["items"][number];
+export type HistoryKind = HistoryStatus["kinds"][number];

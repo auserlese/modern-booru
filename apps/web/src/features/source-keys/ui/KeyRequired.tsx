@@ -24,7 +24,7 @@ export function KeyRequired({ source: id }: { source: SourceId }) {
 
   // The list of connected Sources the dialog shows may be older than this answer.
   useEffect(() => {
-    void client.invalidateQueries({ queryKey: ["credentials"] });
+    void client.invalidateQueries({ queryKey: ["sources"] });
   }, [client]);
 
   const name = source?.name ?? id;

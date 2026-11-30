@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   LuMaximize,
@@ -178,7 +179,7 @@ export function VideoPlayer({ post }: { post: Post }) {
 
     return rect && rect.width > 0
       ? {
-          fraction: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
+          fraction: clamp((clientX - rect.left) / rect.width, 0, 1),
           x: Math.min(
             Math.max(clientX - rect.left, PREVIEW_WIDTH / 2),
             rect.width - PREVIEW_WIDTH / 2

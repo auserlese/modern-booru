@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 
-import type { Post } from "~/shared/api";
+import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 
 import { videoSrc } from "../model/video-src";
@@ -52,50 +52,10 @@ function AnimatedGif({ post }: { post: Post }) {
 }
 
 /**
- * One Post's media for the grid or the detail view. The grid always shows a still (gifs and videos
- * included, a Preference may later let a gif move on hover); the detail view plays a gif and streams a video.
+ * One Post's media in the detail view: it plays a gif and streams a video.
  */
-export function PostMedia({
-  post,
-  variant,
-  sizes,
-  animate = false,
-}: {
-  post: Post;
-  variant: "grid" | "detail";
-  /** The `sizes` attribute for the grid tile. The detail view knows its own. */
-  sizes?: string;
-  /** Grid only: a gif tile shows its moving rendition while this is true. */
-  animate?: boolean;
-}) {
-  const { thumb, display, displayAvif, placeholder } = post.renditions;
-
-  if (variant === "grid") {
-    return (
-      <>
-        <PostImage
-          alt={m.post_alt({ id: post.sourceId })}
-          renditions={animate && post.kind === "gif" ? display : thumb}
-          placeholder={placeholder}
-          sizes={sizes ?? "200px"}
-          className="size-full"
-          imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-        />
-        {animate && post.kind === "video" && post.video ? (
-          <video
-            src={videoSrc(post.id)}
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-hidden
-            tabIndex={-1}
-            className="pointer-events-none absolute inset-0 size-full object-cover"
-          />
-        ) : null}
-      </>
-    );
-  }
+export function PostMedia({ post }: { post: Post }) {
+  const { display, displayAvif, placeholder } = post.renditions;
 
   if (post.kind === "video" && post.video) {
     return <VideoPlayer post={post} />;
@@ -116,5 +76,57 @@ export function PostMedia({
       className="min-h-0 rounded-lg"
       imgClassName="max-h-full max-w-full object-contain"
     />
+  );
+}
+
+/** A gif's moving rendition: a card carries it as `animated`, a whole Post as its `display`. */
+function animatedOf({ kind, renditions }: PostTile | Post) {
+  if ("display" in renditions) {
+    return kind === "gif" ? renditions.display : null;
+  }
+
+  return renditions.animated;
+}
+
+/**
+ * A grid tile's media. It always shows a still (gifs and videos included); a Preference may let a gif move and a
+ * video play while the pointer is over the tile.
+ */
+export function GridMedia({
+  post,
+  sizes,
+  animate = false,
+}: {
+  post: PostTile | Post;
+  /** The `sizes` attribute for the tile. */
+  sizes?: string;
+  /** A gif tile shows its moving rendition while this is true. */
+  animate?: boolean;
+}) {
+  const { thumb, placeholder } = post.renditions;
+
+  return (
+    <>
+        <PostImage
+          alt={m.post_alt({ id: post.sourceId })}
+          renditions={(animate ? animatedOf(post) : null) ?? thumb}
+          placeholder={placeholder}
+          sizes={sizes ?? "200px"}
+          className="size-full"
+          imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+        {animate && post.kind === "video" && post.video ? (
+          <video
+            src={videoSrc(post.id)}
+            autoPlay
+            muted
+            loop
+            playsInline
+            aria-hidden
+            tabIndex={-1}
+            className="pointer-events-none absolute inset-0 size-full object-cover"
+          />
+        ) : null}
+    </>
   );
 }

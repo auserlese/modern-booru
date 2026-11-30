@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
-import type { Post } from "~/shared/api";
+import type { PostTile } from "~/shared/api";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 
 import { type Placement, tileVertically } from "./layout";
@@ -21,11 +21,11 @@ export function useGridCursor({
   enabled,
   onFavorite,
 }: {
-  posts: readonly Post[];
+  posts: readonly PostTile[];
   placement: Placement;
   offsetTop: number;
   /** The address of a tile in this grid, used when there is no link to click. */
-  hrefFor: (post: Post) => string;
+  hrefFor: (post: PostTile) => string;
   enabled: boolean;
   onFavorite: (postId: string) => void;
 }): string | null {

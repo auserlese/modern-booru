@@ -1,31 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import type { Post } from "~/shared/api";
+import type { PostCard } from "~/shared/api";
 
 import { applyLocalBlacklist } from "./apply-local";
 
-const post = (id: string, tags: string[]): Post => ({
+const post = (id: string, tags: string[]): PostCard => ({
   id,
   source: "danbooru",
   sourceId: id.split(":")[1] ?? "1",
   rating: "g",
-  createdAt: "2026-01-01T00:00:00.000Z",
   score: 1,
   favCount: 0,
   width: 10,
   height: 10,
   kind: "image",
-  tags: tags.map((name) => ({ name, category: "general", postCount: null })),
-  originUrl: null,
-  pageUrl: "https://example.test",
+  artist: null,
+  character: null,
+  tagNames: tags,
+  mine: null,
   duration: null,
   video: null,
   blacklistedBy: null,
   renditions: {
     thumb: [{ url: "/t", width: 1, height: 1 }],
-    display: [{ url: "/d", width: 1, height: 1 }],
-    displayAvif: null,
     poster: null,
+    animated: null,
     placeholder: { url: "/p", width: 1, height: 1 },
   },
 });

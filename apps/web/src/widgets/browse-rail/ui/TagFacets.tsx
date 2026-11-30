@@ -4,10 +4,10 @@ import { useNavigate } from "react-router";
 
 import { categoryDot, categoryLabel, categoryOrder } from "~/entities/tag";
 import { postsQuery } from "~/entities/post";
-import { useBlacklistFilter } from "~/features/blacklist";
 import type { TagCategory } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
+import { mergeTagCounts } from "~/shared/lib/tag-counts";
 import type { BrowseParams } from "~/shared/lib/routes";
 import { browseHref } from "~/shared/lib/routes";
 import { sectionTitle } from "~/shared/ui/components/section-title";
@@ -48,8 +48,7 @@ export function TagFacets({ search }: { search: BrowseParams }) {
   const navigate = useNavigate();
   // The grid asks for the same key, so this reads its pages and sends nothing.
   const posts = useInfiniteQuery(postsQuery(search));
-  const { posts: visible } = useBlacklistFilter(posts.data?.pages, search.source);
-  const groups = useMemo(() => facetsOf(visible), [visible]);
+  const groups = useMemo(() => facetsOf(mergeTagCounts(posts.data?.pages)), [posts.data?.pages]);
   const query = readQuery(search.q);
   const [closed, setClosed] = useState<ReadonlySet<TagCategory>>(collapsedByDefault);
   const [expanded, setExpanded] = useState<ReadonlySet<TagCategory>>(new Set());

@@ -1,6 +1,6 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { PostActions, VoteReason, VoteValue } from "~/shared/api";
+import { patchCard, restoreCards, snapshotCards, type PostActions, type VoteReason, type VoteValue } from "~/shared/api";
 
 import { postActionsKey, postActionsQuery, retrySync, setVote } from "../api/post-action-queries";
 
@@ -48,15 +48,19 @@ export function useVote(postId: string) {
 
       await client.cancelQueries({ queryKey: postActionsKey });
       const before = client.getQueriesData<ActionsAnswer>({ queryKey: postActionsKey });
+      const cards = snapshotCards(client);
 
       patchVote(client, postId, value);
+      patchCard(client, postId, { vote: value });
 
-      return { before };
+      return { before, cards };
     },
     onError: (_error, _value, context) => {
       for (const [key, data] of context?.before ?? []) {
         client.setQueryData(key, data);
       }
+
+      restoreCards(client, context?.cards ?? []);
     },
     onSettled: () => client.invalidateQueries({ queryKey: postActionsKey }),
   });

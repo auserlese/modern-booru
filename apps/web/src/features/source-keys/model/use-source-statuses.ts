@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { credentialsQuery } from "~/entities/credential";
 import { sourceStatus, sourcesQuery, type SourceStatus } from "~/entities/source";
 import type { CredentialStatus, SourceInfo } from "~/shared/api";
 
@@ -19,10 +18,8 @@ export function useSourceRows(): {
   savingEnabled: boolean;
 } {
   const sources = useQuery(sourcesQuery);
-  const credentials = useQuery(credentialsQuery);
   const rows = (sources.data?.items ?? []).map((source) => {
-    const mine = (credentials.data?.items ?? []).filter((item) => item.source === source.id);
-    const credential = mine.find((item) => item.storage === "session") ?? mine[0];
+    const credential = source.credential ?? undefined;
 
     return { source, credential, status: sourceStatus(source, credential) };
   });
@@ -31,6 +28,6 @@ export function useSourceRows(): {
     rows,
     isPending: sources.isPending,
     isError: sources.isError,
-    savingEnabled: credentials.data?.savingEnabled ?? false,
+    savingEnabled: sources.data?.savingEnabled ?? false,
   };
 }

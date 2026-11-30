@@ -69,6 +69,11 @@ export function postIdFromRoute(source: string | undefined, postId: string): str
   return postId.includes(":") ? postId : `${source ?? DEFAULT_SOURCE}:${postId}`;
 }
 
+/** The guided setup that brings a Source's favorites and votes into this Account. */
+export function historySetupHref(source: SourceId): string {
+  return `/settings/sources/${source}/setup`;
+}
+
 /** The For You tab for a Source. */
 export function forYouHref(source: SourceId): string {
   return `/${source}/for-you`;

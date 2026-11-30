@@ -246,7 +246,10 @@ try {
   await openSources();
   await page.getByRole("button", { name: "Forget key: Danbooru" }).click();
   await page.getByText("Connected as e2e-user").waitFor({ state: "detached" });
-  assert.deepEqual((await (await page.request.get(`${baseUrl}/api/credentials`)).json()).items, []);
+  assert.deepEqual(
+    (await (await page.request.get(`${baseUrl}/api/sources`)).json()).items.filter((source) => source.credential),
+    []
+  );
   await leaveSettings(2);
   await tiles().first().click();
   await detail().waitFor();

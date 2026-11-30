@@ -428,7 +428,7 @@ try {
   let imported;
 
   for (let attempt = 0; attempt < 40; attempt++) {
-    imported = await (await visitor.page.request.get(`${baseUrl}/api/preferences`)).json();
+    imported = (await (await visitor.page.request.get(`${baseUrl}/api/me`)).json()).preferences;
 
     if (imported.initialized) {
       break;

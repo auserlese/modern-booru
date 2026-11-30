@@ -1,0 +1,88 @@
+import { useNavigate } from "react-router";
+import { LuSlidersHorizontal } from "react-icons/lu";
+
+import { usePreferences } from "~/entities/account";
+import { m } from "~/shared/i18n";
+import type { BrowseParams } from "~/shared/lib/routes";
+import { browseHref } from "~/shared/lib/routes";
+import { Tip } from "~/shared/ui/components/Tip";
+import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/primitives/popover";
+
+import {
+  menuFilterCount,
+  ratingLevel,
+  ratingLevelsFor,
+  readQuery,
+  scoreBounds,
+  withRating,
+  withScoreBounds,
+  withoutMenuFilters,
+} from "../model/query-filters";
+import { RatingFilter } from "./RatingFilter";
+import { ScoreFilter } from "./ScoreFilter";
+
+/**
+ * The button above the grid that holds the score and rating filters.
+ * Each filter is a term of the search, so the URL stays the truth. A raw search is not parsed, so render this only for a parsed one.
+ */
+export function FiltersMenu({ search }: { search: BrowseParams }) {
+  const navigate = useNavigate();
+  const { preferences } = usePreferences();
+  const query = readQuery(search.q);
+  const count = menuFilterCount(query);
+  const go = (q: string) => void navigate(browseHref({ source: search.source, q }));
+
+  return (
+    <Popover modal={false}>
+      <Tip label={m.filters_menu_label()}>
+        <PopoverTrigger
+          aria-label={m.filters_menu_label()}
+          className="relative flex size-[34px] shrink-0 items-center justify-center rounded-lg border bg-card p-0 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-muted data-popup-open:text-foreground"
+        >
+          <LuSlidersHorizontal size={16} />
+          {count > 0 ? (
+            <span
+              role="img"
+              aria-label={m.filters_menu_active({ count })}
+              className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground"
+            >
+              {count}
+            </span>
+          ) : null}
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent
+        align="end"
+        className="w-[300px] gap-0 divide-y p-0"
+      >
+        <div className="flex items-center justify-between px-3 py-2.5">
+          <h2 className="text-sm font-semibold">{m.filters_menu_title()}</h2>
+          {count > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                go(withoutMenuFilters(query));
+              }}
+              className="rounded-sm text-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              {m.filters_menu_reset()}
+            </button>
+          ) : null}
+        </div>
+        <ScoreFilter
+          bounds={scoreBounds(query)}
+          onChange={(bounds) => {
+            go(withScoreBounds(query, bounds));
+          }}
+        />
+        <RatingFilter
+          level={ratingLevel(query)}
+          levels={ratingLevelsFor(preferences.safeMode)}
+          onChange={(level) => {
+            go(withRating(query, level));
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}

@@ -5,7 +5,6 @@ import { Outlet } from "react-router";
 import { postsQuery } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
 import { useBlacklistFilter } from "~/features/blacklist";
-import { TopProgress } from "~/features/top-progress";
 import { useBrowseParams } from "~/shared/lib/browse-params";
 import { browseHref, postHref } from "~/shared/lib/routes";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
@@ -67,7 +66,6 @@ export default function BrowsePage() {
 
   return (
     <div className="mx-auto max-w-[1800px] px-4">
-      <TopProgress pending={posts.isFetchingNextPage} />
       <AppHeader />
 
       <div

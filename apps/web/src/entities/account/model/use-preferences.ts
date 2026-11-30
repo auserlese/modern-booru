@@ -1,5 +1,5 @@
 import { zPreferencesDto } from "@unibooru/api-client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
 import { ANONYMOUS_OWNER, localPreferencesStore } from "~/shared/storage";
@@ -7,12 +7,13 @@ import { ANONYMOUS_OWNER, localPreferencesStore } from "~/shared/storage";
 import {
   disableSafeMode,
   forgetViewerData,
-  preferencesKey,
-  preferencesQuery,
+  meKey,
   putPreferences,
+  readPreferencesState,
+  writePreferencesState,
 } from "../api/account-queries";
-import type { Preferences, PreferencesState } from "./types";
-import { useAccount } from "./use-account";
+import type { Preferences } from "./types";
+import { useAccount, useMe } from "./use-account";
 
 export const defaultPreferences: Preferences = zPreferencesDto.parse({});
 
@@ -49,10 +50,11 @@ export function usePreferences(): PreferencesApi {
     localPreferencesStore.read,
     () => null
   );
-  const server = useQuery({ ...preferencesQuery, enabled: account !== null });
+  const me = useMe();
+  const server = me.data?.preferences ?? null;
   const mirror = local?.preferences ?? defaultPreferences;
   const preferences = account
-    ? (server.data?.preferences ?? mirror)
+    ? (server?.preferences ?? mirror)
     : { ...mirror, safeMode: true };
   const owner = account?.id ?? ANONYMOUS_OWNER;
 
@@ -62,7 +64,7 @@ export function usePreferences(): PreferencesApi {
     (patch: Partial<Preferences>) => {
       // Read at call time, so two quick changes (a slider, then a switch) build on each other.
       const current =
-        client.getQueryData<PreferencesState>(preferencesKey)?.preferences ??
+        readPreferencesState(client)?.preferences ??
         localPreferencesStore.read()?.preferences ??
         defaultPreferences;
       const next = zPreferencesDto.parse({ ...current, ...patch });
@@ -77,7 +79,7 @@ export function usePreferences(): PreferencesApi {
         return;
       }
 
-      client.setQueryData<PreferencesState>(preferencesKey, (previous) => ({
+      writePreferencesState(client, (previous) => ({
         preferences: next,
         initialized: true,
         safeModeLocked: previous?.safeModeLocked ?? false,
@@ -99,7 +101,7 @@ export function usePreferences(): PreferencesApi {
                 void client.invalidateQueries({ queryKey: ["collection-items"] });
               }
             })
-            .catch(() => client.invalidateQueries({ queryKey: preferencesKey }));
+            .catch(() => client.invalidateQueries({ queryKey: meKey }));
         }, SAVE_DELAY_MS),
       };
     },
@@ -109,16 +111,16 @@ export function usePreferences(): PreferencesApi {
   const turnSafeModeOff = useCallback(async () => {
     const saved = await disableSafeMode();
 
-    client.setQueryData(preferencesKey, saved);
+    writePreferencesState(client, () => saved);
     localPreferencesStore.write({ owner, preferences: saved.preferences });
     forgetViewerData(client);
   }, [client, owner]);
 
   return {
     preferences,
-    isLoading: account !== null && server.isPending,
+    isLoading: account !== null && server === null,
     isAccount: account !== null,
-    safeModeLocked: server.data?.safeModeLocked ?? false,
+    safeModeLocked: server?.safeModeLocked ?? false,
     update,
     turnSafeModeOff,
   };

@@ -157,10 +157,7 @@ export function PostStage({
             </ZoomStage>
           ) : (
             <div className="flex size-full items-center justify-center p-4">
-              <PostMedia
-                post={post}
-                variant="detail"
-              />
+              <PostMedia post={post} />
             </div>
           )}
         </BlurCover>

@@ -1,21 +1,16 @@
-import { addTerm, parse, serialize, tagTerm } from "@unibooru/query";
-import { useNavigate } from "react-router";
-import { LuArrowUp, LuDownload, LuHeart, LuTag } from "react-icons/lu";
+import { LuArrowUp, LuDownload, LuHeart } from "react-icons/lu";
 
 import { QuickButton, downloadHref } from "~/entities/post";
 import { useVote } from "~/entities/post-action";
-import type { Post, VoteValue } from "~/shared/api";
+import type { PostTile, VoteValue } from "~/shared/api";
 import { m } from "~/shared/i18n";
-import { tagLabel } from "~/shared/lib/format";
-import { type BrowseParams, browseHref } from "~/shared/lib/routes";
 
 /**
- * The four glass buttons of a tile's hover overlay. The heart always works (Favorites are ours first). Like
- * needs an Account and a Source that takes votes, and says which is missing. Filter adds the artist to the search.
+ * The three glass buttons of a tile's hover overlay. The heart always works (Favorites are ours first). Like
+ * needs an Account and a Source that takes votes, and says which is missing.
  */
 export function QuickActions({
   post,
-  search,
   sourceName,
   favorite,
   onToggleFavorite,
@@ -23,8 +18,7 @@ export function QuickActions({
   canAct,
   vote,
 }: {
-  post: Post;
-  search: BrowseParams;
+  post: PostTile;
   sourceName: string;
   favorite: boolean;
   onToggleFavorite: () => void;
@@ -34,9 +28,7 @@ export function QuickActions({
   canAct: boolean;
   vote: VoteValue;
 }) {
-  const navigate = useNavigate();
   const castVote = useVote(post.id);
-  const artist = post.tags.find((tag) => tag.category === "artist")?.name;
   const whyNoVote = canAct
     ? undefined
     : !canVote
@@ -61,21 +53,6 @@ export function QuickActions({
         }}
       >
         <LuArrowUp size={14} />
-      </QuickButton>
-      <QuickButton
-        label={artist ? m.quick_filter_artist({ artist: tagLabel(artist) }) : m.quick_no_artist()}
-        why={artist ? undefined : m.quick_no_artist()}
-        onClick={() => {
-          if (artist) {
-            const q = search.raw
-              ? `${search.q} ${artist}`.trim()
-              : serialize(addTerm(parse(search.q).query, tagTerm(artist)));
-
-            void navigate(browseHref({ ...search, q }));
-          }
-        }}
-      >
-        <LuTag size={14} />
       </QuickButton>
       <QuickButton
         label={m.action_download()}

@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import type { GridStyle } from "~/shared/storage";
 
 export const DEFAULT_DENSITY = 7;
@@ -41,7 +42,7 @@ export type Placement = { tiles: Tile[]; height: number };
 const MIN_RATIO = 0.45;
 const MAX_RATIO = 2.2;
 const ratioOf = (shape: { width: number; height: number }) =>
-  Math.min(MAX_RATIO, Math.max(MIN_RATIO, shape.height / shape.width));
+  clamp(shape.height / shape.width, MIN_RATIO, MAX_RATIO);
 
 const columnX = ({ columnWidth, gap }: Metrics, column: number) => column * (columnWidth + gap);
 

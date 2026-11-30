@@ -8,14 +8,23 @@ import {
   tagTerm,
 } from "@unibooru/query";
 
-export type RatingLevel = "all" | "safe" | "sensitive";
+export const RATING_LEVELS = ["all", "safe", "sensitive", "questionable", "explicit"] as const;
 
-export const MAX_SCORE = 400;
+export type RatingLevel = (typeof RATING_LEVELS)[number];
 
+/** Safe and Sensitive are "up to" levels; Questionable and Explicit pick only that rating. */
 const levelValues: Record<Exclude<RatingLevel, "all">, readonly string[]> = {
   safe: ["g"],
   sensitive: ["g", "s"],
+  questionable: ["q"],
+  explicit: ["e"],
 };
+
+export const isRatingLevel = (value: string): value is RatingLevel => RATING_LEVELS.some((level) => level === value);
+
+/** With Safe mode on the server never returns questionable or explicit posts, so those levels are not offered. */
+export const ratingLevelsFor = (safeMode: boolean): readonly RatingLevel[] =>
+  safeMode ? RATING_LEVELS.slice(0, 3) : RATING_LEVELS;
 
 const isRatingFilter = (term: Term) => term.kind === "set" && term.key === "rating";
 const isScoreFilter = (term: Term) => term.kind === "numeric" && term.key === "score";
@@ -37,12 +46,9 @@ export function ratingLevel(query: Query): RatingLevel {
   }
 
   const values = term.values.join(",");
+  const match = Object.entries(levelValues).find(([, list]) => list.join(",") === values);
 
-  if (values === levelValues.safe.join(",")) {
-    return "safe";
-  }
-
-  return values === levelValues.sensitive.join(",") ? "sensitive" : "all";
+  return match && isRatingLevel(match[0]) ? match[0] : "all";
 }
 
 export function withRating(query: Query, level: RatingLevel): string {
@@ -57,32 +63,56 @@ export function withRating(query: Query, level: RatingLevel): string {
   );
 }
 
-export function minScore(query: Query): number {
-  const term = query.terms.find(
-    (item) => item.kind === "numeric" && item.key === "score" && item.mode === "and"
-  );
+/** The bounds of the score filter. `null` is open: the data shape of the Min and Max fields. */
+export type ScoreBounds = { min: number | null; max: number | null };
 
-  return term?.kind === "numeric" && term.test.kind === "cmp" && term.test.op === ">="
-    ? term.test.value
-    : 0;
+export function scoreBounds(query: Query): ScoreBounds {
+  const open: ScoreBounds = { min: null, max: null };
+  const term = query.terms.find((item) => item.kind === "numeric" && item.key === "score" && item.mode === "and");
+
+  if (term?.kind !== "numeric") {
+    return open;
+  }
+
+  const { test } = term;
+
+  if (test.kind === "range") {
+    return { min: test.min, max: test.max };
+  }
+
+  if (test.kind === "cmp" && test.op === ">=") {
+    return { min: test.value, max: null };
+  }
+
+  return test.kind === "cmp" && test.op === "<=" ? { min: null, max: test.value } : open;
 }
 
-export function withMinScore(query: Query, score: number): string {
+/** A lone minimum stays `score:>=N`, so links made before the Max field keep their shape. */
+export function withScoreBounds(query: Query, { min, max }: ScoreBounds): string {
   const base = without(query, isScoreFilter);
 
-  if (score <= 0) {
+  if (min === null && max === null) {
     return serialize(base);
   }
 
-  return serialize(
-    addTerm(base, {
-      kind: "numeric",
-      mode: "and",
-      key: "score",
-      test: { kind: "cmp", op: ">=", value: score },
-    })
-  );
+  const test =
+    max === null && min !== null
+      ? ({ kind: "cmp", op: ">=", value: min } as const)
+      : ({ kind: "range", min, max } as const);
+
+  return serialize(addTerm(base, { kind: "numeric", mode: "and", key: "score", test }));
 }
+
+/** How many of the menu's filters are set: the number on its button. */
+export function menuFilterCount(query: Query): number {
+  const { min, max } = scoreBounds(query);
+
+  return Number(min !== null || max !== null) + Number(ratingLevel(query) !== "all");
+}
+
+/** Resets the menu's filters only. The tags and the sort stay. */
+export const withoutMenuFilters = (query: Query) =>
+  serialize(without(query, (term) => isRatingFilter(term) || isScoreFilter(term)));
 
 export type TagState = "none" | "included" | "excluded";
 

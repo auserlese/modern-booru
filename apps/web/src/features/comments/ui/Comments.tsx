@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Avatar } from "~/entities/account";
-import { credentialsQuery } from "~/entities/credential";
+import { useHasCredential } from "~/entities/source";
 import { commentsKey, commentsQuery, createComment } from "~/entities/post-action";
 import type { SourceInfo } from "~/shared/api";
 import { m } from "~/shared/i18n";
@@ -48,8 +48,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
   // Comments sit at the end of the sidebar: they are asked for when the reader is about to get there.
   const { ref, near } = useNearViewport<HTMLElement>();
   const comments = useQuery(commentsQuery(postId, canRead && near));
-  const credentials = useQuery(credentialsQuery);
-  const hasKey = credentials.data?.items.some((item) => item.source === source.id) ?? false;
+  const hasKey = useHasCredential(source.id);
   const {
     register,
     handleSubmit,

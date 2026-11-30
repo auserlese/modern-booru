@@ -1,3 +1,4 @@
+import { sumBy } from "es-toolkit";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { Outlet } from "react-router";
@@ -20,7 +21,6 @@ import type { FeedItem, FeedPage, Follow } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { DEFAULT_SOURCE, followingPostHref } from "~/shared/lib/routes";
 import { visitedPosts } from "~/shared/storage";
-import { TopProgress } from "~/features/top-progress";
 import { describeError } from "~/shared/ui/components/describe-error";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
@@ -146,7 +146,7 @@ export default function FollowingPage() {
     closeTo: "/following",
     search: { source: DEFAULT_SOURCE, q: "", raw: false },
   };
-  const hidden = feed.data?.pages.reduce((sum, page) => sum + page.hidden, 0) ?? 0;
+  const hidden = feed.data ? sumBy(feed.data.pages, (page) => page.hidden) : 0;
   const followCount = follows.data?.items.length ?? 0;
   const newCount = summary.data?.newCount ?? 0;
 
@@ -177,7 +177,6 @@ export default function FollowingPage() {
 
   return (
     <div className="mx-auto max-w-[1800px] px-4">
-      <TopProgress pending={feed.isFetchingNextPage} />
       <AppHeader />
       <main className="flex flex-col gap-4 py-4">
         {isPending ? (

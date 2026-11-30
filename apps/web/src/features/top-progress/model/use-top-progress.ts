@@ -1,3 +1,4 @@
+import { clamp } from "es-toolkit";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 /** Tuning constants for the top progress bar timing model.
@@ -99,7 +100,7 @@ function createProgressStore() {
       }
 
       // A frame timestamp can be a hair older than the `performance.now()` that started the animation.
-      const progress = Math.min(1, Math.max(0, (now - start) / duration));
+      const progress = clamp((now - start) / duration, 0, 1);
       const next = from + (target - from) * easing(progress);
 
       // Through `set`, never by mutating: `useSyncExternalStore` compares snapshots by reference.

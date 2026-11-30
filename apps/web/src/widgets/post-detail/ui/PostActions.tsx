@@ -15,7 +15,7 @@ import {
 } from "react-icons/lu";
 
 import { useAccount } from "~/entities/account";
-import { useHasCredential } from "~/entities/credential";
+import { useHasCredential } from "~/entities/source";
 import { SyncBadge, usePostActions, useVote } from "~/entities/post-action";
 import { downloadHref, similarQuery } from "~/entities/post";
 import { CollectionPicker } from "~/features/collection-picker";

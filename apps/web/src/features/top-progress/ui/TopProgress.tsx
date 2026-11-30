@@ -2,9 +2,9 @@ import { cn } from "~/shared/lib/cn";
 
 import { TOP_PROGRESS_TIMING, useTopProgress } from "../model/use-top-progress";
 
-/** A thin, fixed top-edge progress bar for global "next page" loading feedback.
- *  Mount once per page and drive it with the pending boolean from the infinite
- *  query's next-page fetch.
+/** A thin, fixed top-edge progress bar for route navigation feedback.
+ *  Mounted once in the root and driven by React Router's navigation state,
+ *  so it shows while route modules and loaders download.
  *
  *  The bar is intentionally decorative in reduced-motion mode (it pulses at
  *  full width) so it does not announce a fake percentage to assistive tech.

@@ -1,12 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { authApi } from "../api/auth-client";
-import { forgetViewerData, meKey, meQuery, preferencesKey } from "../api/account-queries";
+import { forgetViewerData, meKey, meQuery } from "../api/account-queries";
 import type { Account } from "./types";
+
+/** The answer of `/me`: the Account and its Preferences. */
+export const useMe = () => useQuery(meQuery);
 
 /** The signed-in Account, or null. `isPending` is true only until the first answer. */
 export function useAccount(): { account: Account | null; isPending: boolean } {
-  const me = useQuery(meQuery);
+  const me = useMe();
 
   return { account: me.data?.account ?? null, isPending: me.isPending };
 }
@@ -17,7 +20,6 @@ export function useAuthActions() {
 
   const refresh = async () => {
     forgetViewerData(client);
-    client.removeQueries({ queryKey: preferencesKey });
     await client.invalidateQueries({ queryKey: meKey });
     await client.fetchQuery({ ...meQuery, staleTime: 0 });
   };

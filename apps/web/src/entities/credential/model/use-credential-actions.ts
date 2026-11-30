@@ -10,7 +10,11 @@ function useRefreshAfterChange() {
   const client = useQueryClient();
 
   return async () => {
-    await client.invalidateQueries({ queryKey: ["credentials"] });
+    await client.invalidateQueries({ queryKey: ["sources"] });
+    // Forgetting a saved key removes what its history import brought in, so what read from it is read again.
+    await client.invalidateQueries({ queryKey: ["history"] });
+    await client.invalidateQueries({ queryKey: ["taste"] });
+    await client.invalidateQueries({ queryKey: ["for-you"] });
     // A key added may release what waited for it, and one forgotten may strand what was pending.
     await client.invalidateQueries({ queryKey: ["post-actions"] });
     await client.invalidateQueries({ queryKey: ["collection-items"] });

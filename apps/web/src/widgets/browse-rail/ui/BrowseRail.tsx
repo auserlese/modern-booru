@@ -4,11 +4,10 @@ import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import type { BrowseParams } from "~/shared/lib/routes";
 
-import { FilterPanel } from "./FilterPanel";
 import { TagFacets } from "./TagFacets";
 
 /**
- * The sidebar of the browse page: the Account's saved searches and Blacklist, then the filters and the tags on screen.
+ * The sidebar of the browse page: the Account's saved searches and Blacklist, then the tags on screen.
  * It stays mounted when closed so it can slide and fade (the wrapper animates its width, because a grid column list with `minmax()` cannot be animated); closed, it is inert and hidden from assistive technology.
  * `overflow-x-clip` hides the width it is squeezed out of without making a scroll container, which would end its stickiness.
  */
@@ -31,7 +30,6 @@ export function BrowseRail({ search, open }: { search: BrowseParams; open: boole
       >
         <SavedSearches search={search} />
         <BlacklistEditor source={search.source} />
-        {search.raw ? null : <FilterPanel search={search} />}
         {search.raw ? null : <TagFacets search={search} />}
       </aside>
     </div>

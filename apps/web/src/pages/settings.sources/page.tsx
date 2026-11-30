@@ -1,38 +1,34 @@
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { LuArrowUpRight, LuKeyRound, LuUnplug } from "react-icons/lu";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 
 import { useDisconnectCredential } from "~/entities/credential";
+import { historyQuery } from "~/entities/history";
 import { describeStatus, SourceMark } from "~/entities/source";
-import type { SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";
-import { browseHref } from "~/shared/lib/routes";
+import { browseHref, historySetupHref } from "~/shared/lib/routes";
+import { AppLink } from "~/shared/ui/components/app-link";
 import { lastSource } from "~/shared/storage";
 import { Spinner } from "~/shared/ui/components/Spinner";
-import { Button } from "~/shared/ui/primitives/button";
+import { Button, buttonVariants } from "~/shared/ui/primitives/button";
 
-import { KeyForm, type SourceRow, useSourceRows } from "~/features/source-keys";
+import { HistoryStatus } from "~/features/history-setup";
+import { type SourceRow, useSourceRows } from "~/features/source-keys";
 
 const untilText = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-function Row({
-  row,
-  editing,
-  onEdit,
-  onStop,
-  onBrowse,
-}: {
-  row: SourceRow;
-  editing: boolean;
-  onEdit: () => void;
-  onStop: () => void;
-  onBrowse: () => void;
-}) {
+function Row({ row, onBrowse }: { row: SourceRow; onBrowse: () => void }) {
   const { source, status, credential } = row;
   const disconnect = useDisconnectCredential();
+  const connected = credential !== undefined;
+  const imported = useQuery(historyQuery).data?.items.find(
+    (item) => item.source === source.id
+  )?.state;
 
   return (
-    <li className="py-3">
+    <li className="py-3.5">
       <div className="flex items-center gap-3">
         <SourceMark
           id={source.id}
@@ -41,7 +37,9 @@ function Row({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">
             {source.name}{" "}
-            <span className="font-mono text-xs text-muted-foreground">{source.host}</span>
+            <span className="font-mono text-xs text-muted-foreground max-sm:hidden">
+              {source.host}
+            </span>
           </p>
           <p className="text-xs text-muted-foreground">
             {describeStatus(status)}
@@ -50,40 +48,56 @@ function Row({
               : ""}
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
-          {source.auth === "none" ? null : (
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={`${credential ? m.source_key_edit() : m.source_key_add()}: ${source.name}`}
-              aria-expanded={editing}
-              onClick={editing ? onStop : onEdit}
-            >
-              {credential ? m.source_key_edit() : m.source_key_add()}
-            </Button>
-          )}
-          {credential ? (
+        <div className="flex shrink-0 items-center gap-1">
+          {source.auth === "none" ? null : connected ? (
             <Button
               size="sm"
               variant="ghost"
+              className="text-muted-foreground hover:text-destructive"
               disabled={disconnect.isPending}
               aria-label={`${m.source_key_remove()}: ${source.name}`}
               onClick={() => {
-                disconnect.mutate(source.id);
+                const hadHistory = imported !== undefined && imported !== "idle";
+
+                disconnect.mutate(source.id, {
+                  onSuccess: () => {
+                    if (hadHistory) {
+                      toast(m.history_forgotten_toast({ source: source.name }));
+                    }
+                  },
+                });
               }}
             >
+              <LuUnplug data-icon="inline-start" />
               {m.source_key_remove()}
             </Button>
-          ) : null}
+          ) : (
+            <AppLink
+              to={historySetupHref(source.id)}
+              aria-label={`${m.history_status_set_up()}: ${source.name}`}
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+            >
+              <LuKeyRound data-icon="inline-start" />
+              {m.history_status_set_up()}
+            </AppLink>
+          )}
           <Button
             size="sm"
+            variant="ghost"
             aria-label={`${m.source_browse()}: ${source.name}`}
             onClick={onBrowse}
           >
-            {m.source_browse()}
+            <span className="max-sm:sr-only">{m.source_browse()}</span>
+            <LuArrowUpRight data-icon="inline-end" />
           </Button>
         </div>
       </div>
+      {connected ? (
+        <HistoryStatus
+          source={source.id}
+          sourceName={source.name}
+        />
+      ) : null}
       {disconnect.isError ? (
         <p
           role="alert"
@@ -92,22 +106,13 @@ function Row({
           {m.source_key_forgotten_error()}
         </p>
       ) : null}
-      {editing ? (
-        <KeyForm
-          source={source}
-          existing={credential}
-          onDone={onStop}
-          onCancel={onStop}
-        />
-      ) : null}
     </li>
   );
 }
 
-/** The "Sources and API keys" tab: every Source, where it stands, and the form to give it a key for this session or for the Account. */
+/** The "Sources and API keys" tab: every Source and where it stands. Keys are added only through each Source's setup. */
 export default function SourcesSettings() {
   const { rows, isPending } = useSourceRows();
-  const [editing, setEditing] = useState<SourceId | undefined>();
   const navigate = useNavigate();
 
   if (isPending) {
@@ -120,13 +125,6 @@ export default function SourcesSettings() {
         <Row
           key={row.source.id}
           row={row}
-          editing={editing === row.source.id}
-          onEdit={() => {
-            setEditing(row.source.id);
-          }}
-          onStop={() => {
-            setEditing(undefined);
-          }}
           onBrowse={() => {
             lastSource.write(row.source.id);
             void navigate(browseHref({ source: row.source.id }));

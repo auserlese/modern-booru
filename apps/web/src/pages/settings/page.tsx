@@ -2,34 +2,53 @@ import { Outlet } from "react-router";
 
 import { AppHeader } from "~/widgets/app-header";
 import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 import { AppNavLink } from "~/shared/ui/components/app-link";
-import { navPill } from "~/shared/ui/components/nav-pill";
 
-/** The layout of the settings pages: a title and a tab per page. The page itself renders in the outlet. */
+import { useSourceRows } from "~/features/source-keys";
+
+const sideLink = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    "flex h-9 items-center justify-between gap-3 rounded-lg px-3 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    isActive ? "bg-muted text-foreground" : "text-subtle hover:text-foreground"
+  );
+
+/** The layout of the settings pages: a title and a menu of pages beside the page itself, which renders in the outlet. */
+
 export default function SettingsPage() {
+  const { rows } = useSourceRows();
+  const signedIn = rows.filter((row) => row.credential !== undefined).length;
+
   return (
     <div className="mx-auto max-w-[1800px] px-4">
       <AppHeader />
-      <main className="mx-auto flex max-w-xl flex-col gap-4 py-4">
-        <h1 className="text-lg font-medium">{m.settings_title()}</h1>
-        <nav
-          aria-label={m.settings_title()}
-          className="flex gap-1"
-        >
-          <AppNavLink
-            to="/settings"
-            end
-            className={navPill}
+      <main className="mx-auto grid max-w-4xl gap-x-16 gap-y-6 py-8 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <div className="flex flex-col gap-4">
+          <h1 className="px-3 text-lg font-semibold">{m.settings_title()}</h1>
+          <nav
+            aria-label={m.settings_title()}
+            className="flex gap-1 md:flex-col"
           >
-            {m.settings_tab_general()}
-          </AppNavLink>
-          <AppNavLink
-            to="/settings/sources"
-            className={navPill}
-          >
-            {m.settings_tab_sources()}
-          </AppNavLink>
-        </nav>
+            <AppNavLink
+              to="/settings"
+              end
+              className={sideLink}
+            >
+              {m.settings_tab_general()}
+            </AppNavLink>
+            <AppNavLink
+              to="/settings/sources"
+              className={sideLink}
+            >
+              {m.settings_tab_sources()}
+              {rows.length > 0 ? (
+                <span className="font-mono text-[11px] text-subtle tabular-nums">
+                  {signedIn}/{rows.length}
+                </span>
+              ) : null}
+            </AppNavLink>
+          </nav>
+        </div>
         <Outlet />
       </main>
     </div>

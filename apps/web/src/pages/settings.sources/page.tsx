@@ -1,17 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
-import { LuArrowUpRight, LuKeyRound, LuUnplug } from "react-icons/lu";
+import { LuEllipsis, LuKeyRound, LuUnplug } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { useDisconnectCredential } from "~/entities/credential";
 import { historyQuery } from "~/entities/history";
-import { describeStatus, SourceMark } from "~/entities/source";
+import { SourceMark } from "~/entities/source";
 import { m } from "~/shared/i18n";
 import { browseHref, historySetupHref } from "~/shared/lib/routes";
 import { AppLink } from "~/shared/ui/components/app-link";
-import { lastSource } from "~/shared/storage";
+import { SettingsSection } from "~/shared/ui/components/SettingsSection";
 import { Spinner } from "~/shared/ui/components/Spinner";
+import { lastSource } from "~/shared/storage";
 import { Button, buttonVariants } from "~/shared/ui/primitives/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/shared/ui/primitives/dropdown-menu";
 
 import { HistoryStatus } from "~/features/history-setup";
 import { type SourceRow, useSourceRows } from "~/features/source-keys";
@@ -19,85 +26,114 @@ import { type SourceRow, useSourceRows } from "~/features/source-keys";
 const untilText = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-function Row({ row, onBrowse }: { row: SourceRow; onBrowse: () => void }) {
-  const { source, status, credential } = row;
+/** The line under a Source's name, as the parts that say where it stands. */
+function standing({ status }: SourceRow): string[] {
+  switch (status.kind) {
+    case "connected":
+      return [
+        status.user,
+        status.expiresAt
+          ? m.source_key_until({ time: untilText(status.expiresAt) })
+          : m.source_key_saved(),
+      ];
+    case "none":
+      return [m.settings_sources_ready()];
+    case "server":
+      return [m.settings_sources_server()];
+    case "required":
+      return [m.source_status_required()];
+    case "anonymous":
+      return [m.settings_sources_anonymous()];
+    default:
+      return [];
+  }
+}
+
+function Row({ row, active, onBrowse }: { row: SourceRow; active: boolean; onBrowse: () => void }) {
+  const { source, credential } = row;
   const disconnect = useDisconnectCredential();
-  const connected = credential !== undefined;
   const imported = useQuery(historyQuery).data?.items.find(
     (item) => item.source === source.id
   )?.state;
 
+  const forget = () => {
+    const hadHistory = imported !== undefined && imported !== "idle";
+
+    disconnect.mutate(source.id, {
+      onSuccess: () => {
+        if (hadHistory) {
+          toast(m.history_forgotten_toast({ source: source.name }));
+        }
+      },
+    });
+  };
+
   return (
-    <li className="py-3.5">
+    <div className="py-3.5">
       <div className="flex items-center gap-3">
         <SourceMark
           id={source.id}
           name={source.name}
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">
-            {source.name}{" "}
-            <span className="font-mono text-xs text-muted-foreground max-sm:hidden">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            {source.name}
+            <span className="font-mono text-xs font-normal text-muted-foreground max-sm:hidden">
               {source.host}
             </span>
+            {active ? (
+              <span className="rounded-full bg-primary/15 px-2 py-px text-[11px] font-normal text-primary">
+                {m.settings_sources_active()}
+              </span>
+            ) : null}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {describeStatus(status)}
-            {status.kind === "connected"
-              ? ` · ${status.expiresAt ? m.source_key_until({ time: untilText(status.expiresAt) }) : m.source_key_saved()}`
-              : ""}
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span>{standing(row).join(" · ")}</span>
+            {credential ? (
+              <HistoryStatus
+                source={source.id}
+                sourceName={source.name}
+              />
+            ) : null}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {source.auth === "none" ? null : connected ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-muted-foreground hover:text-destructive"
-              disabled={disconnect.isPending}
-              aria-label={`${m.source_key_remove()}: ${source.name}`}
-              onClick={() => {
-                const hadHistory = imported !== undefined && imported !== "idle";
-
-                disconnect.mutate(source.id, {
-                  onSuccess: () => {
-                    if (hadHistory) {
-                      toast(m.history_forgotten_toast({ source: source.name }));
-                    }
-                  },
-                });
-              }}
+        {credential ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={m.settings_sources_more({ source: source.name })}
+                />
+              }
             >
-              <LuUnplug data-icon="inline-start" />
-              {m.source_key_remove()}
-            </Button>
-          ) : (
-            <AppLink
-              to={historySetupHref(source.id)}
-              aria-label={`${m.history_status_set_up()}: ${source.name}`}
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-            >
-              <LuKeyRound data-icon="inline-start" />
-              {m.history_status_set_up()}
-            </AppLink>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`${m.source_browse()}: ${source.name}`}
-            onClick={onBrowse}
+              <LuEllipsis />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onBrowse}>{m.source_browse()}</DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={disconnect.isPending}
+                aria-label={`${m.source_key_remove()}: ${source.name}`}
+                onClick={forget}
+              >
+                <LuUnplug />
+                {m.source_key_remove()}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : source.auth === "none" ? null : (
+          <AppLink
+            to={historySetupHref(source.id)}
+            aria-label={`${m.settings_sources_add_key()}: ${source.name}`}
+            className={buttonVariants({ size: "sm", variant: "outline" })}
           >
-            <span className="max-sm:sr-only">{m.source_browse()}</span>
-            <LuArrowUpRight data-icon="inline-end" />
-          </Button>
-        </div>
+            <LuKeyRound data-icon="inline-start" />
+            {m.settings_sources_add_key()}
+          </AppLink>
+        )}
       </div>
-      {connected ? (
-        <HistoryStatus
-          source={source.id}
-          sourceName={source.name}
-        />
-      ) : null}
       {disconnect.isError ? (
         <p
           role="alert"
@@ -106,31 +142,47 @@ function Row({ row, onBrowse }: { row: SourceRow; onBrowse: () => void }) {
           {m.source_key_forgotten_error()}
         </p>
       ) : null}
-    </li>
+    </div>
   );
 }
 
-/** The "Sources and API keys" tab: every Source and where it stands. Keys are added only through each Source's setup. */
+/** The "Sources and API keys" tab: every Source, signed in or not. Keys are added only through each Source's setup. */
+
 export default function SourcesSettings() {
   const { rows, isPending } = useSourceRows();
   const navigate = useNavigate();
+  const active = lastSource.read();
 
   if (isPending) {
     return <Spinner label={m.grid_loading()} />;
   }
 
+  const groups = [
+    { title: m.settings_sources_signed_in(), rows: rows.filter((row) => row.credential) },
+    { title: m.settings_sources_not_signed_in(), rows: rows.filter((row) => !row.credential) },
+  ].filter((group) => group.rows.length > 0);
+
   return (
-    <ul className="divide-y">
-      {rows.map((row) => (
-        <Row
-          key={row.source.id}
-          row={row}
-          onBrowse={() => {
-            lastSource.write(row.source.id);
-            void navigate(browseHref({ source: row.source.id }));
-          }}
-        />
+    <div className="flex flex-col gap-10">
+      {groups.map((group) => (
+        <SettingsSection
+          key={group.title}
+          title={group.title}
+          count={group.rows.length}
+        >
+          {group.rows.map((row) => (
+            <Row
+              key={row.source.id}
+              row={row}
+              active={row.source.id === active}
+              onBrowse={() => {
+                lastSource.write(row.source.id);
+                void navigate(browseHref({ source: row.source.id }));
+              }}
+            />
+          ))}
+        </SettingsSection>
       ))}
-    </ul>
+    </div>
   );
 }

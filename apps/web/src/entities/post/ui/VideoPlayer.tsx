@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { clamp } from "es-toolkit";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -18,7 +19,9 @@ import { videoLoop, videoSound } from "~/shared/storage";
 import { Slider } from "~/shared/ui/primitives/slider";
 import { Tip } from "~/shared/ui/components/Tip";
 
+import { storyboardQuery } from "../api/storyboard-queries";
 import { fallbackOf } from "../model/srcset";
+import { previewSource, tileStyle, type PreviewSource } from "../model/storyboard";
 import { videoSrc } from "../model/video-src";
 
 const PREVIEW_WIDTH = 168;
@@ -59,20 +62,8 @@ function Control({
   );
 }
 
-/** What the scrub preview shows: a second, silent video parked on the second under the pointer. */
-function ScrubPreview({
-  src,
-  at,
-  duration,
-  x,
-  aspect,
-}: {
-  src: string;
-  at: number;
-  duration: number;
-  x: number;
-  aspect: number;
-}) {
+/** The preview as a second, silent video parked on the second under the pointer. The fallback when no sprite is ready. */
+function LiveFrame({ src, at, aspect }: { src: string; at: number; aspect: number }) {
   const video = useRef<HTMLVideoElement>(null);
   const seeking = useRef(false);
   const wanted = useRef(at);
@@ -92,30 +83,85 @@ function ScrubPreview({
   });
 
   return (
+    <video
+      ref={video}
+      src={src}
+      muted
+      playsInline
+      preload="auto"
+      width={PREVIEW_WIDTH}
+      onSeeked={() => {
+        seeking.current = false;
+        seekToWanted();
+      }}
+      className="w-full rounded-md border border-white/30 bg-black object-cover shadow-lg"
+      style={{ aspectRatio: aspect }}
+    />
+  );
+}
+
+/** What the scrub preview shows: one tile of the prebuilt sprite when there is one, else the live video. */
+function ScrubPreview({
+  source,
+  at,
+  duration,
+  x,
+}: {
+  source: PreviewSource;
+  at: number;
+  duration: number;
+  x: number;
+}) {
+  return (
     <div
       aria-hidden
       className="pointer-events-none absolute bottom-full mb-3 flex -translate-x-1/2 flex-col items-center gap-1"
       style={{ left: x, width: PREVIEW_WIDTH }}
     >
-      <video
-        ref={video}
-        src={src}
-        muted
-        playsInline
-        preload="auto"
-        width={PREVIEW_WIDTH}
-        onSeeked={() => {
-          seeking.current = false;
-          seekToWanted();
-        }}
-        className="w-full rounded-md border border-white/30 bg-black object-cover shadow-lg"
-        style={{ aspectRatio: aspect }}
-      />
+      {source.kind === "sprite" ? (
+        <div
+          data-testid="scrub-sprite"
+          className="rounded-md border border-white/30 bg-black bg-no-repeat shadow-lg"
+          style={tileStyle(source.storyboard, at, PREVIEW_WIDTH)}
+        />
+      ) : (
+        <LiveFrame
+          src={source.src}
+          at={at}
+          aspect={source.aspect}
+        />
+      )}
       <span className="rounded bg-black/80 px-1.5 py-0.5 font-mono text-[11px] text-white">
         {formatDuration(Math.min(at, duration))}
       </span>
     </div>
   );
+}
+
+/** The sprite's URL once the browser has it decoded, so the preview never flashes empty. */
+function useLoadedImage(url: string | undefined): string | null {
+  const [loaded, setLoaded] = useState<string | null>(null);
+
+  useEffect(() => {
+    const image = new Image();
+    const done = () => {
+      if (url) {
+        setLoaded(url);
+      }
+    };
+
+    image.addEventListener("load", done);
+
+    if (url) {
+      image.src = url;
+    }
+
+    return () => {
+      image.removeEventListener("load", done);
+    };
+  }, [url]);
+
+  return loaded;
 }
 
 /**
@@ -152,6 +198,11 @@ export function VideoPlayer({ post }: { post: Post }) {
   const [hover, setHover] = useState<{ fraction: number; x: number } | null>(null);
   const src = videoSrc(post.id);
   const aspect = post.width / post.height;
+  const storyboard = useQuery(storyboardQuery(post.id)).data;
+  const loadedSprite = useLoadedImage(
+    storyboard?.status === "ready" ? storyboard.sprite.url : undefined
+  );
+  const previewFrom = previewSource(storyboard, loadedSprite, { src, aspect });
 
   const toggle = () => {
     const element = video.current;
@@ -302,9 +353,8 @@ export function VideoPlayer({ post }: { post: Post }) {
             />
             {hover && duration > 0 ? (
               <ScrubPreview
-                src={src}
+                source={previewFrom}
                 at={hover.fraction * duration}
-                aspect={aspect}
                 duration={duration}
                 x={hover.x}
               />

@@ -199,8 +199,8 @@ services:
         condition: service_healthy
     mem_limit: 768m
 
-  # Optional: the queue workers on their own (profile `worker`). Set WRITEBACK_WORKER=false and FOLLOW_WORKER=false
-  # in .env.production so the API does not also run them, then `--profile worker`.
+  # Optional: the queue workers on their own (profile `worker`). Set WRITEBACK_WORKER=false, FOLLOW_WORKER=false,
+  # HISTORY_WORKER=false and CATALOG_WORKER=false in .env.production so the API does not also run them, then `--profile worker`.
   worker:
     <<: *api
     profiles: [worker]

@@ -266,6 +266,8 @@ services:
       target: server
     environment:
       API_INTERNAL_URL: http://api:3000
+      # The address sitemap.xml and robots.txt name; its origin is the one people open.
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL to the https address people open, plus /api}
     depends_on:
       api:
         condition: service_healthy

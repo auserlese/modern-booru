@@ -3,6 +3,7 @@ import { index, layout, prefix, type RouteConfig, route } from "@react-router/de
 export default [
   route("healthz", "../pages/healthz/route.ts"),
   route("robots.txt", "../pages/robots/route.ts"),
+  route("sitemap.xml", "../pages/sitemap.xml/route.ts"),
   layout("../pages/auth/page.tsx", [
     ...prefix("auth", [
       route("login", "../pages/auth.login/page.tsx", { id: "auth-login" }),

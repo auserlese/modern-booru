@@ -276,6 +276,14 @@ try {
   assert.equal((await call("GET", "/healthz")).status, 200);
   step("/healthz answers from nginx itself");
 
+  const sitemap = await call("GET", "/sitemap.xml");
+
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get("content-type") ?? "", /xml/);
+  assert.match(await sitemap.text(), /<urlset[\s\S]*<loc>[^<]+\/danbooru<\/loc>/);
+  assert.match(await (await call("GET", "/robots.txt")).text(), /^Sitemap: .+\/sitemap\.xml$/m);
+  step("/sitemap.xml lists the Sources and robots.txt points at it");
+
   const hidden = await call("GET", "/api/metrics");
 
   assert.equal(hidden.status, 404);

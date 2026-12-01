@@ -158,29 +158,79 @@
   --radius-lg: var(--radius-large);
   --radius-xl: calc(var(--radius-large) + 4px);
 
-  --animate-di-panel: di-panel 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
-  --animate-di-item: di-item 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
-  --animate-di-fade: di-fade 0.4s ease 0.25s both;
-
-  @keyframes di-panel {
-    from {
-      transform: translateX(40px);
-    }
-  }
-
-  @keyframes di-item {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-  }
-
-  @keyframes di-fade {
-    from {
-      opacity: 0;
-    }
-  }
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+/* Motion: one vocabulary for every floating surface.
+   Popups scale in a few percent from their anchor while fading; they leave faster than they arrive.
+   Base UI marks the first frame with data-starting-style and the last with data-ending-style. */
+@utility popup-motion {
+  transition-property: opacity, scale;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out-expo);
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: 0.96;
+  }
+  &[data-ending-style] {
+    transition-duration: 90ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-starting-style],
+    &[data-ending-style] {
+      scale: 1;
+    }
+  }
+}
+
+/* A tooltip answers a pointer: opacity only, instant to leave. */
+@utility tooltip-motion {
+  transition-property: opacity;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+  &[data-ending-style] {
+    transition-duration: 70ms;
+  }
+}
+
+@utility overlay-motion {
+  transition-property: opacity;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+  &[data-ending-style] {
+    transition-duration: 120ms;
+  }
+}
+
+/* Dialogs are centred with translate, so scale composes with it. */
+@utility dialog-motion {
+  transition-property: opacity, scale;
+  transition-duration: 220ms;
+  transition-timing-function: var(--ease-out-expo);
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: 0.97;
+  }
+  &[data-ending-style] {
+    transition-duration: 120ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-starting-style],
+    &[data-ending-style] {
+      scale: 1;
+    }
+  }
 }

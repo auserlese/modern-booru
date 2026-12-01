@@ -113,7 +113,7 @@ export function GridMedia({
           placeholder={placeholder}
           sizes={sizes ?? "200px"}
           className="size-full"
-          imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          imgClassName="size-full object-cover"
         />
         {animate && post.kind === "video" && post.video ? (
           <video

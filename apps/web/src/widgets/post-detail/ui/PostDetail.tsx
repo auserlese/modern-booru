@@ -129,7 +129,7 @@ export function PostDetail({
             )}
           </div>
 
-          <aside className="flex w-full flex-none flex-col gap-[22px] border-t bg-background px-[18px] pt-5 pb-[60px] lg:col-start-2 lg:row-start-1 lg:w-[340px] lg:overflow-y-auto lg:border-t-0 lg:border-l motion-safe:lg:animate-di-panel motion-safe:*:animate-di-item motion-safe:[&>:nth-child(1)]:[animation-delay:0.08s] motion-safe:[&>:nth-child(2)]:[animation-delay:0.12s] motion-safe:[&>:nth-child(3)]:[animation-delay:0.16s] motion-safe:[&>:nth-child(4)]:[animation-delay:0.2s] motion-safe:[&>:nth-child(5)]:[animation-delay:0.24s] motion-safe:[&>:nth-child(6)]:[animation-delay:0.28s] motion-safe:[&>:nth-child(n+7)]:[animation-delay:0.32s]">
+          <aside className="flex w-full flex-none flex-col gap-[22px] border-t bg-background px-[18px] pt-5 pb-[60px] lg:col-start-2 lg:row-start-1 lg:w-[340px] lg:overflow-y-auto lg:border-t-0 lg:border-l motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
             {post ? (
               <>
                 <ErrorBoundary

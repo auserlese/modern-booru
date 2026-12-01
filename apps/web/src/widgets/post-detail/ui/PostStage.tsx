@@ -41,7 +41,7 @@ function Arrow({
         className={cn(
           side === "previous" ? "col-start-1" : "col-start-3",
           glass,
-          "row-start-2 inline-flex h-18 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-background/60 aria-disabled:hover:text-muted-foreground motion-safe:animate-di-fade"
+          "row-start-2 inline-flex h-18 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-background/60 aria-disabled:hover:text-muted-foreground"
         )}
       >
         {side === "previous" ? <LuChevronLeft /> : <LuChevronRight />}
@@ -81,7 +81,7 @@ export function PostStage({
 
   return (
     <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[52px_minmax(0,1fr)_52px] grid-rows-[auto_minmax(0,1fr)] items-center justify-items-center gap-x-2 gap-y-3 bg-stage/70 backdrop-blur-sm px-3.5 pt-3.5 pb-5">
-      <div className="col-span-full flex h-8 items-center gap-2 justify-self-stretch font-mono text-[11px] text-muted-foreground motion-safe:animate-di-fade">
+      <div className="col-span-full flex h-8 items-center gap-2 justify-self-stretch font-mono text-[11px] text-muted-foreground">
         <Tip label={m.detail_close()}>
           <Dialog.Close
             aria-label={m.detail_close()}

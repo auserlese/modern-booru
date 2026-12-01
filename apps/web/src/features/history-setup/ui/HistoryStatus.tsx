@@ -58,7 +58,7 @@ export function HistoryStatus({ source, sourceName }: { source: SourceId; source
           className="h-0.5 w-12 overflow-hidden rounded-full bg-muted"
         >
           <span
-            className="block h-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+            className="block h-full bg-primary transition-[width] duration-300 ease-out-expo motion-reduce:transition-none"
             style={{ width: `${((status.kindIndex + 0.5) / status.kinds.length) * 100}%` }}
           />
         </span>

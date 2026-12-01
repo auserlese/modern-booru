@@ -17,7 +17,7 @@ export function BrowseRail({ search, open }: { search: BrowseParams; open: boole
       inert={!open}
       aria-hidden={!open}
       className={cn(
-        "min-w-0 lg:overflow-x-clip lg:transition-[width] lg:duration-300 lg:ease-out motion-reduce:transition-none",
+        "min-w-0 lg:overflow-x-clip lg:transition-[width] lg:duration-300 lg:ease-out-expo motion-reduce:transition-none",
         open ? "lg:w-[260px]" : "lg:w-0 max-lg:hidden"
       )}
     >

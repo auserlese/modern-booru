@@ -72,7 +72,7 @@ export default function AuthLayout() {
           </button>
         </div>
 
-        <main className="flex flex-1 items-center justify-center px-4 py-8 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+        <main className="flex flex-1 items-center justify-center px-4 py-8 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in">
           <div className="flex w-full max-w-[360px] flex-col gap-4">
             {tab ? (
               <nav

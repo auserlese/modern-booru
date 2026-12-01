@@ -349,7 +349,7 @@ export function PostGrid({
         data-testid="position-pill"
         data-on={pillOn}
         className={cn(
-          "pointer-events-none fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 translate-y-3 items-center gap-0.5 rounded-full border border-border-strong bg-card p-[3px] opacity-0 shadow-[0_10px_30px_rgba(0,0,0,0.35)] transition-[opacity,transform] duration-200 max-[720px]:bottom-[4.5rem] motion-reduce:transition-none",
+          "pointer-events-none fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 translate-y-3 items-center gap-0.5 rounded-full border border-border-strong bg-card p-[3px] opacity-0 shadow-[0_10px_30px_rgba(0,0,0,0.35)] transition-[opacity,transform] duration-200 ease-out-expo max-[720px]:bottom-[4.5rem] motion-reduce:transition-none",
           pillOn && "pointer-events-auto translate-y-0 opacity-100"
         )}
       >

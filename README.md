@@ -39,7 +39,7 @@ You need Node 26.13.1 (`.nvmrc`), pnpm 12.21.0 and Docker.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm dev            # Postgres, Redis, imagor and Mailpit in Docker, then the API and web app in watch mode
+pnpm dev            # Postgres, Redis, imagor, S3 (SeaweedFS) and Mailpit in Docker, then the API and web app in watch mode
 ```
 
 Open http://localhost:5173. No board account is needed: `pnpm e2e` drives the whole app against recorded fixtures.
@@ -60,7 +60,7 @@ All commands, the e2e stack, migrations and the generated client: [docs/developm
 
 | Path | What |
 | --- | --- |
-| `apps/web` | React 19 SPA (React Router, Tailwind v4, TanStack Query), Feature-Sliced Design |
+| `apps/web` | React 19 app rendered on the server for search engines (React Router framework mode, Tailwind v4, TanStack Query), Feature-Sliced Design |
 | `apps/api` | NestJS on Fastify, OpenAPI, Drizzle (Postgres), Redis, BullMQ |
 | `packages/schemas` | Shared zod schemas: Post, Tag, Capability, Page, typed API errors |
 | `packages/query` | The query language: parser, serializer, per-Source compiler, local filter |

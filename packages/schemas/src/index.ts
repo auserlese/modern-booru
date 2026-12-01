@@ -13,3 +13,4 @@ export * from "./post-detail";
 export * from "./taste";
 export * from "./history";
 export * from "./events";
+export * from "./storyboard";

@@ -40,6 +40,7 @@ import type { PostListContext } from "~/widgets/post-detail";
 import { LoginNeeded } from "~/entities/collection";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { InputWithAction } from "~/shared/ui/components/InputWithAction";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 function Item({
   item,
@@ -211,6 +212,9 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
     </div>
   );
 }
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_collection(), { noindex: true });
 
 export default function CollectionPage() {
   const { id = "" } = useParams();

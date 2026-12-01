@@ -29,6 +29,7 @@ import { Button, buttonVariants } from "~/shared/ui/primitives/button";
 import { AppHeader } from "~/widgets/app-header";
 import type { PostListContext } from "~/widgets/post-detail";
 import { AppLink } from "~/shared/ui/components/app-link";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const stateText = (follow: Follow, sourceName: string) =>
   ({
@@ -123,6 +124,9 @@ function LoginNeeded() {
 }
 
 /** The Following tab: what the Account's follows found, newest first across every Source. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.nav_following(), { noindex: true });
+
 export default function FollowingPage() {
   const { account, isPending } = useAccount();
   const client = useQueryClient();

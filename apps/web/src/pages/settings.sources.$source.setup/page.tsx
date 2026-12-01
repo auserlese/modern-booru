@@ -12,10 +12,16 @@ import { AppLink } from "~/shared/ui/components/app-link";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { Spinner } from "~/shared/ui/components/Spinner";
 import { buttonVariants } from "~/shared/ui/primitives/button";
+import type { MetaFunction } from "react-router";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const SOURCES_PATH = "/settings/sources";
 
 /** Settings › Sources › one Source › Set up: the guided import of that Source's history into For You. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta: MetaFunction = ({ params }) =>
+  pageMeta(m.meta_setup({ source: params.source ?? "" }), { noindex: true });
+
 export default function HistorySetupPage() {
   const params = useParams();
   const navigate = useNavigate();

@@ -22,6 +22,7 @@ pnpm dev                 # compose up (waits for healthy), then the API and the 
 | Postgres | `localhost:5433`                     | user, password and db from `.env`           |
 | Redis    | `localhost:6380`                     |                                             |
 | imagor   | http://localhost:8095                | URLs must be signed with `IMAGOR_SECRET`    |
+| S3       | http://localhost:8333                | SeaweedFS for video storyboards; keys `S3_*` in `.env`. The API also needs `ffmpeg` on the host |
 | Mailpit  | http://localhost:8025 (SMTP 1025)    | Catches outgoing mail                       |
 
 Host ports are shifted off the defaults (5433, 6380) so a local Postgres or Redis does not clash; change them in `.env`.

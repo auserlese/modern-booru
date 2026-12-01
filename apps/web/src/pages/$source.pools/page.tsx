@@ -18,6 +18,7 @@ import { Button } from "~/shared/ui/primitives/button";
 import { Input } from "~/shared/ui/primitives/input";
 import { AppHeader } from "~/widgets/app-header";
 import { AppLink } from "~/shared/ui/components/app-link";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 /** A stable colour per name, for a pool that has no cover. */
 function swatch(name: string): string {
@@ -52,7 +53,7 @@ function PoolCard({ pool }: { pool: Pool }) {
               placeholder={pool.cover.renditions.placeholder}
               sizes="260px"
               className="size-full"
-              imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+              imgClassName="size-full object-cover transition-transform duration-300 ease-out-expo group-hover:scale-[1.03] motion-reduce:transition-none"
             />
           ) : null}
           {pool.category ? (
@@ -74,6 +75,9 @@ function PoolCard({ pool }: { pool: Pool }) {
 }
 
 /** The Pools tab. One Pool's Posts open over it through the Outlet, the same detail view as everywhere else. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.nav_pools());
+
 export default function PoolsPage() {
   const { source } = useBrowseParams();
   const [params, setParams] = useSearchParams();

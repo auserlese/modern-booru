@@ -20,8 +20,12 @@ import {
   maskEmail,
   useCountdown,
 } from "~/features/auth-forms";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const schema = z.object({ email: emailField });
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_recover(), { noindex: true });
 
 export default function RecoverPage() {
   const [sentTo, setSentTo] = useState<string>();

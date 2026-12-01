@@ -40,6 +40,8 @@ cmd_init() {
   set_var AUTH_SECRET "$(openssl rand -base64 32)"
   set_var IMAGOR_SECRET "$(openssl rand -hex 32)"
   set_var CREDENTIAL_MASTER_KEY "$(openssl rand -base64 32)"
+  set_var S3_ACCESS_KEY_ID "$(openssl rand -hex 10)"
+  set_var S3_SECRET_ACCESS_KEY "$(openssl rand -hex 24)"
   set_var AUTH_PUBLIC_URL "https://$domain/api"
   set_var MAIL_FROM "Unibooru <no-reply@$domain>"
 
@@ -90,7 +92,7 @@ scripts/selfhost.sh <command>
   up                 build the images and start (or update) the stack, wait until healthy
   down               stop the stack, keep the data
   status             show each container and its health
-  logs [service]     follow logs (api, web, postgres, redis, imagor), all by default
+  logs [service]     follow logs (api, web, postgres, redis, imagor, s3), all by default
   backup [file]      pg_dump the database to a file
   upgrade            git pull --ff-only, then up
   help               this text

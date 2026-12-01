@@ -2,7 +2,7 @@
 // project name, and drives it through the one origin people use, behind a TLS terminator so cookies are really Secure.
 //
 //   node scripts/smoke-prod.mjs                 build, run, check, tear down (volumes of the smoke project only)
-//   SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs   use the images already tagged unibooru-{api,web}:local
+//   SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs   use the images already tagged unibooru-{api,ssr,web}:local
 //   SMOKE_KEEP=1 node scripts/smoke-prod.mjs       leave the stack up afterwards
 //
 // What is faked, and only here: a Danbooru on the host (apps/api/scripts/fake-danbooru.ts, reached as
@@ -79,7 +79,7 @@ const fail = (message) => {
   process.stderr.write(`\nsmoke: ${message}\n`);
 
   if (!process.env.SMOKE_KEEP) {
-    const logs = compose(["logs", "--no-color", "--tail", "60", "api", "web", "migrate", "imagor"]);
+    const logs = compose(["logs", "--no-color", "--tail", "60", "api", "ssr", "web", "migrate", "imagor"]);
 
     process.stderr.write(`${logs.stdout}${logs.stderr}\n`);
   }
@@ -118,11 +118,13 @@ process.env.UNIBOORU_ENV_FILE = envFile;
 if (!process.env.SMOKE_NO_BUILD) {
   process.stdout.write("building images (the first run downloads dependencies)\n");
 
-  for (const [name, dockerfile] of [
+  for (const [name, dockerfile, target] of [
     ["api", "apps/api/Dockerfile"],
-    ["web", "apps/web/Dockerfile"],
+    ["ssr", "apps/web/Dockerfile", "server"],
+    ["web", "apps/web/Dockerfile", "web"],
   ]) {
-    const build = spawnSync("docker", ["build", "-f", dockerfile, "-t", `unibooru-${name}:local`, "."], {
+    const targetArgs = target ? ["--target", target] : [];
+    const build = spawnSync("docker", ["build", "-f", dockerfile, ...targetArgs, "-t", `unibooru-${name}:local`, "."], {
       cwd: root,
       stdio: ["ignore", "ignore", "inherit"],
     });
@@ -293,23 +295,27 @@ try {
 
   assert.equal(home.status, 200);
   assert.match(html, /<script/);
-  assert.equal(home.headers.get("cache-control"), "no-cache");
+  assert.equal(home.headers.get("cache-control"), "private, no-cache", "a page depends on the visitor");
   assert.equal(home.headers.get("x-content-type-options"), "nosniff");
   assert.equal(home.headers.get("x-frame-options"), "DENY");
   assert.match(home.headers.get("referrer-policy") ?? "", /strict-origin/);
   assert.match(home.headers.get("permissions-policy") ?? "", /camera=\(\)/);
   assert.match(home.headers.get("strict-transport-security") ?? "", /max-age=\d+/);
   assert.match(home.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
-  assert.match(home.headers.get("content-security-policy") ?? "", /script-src 'self' 'sha256-/);
+  assert.match(home.headers.get("content-security-policy") ?? "", /script-src 'self' 'nonce-[^']+' 'sha256-/);
   assert.doesNotMatch(home.headers.get("content-security-policy") ?? "", /script-src[^;]*unsafe-inline/);
   assert.equal(home.headers.get("server")?.includes("/"), false, "nginx does not announce its version");
-  step("the home page is the SPA shell with CSP, nosniff, framing, referrer, permissions and HSTS headers, never cached");
+  step("the home page is rendered by the server with a nonce CSP, nosniff, framing, referrer, permissions and HSTS headers, never shared-cached");
 
   const deep = await call("GET", "/collections/some-route");
 
   assert.equal(deep.status, 200);
-  assert.match(await deep.text(), /<script/);
-  step("a client-side route falls back to index.html");
+
+  const deepHtml = await deep.text();
+
+  assert.match(deepHtml, /<title>Collection \| Unibooru<\/title>/, "every page names itself");
+  assert.match(deepHtml, /<meta name="robots" content="noindex"/, "a page that belongs to one visitor is kept out of search");
+  step("a route is rendered by the server with its own title");
 
   const asset = /\/assets\/[^"']+\.js/.exec(html)?.[0];
 

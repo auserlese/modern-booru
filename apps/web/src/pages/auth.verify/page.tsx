@@ -14,6 +14,7 @@ import {
   maskEmail,
   useCountdown,
 } from "~/features/auth-forms";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 function VerifyInbox({ email, username }: { email: string; username: string }) {
   const { seconds, restart } = useCountdown();
@@ -86,6 +87,9 @@ function VerifyInbox({ email, username }: { email: string; username: string }) {
     </div>
   );
 }
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_verify(), { noindex: true });
 
 export default function VerifyPage() {
   const [params] = useSearchParams();

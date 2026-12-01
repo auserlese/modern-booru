@@ -234,9 +234,8 @@
   "filters_score_title": "Score",
   "filters_score_min": "Min",
   "filters_score_max": "Max",
-  "settings_density_hint": "How many thumbnails fit a row.",
   "settings_safe_label": "Safe mode",
-  "settings_safe_hint": "Only general and sensitive posts are shown. The server enforces it.",
+  "settings_safe_hint": "Only general and sensitive posts are shown.",
   "settings_safe_locked_hint": "This server keeps Safe mode on for everyone. It cannot be turned off here.",
   "settings_safe_anonymous_hint": "Always on until you log in. Only an adult with an account can turn it off.",
   "settings_safe_confirm_title": "Turn Safe mode off?",
@@ -253,9 +252,55 @@
   "settings_visited_label": "Visited marks",
   "settings_visited_hint": "Dim posts you already opened.",
   "settings_peek_label": "Hover peek",
-  "settings_gif_hover_label": "Animate gifs and videos on hover",
-  "settings_gif_hover_hint": "Gif tiles move and video tiles play muted while the pointer is over them. Off keeps the grid still.",
+  "settings_gif_hover_label": "Animate on hover",
+  "settings_gif_hover_hint": "GIFs move and videos play muted while the pointer is over them.",
   "settings_peek_hint": "Preview a post when you rest the pointer on it.",
+  "settings_group_content": "Content",
+  "settings_group_grid": "Grid",
+  "settings_group_appearance": "Appearance",
+  "settings_safe_off_hint": "Off. All ratings your sources allow are shown.",
+  "settings_blacklist_edit": "Edit blacklist",
+  "settings_blacklist_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} tag",
+        "countPlural=other": "{count} tags"
+      }
+    }
+  ],
+  "settings_blacklist_dialog_title": "Blacklist",
+  "settings_blacklist_dialog_hint": "Posts with these tags follow the setting above. Add tags from any tag card.",
+  "settings_blacklist_close": "Close",
+  "settings_sources_signed_in": "Signed in",
+  "settings_sources_not_signed_in": "Not signed in",
+  "settings_sources_active": "Active",
+  "settings_sources_add_key": "Add key",
+  "settings_sources_more": "More actions for {source}",
+  "settings_sources_ready": "Ready · no key needed",
+  "settings_sources_anonymous": "Anonymous · rate-limited, some posts hidden",
+  "settings_sources_server": "Connected through this server",
+  "settings_history_imported": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} post imported",
+        "countPlural=other": "{count} posts imported"
+      }
+    }
+  ],
   "error_conflict": "That name is already taken.",
   "error_limit_reached": "You have reached the limit for this.",
   "favorite_add": "Add to favorites",
@@ -807,5 +852,18 @@
   "history_status_waiting": "Waiting for {source} to allow more requests",
   "history_status_failed": "The import stopped. Open it to see why.",
   "history_import_learning": "Learning so far",
-  "history_forgotten_toast": "Key forgotten. The favorites and votes it brought in from {source} were removed."
+  "history_forgotten_toast": "Key forgotten. The favorites and votes it brought in from {source} were removed.",
+  "meta_login": "Log in",
+  "meta_register": "Create account",
+  "meta_verify": "Check your inbox",
+  "meta_verified": "Email verified",
+  "meta_recover": "Reset your password",
+  "meta_reset": "Choose a new password",
+  "meta_sources": "Sources and API keys",
+  "meta_setup": "Set up {source}",
+  "meta_collection": "Collection",
+  "meta_pool": "Pool {id}",
+  "meta_post": "Post {id}",
+  "meta_post_by": "{subject} by {artist}",
+  "meta_post_description": "{title} on {source}, opened in Unibooru."
 }

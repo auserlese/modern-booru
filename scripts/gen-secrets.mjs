@@ -15,6 +15,8 @@ process.stdout.write(
     `AUTH_SECRET=${base64(32)}`,
     `IMAGOR_SECRET=${hex(32)}`,
     `CREDENTIAL_MASTER_KEY=${base64(32)}`,
+    `S3_ACCESS_KEY_ID=${hex(10)}`,
+    `S3_SECRET_ACCESS_KEY=${hex(24)}`,
     "",
   ].join("\n")
 );

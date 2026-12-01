@@ -3,14 +3,17 @@ import { useId, useState } from "react";
 import { type BlacklistMode, type Theme, usePreferences } from "~/entities/account";
 import { ApiError } from "~/shared/api";
 import { m } from "~/shared/i18n";
-import { THEMES } from "~/shared/storage";
+import { THEMES, themeClass } from "~/shared/storage";
 import { describeError } from "~/shared/ui/components/describe-error";
 import { Button } from "~/shared/ui/primitives/button";
 import { Checkbox } from "~/shared/ui/primitives/checkbox";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "~/shared/ui/primitives/field";
 import { Segmented } from "~/shared/ui/components/Segmented";
-import { Slider } from "~/shared/ui/primitives/slider";
+import { SettingsSection } from "~/shared/ui/components/SettingsSection";
+import { cn } from "~/shared/lib/cn";
 import { Switch } from "~/shared/ui/primitives/switch";
+
+import { BlacklistSummary } from "~/features/blacklist";
 
 function Row({
   label,
@@ -19,14 +22,14 @@ function Row({
   labelId,
 }: {
   label: string;
-  hint?: string | undefined;
+  hint?: React.ReactNode;
   children: React.ReactNode;
   labelId: string;
 }) {
   return (
     <Field
       orientation="horizontal"
-      className="justify-between gap-6 py-3"
+      className="items-center justify-between gap-6 py-3"
     >
       <FieldContent>
         <FieldTitle id={labelId}>{label}</FieldTitle>
@@ -108,9 +111,11 @@ function SafeModeRow() {
         hint={
           safeModeLocked
             ? m.settings_safe_locked_hint()
-            : isAccount
-              ? m.settings_safe_hint()
-              : m.settings_safe_anonymous_hint()
+            : !isAccount
+              ? m.settings_safe_anonymous_hint()
+              : preferences.safeMode
+                ? m.settings_safe_hint()
+                : m.settings_safe_off_hint()
         }
         labelId={labelId}
       >
@@ -176,103 +181,126 @@ function SafeModeRow() {
   );
 }
 
-/** Every Preference of the Account (or of this browser), one row each. */
-export default function GeneralSettings() {
+/** One card per Theme: a miniature of the page in that Theme's own tokens. */
+function ThemePicker() {
   const { preferences, update } = usePreferences();
   const labels = themeLabels();
-  const themeId = useId();
-  const densityId = useId();
+
+  return (
+    <div
+      role="group"
+      aria-label={m.settings_theme_label()}
+      className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4"
+    >
+      {THEMES.map((theme) => {
+        const selected = preferences.theme === theme;
+
+        return (
+          <button
+            key={theme}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => {
+              update({ theme });
+            }}
+            className={cn(
+              "flex flex-col gap-2 rounded-lg border p-2 text-left text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              selected
+                ? "border-primary text-foreground"
+                : "text-muted-foreground hover:border-border-strong hover:text-foreground"
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn(
+                themeClass(theme),
+                "flex flex-col gap-1.5 rounded-md bg-background p-2.5"
+              )}
+            >
+              <span className="h-1 w-3/5 rounded-full bg-foreground" />
+              <span className="h-1 w-2/5 rounded-full bg-primary" />
+              <span className="mt-1 grid grid-cols-3 gap-1">
+                <span className="h-4 rounded-xs bg-secondary" />
+                <span className="h-4 rounded-xs bg-secondary" />
+                <span className="h-4 rounded-xs bg-secondary" />
+              </span>
+            </span>
+            <span className="px-0.5 pb-0.5">{labels[theme]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Every Preference of the Account (or of this browser), grouped by what it changes. */
+export default function GeneralSettings() {
+  const { preferences, update } = usePreferences();
   const blacklistId = useId();
 
   return (
-    <div className="divide-y">
-      <Row
-        label={m.settings_theme_label()}
-        labelId={themeId}
-      >
-        <Segmented
-          label={m.settings_theme_label()}
-          value={preferences.theme}
-          options={THEMES.map((value) => ({ value, label: labels[value] }))}
-          onChange={(theme) => {
-            update({ theme });
-          }}
-        />
-      </Row>
-      <Row
-        label={m.settings_density_label()}
-        hint={m.settings_density_hint()}
-        labelId={densityId}
-      >
-        <div className="flex w-48 items-center gap-3">
-          <Slider
-            aria-labelledby={densityId}
-            min={1}
-            max={10}
-            step={1}
-            value={preferences.density}
-            onValueChange={(density) => {
-              update({ density });
+    <div className="flex flex-col gap-10">
+      <SettingsSection title={m.settings_group_content()}>
+        <SafeModeRow />
+        <Row
+          label={m.settings_blacklist_label()}
+          hint={
+            <>
+              {m.settings_blacklist_hint()} <BlacklistSummary />
+            </>
+          }
+          labelId={blacklistId}
+        >
+          <Segmented
+            label={m.settings_blacklist_label()}
+            value={preferences.blacklistMode}
+            options={(["blur", "hide", "show"] as const).map((value) => ({
+              value,
+              label: blacklistLabels()[value],
+            }))}
+            onChange={(blacklistMode) => {
+              update({ blacklistMode });
             }}
           />
-          <span
-            className="w-5 text-right font-mono text-sm tabular-nums"
-            data-testid="density-value"
-          >
-            {preferences.density}
-          </span>
-        </div>
-      </Row>
-      <SafeModeRow />
-      <Row
-        label={m.settings_blacklist_label()}
-        hint={m.settings_blacklist_hint()}
-        labelId={blacklistId}
-      >
-        <Segmented
-          label={m.settings_blacklist_label()}
-          value={preferences.blacklistMode}
-          options={(["blur", "hide", "show"] as const).map((value) => ({
-            value,
-            label: blacklistLabels()[value],
-          }))}
-          onChange={(blacklistMode) => {
-            update({ blacklistMode });
+        </Row>
+        <ToggleRow
+          label={m.settings_notes_label()}
+          hint={m.settings_notes_hint()}
+          checked={preferences.translationNotes}
+          onChange={(translationNotes) => {
+            update({ translationNotes });
           }}
         />
-      </Row>
-      <ToggleRow
-        label={m.settings_notes_label()}
-        hint={m.settings_notes_hint()}
-        checked={preferences.translationNotes}
-        onChange={(translationNotes) => {
-          update({ translationNotes });
-        }}
-      />
-      <ToggleRow
-        label={m.settings_visited_label()}
-        hint={m.settings_visited_hint()}
-        checked={preferences.visitedMarks}
-        onChange={(visitedMarks) => {
-          update({ visitedMarks });
-        }}
-      />
-      <ToggleRow
-        label={m.settings_peek_label()}
-        hint={m.settings_peek_hint()}
-        checked={preferences.hoverPeek}
-        onChange={(hoverPeek) => {
-          update({ hoverPeek });
-        }}
-      />
-      <ToggleRow
-        label={m.settings_gif_hover_label()}
-        hint={m.settings_gif_hover_hint()}
-        checked={preferences.animateGifsOnHover}
-        onChange={(animateGifsOnHover) => {
-          update({ animateGifsOnHover });
-        }}
-      />
+      </SettingsSection>
+      <SettingsSection title={m.settings_group_grid()}>
+        <ToggleRow
+          label={m.settings_visited_label()}
+          hint={m.settings_visited_hint()}
+          checked={preferences.visitedMarks}
+          onChange={(visitedMarks) => {
+            update({ visitedMarks });
+          }}
+        />
+        <ToggleRow
+          label={m.settings_peek_label()}
+          hint={m.settings_peek_hint()}
+          checked={preferences.hoverPeek}
+          onChange={(hoverPeek) => {
+            update({ hoverPeek });
+          }}
+        />
+        <ToggleRow
+          label={m.settings_gif_hover_label()}
+          hint={m.settings_gif_hover_hint()}
+          checked={preferences.animateGifsOnHover}
+          onChange={(animateGifsOnHover) => {
+            update({ animateGifsOnHover });
+          }}
+        />
+      </SettingsSection>
+      <SettingsSection title={m.settings_group_appearance()}>
+        <ThemePicker />
+      </SettingsSection>
     </div>
   );
 }

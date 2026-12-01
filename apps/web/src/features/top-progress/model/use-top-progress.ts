@@ -207,7 +207,7 @@ function createProgressStore() {
  *    pulse instead of running the fake timing model. */
 export function useTopProgress(pending: boolean) {
   const [store] = useState(createProgressStore);
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");

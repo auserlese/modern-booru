@@ -6,6 +6,7 @@
 # proxy in front of it (docs/self-hosting.md). Everything else sits on private networks:
 #   edge   web, api, imagor (they need to reach the Sources and each other)
 #   data   api, migrate, worker, postgres, redis (internal: no route out and none in)
+#   storage api, worker, imagor, s3 (internal: only the API and imagor reach the object store)
 # Secrets are required: compose refuses to start with any of them missing, and the API refuses development values.
 name: ${COMPOSE_PROJECT_NAME:-unibooru-prod}
 
@@ -46,6 +47,15 @@ x-api-env: &api-env
   KONACHAN_BASE_URL: ${KONACHAN_BASE_URL:-}
   KONACHAN_LOGIN: ${KONACHAN_LOGIN:-}
   KONACHAN_PASSWORD: ${KONACHAN_PASSWORD:-}
+  # Video storyboards (ADR 0015): sprites are built by the API and kept in the s3 service below.
+  S3_ENDPOINT: http://s3:8333
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-unibooru}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (node scripts/gen-secrets.mjs)}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY (node scripts/gen-secrets.mjs)}
+  S3_FORCE_PATH_STYLE: "true"
+  STORYBOARD_WORKER: ${STORYBOARD_WORKER:-}
+  STORYBOARD_MAX_BYTES: ${STORYBOARD_MAX_BYTES:-}
 
 x-api: &api
   image: unibooru-api:${UNIBOORU_VERSION:-local}
@@ -58,7 +68,7 @@ x-api: &api
     - path: ${UNIBOORU_ENV_FILE:-.env.production}
       required: false
   environment: *api-env
-  networks: [edge, data]
+  networks: [edge, data, storage]
   restart: unless-stopped
   # SIGTERM drains the API for up to SHUTDOWN_TIMEOUT_SECONDS (25), so give Docker longer than that before SIGKILL.
   stop_grace_period: 30s
@@ -118,6 +128,8 @@ services:
     depends_on:
       imagor-init:
         condition: service_completed_successfully
+      s3:
+        condition: service_healthy
     environment:
       PORT: 8000
       IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET (node scripts/gen-secrets.mjs)}
@@ -138,19 +150,47 @@ services:
       IMAGOR_CACHE_HEADER_SWR: 24h
       # A result older than this is rendered again instead of served; imagor-prune below frees the disk.
       FILE_RESULT_STORAGE_EXPIRATION: ${IMAGOR_RESULT_MAX_AGE_HOURS:-720}h
+      # The S3 loader serves the storyboard sprites (ADR 0015). A target with a scheme still goes to the HTTP loader above;
+      # a bare path is a key in this bucket.
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (node scripts/gen-secrets.mjs)}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY (node scripts/gen-secrets.mjs)}
+      AWS_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: http://s3:8333
+      S3_FORCE_PATH_STYLE: 1
+      S3_LOADER_BUCKET: ${S3_BUCKET:-unibooru}
     # imagor spools bodies it cannot hold in memory (large originals, animated gifs) to /tmp.
     tmpfs:
       - /tmp
     volumes:
       - imagor-result:/data/result
       - imagor-storage:/data/storage
-    networks: [edge]
+    networks: [edge, storage]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/healthcheck"]
       interval: 5s
       timeout: 3s
       retries: 10
     mem_limit: 1g
+    restart: unless-stopped
+
+  # Self-hosted S3 for the video storyboards (ADR 0015). SeaweedFS reads its one admin identity from the AWS_* variables.
+  # No published port, and only on the internal `storage` network: the API and imagor reach it, nothing else does.
+  s3:
+    image: chrislusf/seaweedfs:4.55
+    command: ["server", "-s3", "-dir=/data", "-volume.max=20"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (node scripts/gen-secrets.mjs)}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY (node scripts/gen-secrets.mjs)}
+    volumes:
+      - s3-data:/data
+    networks: [storage]
+    # Any HTTP answer (an anonymous GET is 403) means the S3 gateway is listening; no -f on purpose.
+    healthcheck:
+      test: ["CMD", "curl", "-sS", "-o", "/dev/null", "http://localhost:8333/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
     restart: unless-stopped
 
   # imagor expires results and stored originals on read but never deletes them; this removes what has aged out, every six hours.
@@ -197,6 +237,8 @@ services:
         condition: service_healthy
       imagor:
         condition: service_healthy
+      s3:
+        condition: service_healthy
     mem_limit: 768m
 
   # Optional: the queue workers on their own (profile `worker`). Set WRITEBACK_WORKER=false, FOLLOW_WORKER=false,
@@ -205,7 +247,7 @@ services:
     <<: *api
     profiles: [worker]
     command: ["node", "dist/worker.cjs"]
-    networks: [edge, data]
+    networks: [edge, data, storage]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -215,11 +257,31 @@ services:
       disable: true
     mem_limit: 512m
 
+  # Renders the pages (ADR 0016). Not published: nginx in `web` is the only thing that reaches it.
+  ssr:
+    image: unibooru-ssr:${UNIBOORU_VERSION:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: server
+    environment:
+      API_INTERNAL_URL: http://api:3000
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 384m
+    restart: unless-stopped
+
   web:
     image: unibooru-web:${UNIBOORU_VERSION:-local}
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      target: web
     environment:
       # The address of a reverse proxy in front of this container, whose X-Forwarded-For is trusted for the client address.
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-172.16.0.0/12}
@@ -227,6 +289,8 @@ services:
       api:
         condition: service_healthy
       imagor:
+        condition: service_healthy
+      ssr:
         condition: service_healthy
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
@@ -242,9 +306,12 @@ networks:
   edge:
   data:
     internal: true
+  storage:
+    internal: true
 
 volumes:
   postgres-data:
   redis-data:
   imagor-result:
   imagor-storage:
+  s3-data:

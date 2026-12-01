@@ -134,20 +134,6 @@ async function openSettings(page) {
   await page.waitForURL(/\/settings$/);
 }
 
-const preferencesSaved = (page) =>
-  page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/preferences" &&
-      response.request().method() === "PUT"
-  );
-
-const firstRowColumns = (page) =>
-  page.locator('[role="listitem"]').evaluateAll((items) => {
-    const top = items[0]?.getBoundingClientRect().top;
-
-    return items.filter((item) => item.getBoundingClientRect().top === top).length;
-  });
-
 const ratingsOf = async (page) => {
   const response = await page.request.get(`${baseUrl}/api/posts?limit=100`);
 
@@ -259,17 +245,12 @@ try {
   // Preferences per Account, across browsers --------------------------------------------------------------
   await go(page, `${baseUrl}/danbooru`);
   await page.locator('[role="listitem"] a').first().waitFor();
-  const before = await firstRowColumns(page);
 
   await openSettings(page);
   await shot(page, "settings-general-dark");
   await page.getByRole("button", { name: "Mocha", exact: true }).click();
   assert.equal(await htmlClass(page), "theme-mocha");
 
-  const saved = preferencesSaved(page);
-
-  await page.getByRole("slider").press("End");
-  await saved;
   await page.getByRole("switch", { name: "Hover peek" }).click();
   await page.getByRole("button", { name: "Hide", exact: true }).click();
   await page.waitForResponse(
@@ -278,8 +259,7 @@ try {
       new URL(response.url()).pathname === "/api/preferences"
   );
   await leaveSettings(page);
-  assert.ok((await firstRowColumns(page)) > before, "a higher density fits more tiles in a row");
-  step("changing density, theme and toggles updates the page at once and saves to the Account");
+  step("changing theme and toggles updates the page at once and saves to the Account");
 
   const elsewhere = await context();
 
@@ -287,7 +267,6 @@ try {
   await userMenu(elsewhere.page, alice).waitFor();
   assert.equal(await htmlClass(elsewhere.page), "theme-mocha");
   await openSettings(elsewhere.page);
-  assert.equal(await elsewhere.page.getByTestId("density-value").textContent(), "10");
   assert.equal(
     await elsewhere.page.getByRole("switch", { name: "Hover peek" }).getAttribute("aria-checked"),
     "false"

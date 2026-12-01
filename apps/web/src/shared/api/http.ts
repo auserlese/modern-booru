@@ -4,10 +4,12 @@ import QueryStringAddon from "wretch/addons/queryString";
 import { z } from "zod";
 
 import { env } from "../config/env";
+import { apiFetch } from "./server-transport";
 import { ApiError, NetworkError, ResponseParseError, parseApiErrorBody } from "./errors";
 
 /** The app's only HTTP client. Every call goes through `request`. */
 export const http = wretch(env.API_BASE_URL)
+  .fetchPolyfill(apiFetch)
   .addon(AbortAddon())
   .addon(QueryStringAddon)
   .accept("application/json");

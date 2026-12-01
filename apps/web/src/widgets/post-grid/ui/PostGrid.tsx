@@ -47,7 +47,17 @@ const END_RULES_AFTER = 12;
 
 /** Read synchronously so the first render already has the final height; Back restores scroll against that height. */
 function initialWidth(): number {
-  return Math.max(320, window.innerWidth - 32);
+  return typeof window === "undefined" ? SERVER_WIDTH : Math.max(320, window.innerWidth - 32);
+}
+
+/** The width the server lays the grid out for; the browser measures its own right after hydration. */
+const SERVER_WIDTH = 1280;
+
+const noopSubscribe = () => () => {};
+
+/** False while the server's markup is being hydrated, so the first client render matches it. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
 }
 
 const NARROW = `(max-width: ${NARROW_PX}px)`;
@@ -103,7 +113,9 @@ export function PostGrid({
   );
   // The list only exists once the first page has arrived, so it is state, not a ref: measuring waits for it.
   const [list, setList] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(initialWidth);
+  const hydrated = useHydrated();
+  const [measuredWidth, setWidth] = useState(initialWidth);
+  const width = hydrated ? measuredWidth : SERVER_WIDTH;
   const [offsetTop, setOffsetTop] = useState(0);
   const sentinel = useRef<HTMLDivElement>(null);
   const view = useScrollWindow();
@@ -195,7 +207,7 @@ export function PostGrid({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, loaded, list]);
 
-  const firstScreenRows = Math.ceil(window.innerHeight / (metrics.columnWidth + metrics.gap)) + 1;
+  const firstScreenRows = Math.ceil(view.height / (metrics.columnWidth + metrics.gap)) + 1;
 
   if (query.isPending) {
     return (
@@ -281,7 +293,7 @@ export function PostGrid({
           role="list"
           aria-label={m.browse_heading()}
           className="relative w-full"
-          style={{ height: placement.height }}
+          style={{ height: placement.height, visibility: hydrated ? undefined : "hidden" }}
         >
           {mounted.map((tile) => {
             const post = posts[tile.index];

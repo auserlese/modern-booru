@@ -20,6 +20,8 @@ import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { Spinner } from "~/shared/ui/components/Spinner";
 import { buttonVariants } from "~/shared/ui/primitives/button";
 import { type PostListContext, PostDetailRoute } from "~/widgets/post-detail";
+import type { MetaFunction } from "react-router";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 /** Posts still ahead when the next page of the Pool is asked for. */
 const PREFETCH_AHEAD = 4;
@@ -28,6 +30,9 @@ const PREFETCH_AHEAD = 4;
  * One Pool, over the Pools list. It hands the Post detail the Pool's own order, its strip of thumbnails as the
  * dialog's footer, and opens the first Post when the address names the Pool alone.
  */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta: MetaFunction = ({ params }) => pageMeta(m.meta_pool({ id: params.poolId ?? "" }));
+
 export default function PoolPage() {
   const { source: segment, poolId = "" } = useParams();
   const source = isSourceId(segment) ? segment : DEFAULT_SOURCE;

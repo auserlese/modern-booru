@@ -13,6 +13,11 @@ export type JsonStore<T> = {
 };
 
 function defaultArea(): StorageArea | null {
+  // On the server `localStorage` is Node's own experimental one, which is not the visitor's.
+  if (typeof window === "undefined") {
+    return null;
+  }
+
   try {
     return globalThis.localStorage;
   } catch {
@@ -23,6 +28,10 @@ function defaultArea(): StorageArea | null {
 
 /** The app was called Nocturne before Unibooru; its stored values move to the new key prefix once. */
 function migrateLegacyKeys() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
   try {
     const storage = globalThis.localStorage;
     const legacy: string[] = [];

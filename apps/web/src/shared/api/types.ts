@@ -11,6 +11,7 @@ import type {
   zSetVoteBody,
   zGetPostActionsResponse,
   zGetPoolResponse,
+  zEnsureStoryboardResponse,
   zGetPostDetailResponse,
   zGetPostResponse,
   zGetTagResponse,
@@ -31,6 +32,7 @@ import type { z } from "zod";
 
 // The wire models, named once. They are inferred from the generated schemas, never written by hand.
 export type Post = z.infer<typeof zGetPostResponse>;
+export type Storyboard = z.infer<typeof zEnsureStoryboardResponse>;
 export type PostDetail = z.infer<typeof zGetPostDetailResponse>;
 export type PostPage = z.infer<typeof zListPostsResponse>;
 /** A Post as a grid tile draws it, with the viewer's own heart and Vote. */

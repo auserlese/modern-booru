@@ -1,6 +1,7 @@
 # Rendered by the image entrypoint (envsubst over the variables Dockerfile declares); nginx's own $variables are left alone.
 # One origin for everything the browser touches, so cookies stay first-party:
-#   /            the static SPA (index.html for any route that is not a file)
+#   /            the server-rendered app (the ssr container); its Content-Security-Policy and Cache-Control are its own
+#   /assets/*    the hashed build output, straight from disk
 #   /api/*       the API, with the /api prefix removed (Better Auth is /api/auth/*, the OpenAPI document /api/openapi.json)
 #   /img/*       imagor Renditions, with the /img prefix removed (the URLs are signed by the API)
 
@@ -51,6 +52,7 @@ server {
   resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
   set $api_upstream ${API_UPSTREAM};
   set $imagor_upstream ${IMAGOR_UPSTREAM};
+  set $ssr_upstream ${SSR_UPSTREAM};
 
   gzip on;
   gzip_comp_level 5;
@@ -73,11 +75,21 @@ server {
     try_files $uri =404;
   }
 
-  # The shell is what names the hashed assets, so it is always revalidated.
-  location / {
+  location = /favicon.svg {
     include /etc/nginx/snippets/security.conf;
-    add_header Cache-Control "no-cache" always;
-    try_files $uri /index.html;
+    add_header Cache-Control "public, max-age=86400" always;
+    try_files $uri =404;
+  }
+
+  # Every page. The server answers with the page's own Content-Security-Policy (it carries a nonce per response) and a
+  # Cache-Control that keeps a visitor's page out of shared caches; both are relayed as they are. No buffering, so the
+  # shell reaches the browser while the rest of the page is still being rendered.
+  location / {
+    include /etc/nginx/snippets/proxy.conf;
+    include /etc/nginx/snippets/security.conf;
+    proxy_pass http://$ssr_upstream;
+    proxy_buffering off;
+    proxy_read_timeout 30s;
   }
 
   # Operations only: Prometheus scrapes api:3000/metrics on the internal network. The API also wants a bearer token for it.

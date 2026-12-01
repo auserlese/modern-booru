@@ -1,4 +1,4 @@
-export { forgetViewerData } from "./api/account-queries";
+export { forgetViewerData, meQuery } from "./api/account-queries";
 export { AuthError, authApi, type SignUpInput } from "./api/auth-client";
 export { usePreferencesSync } from "./model/preferences-sync";
 export type { Account, BlacklistMode, Preferences, Theme } from "./model/types";

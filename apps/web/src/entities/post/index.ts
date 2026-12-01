@@ -6,6 +6,7 @@ export {
   reverseSearchQuery,
   similarQuery,
 } from "./api/post-extras-queries";
+export { postTitle } from "./model/title";
 export { fallbackOf, srcSetOf } from "./model/srcset";
 export { PostThumb } from "./ui/PostThumb";
 export { PostImage } from "./ui/PostImage";

@@ -1,6 +1,6 @@
 # Self-hosting
 
-A production stack is eight containers from `docker-compose.prod.yml`: nginx serving the app and proxying `/api` and `/img` on **one origin**, the API, a one-shot migration, Postgres, Redis and imagor. Only the web port is published (on `127.0.0.1` by default); put a TLS reverse proxy in front. Everything about the stack is in [deploy.md](deploy.md); this is the short path.
+A production stack is ten containers from `docker-compose.prod.yml`: nginx in front of a Node server that renders the pages, proxying `/api` and `/img` on **one origin**, the API, a one-shot migration, Postgres, Redis, imagor and a small S3 store (SeaweedFS) for video seek-bar previews. Only the web port is published (on `127.0.0.1` by default); put a TLS reverse proxy in front. Everything about the stack is in [deploy.md](deploy.md); this is the short path.
 
 **Prerequisites.** A Linux host with Docker Compose v2.24+ and 2 GB of RAM, a domain name that points at it, a TLS reverse proxy (Caddy below), an SMTP account for the verification and recovery mail, and Node 26 on the machine that runs `scripts/gen-secrets.mjs` (or use any generator, the values are plain random strings).
 
@@ -15,14 +15,14 @@ scripts/selfhost.sh up                       # builds, migrates, starts, waits u
 
 ```sh
 cp .env.production.example .env.production
-node scripts/gen-secrets.mjs               # prints POSTGRES_PASSWORD, AUTH_SECRET, IMAGOR_SECRET, CREDENTIAL_MASTER_KEY
+node scripts/gen-secrets.mjs               # prints POSTGRES_PASSWORD, AUTH_SECRET, IMAGOR_SECRET, CREDENTIAL_MASTER_KEY, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
 $EDITOR .env.production                    # paste them, then AUTH_PUBLIC_URL, SMTP_URL, MAIL_FROM
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --wait
 ```
 
 That last command is the one that matters: it builds the two images, starts Postgres and Redis, runs the migrations, then the API, imagor and the web container, and returns when every healthcheck passes. Open the `AUTH_PUBLIC_URL` host (without `/api`).
 
-**Checklist, all required.** `POSTGRES_PASSWORD`, `AUTH_SECRET`, `IMAGOR_SECRET`, `CREDENTIAL_MASTER_KEY` (generated, never the development values), `AUTH_PUBLIC_URL` (https, the address people use, plus `/api`), `SMTP_URL` and `MAIL_FROM`. Optional: server-level read keys per Source (`GELBOORU_USER_ID` and `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*`), `SAUCENAO_API_KEY`, `UPSTREAM_USER_AGENT`, `SAFE_MODE_LOCKED`. Compose refuses to start with a required value missing, and the API refuses to boot with a development default, a non-https `AUTH_PUBLIC_URL` or a leftover test switch, naming each problem.
+**Checklist, all required.** `POSTGRES_PASSWORD`, `AUTH_SECRET`, `IMAGOR_SECRET`, `CREDENTIAL_MASTER_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (generated, never the development values), `AUTH_PUBLIC_URL` (https, the address people use, plus `/api`), `SMTP_URL` and `MAIL_FROM`. Optional: server-level read keys per Source (`GELBOORU_USER_ID` and `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*`), `SAUCENAO_API_KEY`, `UPSTREAM_USER_AGENT`, `SAFE_MODE_LOCKED`. Compose refuses to start with a required value missing, and the API refuses to boot with a development default, a non-https `AUTH_PUBLIC_URL` or a leftover test switch, naming each problem.
 
 **TLS and a reverse proxy.** The web container speaks plain http on `WEB_PORT` (8080). Terminate TLS in front of it and forward the original `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. Caddy does that by itself and gets the certificate:
 
@@ -59,13 +59,13 @@ The host proxy reaches the container through Docker's bridge, inside the default
 
 **Upgrades.** `git pull`, then the same `up -d --build --wait`. The `migrate` service applies new migrations before the API restarts. Back up first when a release adds migrations.
 
-**Backups.** Postgres is the only state that matters: `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > unibooru.dump`. Keep `CREDENTIAL_MASTER_KEY` safe, apart from the dump, because without it saved Source keys cannot be opened. Redis and the imagor result cache are rebuildable. The cache (`imagor-result`) expires after `IMAGOR_RESULT_MAX_AGE_HOURS` (30 days) and a sidecar deletes the aged files daily; imagor has no size cap, so size the disk for a month of browsing.
+**Backups.** Postgres is the only state that matters: `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > unibooru.dump`. Keep `CREDENTIAL_MASTER_KEY` safe, apart from the dump, because without it saved Source keys cannot be opened. Redis, the imagor result cache and the `s3-data` volume (video seek-bar sprites, built again when a video is opened) are rebuildable. The cache (`imagor-result`) expires after `IMAGOR_RESULT_MAX_AGE_HOURS` (30 days) and a sidecar deletes the aged files daily; imagor has no size cap, so size the disk for a month of browsing.
 
 **Rotating `CREDENTIAL_MASTER_KEY`** is the procedure in [Credentials and write-back](how-it-works.md#credentials-and-write-back), run in the containers: put the new key in, raise the version, list the old one in `CREDENTIAL_PREVIOUS_KEYS`, `up -d`, then `docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps api node dist/rotate-credentials.cjs`, and drop the old key when it reports nothing left.
 
 **SMTP.** Any server: `smtps://user:password@host:465` or `smtp://user:password@host:587`, special characters URL-encoded. `MAIL_FROM` has to be an address your provider lets you send as. Without working mail nobody can verify an account.
 
-**Resources.** Container limits are set in the compose file: about 3 GB in total if everything peaks at once, and 2 GB of RAM with 2 cores is plenty for a household. imagor is the busy part; animated gifs are its memory spike (`IMAGOR_MAX_ANIMATION_FRAMES`).
+**Resources.** Container limits are set in the compose file: about 3.5 GB in total if everything peaks at once, and 2 GB of RAM with 2 cores is plenty for a household. imagor is the busy part; animated gifs are its memory spike (`IMAGOR_MAX_ANIMATION_FRAMES`).
 
 **Troubleshooting.** Missing variable: compose names it. API exits at boot: `docker compose ... logs api` lists each invalid setting. No mail or a wrong link: `AUTH_PUBLIC_URL`, `SMTP_URL`. "Origin not allowed" on login: the address in the browser differs from `AUTH_PUBLIC_URL`. More in [deploy.md](deploy.md#troubleshooting).
 

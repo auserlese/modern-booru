@@ -26,6 +26,7 @@ import {
 import { AppHeader } from "~/widgets/app-header";
 import type { PostListContext } from "~/widgets/post-detail";
 import { PostGrid } from "~/widgets/post-grid";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const newSeed = () => Math.random().toString(36).slice(2, 12);
 
@@ -147,6 +148,9 @@ function Dislike({ post, onDislike }: { post: PostTile; onDislike: () => void })
 }
 
 /** For You: the browse grid on the chosen Source, ranked by what the Account favorited and voted, with the tags behind each pick. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.nav_for_you(), { noindex: true });
+
 export default function ForYouPage() {
   const { account, isPending } = useAccount();
   const client = useQueryClient();

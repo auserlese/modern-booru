@@ -6,6 +6,10 @@ import { AuthDone, AuthIntro } from "~/features/auth-forms";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { Button } from "~/shared/ui/primitives/button";
+import { pageMeta } from "~/shared/lib/page-meta";
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_verified(), { noindex: true });
 
 export default function VerifiedPage() {
   const { refresh } = useAuthActions();

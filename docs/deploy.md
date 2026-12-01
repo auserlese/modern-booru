@@ -8,7 +8,8 @@ Details behind the [self-hosting guide](self-hosting.md). Decisions live in the 
 
 | Service | Image | Network | Role |
 | --- | --- | --- | --- |
-| `web` | `unibooru-web` (nginx, unprivileged, port 8080) | edge | The only published port. Serves the SPA and proxies `/api` and `/img` |
+| `web` | `unibooru-web` (nginx, unprivileged, port 8080) | edge | The only published port. Serves `/assets`, proxies `/api` and `/img`, and sends every page to `ssr` |
+| `ssr` | `unibooru-ssr` (Node, user `node`, port 3000) | edge | Renders the pages on the server (ADR 0016). Not published. Reaches the API at `API_INTERNAL_URL` (`http://api:3000`) with the visitor's cookie |
 | `api` | `unibooru-api` (Node, user `node`) | edge, data | NestJS API. Runs the write-back and Follow workers in-process by default |
 | `migrate` | `unibooru-api` | data | One-shot: applies the SQL migrations bundled in the image, then exits. `api` waits for it |
 | `worker` | `unibooru-api` | edge, data | Optional (`--profile worker`): the workers alone |
@@ -26,7 +27,8 @@ The browser only ever talks to the web container, so cookies are first-party and
 
 | Path | Goes to | Notes |
 | --- | --- | --- |
-| `/` | static files, `index.html` for any route that is not a file | `/assets/*` is immutable for a year, everything else `no-cache` |
+| `/` | `ssr:3000`, any route that is not listed below | The server sets `Cache-Control: private, no-cache` and the page's own CSP; nginx relays both and does not buffer, so the page streams |
+| `/assets/*`, `/favicon.svg` | static files in the web container | `/assets/*` is immutable for a year |
 | `/api/*` | `api:3000`, prefix removed | `Cache-Control: no-store`. Better Auth is `/api/auth/*` (there is no separate `/auth`) |
 | `/api/media/*`, `/api/posts/:id/download` | `api:3000` | `proxy_buffering off`, `Range` passed through, 5 minute timeouts, `Cache-Control: private` |
 | `/api/events` | `api:3000` | Server-sent events for live updates: `proxy_buffering off`, no caching, a 5 minute read timeout over the API's 25 second heartbeat |
@@ -36,7 +38,7 @@ The browser only ever talks to the web container, so cookies are first-party and
 
 `AUTH_PUBLIC_URL` is that origin plus `/api` (`https://booru.example.com/api`). Emails link there; the API derives the Secure flag and cookie path from it.
 
-Security headers on every page: a CSP with `default-src 'none'` and `script-src 'self'` plus the SHA-256 of each inline script in the built `index.html` (computed at image build by `apps/web/docker/csp.mjs`, so no `unsafe-inline` for scripts), `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` with every sensor denied, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, `Cross-Origin-Resource-Policy: same-origin`, and HSTS when the request arrived as https (`X-Forwarded-Proto`). Images and media are allowed from `'self'`, `data:` and `blob:` only: Renditions are on our own origin. If you serve Renditions from another host (`IMAGOR_PUBLIC_BASE_URL` as an absolute URL), edit `apps/web/docker/csp.mjs` to allow it. `style-src` is `'self'` only, with no `'unsafe-inline'`: the shell has no style attribute or `<style>`, and the styles the app sets at runtime go through the CSSOM (`element.style`), which CSP does not govern. `scripts/csp-check.mjs`, run by `scripts/smoke-prod.mjs`, loads the built app in a browser and fails on any violation, console error or blocked request. Do not add a style attribute to server-rendered HTML or a third-party library that injects `<style>` without extending the policy deliberately.
+Security headers on every page: a CSP with `default-src 'none'` and `script-src 'self'` plus a fresh nonce per response (the router's inline scripts) and the SHA-256 of the one inline script the app writes itself (the theme, applied before first paint). The `ssr` container builds the header, because a nonce cannot be written into a static nginx file; nginx adds the rest: `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` with every sensor denied, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, `Cross-Origin-Resource-Policy: same-origin`, and HSTS when the request arrived as https (`X-Forwarded-Proto`). Images and media are allowed from `'self'`, `data:` and `blob:` only: Renditions are on our own origin. If you serve Renditions from another host (`IMAGOR_PUBLIC_BASE_URL` as an absolute URL), edit `apps/web/src/app/csp.server.ts` to allow it. `style-src` is `'self'` plus `style-src-attr 'unsafe-inline'`: the server writes the grid's tile offsets as style attributes, which `style-src` alone would block, while `<style>` elements and stylesheets still have to come from this origin. `scripts/csp-check.mjs`, run by `scripts/smoke-prod.mjs`, loads the built app in a browser and fails on any violation, console error or blocked request. Do not add a third-party library that injects `<style>` without extending the policy deliberately.
 
 Compression is gzip. The stock nginx image has no Brotli module; let your outer proxy (Caddy does it by default) compress with Brotli if you want it.
 

@@ -6,6 +6,7 @@ import { cn } from "~/shared/lib/cn";
 import { AppNavLink } from "~/shared/ui/components/app-link";
 
 import { useSourceRows } from "~/features/source-keys";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const sideLink = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -14,6 +15,8 @@ const sideLink = ({ isActive }: { isActive: boolean }) =>
   );
 
 /** The layout of the settings pages: a title and a menu of pages beside the page itself, which renders in the outlet. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.settings_title(), { noindex: true });
 
 export default function SettingsPage() {
   const { rows } = useSourceRows();

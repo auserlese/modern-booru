@@ -16,6 +16,7 @@ import { collectionTitle } from "./model/collection-title";
 import { LoginNeeded } from "~/entities/collection";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { InputWithAction } from "~/shared/ui/components/InputWithAction";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 function Cover({ collection }: { collection: Collection }) {
   return (
@@ -75,6 +76,9 @@ function NewCollection() {
     </form>
   );
 }
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.collections_title(), { noindex: true });
 
 export default function CollectionsPage() {
   const { account, isPending } = useAccount();

@@ -11,6 +11,7 @@ import type { IconType } from "react-icons";
 
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const SOURCES = ["Danbooru", "Gelbooru", "e621", "yande.re", "Safebooru", "Konachan"];
 
@@ -26,6 +27,9 @@ const PRINCIPLES: { icon: IconType; title: () => string; body: () => string }[] 
 const REPO_URL = "https://github.com/auserlese/modern-booru";
 
 /** What Unibooru is and why it exists. Static, reachable from the account menu and the header. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.about_title());
+
 export default function AboutPage() {
   return (
     <div className="relative overflow-x-clip">

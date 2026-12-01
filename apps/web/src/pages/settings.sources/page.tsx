@@ -22,6 +22,7 @@ import {
 
 import { HistoryStatus } from "~/features/history-setup";
 import { type SourceRow, useSourceRows } from "~/features/source-keys";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const untilText = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -147,6 +148,8 @@ function Row({ row, active, onBrowse }: { row: SourceRow; active: boolean; onBro
 }
 
 /** The "Sources and API keys" tab: every Source, signed in or not. Keys are added only through each Source's setup. */
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_sources(), { noindex: true });
 
 export default function SourcesSettings() {
   const { rows, isPending } = useSourceRows();

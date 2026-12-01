@@ -11,6 +11,9 @@ const envDir = new URL("../..", import.meta.url).pathname;
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, "");
 
+  // The dev server renders pages too, so its loaders reach the API at the address the browser's proxy uses.
+  process.env.API_INTERNAL_URL ??= env.API_PROXY_TARGET ?? "http://localhost:3000";
+
   return {
     envDir,
     plugins: [

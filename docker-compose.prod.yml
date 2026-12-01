@@ -257,11 +257,31 @@ services:
       disable: true
     mem_limit: 512m
 
+  # Renders the pages (ADR 0016). Not published: nginx in `web` is the only thing that reaches it.
+  ssr:
+    image: unibooru-ssr:${UNIBOORU_VERSION:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: server
+    environment:
+      API_INTERNAL_URL: http://api:3000
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 384m
+    restart: unless-stopped
+
   web:
     image: unibooru-web:${UNIBOORU_VERSION:-local}
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      target: web
     environment:
       # The address of a reverse proxy in front of this container, whose X-Forwarded-For is trusted for the client address.
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-172.16.0.0/12}
@@ -269,6 +289,8 @@ services:
       api:
         condition: service_healthy
       imagor:
+        condition: service_healthy
+      ssr:
         condition: service_healthy
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"

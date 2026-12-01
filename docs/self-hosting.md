@@ -1,6 +1,6 @@
 # Self-hosting
 
-A production stack is nine containers from `docker-compose.prod.yml`: nginx serving the app and proxying `/api` and `/img` on **one origin**, the API, a one-shot migration, Postgres, Redis, imagor and a small S3 store (SeaweedFS) for video seek-bar previews. Only the web port is published (on `127.0.0.1` by default); put a TLS reverse proxy in front. Everything about the stack is in [deploy.md](deploy.md); this is the short path.
+A production stack is ten containers from `docker-compose.prod.yml`: nginx in front of a Node server that renders the pages, proxying `/api` and `/img` on **one origin**, the API, a one-shot migration, Postgres, Redis, imagor and a small S3 store (SeaweedFS) for video seek-bar previews. Only the web port is published (on `127.0.0.1` by default); put a TLS reverse proxy in front. Everything about the stack is in [deploy.md](deploy.md); this is the short path.
 
 **Prerequisites.** A Linux host with Docker Compose v2.24+ and 2 GB of RAM, a domain name that points at it, a TLS reverse proxy (Caddy below), an SMTP account for the verification and recovery mail, and Node 26 on the machine that runs `scripts/gen-secrets.mjs` (or use any generator, the values are plain random strings).
 

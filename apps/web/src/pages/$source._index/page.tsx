@@ -1,11 +1,14 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { Outlet } from "react-router";
+import { Outlet, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 
 import { postsQuery } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
 import { useBlacklistFilter } from "~/features/blacklist";
-import { useBrowseParams } from "~/shared/lib/browse-params";
+import { prefetch } from "~/shared/api";
+import { m } from "~/shared/i18n";
+import { browseParamsFromUrl, useBrowseParams } from "~/shared/lib/browse-params";
+import { pageMeta } from "~/shared/lib/page-meta";
 import { browseHref, postHref } from "~/shared/lib/routes";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { railPreference } from "~/shared/storage";
@@ -15,6 +18,27 @@ import { PostGrid } from "~/widgets/post-grid";
 import type { PostListContext } from "~/widgets/post-detail";
 
 import { MainHead } from "./ui/MainHead";
+
+/** The first page of the search is asked for here, so the address answers with real posts instead of a spinner. */
+export function loader({ request, params }: LoaderFunctionArgs) {
+  const search = browseParamsFromUrl(request.url, params.source);
+
+  return prefetch(async (client) => {
+    if (search) {
+      await client.prefetchInfiniteQuery({ ...postsQuery(search), pages: 1 });
+    }
+  });
+}
+
+/** Between searches the browser asks the API itself and keeps what it loaded; only a first load comes from the server. */
+export const clientLoader = () => null;
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta: MetaFunction = ({ location }) => {
+  const q = new URLSearchParams(location.search).get("q");
+
+  return pageMeta(q ? `${q} | ${m.nav_browse()}` : m.nav_browse());
+};
 
 const WIDE = "(min-width: 1024px)";
 

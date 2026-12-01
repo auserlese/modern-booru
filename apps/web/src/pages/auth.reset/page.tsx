@@ -18,6 +18,7 @@ import {
   describeAuthError,
   newPasswordSchema,
 } from "~/features/auth-forms";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 function ResetForm({ token }: { token: string | null }) {
   const [error, setError] = useState<string>();
@@ -114,6 +115,9 @@ function ResetForm({ token }: { token: string | null }) {
     </form>
   );
 }
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_reset(), { noindex: true });
 
 export default function ResetPage() {
   const [params] = useSearchParams();

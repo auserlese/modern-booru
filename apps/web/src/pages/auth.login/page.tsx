@@ -19,6 +19,7 @@ import { ValidatedCheckbox } from "~/shared/ui/components/ValidatedCheckbox";
 import { ValidatedInput } from "~/shared/ui/components/ValidatedInput";
 import { Button } from "~/shared/ui/primitives/button";
 import { Spinner } from "~/shared/ui/primitives/spinner";
+import { pageMeta } from "~/shared/lib/page-meta";
 
 const schema = z.object({
   identifier: identifierField,
@@ -118,6 +119,9 @@ function LoginForm({ verified }: { verified: boolean }) {
     </form>
   );
 }
+
+// oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
+export const meta = () => pageMeta(m.meta_login(), { noindex: true });
 
 export default function LoginPage() {
   const { account } = useAccount();

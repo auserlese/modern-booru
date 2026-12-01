@@ -1,4 +1,4 @@
-// Loads the BUILT single page app, served by the production nginx with its real Content-Security-Policy, in
+// Loads the BUILT app, rendered by the production server behind nginx with its real Content-Security-Policy, in
 // Chromium and fails on anything the policy (or the app) gets wrong: a securitypolicyviolation event, a console
 // error, an uncaught exception, a request that was blocked or failed, or an API/asset response of 5xx.
 //

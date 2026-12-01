@@ -60,7 +60,7 @@ All commands, the e2e stack, migrations and the generated client: [docs/developm
 
 | Path | What |
 | --- | --- |
-| `apps/web` | React 19 SPA (React Router, Tailwind v4, TanStack Query), Feature-Sliced Design |
+| `apps/web` | React 19 app rendered on the server for search engines (React Router framework mode, Tailwind v4, TanStack Query), Feature-Sliced Design |
 | `apps/api` | NestJS on Fastify, OpenAPI, Drizzle (Postgres), Redis, BullMQ |
 | `packages/schemas` | Shared zod schemas: Post, Tag, Capability, Page, typed API errors |
 | `packages/query` | The query language: parser, serializer, per-Source compiler, local filter |

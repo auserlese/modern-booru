@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import type { z } from "zod";
 
 import { authApi } from "~/entities/account";
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { ValidatedInput } from "~/shared/ui/components/ValidatedInput";
@@ -23,6 +24,7 @@ import { pageMeta } from "~/shared/lib/page-meta";
 function ResetForm({ token }: { token: string | null }) {
   const [error, setError] = useState<string>();
   const [done, setDone] = useState(false);
+  const capture = useCapture();
   const form = useForm<z.input<typeof newPasswordSchema>>({
     resolver: zodResolver(newPasswordSchema),
     defaultValues: { password: "", confirm: "" },
@@ -68,6 +70,7 @@ function ResetForm({ token }: { token: string | null }) {
 
     try {
       await authApi.resetPassword(token, password);
+      capture("auth:password_reset_submit");
       setDone(true);
     } catch (failure: unknown) {
       setError(describeAuthError(failure));
@@ -102,7 +105,7 @@ function ResetForm({ token }: { token: string | null }) {
         label={m.auth_confirm_new_label()}
         autoComplete="new-password"
       />
-      
+
       <Button
         type="submit"
         size="lg"

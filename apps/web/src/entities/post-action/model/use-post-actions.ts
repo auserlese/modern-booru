@@ -1,6 +1,15 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { patchCard, restoreCards, snapshotCards, type PostActions, type VoteReason, type VoteValue } from "~/shared/api";
+import { useCapture, type PostSurface } from "~/shared/analytics";
+import { sourceOfPostId } from "~/shared/lib/routes";
+import {
+  patchCard,
+  restoreCards,
+  snapshotCards,
+  type PostActions,
+  type VoteReason,
+  type VoteValue,
+} from "~/shared/api";
 
 import { postActionsKey, postActionsQuery, retrySync, setVote } from "../api/post-action-queries";
 
@@ -37,12 +46,15 @@ export type VoteInput = VoteValue | { value: VoteValue; reason: VoteReason };
 const valueOf = (input: VoteInput): VoteValue => (typeof input === "object" ? input.value : input);
 
 /** Votes instantly in the UI, then on the API; a failure puts the old answer back. */
-export function useVote(postId: string) {
+export function useVote(postId: string, surface: PostSurface) {
   const client = useQueryClient();
+  const capture = useCapture();
 
   return useMutation({
     mutationFn: (input: VoteInput) =>
-      typeof input === "object" ? setVote(postId, input.value, input.reason) : setVote(postId, input),
+      typeof input === "object"
+        ? setVote(postId, input.value, input.reason)
+        : setVote(postId, input),
     onMutate: async (input) => {
       const value = valueOf(input);
 
@@ -61,6 +73,14 @@ export function useVote(postId: string) {
       }
 
       restoreCards(client, context?.cards ?? []);
+    },
+    onSuccess: (_answer, input) => {
+      capture("post:vote_update", {
+        source_id: sourceOfPostId(postId),
+        vote_value: valueOf(input),
+        has_reason: typeof input === "object",
+        surface,
+      });
     },
     onSettled: () => client.invalidateQueries({ queryKey: postActionsKey }),
   });

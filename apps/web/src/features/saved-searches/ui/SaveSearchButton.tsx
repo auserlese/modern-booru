@@ -1,8 +1,8 @@
 import { toast } from "sonner";
-import { usePostHog } from "@posthog/react";
 import { useState } from "react";
 import { LuBookmark } from "react-icons/lu";
 
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import type { BrowseParams } from "~/shared/lib/routes";
@@ -14,7 +14,7 @@ import { Tip } from "~/shared/ui/components/Tip";
 /** The bookmark inside the search pill: keeps the search on screen, filled when it already is kept. */
 export function SaveSearchButton({ search }: { search: BrowseParams }) {
   const saved = useSavedSearches(search);
-  const posthog = usePostHog();
+  const capture = useCapture();
   const [busy, setBusy] = useState(false);
 
   if (search.q.trim() === "") {
@@ -43,7 +43,7 @@ export function SaveSearchButton({ search }: { search: BrowseParams }) {
           saved
             .toggleCurrent()
             .then(() => {
-              posthog?.capture(on ? "saved_search_deleted" : "saved_search_created");
+              capture(on ? "search:saved_search_delete" : "search:saved_search_create");
             })
             .catch((failure: unknown) => {
               toast.error(describeError(failure, ""));

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { useCapture } from "~/shared/analytics";
 import type { SourceId } from "~/shared/api";
 
 import { connectCredential, disconnectCredential } from "../api/credential-queries";
@@ -25,6 +26,7 @@ function useRefreshAfterChange() {
 }
 
 export function useConnectCredential() {
+  const capture = useCapture();
   const refresh = useRefreshAfterChange();
 
   return useMutation({
@@ -41,18 +43,21 @@ export function useConnectCredential() {
     }) => connectCredential(source, { user, key, save }),
     onSuccess: async (_status, { source }) => {
       rememberConnected(source);
+      capture("source:credential_connect", { source_id: source });
       await refresh();
     },
   });
 }
 
 export function useDisconnectCredential() {
+  const capture = useCapture();
   const refresh = useRefreshAfterChange();
 
   return useMutation({
     mutationFn: (source: SourceId) => disconnectCredential(source),
     onSuccess: async (_none, source) => {
       forgetConnected(source);
+      capture("source:credential_disconnect", { source_id: source });
       await refresh();
     },
   });

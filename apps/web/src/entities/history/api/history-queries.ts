@@ -6,6 +6,7 @@ import {
 } from "@unibooru/api-client";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { useCapture } from "~/shared/analytics";
 import { http, request, type HistoryStatus, type SourceId } from "~/shared/api";
 
 export const historyKey = ["history"] as const;
@@ -35,22 +36,30 @@ function useRefreshAfter() {
 }
 
 export function useStartHistory() {
+  const capture = useCapture();
   const refresh = useRefreshAfter();
 
   return useMutation({
     mutationFn: (source: SourceId) =>
       request(zStartHistoryImportResponse, http.url(`/history/${source}`).post()),
-    onSuccess: refresh,
+    onSuccess: async (status, source) => {
+      capture("history:import_start", { source_id: source });
+      await refresh(status);
+    },
   });
 }
 
 export function useCancelHistory() {
+  const capture = useCapture();
   const refresh = useRefreshAfter();
 
   return useMutation({
     mutationFn: (source: SourceId) =>
       request(zCancelHistoryImportResponse, http.url(`/history/${source}`).delete()),
-    onSuccess: refresh,
+    onSuccess: async (status, source) => {
+      capture("history:import_cancel", { source_id: source });
+      await refresh(status);
+    },
   });
 }
 

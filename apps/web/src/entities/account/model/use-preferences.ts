@@ -2,6 +2,7 @@ import { zPreferencesDto } from "@unibooru/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
+import { useCapture } from "~/shared/analytics";
 import { ANONYMOUS_OWNER, localPreferencesStore } from "~/shared/storage";
 
 import {
@@ -44,6 +45,7 @@ export type PreferencesApi = {
  */
 export function usePreferences(): PreferencesApi {
   const client = useQueryClient();
+  const capture = useCapture();
   const { account } = useAccount();
   const local = useSyncExternalStore(
     localPreferencesStore.subscribe,
@@ -53,9 +55,7 @@ export function usePreferences(): PreferencesApi {
   const me = useMe();
   const server = me.data?.preferences ?? null;
   const mirror = local?.preferences ?? defaultPreferences;
-  const preferences = account
-    ? (server?.preferences ?? mirror)
-    : { ...mirror, safeMode: true };
+  const preferences = account ? (server?.preferences ?? mirror) : { ...mirror, safeMode: true };
   const owner = account?.id ?? ANONYMOUS_OWNER;
 
   const accountId = account?.id;
@@ -68,6 +68,14 @@ export function usePreferences(): PreferencesApi {
         localPreferencesStore.read()?.preferences ??
         defaultPreferences;
       const next = zPreferencesDto.parse({ ...current, ...patch });
+
+      if (next.theme !== current.theme) {
+        capture("settings:theme_update", { theme: next.theme });
+      }
+
+      if (next.safeMode !== current.safeMode) {
+        capture("settings:safe_mode_update", { is_enabled: next.safeMode });
+      }
 
       if (next.blacklistMode !== current.blacklistMode) {
         modeChangedSinceSave = true;
@@ -105,16 +113,18 @@ export function usePreferences(): PreferencesApi {
         }, SAVE_DELAY_MS),
       };
     },
-    [accountId, client]
+    [accountId, capture, client]
   );
 
   const turnSafeModeOff = useCallback(async () => {
     const saved = await disableSafeMode();
 
+    capture("settings:safe_mode_update", { is_enabled: false });
+
     writePreferencesState(client, () => saved);
     localPreferencesStore.write({ owner, preferences: saved.preferences });
     forgetViewerData(client);
-  }, [client, owner]);
+  }, [capture, client, owner]);
 
   return {
     preferences,

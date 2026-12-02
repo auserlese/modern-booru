@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePostHog } from "@posthog/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
 import { useForm } from "react-hook-form";
@@ -8,6 +7,7 @@ import { z } from "zod";
 import { Avatar } from "~/entities/account";
 import { useHasCredential } from "~/entities/source";
 import { commentsKey, commentsQuery, createComment } from "~/entities/post-action";
+import { useCapture } from "~/shared/analytics";
 import type { SourceInfo } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { useNearViewport } from "~/shared/lib/use-near-viewport";
@@ -44,7 +44,7 @@ const schema = z.object({
 
 export function Comments({ postId, source }: { postId: string; source: SourceInfo }) {
   const client = useQueryClient();
-  const posthog = usePostHog();
+  const capture = useCapture();
   const canRead = source.capabilities.includes("comment_read");
   const canPost = source.capabilities.includes("comment");
   // Comments sit at the end of the sidebar: they are asked for when the reader is about to get there.
@@ -61,7 +61,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
   const send = useMutation({
     mutationFn: (body: string) => createComment(postId, body),
     onSuccess: async () => {
-      posthog?.capture("comment_posted", { source_id: source.id });
+      capture("post:comment_create", { source_id: source.id });
       reset();
       await client.invalidateQueries({ queryKey: commentsKey });
     },

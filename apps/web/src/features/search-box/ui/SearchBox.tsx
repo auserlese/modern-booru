@@ -10,12 +10,12 @@ import {
   tagTerm,
 } from "@unibooru/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePostHog } from "@posthog/react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { LuSearch, LuX } from "react-icons/lu";
 
 import { autocompleteQuery, categoryDot, tagQuery } from "~/entities/tag";
+import { useCapture } from "~/shared/analytics";
 import type { Tag } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
@@ -62,7 +62,7 @@ export function SearchBox({
   trailing?: ReactNode;
 }) {
   const { source, q, raw } = useBrowseParams();
-  const posthog = usePostHog();
+  const capture = useCapture();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -95,7 +95,7 @@ export function SearchBox({
   };
 
   const captureSearch = (termCount: number, mode: "raw" | "tag") => {
-    posthog?.capture("search_performed", { source_id: source, term_count: termCount, search_mode: mode });
+    capture("search:query_submit", { source_id: source, term_count: termCount, search_mode: mode });
   };
 
   const commitText = (text: string) => {
@@ -292,14 +292,14 @@ export function SearchBox({
             align="inline-end"
             className={END}
           >
-          {q === "" && draft === "" ? (
-            <Kbd
-              aria-hidden
-              className="max-[720px]:hidden"
-            >
-              /
-            </Kbd>
-          ) : null}
+            {q === "" && draft === "" ? (
+              <Kbd
+                aria-hidden
+                className="max-[720px]:hidden"
+              >
+                /
+              </Kbd>
+            ) : null}
             <RawToggle
               pressed={false}
               onToggle={() => void navigate(browseHref({ source, q, raw: true }))}

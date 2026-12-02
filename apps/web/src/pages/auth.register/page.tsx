@@ -12,6 +12,7 @@ import {
   newPasswordSchema,
   usernameField,
 } from "~/features/auth-forms";
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { ValidatedCheckbox } from "~/shared/ui/components/ValidatedCheckbox";
@@ -32,6 +33,7 @@ type Values = z.input<typeof schema>;
 
 function RegisterForm() {
   const navigate = useNavigate();
+  const capture = useCapture();
   const [error, setError] = useState<string>();
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -46,6 +48,7 @@ function RegisterForm() {
 
     try {
       await authApi.signUp({ username, email, password });
+      capture("auth:account_create", { signup_method: "email" });
       await navigate(`/auth/verify?email=${email}&username=${username}`);
     } catch (failure: unknown) {
       setError(describeAuthError(failure));
@@ -151,7 +154,8 @@ function RegisterForm() {
 
 /** Someone who is already signed in has no use for the sign up form. */
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta = () => pageMeta(m.meta_register(), { description: m.seo_register_description() });
+export const meta = () =>
+  pageMeta(m.meta_register(), { description: m.seo_register_description() });
 
 export default function RegisterPage() {
   const { account } = useAccount();

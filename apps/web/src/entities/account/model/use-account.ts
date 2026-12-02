@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useCapture } from "~/shared/analytics";
+
 import { authApi } from "../api/auth-client";
 import { forgetViewerData, meKey, meQuery } from "../api/account-queries";
 import type { Account } from "./types";
@@ -17,6 +19,7 @@ export function useAccount(): { account: Account | null; isPending: boolean } {
 /** Actions that change who the session belongs to. Each one refreshes everything the viewer shapes. */
 export function useAuthActions() {
   const client = useQueryClient();
+  const capture = useCapture();
 
   const refresh = async () => {
     forgetViewerData(client);
@@ -27,6 +30,10 @@ export function useAuthActions() {
   return {
     logIn: async (identifier: string, password: string, rememberMe: boolean) => {
       await authApi.logIn(identifier, password, rememberMe);
+      capture("auth:session_start", {
+        login_method: identifier.includes("@") ? "email" : "username",
+        is_remembered: rememberMe,
+      });
       await refresh();
     },
     logOut: async () => {

@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { usePostHog } from "@posthog/react";
 import { useId } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -50,7 +49,6 @@ export function KeyForm({
   onCancel: () => void;
 }) {
   const copy = sourceCopy(source);
-  const posthog = usePostHog();
   const connect = useConnectCredential();
   const { account } = useAccount();
   const savingEnabled = useSavingEnabled();
@@ -77,7 +75,6 @@ export function KeyForm({
       },
       {
         onSuccess: () => {
-          posthog?.capture("source_credential_connected", { source_id: source.id });
           reset({ ...values, key: "" });
           onDone();
         },

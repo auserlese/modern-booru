@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { authApi } from "~/entities/account";
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { ValidatedInput } from "~/shared/ui/components/ValidatedInput";
@@ -32,6 +33,7 @@ export default function RecoverPage() {
   const [resent, setResent] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const capture = useCapture();
   const form = useForm<z.input<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { email: "" },
@@ -45,6 +47,7 @@ export default function RecoverPage() {
 
     try {
       await authApi.requestReset(address);
+      capture("auth:password_reset_request_submit");
       setSentTo(address);
       restart();
 

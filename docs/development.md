@@ -75,6 +75,15 @@ Also at the root: `node scripts/gen-secrets.mjs` (fresh production secrets), `no
 
 The web app does not use a generated HTTP client. Calls go through the wretch module in `apps/web/src/shared/api`, validated by the generated zod schemas.
 
+## Product analytics
+
+Browser events go through `useCapture()` from `apps/web/src/shared/analytics`, never `posthog.capture` directly. `events.ts` lists every event with its properties, so a wrong name or property is a type error.
+
+- Names are `category:object_action`, lower snake case, present-tense verb from the list in `events.ts` (`post:favorite_add`, `search:query_submit`). What varies goes in a property, never in the name.
+- Property names are snake case; booleans start with `is_` or `has_`. No free text, emails or literal search terms.
+- Capture where the action succeeds, in the hook or mutation that owns it, so every caller is covered once.
+- A new event is one line in `AnalyticsEvents` plus the call. PostHog stays off until `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` and `VITE_PUBLIC_POSTHOG_HOST` are set.
+
 ## Conventions
 
 - Conventional commits, enforced by commitlint through husky.

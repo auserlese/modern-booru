@@ -48,7 +48,11 @@ function LoginNeeded() {
 function Leanings({ taste }: { taste: TasteProfile }) {
   const groups = [
     { label: m.for_you_likes_label(), tags: taste.likes.slice(0, 8), tone: "text-foreground" },
-    { label: m.for_you_dislikes_label(), tags: taste.dislikes.slice(0, 5), tone: "text-subtle line-through" },
+    {
+      label: m.for_you_dislikes_label(),
+      tags: taste.dislikes.slice(0, 5),
+      tone: "text-subtle line-through",
+    },
   ].filter((group) => group.tags.length > 0);
 
   return groups.length === 0 ? null : (
@@ -81,15 +85,17 @@ type Why = Record<string, { because: string[]; explore: boolean }>;
 function reasonBadge(why: Why, post: PostTile) {
   const reason = why[post.id];
 
-  return reason ? (
-    <ReasonBadge reason={reason} />
-  ) : null;
+  return reason ? <ReasonBadge reason={reason} /> : null;
 }
 
 function ReasonBadge({ reason }: { reason: Why[string] }) {
   return (
     <span
-      title={reason.explore ? m.for_you_explore() : m.for_you_because({ tags: reason.because.map(tagLabel).join(", ") })}
+      title={
+        reason.explore
+          ? m.for_you_explore()
+          : m.for_you_because({ tags: reason.because.map(tagLabel).join(", ") })
+      }
       className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-background/85 px-2 py-0.5 text-[11px] backdrop-blur"
     >
       {reason.explore ? m.for_you_explore() : reason.because.map(tagLabel).join(" · ")}
@@ -108,7 +114,7 @@ const dislikeButton = (post: PostTile, dismiss: (id: string) => void) => (
 
 /** One button for "not for me", with the reason as a choice: only "not my taste" teaches the feed, "low quality" just hides the Post. */
 function Dislike({ post, onDislike }: { post: PostTile; onDislike: () => void }) {
-  const vote = useVote(post.id);
+  const vote = useVote(post.id, "for_you");
   const choose = (reason: VoteReason) => {
     vote.mutate({ value: -1, reason });
     onDislike();
@@ -165,10 +171,14 @@ export default function ForYouPage() {
     enabled: signedIn,
     select: (data) => ({
       ...data,
-      pages: data.pages.map((page) => ({ ...page, items: page.items.filter((post) => !dismissed.has(post.id)) })),
+      pages: data.pages.map((page) => ({
+        ...page,
+        items: page.items.filter((post) => !dismissed.has(post.id)),
+      })),
     }),
   });
-  const sourceName = sources.data?.items.find((item) => item.id === search.source)?.name ?? search.source;
+  const sourceName =
+    sources.data?.items.find((item) => item.id === search.source)?.name ?? search.source;
   const why: Why = {};
 
   for (const page of feed.data?.pages ?? []) {
@@ -239,7 +249,11 @@ export default function ForYouPage() {
                 <div className="flex flex-col items-center gap-2">
                   <EmptyState
                     title={m.for_you_cold_title()}
-                    body={m.for_you_cold_body({ count: 5, source: sourceName, have: taste.data?.liked ?? 0 })}
+                    body={m.for_you_cold_body({
+                      count: 5,
+                      source: sourceName,
+                      have: taste.data?.liked ?? 0,
+                    })}
                   />
                   <div className="flex flex-wrap justify-center gap-2">
                     <AppLink

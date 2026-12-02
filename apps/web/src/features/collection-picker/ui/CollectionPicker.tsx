@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { usePostHog } from "@posthog/react";
 import { useState } from "react";
 
 import { useAccount } from "~/entities/account";
@@ -10,6 +9,8 @@ import {
   useMemberships,
   useSetMembership,
 } from "~/entities/collection";
+import { useCapture } from "~/shared/analytics";
+import { sourceOfPostId } from "~/shared/lib/routes";
 import { m } from "~/shared/i18n";
 import { NAME_MAX, useNameForm } from "~/shared/lib/name-form";
 import { Checkbox } from "~/shared/ui/primitives/checkbox";
@@ -20,7 +21,7 @@ import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 /** `ready` is false while the Post is only the grid's copy: what the Account holds comes with the real answer. */
 export function CollectionPicker({ postId, ready = true }: { postId: string; ready?: boolean }) {
   const { account } = useAccount();
-  const posthog = usePostHog();
+  const capture = useCapture();
   const client = useQueryClient();
   const collections = useCollections(account !== null);
   const memberships = useMemberships([postId], account !== null && ready);
@@ -52,7 +53,9 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
     setFailed(false);
     setMembership(postId, collectionId, member)
       .then(() => {
-        posthog?.capture(member ? "collection_membership_added" : "collection_membership_removed");
+        capture(member ? "collection:item_add" : "collection:item_remove", {
+          source_id: sourceOfPostId(postId),
+        });
       })
       .catch(() => {
         setFailed(true);
@@ -68,8 +71,8 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
       reset();
       await client.invalidateQueries({ queryKey: collectionsKey });
       await setMembership(postId, created.id, true);
-      posthog?.capture("collection_created");
-      posthog?.capture("collection_membership_added");
+      capture("collection:collection_create");
+      capture("collection:item_add", { source_id: sourceOfPostId(postId) });
     } catch {
       setFailed(true);
     }

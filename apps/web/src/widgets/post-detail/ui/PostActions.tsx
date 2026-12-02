@@ -21,6 +21,7 @@ import { downloadHref, similarQuery } from "~/entities/post";
 import { CollectionPicker } from "~/features/collection-picker";
 import { useBlacklist } from "~/features/blacklist";
 import { useFavorites } from "~/features/favorites";
+import { useCapture } from "~/shared/analytics";
 import type { Capability, Post, VoteValue } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -133,15 +134,21 @@ export function PostActions({
         : m.action_find_similar_none()
       : undefined;
 
+  const capture = useCapture();
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(
         `${window.location.origin}${postHref(post.id, { source: post.source })}`
       );
+      capture("post:link_copy", { source_id: post.source });
       setCopied(true);
-      setTimeout(() => {
-        setCopied(false);
-      }, inMilliseconds(2, TIME_UNIT.SECOND));
+      setTimeout(
+        () => {
+          setCopied(false);
+        },
+        inMilliseconds(2, TIME_UNIT.SECOND)
+      );
     } catch {
       setCopied(false);
     }
@@ -163,7 +170,7 @@ export function PostActions({
 
   const favorites = useFavorites(ready ? [post.id] : []);
   const { actions } = usePostActions(post.id, account !== null && ready);
-  const vote = useVote(post.id);
+  const vote = useVote(post.id, "detail");
   const favorited = favorites.isFavorite(post.id);
   const current: VoteValue = actions?.vote?.value ?? 0;
   const hasKey = useHasCredential(post.source);
@@ -242,6 +249,9 @@ export function PostActions({
             <a
               href={downloadHref(post.id)}
               download
+              onClick={() => {
+                capture("post:download_click", { source_id: post.source });
+              }}
               aria-label={m.action_download()}
               className={toolClass}
             >

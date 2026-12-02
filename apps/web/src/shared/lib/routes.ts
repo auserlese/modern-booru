@@ -53,6 +53,11 @@ function splitPostId(postId: string): { source: SourceId | null; nativeId: strin
   return { source: isSourceId(prefix) ? prefix : null, nativeId: postId.slice(colon + 1) };
 }
 
+/** The Source a composite Post id names, or null for a bare id. */
+export function sourceOfPostId(postId: string): SourceId | null {
+  return splitPostId(postId).source;
+}
+
 /**
  * The detail route for a Post, carrying the search so the grid behind it keeps its contents. The address names the
  * Source and the Source's own id; the composite id stays the identity of the app, never the URL.
@@ -120,7 +125,9 @@ export function poolPostHref(source: SourceId, poolId: string, postId: string): 
 
 /** True when a route was opened over another one from inside the app, so closing it is Back. */
 export function isOverlayState(state: unknown): boolean {
-  return typeof state === "object" && state !== null && "overlay" in state && state.overlay === true;
+  return (
+    typeof state === "object" && state !== null && "overlay" in state && state.overlay === true
+  );
 }
 
 /** The detail route of a Post opened from a Collection, so the browse grid does not render underneath. */

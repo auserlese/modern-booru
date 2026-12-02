@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from "react-router";
 import { LuChevronDown } from "react-icons/lu";
 
 import { describeStatus, SourceMark, type SourceStatus } from "~/entities/source";
+import { useCapture } from "~/shared/analytics";
 import type { SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -33,12 +34,17 @@ const statusTone: Record<SourceStatus["kind"], string> = {
 export function SourceSwitch({ current }: { current: SourceId }) {
   const { rows } = useSourceRows();
   const navigate = useNavigate();
+  const capture = useCapture();
   const { pathname, search } = useLocation();
   const here = rows.find((row) => row.source.id === current);
   const name = here?.source.name ?? current;
 
   const choose = (id: SourceId) => {
     lastSource.write(id);
+
+    if (id !== current) {
+      capture("source:source_switch", { source_id: id });
+    }
 
     if (!isSourcePath(pathname)) {
       void navigate(browseHref({ source: id }));

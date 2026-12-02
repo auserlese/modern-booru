@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePostHog } from "@posthog/react";
 import { followKey } from "@unibooru/query";
 
 import { useAccount } from "~/entities/account";
@@ -11,6 +10,7 @@ import {
   followsKey,
   followsQuery,
 } from "~/entities/follow";
+import { useCapture } from "~/shared/analytics";
 import { patchFollow } from "~/shared/api";
 
 export type FollowControl = {
@@ -31,7 +31,7 @@ export type KnownFollow = { id: string | null } | "pending";
 /** Whether the Account follows this target, and a toggle that follows or unfollows it. */
 export function useFollow(target: FollowTarget | null, known?: KnownFollow): FollowControl {
   const { account } = useAccount();
-  const posthog = usePostHog();
+  const capture = useCapture();
   const client = useQueryClient();
   const follows = useQuery({ ...followsQuery, enabled: account !== null && known === undefined });
   const key = target ? followKey(target.q, target.kind === "search" && target.raw) : null;
@@ -56,12 +56,12 @@ export function useFollow(target: FollowTarget | null, known?: KnownFollow): Fol
       if (existingId) {
         await deleteFollow(existingId);
         patchFollow(client, target, null);
-        posthog?.capture("follow_deleted", { target_kind: target.kind });
+        capture("follow:follow_delete", { target_kind: target.kind });
       } else {
         const created = await createFollow(target);
 
         patchFollow(client, target, { id: created.id });
-        posthog?.capture("follow_created", { target_kind: target.kind });
+        capture("follow:follow_create", { target_kind: target.kind });
       }
 
       await Promise.all([

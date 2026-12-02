@@ -1,11 +1,12 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { usePreferences } from "~/entities/account";
 import { sourcesQuery } from "~/entities/source";
 import { Comments } from "~/features/comments";
 import { useFavorites } from "~/features/favorites";
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { ErrorBoundary } from "~/shared/ui/components/ErrorBoundary";
@@ -50,6 +51,15 @@ export function PostDetail({
   const source = sources.data?.items.find((item) => item.id === (post?.source ?? "danbooru"));
   const sourceName = source?.name ?? "Danbooru";
   const { preferences } = usePreferences();
+  const capture = useCapture();
+  const viewedId = post?.id;
+  const viewedSource = post?.source;
+
+  useEffect(() => {
+    if (viewedId !== undefined && viewedSource !== undefined) {
+      capture("post:post_view", { source_id: viewedSource });
+    }
+  }, [capture, viewedId, viewedSource]);
   const notesSupported = capabilities.includes("notes");
   const [notesOn, setNotesOn] = useState(preferences.translationNotes);
   const [reverseOpen, setReverseOpen] = useState(false);
@@ -150,7 +160,7 @@ export function PostDetail({
                     post={post}
                     supported={capabilities}
                     sourceName={sourceName}
-                  ready={!postResult.isPlaceholderData}
+                    ready={!postResult.isPlaceholderData}
                     reverseOpen={reverseOpen}
                     onToggleReverse={() => {
                       setReverseOpen(!reverseOpen);

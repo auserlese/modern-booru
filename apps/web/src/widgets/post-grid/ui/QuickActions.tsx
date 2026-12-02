@@ -28,7 +28,7 @@ export function QuickActions({
   canAct: boolean;
   vote: VoteValue;
 }) {
-  const castVote = useVote(post.id);
+  const castVote = useVote(post.id, "grid");
   const whyNoVote = canAct
     ? undefined
     : !canVote
@@ -42,7 +42,10 @@ export function QuickActions({
         pressed={favorite}
         onClick={onToggleFavorite}
       >
-        <LuHeart size={16} fill={favorite ? "currentColor" : "none"} />
+        <LuHeart
+          size={16}
+          fill={favorite ? "currentColor" : "none"}
+        />
       </QuickButton>
       <QuickButton
         label={m.quick_upvote()}

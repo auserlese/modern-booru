@@ -1,9 +1,10 @@
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-import { usePostHog } from "@posthog/react";
 
 import { useAccount } from "~/entities/account";
+import { useCapture } from "~/shared/analytics";
+import { sourceOfPostId } from "~/shared/lib/routes";
 import {
   FAVORITES,
   favoritesOf,
@@ -27,7 +28,7 @@ export type Favorites = {
  */
 export function useFavorites(postIds: readonly string[]): Favorites {
   const { account } = useAccount();
-  const posthog = usePostHog();
+  const capture = useCapture();
   const collections = useCollections(account !== null);
   const memberships = useMemberships(postIds, account !== null);
   const setMembership = useSetMembership();
@@ -47,6 +48,16 @@ export function useFavorites(postIds: readonly string[]): Favorites {
     [account, favoritesId, memberships, local]
   );
 
+  const captureToggle = useCallback(
+    (postId: string, wasFavorite: boolean, isGuest: boolean) => {
+      capture(wasFavorite ? "post:favorite_remove" : "post:favorite_add", {
+        source_id: sourceOfPostId(postId),
+        is_guest: isGuest,
+      });
+    },
+    [capture]
+  );
+
   const toggle = useCallback(
     async (postId: string) => {
       const wasFavorite = isFavorite(postId);
@@ -58,14 +69,14 @@ export function useFavorites(postIds: readonly string[]): Favorites {
           localFavorites.add(postId);
         }
 
-        posthog?.capture(wasFavorite ? "favorite_removed" : "favorite_added");
+        captureToggle(postId, wasFavorite, true);
         return;
       }
 
       // Without the list yet, the answer is not known; the id "favorites" works for the write but not for the state.
       try {
         await setMembership(postId, favoritesId ?? FAVORITES, !wasFavorite);
-        posthog?.capture(wasFavorite ? "favorite_removed" : "favorite_added");
+        captureToggle(postId, wasFavorite, false);
       } catch {
         toast.error(m.favorite_failed());
       } finally {
@@ -73,7 +84,7 @@ export function useFavorites(postIds: readonly string[]): Favorites {
         void client.invalidateQueries({ queryKey: postActionsKey });
       }
     },
-    [account, client, favoritesId, isFavorite, posthog, setMembership]
+    [account, captureToggle, client, favoritesId, isFavorite, setMembership]
   );
 
   return { isFavorite, toggle };

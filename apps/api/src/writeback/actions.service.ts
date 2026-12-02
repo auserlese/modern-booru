@@ -153,6 +153,20 @@ export class ActionsService {
     return { state, reason };
   }
 
+  /** Favoriting a Post means liking it, so it is upvoted too. A Vote already up is left alone; a down Vote is replaced. */
+  async upvoteUnlessUp(viewer: Viewer, accountId: string, postId: string): Promise<void> {
+    const [existing] = await this.db
+      .select({ value: postActions.value })
+      .from(postActions)
+      .where(
+        and(eq(postActions.accountId, accountId), eq(postActions.postId, postId), eq(postActions.kind, "vote"))
+      );
+
+    if (existing?.value !== 1) {
+      await this.record(viewer, accountId, postId, "vote", 1);
+    }
+  }
+
   /** The Post's tags as the Account sees them now, for the taste model. A Post that cannot be read now is read back later. */
   private async tagsOf(viewer: Viewer, postId: string): Promise<TasteTag[] | null> {
     try {

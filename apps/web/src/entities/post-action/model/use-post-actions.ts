@@ -40,6 +40,23 @@ function patchVote(client: QueryClient, postId: string, value: VoteValue) {
   }
 }
 
+/** Shows a vote at once in every cached answer, and returns what puts the old answers back. */
+export function applyVoteOptimistically(client: QueryClient, postId: string, value: VoteValue) {
+  const before = client.getQueriesData<ActionsAnswer>({ queryKey: postActionsKey });
+  const cards = snapshotCards(client);
+
+  patchVote(client, postId, value);
+  patchCard(client, postId, { vote: value });
+
+  return () => {
+    for (const [key, data] of before) {
+      client.setQueryData(key, data);
+    }
+
+    restoreCards(client, cards);
+  };
+}
+
 /** A vote, with the reason when it is a down vote that says more than "no". */
 export type VoteInput = VoteValue | { value: VoteValue; reason: VoteReason };
 
@@ -59,21 +76,10 @@ export function useVote(postId: string, surface: PostSurface) {
       const value = valueOf(input);
 
       await client.cancelQueries({ queryKey: postActionsKey });
-      const before = client.getQueriesData<ActionsAnswer>({ queryKey: postActionsKey });
-      const cards = snapshotCards(client);
 
-      patchVote(client, postId, value);
-      patchCard(client, postId, { vote: value });
-
-      return { before, cards };
+      return { rollback: applyVoteOptimistically(client, postId, value) };
     },
-    onError: (_error, _value, context) => {
-      for (const [key, data] of context?.before ?? []) {
-        client.setQueryData(key, data);
-      }
-
-      restoreCards(client, context?.cards ?? []);
-    },
+    onError: (_error, _value, context) => context?.rollback(),
     onSuccess: (_answer, input) => {
       capture("post:vote_update", {
         source_id: sourceOfPostId(postId),

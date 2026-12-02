@@ -264,6 +264,10 @@ export class CollectionsService {
       collection.kind === "favorites"
         ? await this.actions.record(viewer, accountId, postId, "favorite", 1)
         : null;
+
+    if (collection.kind === "favorites") {
+      await this.actions.upvoteUnlessUp(viewer, accountId, postId);
+    }
     const item = this.present(row, await this.blacklist.forViewer(viewer), sync);
 
     if (!item) {

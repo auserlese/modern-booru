@@ -12,7 +12,7 @@ import {
   useMemberships,
   useSetMembership,
 } from "~/entities/collection";
-import { postActionsKey } from "~/entities/post-action";
+import { applyVoteOptimistically, postActionsKey } from "~/entities/post-action";
 import { m } from "~/shared/i18n";
 import { localFavorites } from "~/shared/storage";
 
@@ -74,10 +74,14 @@ export function useFavorites(postIds: readonly string[]): Favorites {
       }
 
       // Without the list yet, the answer is not known; the id "favorites" works for the write but not for the state.
+      // Favoriting upvotes too; the Account can still take the upvote back afterwards.
+      const undoUpvote = wasFavorite ? undefined : applyVoteOptimistically(client, postId, 1);
+
       try {
         await setMembership(postId, favoritesId ?? FAVORITES, !wasFavorite);
         captureToggle(postId, wasFavorite, false);
       } catch {
+        undoUpvote?.();
         toast.error(m.favorite_failed());
       } finally {
         // Where the push to the Source stands changed with it.

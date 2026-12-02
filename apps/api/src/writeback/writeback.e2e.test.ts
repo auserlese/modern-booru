@@ -190,6 +190,8 @@ const saveKey = async (web: Web) => {
   return response;
 };
 
+const favoriteWrites = () => upstream.writes.filter((write) => write.path.includes("favorites"));
+
 const favorite = async (web: Web, postId = POST) => {
   const response = await web.call("PUT", `/collections/favorites/items/${postId}`);
 
@@ -345,6 +347,7 @@ describe("GET /posts for an Account", () => {
     expect((await card(web))?.mine).toEqual({ favorite: false, vote: 0 });
 
     await favorite(web);
+    expect((await card(web))?.mine).toEqual({ favorite: true, vote: 1 });
     await saveKey(web);
     expect((await web.call("PUT", `/posts/${POST}/vote`, { value: -1 })).statusCode).toBe(200);
     expect((await card(web))?.mine).toEqual({ favorite: true, vote: -1 });
@@ -394,13 +397,13 @@ describe("Favorites write-back", () => {
     const item = await favorite(web);
 
     expect(item.sync).toEqual({ state: "pending", reason: null });
-    expect(queue.pending).toHaveLength(1);
+    expect(queue.pending.map((job) => job.kind).toSorted()).toEqual(["favorite", "vote"]);
     expect(JSON.stringify(queue.pending)).not.toContain(KEY.key);
     expect(Object.keys(queue.pending[0] ?? {}).toSorted()).toEqual(["accountId", "credentialSession", "kind", "postId"]);
 
     await queue.drain();
 
-    const [write] = upstream.writes;
+    const [write] = favoriteWrites();
 
     expect(write).toMatchObject({ method: "POST", path: "/favorites.json", form: { post_id: "12607104" } });
     expect(write?.authorization).toBe(`Basic ${Buffer.from(`${KEY.user}:${KEY.key}`).toString("base64")}`);
@@ -411,6 +414,18 @@ describe("Favorites write-back", () => {
 
     expect(page.items[0]?.sync).toEqual({ state: "synced", reason: null });
     expect((await syncOf(web))?.favorite).toEqual({ on: true, sync: { state: "synced", reason: null } });
+  });
+
+  it("upvote the Post too, replace a down Vote, and leave an upvote alone", async () => {
+    const web = await account(await boot());
+
+    expect((await web.call("PUT", `/posts/${POST}/vote`, { value: -1 })).statusCode).toBe(200);
+    await favorite(web);
+    expect((await syncOf(web))?.vote?.value).toBe(1);
+    expect((await card(web))?.mine).toEqual({ favorite: true, vote: 1 });
+
+    expect((await web.call("DELETE", `/collections/favorites/items/${POST}`)).statusCode).toBe(204);
+    expect((await syncOf(web))?.vote?.value).toBe(1);
   });
 
   it("drop the cached Post once the Source has them, so the next read sees the new count", async () => {
@@ -466,7 +481,7 @@ describe("Favorites write-back", () => {
     upstream.failWrites({ status: 503 }, 2);
     await queue.drain();
 
-    expect(upstream.writes.map((write) => write.path)).toEqual(["/favorites.json", "/favorites.json", "/favorites.json"]);
+    expect(favoriteWrites().map((write) => write.path)).toEqual(["/favorites.json", "/favorites.json", "/favorites.json"]);
     expect(upstream.state.favorites).toEqual([12607104]);
     expect((await syncOf(web))?.favorite?.sync.state).toBe("synced");
   });
@@ -500,8 +515,8 @@ describe("Favorites write-back", () => {
     upstream.failWrites({ status: 503 }, 99);
     await queue.drain();
 
-    expect(upstream.writes).toHaveLength(3);
-    expect(queue.deadLetters).toHaveLength(1);
+    expect(favoriteWrites()).toHaveLength(3);
+    expect(queue.deadLetters.filter((job) => job.kind === "favorite")).toHaveLength(1);
     expect((await syncOf(web))?.favorite?.sync).toEqual({ state: "failed", reason: "upstream_unavailable" });
 
     const items = collectionItemPageSchema.parse((await web.call("GET", "/collections/favorites/items")).json());
@@ -511,7 +526,7 @@ describe("Favorites write-back", () => {
     upstream.failWrites({ status: 503 }, 0);
     const retried = await web.call("POST", `/posts/${POST}/sync/retry`);
 
-    expect(retried.json()).toEqual({ postId: POST, retried: 1 });
+    expect(retried.json()).toEqual({ postId: POST, retried: 2 });
     expect((await syncOf(web))?.favorite?.sync.state).toBe("pending");
     await queue.drain();
     expect((await syncOf(web))?.favorite?.sync.state).toBe("synced");
@@ -525,10 +540,10 @@ describe("Favorites write-back", () => {
     await favorite(web);
     // The key was revoked at the Source after it was saved.
     await saved.save(web.id, "danbooru", "e2e-user", { kind: "danbooru", login: "e2e-user", apiKey: "revoked" });
-    expect((await web.call("POST", `/posts/${POST}/sync/retry`)).json()).toEqual({ postId: POST, retried: 1 });
+    expect((await web.call("POST", `/posts/${POST}/sync/retry`)).json()).toEqual({ postId: POST, retried: 2 });
     await queue.drain();
 
-    expect(upstream.writes).toHaveLength(1);
+    expect(favoriteWrites()).toHaveLength(1);
     expect((await syncOf(web))?.favorite?.sync).toEqual({ state: "failed", reason: "forbidden" });
   });
 
@@ -574,7 +589,7 @@ describe("Favorites write-back", () => {
     expect(connectedOf(await stranger.call("GET", "/sources")).items).toEqual([]);
     expect((await browser(instance).call("GET", `/post-actions?postIds=${POST}`)).json()).toEqual({ actions: {} });
     expect((await stranger.call("POST", `/posts/${OTHER_POST}/sync/retry`)).statusCode).toBe(404);
-    expect(upstream.writes).toHaveLength(1);
+    expect(favoriteWrites()).toHaveLength(1);
   });
 });
 

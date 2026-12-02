@@ -6,5 +6,5 @@ export {
   postActionsQuery,
 } from "./api/post-action-queries";
 export { canRetry, describeSync, isNotSynced } from "./model/describe-sync";
-export { usePostActions, useRetrySync, useVote } from "./model/use-post-actions";
+export { applyVoteOptimistically, usePostActions, useRetrySync, useVote } from "./model/use-post-actions";
 export { SyncBadge } from "./ui/SyncBadge";

@@ -138,7 +138,7 @@ async function storedTags() {
 
   try {
     return z.array(z.object({ tags: z.array(z.object({ name: z.string(), category: z.string() })) })).parse(
-      (await pool.query("select tags from post_actions where tags is not null")).rows
+      (await pool.query("select tags from post_actions where tags is not null and kind = 'favorite'")).rows
     );
   } finally {
     await pool.end();

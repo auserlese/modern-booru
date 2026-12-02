@@ -1,19 +1,20 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { LuThumbsDown } from "react-icons/lu";
+import { LuRefreshCw, LuThumbsDown } from "react-icons/lu";
 import { Outlet } from "react-router";
 
 import { useAccount } from "~/entities/account";
 import { quickButtonClass } from "~/entities/post";
 import { useVote } from "~/entities/post-action";
 import { sourcesQuery } from "~/entities/source";
-import { forYouQuery, tasteKey, tasteQuery } from "~/entities/taste";
+import { forYouQuery, tasteKey, tasteQuery, useForYouSession } from "~/entities/taste";
 import type { PostTile, TasteProfile, VoteReason } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { tagLabel } from "~/shared/lib/format";
 import { useBrowseParams } from "~/shared/lib/browse-params";
 import { browseHref, forYouHref, forYouPostHref, historySetupHref } from "~/shared/lib/routes";
 import { AppLink } from "~/shared/ui/components/app-link";
+import { ViewSwitch } from "~/shared/ui/components/ViewSwitch";
+import { GridDensityControl } from "~/features/grid-density";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { Spinner } from "~/shared/ui/components/Spinner";
 import { Button, buttonVariants } from "~/shared/ui/primitives/button";
@@ -25,10 +26,10 @@ import {
 } from "~/shared/ui/primitives/dropdown-menu";
 import { AppHeader } from "~/widgets/app-header";
 import type { PostListContext } from "~/widgets/post-detail";
-import { PostGrid } from "~/widgets/post-grid";
+import { PostGrid, useGridStyle } from "~/widgets/post-grid";
 import { pageMeta } from "~/shared/lib/page-meta";
-
-const newSeed = () => Math.random().toString(36).slice(2, 12);
+import { routePrefetch } from "~/shared/api";
+import { isSourceId } from "~/shared/lib/routes";
 
 function LoginNeeded() {
   return (
@@ -154,6 +155,16 @@ function Dislike({ post, onDislike }: { post: PostTile; onDislike: () => void })
 }
 
 /** For You: the browse grid on the chosen Source, ranked by what the Account favorited and voted, with the tags behind each pick. */
+/** The taste summary. The feed itself starts from a seed the browser draws, so it cannot be asked for early. */
+const route = routePrefetch(async (client, { params }) => {
+  if (isSourceId(params.source)) {
+    await client.prefetchQuery(tasteQuery(params.source));
+  }
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
+
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta = () => pageMeta(m.nav_for_you(), { noindex: true });
 
@@ -161,9 +172,9 @@ export default function ForYouPage() {
   const { account, isPending } = useAccount();
   const client = useQueryClient();
   const search = useBrowseParams();
+  const [style, setStyle] = useGridStyle();
   const signedIn = account !== null;
-  const [seed, setSeed] = useState(newSeed);
-  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const { seed, dismissed, dismiss, restart } = useForYouSession(search.source);
   const sources = useQuery(sourcesQuery);
   const taste = useQuery({ ...tasteQuery(search.source), enabled: signedIn });
   const feed = useInfiniteQuery({
@@ -196,13 +207,8 @@ export default function ForYouPage() {
     search: { source: search.source, q: "", raw: false },
   };
 
-  const dismiss = (id: string) => {
-    setDismissed((current) => new Set(current).add(id));
-  };
-
   const refresh = () => {
-    setDismissed(new Set());
-    setSeed(newSeed());
+    restart();
     void client.invalidateQueries({ queryKey: tasteKey });
   };
 
@@ -233,15 +239,27 @@ export default function ForYouPage() {
                   ) : null}
                 </div>
                 {ready ? (
-                  <Button
-                    className="ml-auto"
-                    variant="outline"
-                    size="sm"
-                    disabled={feed.isFetching}
-                    onClick={refresh}
-                  >
-                    {m.for_you_refresh()}
-                  </Button>
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <Button
+                      variant="outline"
+                      aria-label={m.for_you_refresh()}
+                      disabled={feed.isFetching}
+                      onClick={refresh}
+                      className="h-[34px] gap-1.5 rounded-lg bg-card px-3 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <LuRefreshCw
+                        size={14}
+                        className={feed.isFetching ? "animate-spin motion-reduce:animate-none" : undefined}
+                      />
+                      <span className="max-[720px]:hidden">{m.for_you_refresh()}</span>
+                    </Button>
+                    <ViewSwitch
+                      value={style}
+                      onChange={setStyle}
+                    >
+                      <GridDensityControl />
+                    </ViewSwitch>
+                  </div>
                 ) : null}
               </div>
               {taste.data?.ready ? <Leanings taste={taste.data} /> : null}

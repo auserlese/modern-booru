@@ -1,3 +1,4 @@
+import type { LoaderFunctionArgs } from "react-router";
 import { dehydrate, type DehydratedState, type QueryClient } from "@tanstack/react-query";
 
 import { getQueryClient } from "./query-client";
@@ -19,6 +20,30 @@ export async function prefetch(run: (client: QueryClient) => Promise<unknown>): 
   }
 
   return { dehydrated: dehydrate(client) };
+}
+
+type RouteArgs = Pick<LoaderFunctionArgs, "params" | "request">;
+
+/**
+ * One description of what a route's page reads, as the two loaders a route can export. The server `loader` answers a
+ * first load with it. The `clientLoader` only starts the same requests in the browser's cache and returns at once, so
+ * moving to the page never waits on them and a prediction can start them early (`shared/lib/route-prefetch`).
+ */
+export function routePrefetch(preload: (client: QueryClient, args: RouteArgs) => Promise<unknown>) {
+  return {
+    loader: (args: RouteArgs) => prefetch((client) => preload(client, args)),
+    clientLoader: (args: RouteArgs): null => {
+      void (async () => {
+        try {
+          await preload(getQueryClient(), args);
+        } catch {
+          // Left to the page, which retries with its own error handling.
+        }
+      })();
+
+      return null;
+    },
+  };
 }
 
 /** Joins the dehydrated caches of every matched route into one, so a single boundary can hydrate them all. */

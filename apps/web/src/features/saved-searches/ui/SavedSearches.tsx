@@ -1,12 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { useAccount } from "~/entities/account";
 import {
-  createSavedSearch,
-  deleteSavedSearch,
-  savedSearchesKey,
   savedSearchesQuery,
+  useCreateSavedSearch,
+  useDeleteSavedSearch,
 } from "~/entities/saved-search";
 import { m } from "~/shared/i18n";
 import { NAME_MAX, useNameForm } from "~/shared/lib/name-form";
@@ -22,19 +21,19 @@ import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 /** The Account's saved searches for this Source, and a way to keep the search on screen. */
 export function SavedSearches({ search }: { search: BrowseParams }) {
   const { account } = useAccount();
-  const client = useQueryClient();
+  const createSavedSearch = useCreateSavedSearch();
+  const deleteSavedSearch = useDeleteSavedSearch();
   const saved = useQuery({ ...savedSearchesQuery(search.source), enabled: account !== null });
   const [naming, setNaming] = useState(false);
   const { register, handleSubmit, reset, formState } = useNameForm();
   const [error, setError] = useState<string | null>(null);
   const nameId = useId();
-  const refresh = () => client.invalidateQueries({ queryKey: savedSearchesKey });
 
   const save = handleSubmit(async ({ name }) => {
     setError(null);
 
     try {
-      await createSavedSearch({
+      await createSavedSearch.mutateAsync({
         source: search.source,
         name,
         q: search.q,
@@ -42,15 +41,13 @@ export function SavedSearches({ search }: { search: BrowseParams }) {
       });
       reset();
       setNaming(false);
-      await refresh();
     } catch (failure) {
       setError(describeError(failure, ""));
     }
   });
 
   const remove = async (id: string) => {
-    await deleteSavedSearch(id);
-    await refresh();
+    await deleteSavedSearch.mutateAsync(id);
   };
 
   return (

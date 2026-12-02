@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useCapture } from "~/shared/analytics";
 
-import { authApi } from "../api/auth-client";
+import { useLogIn, useLogOut } from "./use-account-mutations";
 import { forgetViewerData, meKey, meQuery } from "../api/account-queries";
 import type { Account } from "./types";
 
@@ -20,6 +20,8 @@ export function useAccount(): { account: Account | null; isPending: boolean } {
 export function useAuthActions() {
   const client = useQueryClient();
   const capture = useCapture();
+  const logInMutation = useLogIn();
+  const logOutMutation = useLogOut();
 
   const refresh = async () => {
     forgetViewerData(client);
@@ -29,7 +31,7 @@ export function useAuthActions() {
 
   return {
     logIn: async (identifier: string, password: string, rememberMe: boolean) => {
-      await authApi.logIn(identifier, password, rememberMe);
+      await logInMutation.mutateAsync({ identifier, password, rememberMe });
       capture("auth:session_start", {
         login_method: identifier.includes("@") ? "email" : "username",
         is_remembered: rememberMe,
@@ -37,7 +39,7 @@ export function useAuthActions() {
       await refresh();
     },
     logOut: async () => {
-      await authApi.logOut();
+      await logOutMutation.mutateAsync();
       await refresh();
     },
     /** After the emailed link signed the person in on the API side. */

@@ -18,8 +18,8 @@ import { useGridStyle } from "~/widgets/post-grid";
 
 import { type SortId, withSort } from "../model/sort";
 import { SortMenu } from "./SortMenu";
-import { ViewSwitch } from "./ViewSwitch";
 import { Tip } from "~/shared/ui/components/Tip";
+import { ViewSwitch } from "~/shared/ui/components/ViewSwitch";
 import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 const RAIL_KEYS = shortcuts.find((shortcut) => shortcut.id === "rail")?.display[0] ?? "";

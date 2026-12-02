@@ -2,11 +2,16 @@ import { useForesight } from "@foresightjs/react";
 import { type ComponentPropsWithRef, type Ref, useState } from "react";
 import { Link, NavLink, PrefetchPageLinks, type To } from "react-router";
 
+import { prefetchRouteData } from "~/shared/lib/route-prefetch";
+
 /** Pages whose route chunk a prediction already asked for, so a hundred links to one route ask once. */
 const warmed = new Set<string>();
 
 const pathOf = (to: To): string =>
   (typeof to === "string" ? to : (to.pathname ?? "")).split(/[?#]/)[0] ?? "";
+
+const hrefOf = (to: To): string =>
+  typeof to === "string" ? to : `${to.pathname ?? ""}${to.search ?? ""}`;
 
 /**
  * Registers a link with ForesightJS: when the pointer's trajectory, a keyboard focus or a scroll toward it says
@@ -21,6 +26,7 @@ function usePredictivePrefetch(to: To, enabled: boolean) {
     callback: () => {
       warmed.add(page);
       setAsked(true);
+      prefetchRouteData(hrefOf(to));
     },
   });
 

@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router";
 import { useState } from "react";
-import { authApi } from "~/entities/account";
+import { useResendVerification } from "~/entities/account";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { Button } from "~/shared/ui/primitives/button";
@@ -20,20 +20,18 @@ function VerifyInbox({ email, username }: { email: string; username: string }) {
   const { seconds, restart } = useCountdown();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const resendVerification = useResendVerification();
+  const busy = resendVerification.isPending;
 
   const resend = async () => {
     setError(undefined);
-    setBusy(true);
 
     try {
-      await authApi.resendVerification(email);
+      await resendVerification.mutateAsync(email);
       setSent(true);
       restart();
     } catch (failure: unknown) {
       setError(describeAuthError(failure));
-    } finally {
-      setBusy(false);
     }
   };
 

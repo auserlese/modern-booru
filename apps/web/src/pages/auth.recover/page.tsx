@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { authApi } from "~/entities/account";
+import { useRequestPasswordReset } from "~/entities/account";
 import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
@@ -32,7 +32,8 @@ export default function RecoverPage() {
   const [sentTo, setSentTo] = useState<string>();
   const [resent, setResent] = useState(false);
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const requestReset = useRequestPasswordReset();
+  const busy = requestReset.isPending;
   const capture = useCapture();
   const form = useForm<z.input<typeof schema>>({
     resolver: zodResolver(schema),
@@ -42,11 +43,10 @@ export default function RecoverPage() {
   const { seconds, restart } = useCountdown();
 
   const send = async (address: string) => {
-    setBusy(true);
     setError(undefined);
 
     try {
-      await authApi.requestReset(address);
+      await requestReset.mutateAsync(address);
       capture("auth:password_reset_request_submit");
       setSentTo(address);
       restart();
@@ -56,8 +56,6 @@ export default function RecoverPage() {
       setError(describeAuthError(failure));
 
       return false;
-    } finally {
-      setBusy(false);
     }
   };
 

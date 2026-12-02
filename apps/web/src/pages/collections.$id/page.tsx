@@ -1,5 +1,5 @@
 import { sumBy } from "es-toolkit";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Outlet, useNavigate, useParams } from "react-router";
 import { LuX } from "react-icons/lu";
@@ -8,11 +8,10 @@ import { useAccount } from "~/entities/account";
 import {
   FAVORITES,
   collectionItemsQuery,
-  collectionsKey,
-  deleteCollection,
   favoritesOf,
-  renameCollection,
   useCollections,
+  useDeleteCollection,
+  useRenameCollection,
   useSetMembership,
 } from "~/entities/collection";
 import { GridMedia, PostThumb, TileButton } from "~/entities/post";
@@ -41,6 +40,7 @@ import { LoginNeeded } from "~/entities/collection";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { routePrefetch } from "~/shared/api";
 
 function Item({
   item,
@@ -106,8 +106,9 @@ function Item({
 }
 
 function Head({ id, title, itemCount }: { id: string; title: string; itemCount: number | null }) {
-  const client = useQueryClient();
   const navigate = useNavigate();
+  const rename = useRenameCollection();
+  const destroy = useDeleteCollection();
   const [renaming, setRenaming] = useState(false);
   const { register, handleSubmit, reset, formState } = useNameForm(title);
   const [confirming, setConfirming] = useState(false);
@@ -118,8 +119,7 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
     setError(null);
 
     try {
-      await renameCollection(id, name);
-      await client.invalidateQueries({ queryKey: collectionsKey });
+      await rename.mutateAsync({ id, name });
       setRenaming(false);
     } catch (failure) {
       setError(describeError(failure, ""));
@@ -127,8 +127,7 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
   });
 
   const remove = async () => {
-    await deleteCollection(id);
-    await client.invalidateQueries({ queryKey: collectionsKey });
+    await destroy.mutateAsync(id);
     void navigate("/collections", { replace: true });
   };
 
@@ -212,6 +211,14 @@ function Head({ id, title, itemCount }: { id: string; title: string; itemCount: 
     </div>
   );
 }
+
+/** The first page of the Collection. */
+const route = routePrefetch(async (client, { params }) => {
+  await client.prefetchInfiniteQuery({ ...collectionItemsQuery(params.id ?? ""), pages: 1 });
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta = () => pageMeta(m.meta_collection(), { noindex: true });

@@ -10,6 +10,9 @@ export const tasteKey = ["taste"] as const;
 
 export const FOR_YOU_PAGE_SIZE = GRID_PAGE_SIZE;
 
+/** How long a feed counts as fresh; the session that picked its seed lives as long. */
+export const FOR_YOU_STALE_TIME = inMilliseconds(10, TIME_UNIT.MINUTE);
+
 const firstPage = (): string | undefined => undefined;
 
 /** One pool of ranked Posts per Source and seed: a new seed asks the Source something new. */
@@ -27,7 +30,7 @@ export const forYouQuery = (source: SourceId, seed: string) =>
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchOnWindowFocus: false,
-    staleTime: inMilliseconds(10, TIME_UNIT.MINUTE),
+    staleTime: FOR_YOU_STALE_TIME,
   });
 
 export const tasteQuery = (source: SourceId) =>

@@ -8,7 +8,7 @@ import { m } from "~/shared/i18n";
 import { pageMeta } from "~/shared/lib/page-meta";
 import { publicOrigin } from "~/shared/lib/public-origin";
 import { postIdFromRoute } from "~/shared/lib/routes";
-import { PostDetailRoute, usePostList } from "~/widgets/post-detail";
+import { PostDetailRoute, postDetailClientLoader, usePostList } from "~/widgets/post-detail";
 
 type Seo = { title: string; image: string | null; origin: string };
 
@@ -43,11 +43,11 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<P
   return { ...prefetched, seo };
 }
 
-/** Moving between Posts in the grid never asks the server: the title comes from the card already on screen. */
-export function clientLoader({ params }: { params: { source?: string; postId?: string } }): { seo: Seo } {
-  const id = postIdFromRoute(params.source, params.postId ?? "");
+/** Moving between Posts in the grid starts the Post's request and shows the title from the card already on screen. */
+export function clientLoader(args: Parameters<typeof postDetailClientLoader>[0]): { seo: Seo } {
+  postDetailClientLoader(args);
 
-  return { seo: { title: titleFromGrid(id), image: null, origin: "" } };
+  return { seo: { title: titleFromGrid(postIdFromRoute(args.params.source, args.params.postId ?? "")), image: null, origin: "" } };
 }
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export

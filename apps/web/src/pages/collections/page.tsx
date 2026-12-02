@@ -1,8 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAccount } from "~/entities/account";
-import { collectionsKey, createCollection, useCollections } from "~/entities/collection";
+import { collectionsQuery, useCollections, useCreateCollection } from "~/entities/collection";
 import type { Collection } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { NAME_MAX, useNameForm } from "~/shared/lib/name-form";
@@ -17,6 +16,7 @@ import { LoginNeeded } from "~/entities/collection";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { routePrefetch } from "~/shared/api";
 
 function Cover({ collection }: { collection: Collection }) {
   return (
@@ -35,7 +35,7 @@ function Cover({ collection }: { collection: Collection }) {
 }
 
 function NewCollection() {
-  const client = useQueryClient();
+  const create = useCreateCollection();
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, reset, formState } = useNameForm();
 
@@ -43,9 +43,8 @@ function NewCollection() {
     setError(null);
 
     try {
-      await createCollection(name);
+      await create.mutateAsync(name);
       reset();
-      await client.invalidateQueries({ queryKey: collectionsKey });
     } catch (failure) {
       setError(describeError(failure, ""));
     }
@@ -76,6 +75,14 @@ function NewCollection() {
     </form>
   );
 }
+
+/** The Collections list. */
+const route = routePrefetch(async (client) => {
+  await client.prefetchQuery(collectionsQuery);
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta = () => pageMeta(m.collections_title(), { noindex: true });

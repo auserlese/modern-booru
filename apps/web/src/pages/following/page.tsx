@@ -5,15 +5,14 @@ import { Outlet } from "react-router";
 
 import { useAccount, usePreferences } from "~/entities/account";
 import {
-  deleteFollow,
   feedKey,
   feedQuery,
-  feedSummaryKey,
   feedSummaryQuery,
   followsKey,
   followsQuery,
-  markFeedSeen,
-  markFeedSeenAll,
+  useDeleteFollow,
+  useMarkFeedSeen,
+  useMarkFeedSeenAll,
 } from "~/entities/follow";
 import { PostThumb } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
@@ -30,6 +29,7 @@ import { AppHeader } from "~/widgets/app-header";
 import type { PostListContext } from "~/widgets/post-detail";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { routePrefetch } from "~/shared/api";
 
 const stateText = (follow: Follow, sourceName: string) =>
   ({
@@ -48,13 +48,14 @@ const kindText = (follow: Follow) =>
 
 function Manage({ follows, sourceName }: { follows: Follow[]; sourceName: (id: string) => string }) {
   const client = useQueryClient();
+  const deleteFollow = useDeleteFollow();
   const [error, setError] = useState<string | null>(null);
 
   const remove = async (follow: Follow) => {
     setError(null);
 
     try {
-      await deleteFollow(follow.id);
+      await deleteFollow.mutateAsync(follow.id);
       await Promise.all([
         client.invalidateQueries({ queryKey: followsKey }),
         client.invalidateQueries({ queryKey: feedKey }),
@@ -123,13 +124,27 @@ function LoginNeeded() {
   );
 }
 
-/** The Following tab: what the Account's follows found, newest first across every Source. */
+/** The follows, the unseen count and the first page of the feed. */
+const route = routePrefetch(async (client) => {
+  await Promise.all([
+    client.prefetchQuery(followsQuery),
+    client.prefetchQuery(feedSummaryQuery),
+    client.prefetchInfiniteQuery({ ...feedQuery, pages: 1 }),
+  ]);
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
+
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta = () => pageMeta(m.nav_following(), { noindex: true });
 
+/** The Following tab: what the Account's follows found, newest first across every Source. */
 export default function FollowingPage() {
   const { account, isPending } = useAccount();
   const client = useQueryClient();
+  const markFeedSeen = useMarkFeedSeen();
+  const markFeedSeenAll = useMarkFeedSeenAll();
   const { preferences } = usePreferences();
   const signedIn = account !== null;
   const sources = useQuery(sourcesQuery);
@@ -169,15 +184,10 @@ export default function FollowingPage() {
           }
         : data
     );
-    void markFeedSeen([postId])
-      .then(() => client.invalidateQueries({ queryKey: feedSummaryKey }))
-      .catch(() => undefined);
+    markFeedSeen.mutate([postId]);
   };
 
-  const markAll = async () => {
-    await markFeedSeenAll();
-    await client.invalidateQueries({ queryKey: feedKey });
-  };
+  const markAll = () => markFeedSeenAll.mutateAsync();
 
   return (
     <div className="mx-auto max-w-[1800px] px-4">

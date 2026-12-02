@@ -4,7 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router";
 import { z } from "zod";
 
-import { authApi, useAccount } from "~/entities/account";
+import { useAccount, useSignUp } from "~/entities/account";
 import {
   StrengthMeter,
   describeAuthError,
@@ -35,6 +35,7 @@ function RegisterForm() {
   const navigate = useNavigate();
   const capture = useCapture();
   const [error, setError] = useState<string>();
+  const signUp = useSignUp();
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { username: "", email: "", password: "", confirm: "" },
@@ -47,7 +48,7 @@ function RegisterForm() {
     setError(undefined);
 
     try {
-      await authApi.signUp({ username, email, password });
+      await signUp.mutateAsync({ username, email, password });
       capture("auth:account_create", { signup_method: "email" });
       await navigate(`/auth/verify?email=${email}&username=${username}`);
     } catch (failure: unknown) {

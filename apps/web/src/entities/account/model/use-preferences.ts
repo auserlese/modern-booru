@@ -6,14 +6,13 @@ import { useCapture } from "~/shared/analytics";
 import { ANONYMOUS_OWNER, localPreferencesStore } from "~/shared/storage";
 
 import {
-  disableSafeMode,
   forgetViewerData,
   meKey,
-  putPreferences,
   readPreferencesState,
   writePreferencesState,
 } from "../api/account-queries";
 import type { Preferences } from "./types";
+import { useDisableSafeMode, usePutPreferences } from "./use-account-mutations";
 import { useAccount, useMe } from "./use-account";
 
 export const defaultPreferences: Preferences = zPreferencesDto.parse({});
@@ -45,6 +44,8 @@ export type PreferencesApi = {
  */
 export function usePreferences(): PreferencesApi {
   const client = useQueryClient();
+  const { mutateAsync: putPreferences } = usePutPreferences();
+  const { mutateAsync: disableSafeMode } = useDisableSafeMode();
   const capture = useCapture();
   const { account } = useAccount();
   const local = useSyncExternalStore(
@@ -113,7 +114,7 @@ export function usePreferences(): PreferencesApi {
         }, SAVE_DELAY_MS),
       };
     },
-    [accountId, capture, client]
+    [accountId, capture, client, putPreferences]
   );
 
   const turnSafeModeOff = useCallback(async () => {
@@ -124,7 +125,7 @@ export function usePreferences(): PreferencesApi {
     writePreferencesState(client, () => saved);
     localPreferencesStore.write({ owner, preferences: saved.preferences });
     forgetViewerData(client);
-  }, [capture, client, owner]);
+  }, [capture, client, disableSafeMode, owner]);
 
   return {
     preferences,

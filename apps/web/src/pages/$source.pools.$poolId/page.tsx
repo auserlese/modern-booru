@@ -22,6 +22,7 @@ import { buttonVariants } from "~/shared/ui/primitives/button";
 import { type PostListContext, PostDetailRoute } from "~/widgets/post-detail";
 import type { MetaFunction } from "react-router";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { routePrefetch } from "~/shared/api";
 
 /** Posts still ahead when the next page of the Pool is asked for. */
 const PREFETCH_AHEAD = 4;
@@ -30,6 +31,16 @@ const PREFETCH_AHEAD = 4;
  * One Pool, over the Pools list. It hands the Post detail the Pool's own order, its strip of thumbnails as the
  * dialog's footer, and opens the first Post when the address names the Pool alone.
  */
+/** The Pool and the first page of its Posts. */
+const route = routePrefetch(async (client, { params }) => {
+  const id = params.poolId ?? "";
+
+  await Promise.all([client.prefetchQuery(poolQuery(id)), client.prefetchInfiniteQuery({ ...poolPostsQuery(id), pages: 1 })]);
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
+
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta: MetaFunction = ({ params }) => pageMeta(m.meta_pool({ id: params.poolId ?? "" }));
 

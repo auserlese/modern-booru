@@ -1,11 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAccount } from "~/entities/account";
 import {
-  collectionsKey,
-  createCollection,
   useCollections,
+  useCreateCollection,
   useMemberships,
   useSetMembership,
 } from "~/entities/collection";
@@ -22,7 +20,7 @@ import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 export function CollectionPicker({ postId, ready = true }: { postId: string; ready?: boolean }) {
   const { account } = useAccount();
   const capture = useCapture();
-  const client = useQueryClient();
+  const createCollection = useCreateCollection();
   const collections = useCollections(account !== null);
   const memberships = useMemberships([postId], account !== null && ready);
   const setMembership = useSetMembership();
@@ -66,10 +64,9 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
     setFailed(false);
 
     try {
-      const created = await createCollection(name);
+      const created = await createCollection.mutateAsync(name);
 
       reset();
-      await client.invalidateQueries({ queryKey: collectionsKey });
       await setMembership(postId, created.id, true);
       capture("collection:collection_create");
       capture("collection:item_add", { source_id: sourceOfPostId(postId) });

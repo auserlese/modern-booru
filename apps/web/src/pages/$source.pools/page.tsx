@@ -9,7 +9,7 @@ import { KeyRequired } from "~/features/source-keys";
 import { ApiError, type Pool } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { useBrowseParams } from "~/shared/lib/browse-params";
-import { poolHref } from "~/shared/lib/routes";
+import { isSourceId, poolHref } from "~/shared/lib/routes";
 import { useDebounced } from "~/shared/lib/use-debounced";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
@@ -19,6 +19,7 @@ import { Input } from "~/shared/ui/primitives/input";
 import { AppHeader } from "~/widgets/app-header";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { routePrefetch } from "~/shared/api";
 
 /** A stable colour per name, for a pool that has no cover. */
 function swatch(name: string): string {
@@ -75,6 +76,19 @@ function PoolCard({ pool }: { pool: Pool }) {
 }
 
 /** The Pools tab. One Pool's Posts open over it through the Outlet, the same detail view as everywhere else. */
+/** The first page of the Pools the address asks for. */
+const route = routePrefetch(async (client, { params, request }) => {
+  const { source } = params;
+  const name = new URL(request.url).searchParams.get("name") ?? "";
+
+  if (isSourceId(source)) {
+    await client.prefetchInfiniteQuery({ ...poolsQuery({ source, name }), pages: 1 });
+  }
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
+
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta: MetaFunction = ({ params }) => pageMeta(m.nav_pools(), { description: m.seo_pools_description({ source: params.source ?? "" }) });
 

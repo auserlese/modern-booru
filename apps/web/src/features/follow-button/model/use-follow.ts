@@ -4,11 +4,11 @@ import { followKey } from "@unibooru/query";
 import { useAccount } from "~/entities/account";
 import {
   type FollowTarget,
-  createFollow,
-  deleteFollow,
   feedKey,
   followsKey,
   followsQuery,
+  useCreateFollow,
+  useDeleteFollow,
 } from "~/entities/follow";
 import { useCapture } from "~/shared/analytics";
 import { patchFollow } from "~/shared/api";
@@ -33,6 +33,8 @@ export function useFollow(target: FollowTarget | null, known?: KnownFollow): Fol
   const { account } = useAccount();
   const capture = useCapture();
   const client = useQueryClient();
+  const createFollow = useCreateFollow();
+  const deleteFollow = useDeleteFollow();
   const follows = useQuery({ ...followsQuery, enabled: account !== null && known === undefined });
   const key = target ? followKey(target.q, target.kind === "search" && target.raw) : null;
   const existingId =
@@ -54,11 +56,11 @@ export function useFollow(target: FollowTarget | null, known?: KnownFollow): Fol
       }
 
       if (existingId) {
-        await deleteFollow(existingId);
+        await deleteFollow.mutateAsync(existingId);
         patchFollow(client, target, null);
         capture("follow:follow_delete", { target_kind: target.kind });
       } else {
-        const created = await createFollow(target);
+        const created = await createFollow.mutateAsync(target);
 
         patchFollow(client, target, { id: created.id });
         capture("follow:follow_create", { target_kind: target.kind });

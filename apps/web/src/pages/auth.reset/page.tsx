@@ -4,7 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useSearchParams } from "react-router";
 import type { z } from "zod";
 
-import { authApi } from "~/entities/account";
+import { useResetPassword } from "~/entities/account";
 import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
@@ -23,6 +23,7 @@ import { pageMeta } from "~/shared/lib/page-meta";
 
 function ResetForm({ token }: { token: string | null }) {
   const [error, setError] = useState<string>();
+  const resetPassword = useResetPassword();
   const [done, setDone] = useState(false);
   const capture = useCapture();
   const form = useForm<z.input<typeof newPasswordSchema>>({
@@ -69,7 +70,7 @@ function ResetForm({ token }: { token: string | null }) {
     setError(undefined);
 
     try {
-      await authApi.resetPassword(token, password);
+      await resetPassword.mutateAsync({ token, password });
       capture("auth:password_reset_submit");
       setDone(true);
     } catch (failure: unknown) {

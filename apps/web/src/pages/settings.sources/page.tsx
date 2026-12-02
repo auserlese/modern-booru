@@ -23,6 +23,7 @@ import {
 import { HistoryStatus } from "~/features/history-setup";
 import { type SourceRow, useSourceRows } from "~/features/source-keys";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { routePrefetch } from "~/shared/api";
 
 const untilText = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -148,6 +149,14 @@ function Row({ row, active, onBrowse }: { row: SourceRow; active: boolean; onBro
 }
 
 /** The "Sources and API keys" tab: every Source, signed in or not. Keys are added only through each Source's setup. */
+/** Where each Source's history import stands. */
+const route = routePrefetch(async (client) => {
+  await client.prefetchQuery(historyQuery);
+});
+
+export const loader = route.loader;
+export const clientLoader = route.clientLoader;
+
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta = () => pageMeta(m.meta_sources(), { noindex: true });
 

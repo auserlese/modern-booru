@@ -1,4 +1,3 @@
-import { zImportLocalDataResponse } from "@unibooru/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 
@@ -6,8 +5,9 @@ import { useAccount } from "~/entities/account";
 import { collectionsKey, membershipKey } from "~/entities/collection";
 import { blacklistKey } from "~/entities/blacklist";
 import { useCapture } from "~/shared/analytics";
-import { http, request } from "~/shared/api";
 import { m } from "~/shared/i18n";
+
+import { useImportLocal } from "../model/use-import-local";
 import { importDecisions, localBlacklist, localFavorites } from "~/shared/storage";
 import { Button } from "~/shared/ui/primitives/button";
 import {
@@ -16,8 +16,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "~/shared/ui/primitives/dialog";
-
-const BATCH = 50;
 
 type Phase = "asking" | "working" | "done" | "failed";
 
@@ -29,6 +27,7 @@ export function ImportLocalDialog() {
   const { account } = useAccount();
   const capture = useCapture();
   const client = useQueryClient();
+  const importLocal = useImportLocal();
   const favorites = useSyncExternalStore(
     localFavorites.subscribe,
     localFavorites.read,
@@ -59,28 +58,10 @@ export function ImportLocalDialog() {
 
   const run = async () => {
     setPhase("working");
-    let added = 0;
-    let skipped = 0;
 
     try {
       const entries = blacklist.map((entry) => ({ term: entry.term, source: entry.source }));
-
-      for (let at = 0; at < Math.max(favorites.length, 1); at += BATCH) {
-        // eslint-disable-next-line no-await-in-loop -- batches go one after another, within the API rate limit
-        const result = await request(
-          zImportLocalDataResponse,
-          http
-            .url("/import/local")
-            .json({
-              favorites: favorites.slice(at, at + BATCH),
-              blacklist: at === 0 ? entries : [],
-            })
-            .post()
-        );
-
-        added += result.favoritesAdded + result.blacklistAdded;
-        skipped += result.favoritesSkipped + result.blacklistSkipped;
-      }
+      const { added, skipped } = await importLocal.mutateAsync({ favorites, blacklist: entries });
 
       localFavorites.clear();
       localBlacklist.clear();

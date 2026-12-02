@@ -1,4 +1,4 @@
-import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
 import type { Collection } from "~/shared/api";
@@ -55,27 +55,34 @@ export function useCollections(signedIn: boolean) {
 export const favoritesOf = (collections: readonly Collection[] | undefined) =>
   collections?.find((collection) => collection.kind === "favorites");
 
+type MembershipChange = { postId: string; collectionId: string; member: boolean };
+
 /** Add or remove a Post from a Collection, instantly in the UI, then on the server; a failure puts it back. */
 export function useSetMembership() {
   const client = useQueryClient();
+  const { mutateAsync } = useMutation({
+    mutationFn: async ({ postId, collectionId, member }: MembershipChange) => {
+      await (member
+        ? addCollectionItem(collectionId, postId)
+        : removeCollectionItem(collectionId, postId));
+    },
+    onMutate: ({ postId, collectionId, member }) => {
+      patchMembership(client, postId, collectionId, member);
+    },
+    onError: (_error, { postId, collectionId, member }) => {
+      patchMembership(client, postId, collectionId, !member);
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: collectionsKey }),
+        client.invalidateQueries({ queryKey: collectionItemsKey }),
+      ]),
+  });
 
   return useCallback(
-    async (postId: string, collectionId: string, member: boolean) => {
-      patchMembership(client, postId, collectionId, member);
-
-      try {
-        await (member
-          ? addCollectionItem(collectionId, postId)
-          : removeCollectionItem(collectionId, postId));
-      } catch (error) {
-        patchMembership(client, postId, collectionId, !member);
-        throw error;
-      } finally {
-        void client.invalidateQueries({ queryKey: collectionsKey });
-        void client.invalidateQueries({ queryKey: collectionItemsKey });
-      }
-    },
-    [client]
+    (postId: string, collectionId: string, member: boolean) =>
+      mutateAsync({ postId, collectionId, member }),
+    [mutateAsync]
   );
 }
 

@@ -3,10 +3,10 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import { useAccount } from "~/entities/account";
 import {
-  addBlacklistEntry,
   blacklistKey,
   blacklistQuery,
-  removeBlacklistEntry,
+  useAddBlacklistEntry,
+  useRemoveBlacklistEntry,
 } from "~/entities/blacklist";
 import { useCapture } from "~/shared/analytics";
 import type { BlacklistEntry, SourceId } from "~/shared/api";
@@ -47,6 +47,8 @@ function useRefreshViewerLists() {
 export function useBlacklist(): BlacklistApi {
   const client = useQueryClient();
   const { account } = useAccount();
+  const addEntry = useAddBlacklistEntry();
+  const removeEntry = useRemoveBlacklistEntry();
   const refreshLists = useRefreshViewerLists();
   const capture = useCapture();
   const server = useQuery({ ...blacklistQuery, enabled: account !== null });
@@ -65,7 +67,7 @@ export function useBlacklist(): BlacklistApi {
         return;
       }
 
-      const created = await addBlacklistEntry(term, source);
+      const created = await addEntry.mutateAsync({ term, source });
 
       client.setQueryData<{ items: BlacklistEntry[] }>(blacklistKey, (old) => ({
         items: [...(old?.items ?? []).filter((entry) => entry.id !== created.id), created],
@@ -73,7 +75,7 @@ export function useBlacklist(): BlacklistApi {
       capture("blacklist:tag_add", { is_global: source === null });
       refreshLists();
     },
-    [account, capture, client, refreshLists]
+    [account, addEntry, capture, client, refreshLists]
   );
 
   const remove = useCallback(
@@ -90,14 +92,14 @@ export function useBlacklist(): BlacklistApi {
       }));
 
       try {
-        await removeBlacklistEntry(row.key);
+        await removeEntry.mutateAsync(row.key);
         capture("blacklist:tag_remove", { is_global: row.source === null });
       } finally {
         void client.invalidateQueries({ queryKey: blacklistKey });
         refreshLists();
       }
     },
-    [account, capture, client, refreshLists]
+    [account, capture, client, refreshLists, removeEntry]
   );
 
   const rows: BlacklistRow[] = account

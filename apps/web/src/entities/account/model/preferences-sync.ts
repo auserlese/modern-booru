@@ -2,8 +2,9 @@ import { useEffect } from "react";
 
 import { ANONYMOUS_OWNER, applyTheme, localPreferencesStore } from "~/shared/storage";
 
-import { meKey, putPreferences, writePreferencesState } from "../api/account-queries";
+import { meKey, writePreferencesState } from "../api/account-queries";
 import { defaultPreferences, usePreferences } from "./use-preferences";
+import { usePutPreferences } from "./use-account-mutations";
 import { useAccount, useMe } from "./use-account";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -14,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
  */
 export function usePreferencesSync(): void {
   const client = useQueryClient();
+  const { mutateAsync: putPreferences } = usePutPreferences();
   const { account } = useAccount();
   const { preferences } = usePreferences();
   const accountId = account?.id;
@@ -48,5 +50,5 @@ export function usePreferencesSync(): void {
     ) {
       localPreferencesStore.write({ owner: accountId, preferences: state.preferences });
     }
-  }, [accountId, state, client]);
+  }, [accountId, state, client, putPreferences]);
 }

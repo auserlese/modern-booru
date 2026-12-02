@@ -1,7 +1,3 @@
 export { type BlacklistMode, applyLocalBlacklist } from "./model/apply-local";
-export {
-  addBlacklistEntry,
-  blacklistKey,
-  blacklistQuery,
-  removeBlacklistEntry,
-} from "./api/blacklist-queries";
+export { blacklistKey, blacklistQuery } from "./api/blacklist-queries";
+export { useAddBlacklistEntry, useRemoveBlacklistEntry } from "./model/use-blacklist-mutations";

@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+import { usePostHog } from "@posthog/react";
 
 import { useAccount } from "~/entities/account";
 import {
@@ -26,6 +27,7 @@ export type Favorites = {
  */
 export function useFavorites(postIds: readonly string[]): Favorites {
   const { account } = useAccount();
+  const posthog = usePostHog();
   const collections = useCollections(account !== null);
   const memberships = useMemberships(postIds, account !== null);
   const setMembership = useSetMembership();
@@ -47,19 +49,23 @@ export function useFavorites(postIds: readonly string[]): Favorites {
 
   const toggle = useCallback(
     async (postId: string) => {
+      const wasFavorite = isFavorite(postId);
+
       if (!account) {
-        if (localFavorites.read().includes(postId)) {
+        if (wasFavorite) {
           localFavorites.remove(postId);
         } else {
           localFavorites.add(postId);
         }
 
+        posthog?.capture(wasFavorite ? "favorite_removed" : "favorite_added");
         return;
       }
 
       // Without the list yet, the answer is not known; the id "favorites" works for the write but not for the state.
       try {
-        await setMembership(postId, favoritesId ?? FAVORITES, !isFavorite(postId));
+        await setMembership(postId, favoritesId ?? FAVORITES, !wasFavorite);
+        posthog?.capture(wasFavorite ? "favorite_removed" : "favorite_added");
       } catch {
         toast.error(m.favorite_failed());
       } finally {
@@ -67,7 +73,7 @@ export function useFavorites(postIds: readonly string[]): Favorites {
         void client.invalidateQueries({ queryKey: postActionsKey });
       }
     },
-    [account, client, favoritesId, isFavorite, setMembership]
+    [account, client, favoritesId, isFavorite, posthog, setMembership]
   );
 
   return { isFavorite, toggle };

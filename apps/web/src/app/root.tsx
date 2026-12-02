@@ -4,12 +4,13 @@ import "@fontsource-variable/jetbrains-mono";
 import "~/app/styles/global.css";
 
 import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches, useNavigation, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
+import { usePostHog } from "@posthog/react";
 
 import { withRequestContext } from "./request-context.server";
 import { dehydratedOf, getQueryClient, mergeDehydrated, prefetch } from "~/shared/api";
-import { meQuery, usePreferences, usePreferencesSync } from "~/entities/account";
+import { meQuery, useAccount, usePreferences, usePreferencesSync } from "~/entities/account";
 import { sourcesQuery } from "~/entities/source";
 import { ImportLocalDialog } from "~/features/import-local";
 import { LiveUpdates } from "~/features/live-updates";
@@ -153,6 +154,40 @@ function PreferencesSync() {
   return null;
 }
 
+/** Keeps the browser analytics identity aligned with the authenticated account session. */
+function PostHogIdentity() {
+  const { account, isPending } = useAccount();
+  const posthog = usePostHog();
+  const previousAccountId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (isPending) {
+      return;
+    }
+
+    const accountId = account?.id ?? null;
+
+    if (accountId === previousAccountId.current) {
+      return;
+    }
+
+    if (previousAccountId.current) {
+      posthog?.reset();
+    }
+
+    if (account) {
+      posthog?.identify(account.id, {
+        email: account.email,
+        username: account.username,
+      });
+    }
+
+    previousAccountId.current = accountId;
+  }, [account, isPending, posthog]);
+
+  return null;
+}
+
 function NavigationProgress() {
   const navigation = useNavigation();
 
@@ -181,6 +216,7 @@ export default function Root() {
       <QueryClientProvider client={client}>
         <TooltipProvider delay={250}>
           <PreferencesSync />
+          <PostHogIdentity />
           <NavigationProgress />
           <LiveUpdates />
           <ImportLocalDialog />

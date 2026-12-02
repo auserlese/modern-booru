@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { usePostHog } from "@posthog/react";
 import { useState } from "react";
 
 import { useAccount } from "~/entities/account";
@@ -19,6 +20,7 @@ import { InputWithAction } from "~/shared/ui/components/InputWithAction";
 /** `ready` is false while the Post is only the grid's copy: what the Account holds comes with the real answer. */
 export function CollectionPicker({ postId, ready = true }: { postId: string; ready?: boolean }) {
   const { account } = useAccount();
+  const posthog = usePostHog();
   const client = useQueryClient();
   const collections = useCollections(account !== null);
   const memberships = useMemberships([postId], account !== null && ready);
@@ -48,9 +50,13 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
 
   const toggle = (collectionId: string, member: boolean) => {
     setFailed(false);
-    setMembership(postId, collectionId, member).catch(() => {
-      setFailed(true);
-    });
+    setMembership(postId, collectionId, member)
+      .then(() => {
+        posthog?.capture(member ? "collection_membership_added" : "collection_membership_removed");
+      })
+      .catch(() => {
+        setFailed(true);
+      });
   };
 
   const createAndAdd = handleSubmit(async ({ name }) => {
@@ -62,6 +68,8 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
       reset();
       await client.invalidateQueries({ queryKey: collectionsKey });
       await setMembership(postId, created.id, true);
+      posthog?.capture("collection_created");
+      posthog?.capture("collection_membership_added");
     } catch {
       setFailed(true);
     }

@@ -10,6 +10,7 @@ import {
   tagTerm,
 } from "@unibooru/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { usePostHog } from "@posthog/react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { LuSearch, LuX } from "react-icons/lu";
@@ -61,6 +62,7 @@ export function SearchBox({
   trailing?: ReactNode;
 }) {
   const { source, q, raw } = useBrowseParams();
+  const posthog = usePostHog();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -92,6 +94,10 @@ export function SearchBox({
     void navigate(browseHref({ source, q: serialize(next), raw }));
   };
 
+  const captureSearch = (termCount: number, mode: "raw" | "tag") => {
+    posthog?.capture("search_performed", { source_id: source, term_count: termCount, search_mode: mode });
+  };
+
   const commitText = (text: string) => {
     const { query: typed } = parse(text);
 
@@ -100,6 +106,7 @@ export function SearchBox({
     }
 
     go(typed.terms.reduce<Query>((all, term) => addTerm(all, term), query));
+    captureSearch(typed.terms.length, "tag");
     setDraft("");
     setActive(-1);
   };
@@ -107,6 +114,7 @@ export function SearchBox({
   const pick = (tag: Tag) => {
     queryClient.setQueryData(tagQuery(source, tag.name).queryKey, tag);
     go(addTerm(query, tagTerm(tag.name, wanted?.mode ?? "and")));
+    captureSearch(1, "tag");
     setDraft("");
     setActive(-1);
   };
@@ -135,9 +143,12 @@ export function SearchBox({
             event.preventDefault();
             const text = new FormData(event.currentTarget).get("q");
 
-            void navigate(
-              browseHref({ source, q: typeof text === "string" ? text.trim() : "", raw: true })
-            );
+            const queryText = typeof text === "string" ? text.trim() : "";
+
+            void navigate(browseHref({ source, q: queryText, raw: true }));
+            if (queryText) {
+              captureSearch(1, "raw");
+            }
           }}
         >
           <InputGroup

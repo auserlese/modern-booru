@@ -6,6 +6,10 @@ import { renderToPipeableStream } from "react-dom/server";
 import { type EntryContext, ServerRouter } from "react-router";
 
 import { contentSecurityPolicy, createNonce } from "./csp.server";
+import { posthogServerLogger } from "./lib/posthog-logs.server";
+import { handleError } from "./lib/posthog.server";
+
+export { handleError };
 
 const ABORT_DELAY_MS = 10_000;
 
@@ -21,6 +25,10 @@ export default function handleRequest(
     const nonce = createNonce();
     // A crawler gets the whole page; a browser gets the shell at once and the rest streamed in.
     const readyOption = isbot(request.headers.get("user-agent")) ? "onAllReady" : "onShellReady";
+    posthogServerLogger?.emit({
+      severityText: "info",
+      body: "server_render_started",
+    });
 
     if (process.env.NODE_ENV === "production") {
       responseHeaders.set("Content-Security-Policy", contentSecurityPolicy(nonce));
@@ -40,6 +48,10 @@ export default function handleRequest(
         nonce,
         [readyOption]() {
           shellRendered = true;
+          posthogServerLogger?.emit({
+            severityText: "info",
+            body: "server_render_shell_ready",
+          });
 
           const body = new PassThrough();
           const stream = createReadableStreamFromReadable(body);
@@ -49,15 +61,24 @@ export default function handleRequest(
           pipe(body);
         },
         onShellError(error: unknown) {
+          posthogServerLogger?.emit({
+            severityText: "error",
+            body: "server_render_shell_failed",
+          });
           reject(error instanceof Error ? error : new Error(String(error)));
         },
         onError(error: unknown) {
           status = 500;
 
-          // Errors after the shell was sent are logged; the stream cannot change its status any more.
+          // Errors after the shell was sent cannot change the response status, so React Router
+          // does not call its exported handler for them. Send them through the same handler here.
           if (shellRendered) {
-            // oxlint-disable-next-line no-console -- the server's only log of a render that failed mid-stream
-            console.error(error);
+            if (handleError) {
+              void handleError(error, { request });
+            } else {
+              // oxlint-disable-next-line no-console -- preserves the existing server render error log
+              console.error(error);
+            }
           }
         },
       }

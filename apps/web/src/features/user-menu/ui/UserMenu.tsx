@@ -1,4 +1,5 @@
 import { LuBadgeInfo, LuHeart, LuLibrary, LuLogOut, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
+import { usePostHog } from "@posthog/react";
 import { Avatar, useAccount, useAuthActions } from "~/entities/account";
 import { useLocation } from "react-router";
 import { withReturnTo } from "~/shared/lib/return-to";
@@ -15,6 +16,7 @@ import { AppLink } from "~/shared/ui/components/app-link";
 /** The avatar menu for an Account, or a Log in link for a visitor. */
 export function UserMenu() {
   const { account, isPending } = useAccount();
+  const posthog = usePostHog();
   const { logOut } = useAuthActions();
   const location = useLocation();
 
@@ -93,6 +95,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
+            posthog?.capture("user_logged_out");
             void logOut();
           }}
         >

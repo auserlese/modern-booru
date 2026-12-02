@@ -30,6 +30,9 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
+    ssr: {
+      noExternal: ["posthog-js", "@posthog/react"],
+    },
     build: {
       // A small font would be inlined as a data: URI, which the production `font-src 'self'` refuses.
       assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),

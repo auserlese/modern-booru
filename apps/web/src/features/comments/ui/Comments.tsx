@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { usePostHog } from "@posthog/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId } from "react";
 import { useForm } from "react-hook-form";
@@ -43,6 +44,7 @@ const schema = z.object({
 
 export function Comments({ postId, source }: { postId: string; source: SourceInfo }) {
   const client = useQueryClient();
+  const posthog = usePostHog();
   const canRead = source.capabilities.includes("comment_read");
   const canPost = source.capabilities.includes("comment");
   // Comments sit at the end of the sidebar: they are asked for when the reader is about to get there.
@@ -59,6 +61,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
   const send = useMutation({
     mutationFn: (body: string) => createComment(postId, body),
     onSuccess: async () => {
+      posthog?.capture("comment_posted", { source_id: source.id });
       reset();
       await client.invalidateQueries({ queryKey: commentsKey });
     },

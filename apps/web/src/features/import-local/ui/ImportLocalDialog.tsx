@@ -1,4 +1,5 @@
 import { zImportLocalDataResponse } from "@unibooru/api-client";
+import { usePostHog } from "@posthog/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 
@@ -26,6 +27,7 @@ type Phase = "asking" | "working" | "done" | "failed";
  */
 export function ImportLocalDialog() {
   const { account } = useAccount();
+  const posthog = usePostHog();
   const client = useQueryClient();
   const favorites = useSyncExternalStore(
     localFavorites.subscribe,
@@ -84,6 +86,7 @@ export function ImportLocalDialog() {
       localBlacklist.clear();
       importDecisions.mark(account.id);
       setSummary({ added, total, skipped });
+      posthog?.capture("local_data_imported", { item_count: added });
       setPhase("done");
       void client.invalidateQueries({ queryKey: collectionsKey });
       void client.invalidateQueries({ queryKey: blacklistKey });

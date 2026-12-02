@@ -80,7 +80,7 @@ export function UserMenu() {
       >
         <div className="px-2.5 py-2">
           <p className="text-sm font-medium">{account.username}</p>
-          <p className="text-xs text-muted-foreground">{account.email}</p>
+          <p className="ph-mask text-xs text-muted-foreground">{account.email}</p>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<AppLink to="/collections/favorites" />}>

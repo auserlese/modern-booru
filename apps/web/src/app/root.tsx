@@ -177,7 +177,6 @@ function PostHogIdentity() {
 
     if (account) {
       posthog?.identify(account.id, {
-        email: account.email,
         username: account.username,
       });
     }

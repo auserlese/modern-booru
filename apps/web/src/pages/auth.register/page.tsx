@@ -151,7 +151,7 @@ function RegisterForm() {
 
 /** Someone who is already signed in has no use for the sign up form. */
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta = () => pageMeta(m.meta_register(), { noindex: true });
+export const meta = () => pageMeta(m.meta_register(), { description: m.seo_register_description() });
 
 export default function RegisterPage() {
   const { account } = useAccount();

@@ -5,7 +5,7 @@ function escapeXml(value: string): string {
 }
 
 /** Pages that never change with the data: the ones every visitor sees the same and a search engine may list. */
-export const STATIC_PUBLIC_PATHS = ["/about", "/terms", "/rules"] as const;
+export const STATIC_PUBLIC_PATHS = ["/about", "/auth/login", "/auth/register", "/terms", "/rules"] as const;
 
 /** The address people open, without a trailing slash: `SITE_URL`, else the origin of `AUTH_PUBLIC_URL` (the API's address minus `/api`), else the request's own. */
 export function siteOrigin(request: Request, env: Record<string, string | undefined> = process.env): string {

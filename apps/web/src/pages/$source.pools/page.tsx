@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Outlet, useSearchParams } from "react-router";
+import { Outlet, useSearchParams, type MetaFunction } from "react-router";
 
 import { poolsQuery } from "~/entities/pool";
 import { PostImage } from "~/entities/post";
@@ -76,7 +76,7 @@ function PoolCard({ pool }: { pool: Pool }) {
 
 /** The Pools tab. One Pool's Posts open over it through the Outlet, the same detail view as everywhere else. */
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta = () => pageMeta(m.nav_pools());
+export const meta: MetaFunction = ({ params }) => pageMeta(m.nav_pools(), { description: m.seo_pools_description({ source: params.source ?? "" }) });
 
 export default function PoolsPage() {
   const { source } = useBrowseParams();

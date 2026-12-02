@@ -121,7 +121,7 @@ function LoginForm({ verified }: { verified: boolean }) {
 }
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta = () => pageMeta(m.meta_login(), { noindex: true });
+export const meta = () => pageMeta(m.meta_login(), { description: m.seo_login_description() });
 
 export default function LoginPage() {
   const { account } = useAccount();

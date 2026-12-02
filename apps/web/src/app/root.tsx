@@ -5,7 +5,7 @@ import "~/app/styles/global.css";
 
 import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useState } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useMatches, useNavigation, type MiddlewareFunction } from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches, useNavigation, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
 
 import { withRequestContext } from "./request-context.server";
 import { dehydratedOf, getQueryClient, mergeDehydrated, prefetch } from "~/shared/api";
@@ -17,6 +17,8 @@ import { ShortcutsHost } from "~/features/shortcuts";
 import { TopProgress } from "~/features/top-progress";
 import { baseLocale, m } from "~/shared/i18n";
 import { pageTitle } from "~/shared/lib/page-title";
+import { canonicalUrl, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
+import { siteOrigin } from "~/shared/lib/sitemap";
 import { Toaster } from "~/shared/ui/primitives/sonner";
 import { TooltipProvider } from "~/shared/ui/primitives/tooltip";
 import { themeBootstrapScript } from "~/shared/storage";
@@ -40,15 +42,60 @@ export const middleware: MiddlewareFunction<Response>[] = [
 
 // What every page shows around its own content: who is looking and which Sources exist.
 // oxlint-disable-next-line react/only-export-components -- `loader` is a React Router route module export
-export const loader = () =>
-  prefetch((client) => Promise.all([client.prefetchQuery(meQuery), client.prefetchQuery(sourcesQuery)]));
+export const loader = async ({ request }: LoaderFunctionArgs) => ({
+  ...(await prefetch((client) => Promise.all([client.prefetchQuery(meQuery), client.prefetchQuery(sourcesQuery)]))),
+  origin: siteOrigin(request),
+});
 
 // After the first load the browser keeps those in its own cache, so a navigation never asks the server for them.
 // oxlint-disable-next-line react/only-export-components -- `clientLoader` is a React Router route module export
 export const clientLoader = () => null;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta = () => [{ title: pageTitle() }, { name: "description", content: m.home_title() }];
+export const meta = () => [{ title: pageTitle() }, { name: "description", content: m.seo_site_description() }];
+
+/** What a search engine and a link preview read from every page: its one address, the site's name and logo. Absent when the server could not say which address people use. */
+function SiteHead() {
+  const origin = useRouteLoaderData<{ origin?: string }>("root")?.origin;
+  const { pathname } = useLocation();
+
+  if (!origin) {
+    return null;
+  }
+
+  return (
+    <>
+      <link
+        rel="canonical"
+        href={canonicalUrl(origin, pathname)}
+      />
+      <meta
+        property="og:site_name"
+        content={m.app_name()}
+      />
+      <meta
+        property="og:type"
+        content="website"
+      />
+      <meta
+        property="og:url"
+        content={canonicalUrl(origin, pathname)}
+      />
+      <meta
+        property="og:image"
+        content={`${origin}/og-image.png`}
+      />
+      <meta
+        name="twitter:card"
+        content="summary_large_image"
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonForScript(siteStructuredData(origin)) }}
+      />
+    </>
+  );
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -64,6 +111,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
           type="image/svg+xml"
           href="/favicon.svg"
         />
+        <link
+          rel="icon"
+          type="image/png"
+          sizes="48x48"
+          href="/favicon-48.png"
+        />
+        <link
+          rel="apple-touch-icon"
+          href="/apple-touch-icon.png"
+        />
 
         <meta
           name="viewport"
@@ -77,6 +134,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
         
         <Meta />
+        <SiteHead />
         <Links />
       </head>
 

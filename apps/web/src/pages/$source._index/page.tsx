@@ -34,10 +34,12 @@ export function loader({ request, params }: LoaderFunctionArgs) {
 export const clientLoader = () => null;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, params }) => {
   const q = new URLSearchParams(location.search).get("q");
 
-  return pageMeta(q ? `${q} | ${m.nav_browse()}` : m.nav_browse());
+  return pageMeta(q ? `${q} | ${m.nav_browse()}` : m.nav_browse(), {
+    description: m.seo_browse_description({ source: params.source ?? "" }),
+  });
 };
 
 const WIDE = "(min-width: 1024px)";

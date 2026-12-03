@@ -76,7 +76,7 @@ async function addKey(key) {
   const form = page.getByRole("form", { name: /Add API key: Gelbooru|Edit key/ });
   await form.getByLabel("User ID").fill(USER);
   await form.getByLabel("API key").fill(key);
-  await form.getByRole("button", { name: "Save and test" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
 
   return form;
 }
@@ -119,7 +119,7 @@ try {
   await form.getByRole("button", { name: "Hide key" }).click();
   assert.equal(await form.getByLabel("API key").getAttribute("type"), "password");
   await form.getByLabel("User ID").fill(USER);
-  await form.getByRole("button", { name: "Save and test" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await form.getByRole("alert").waitFor();
   assert.match(await form.getByRole("alert").innerText(), /Gelbooru did not accept this key/);
   assert.equal(await tiles().count(), 0);
@@ -127,7 +127,7 @@ try {
   step("a wrong key is refused with a clear error and nothing is kept");
 
   await form.getByLabel("API key").fill(KEY);
-  await form.getByRole("button", { name: "Save and test" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await tiles().first().waitFor();
   // The fake Gelbooru serves a 1x1 pixel, which a srcset scales to a natural width of 0; "complete" with no failed Rendition is the check.
   await page.waitForFunction(() =>

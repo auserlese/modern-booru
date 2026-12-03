@@ -7,7 +7,7 @@ import { yandereCredential } from "../sources/yandere/yandere.adapter";
 
 /** Turns what the visitor typed into the shape the Source's adapter signs with. Moebooru passwords are hashed here and never kept. */
 export function credentialOf(source: SourceId, user: string, key: string): SourceCredential {
-  if (source === "gelbooru") {
+  if (source === "gelbooru" || source === "safebooru") {
     return { kind: "gelbooru", userId: user, apiKey: key };
   }
 

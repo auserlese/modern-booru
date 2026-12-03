@@ -20,16 +20,22 @@ function Row({
   hint,
   children,
   labelId,
+  stackOnPhone = false,
 }: {
   label: string;
   hint?: React.ReactNode;
   children: React.ReactNode;
   labelId: string;
+  /** A wide control (the Blacklist's three-way choice) goes under its text on a phone instead of squeezing it. */
+  stackOnPhone?: boolean;
 }) {
   return (
     <Field
       orientation="horizontal"
-      className="items-center justify-between gap-6 py-3"
+      className={cn(
+        "items-center justify-between gap-6 py-3",
+        stackOnPhone && "max-sm:flex-col max-sm:items-stretch max-sm:gap-3"
+      )}
     >
       <FieldContent>
         <FieldTitle id={labelId}>{label}</FieldTitle>
@@ -235,21 +241,27 @@ function ThemePicker() {
 
 /** Every Preference of the Account (or of this browser), grouped by what it changes. */
 export default function GeneralSettings() {
-  const { preferences, update } = usePreferences();
+  const { preferences, update, isAccount } = usePreferences();
   const blacklistId = useId();
 
   return (
     <div className="flex flex-col gap-10">
+      {isAccount ? null : (
+        <p className="-mb-4 text-xs text-muted-foreground">{m.settings_local_note()}</p>
+      )}
       <SettingsSection title={m.settings_group_content()}>
         <SafeModeRow />
         <Row
           label={m.settings_blacklist_label()}
           hint={
             <>
-              {m.settings_blacklist_hint()} <BlacklistSummary />
+              {m.settings_blacklist_hint()}
+              <br />
+              <BlacklistSummary />
             </>
           }
           labelId={blacklistId}
+          stackOnPhone
         >
           <Segmented
             label={m.settings_blacklist_label()}

@@ -46,7 +46,7 @@ export function Segmented<T extends string>({
           className={
             variant === "bar"
               ? "h-auto flex-1 bg-card py-1.5 font-mono text-[11px] font-normal tracking-[0.06em] text-subtle uppercase hover:bg-card hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
-              : "h-auto rounded-md px-3 py-1 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary aria-pressed:hover:text-primary-foreground"
+              : "h-auto rounded-md px-3 py-1 pointer-coarse:py-2.5 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary aria-pressed:hover:text-primary-foreground"
           }
         >
           {option.label}

@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { LuX } from "react-icons/lu";
+import { toast } from "sonner";
 
 import { m } from "~/shared/i18n";
+import { Button } from "~/shared/ui/primitives/button";
 import {
   Dialog,
   DialogContent,
@@ -17,17 +20,18 @@ export function BlacklistSummary() {
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        size="sm"
+        variant="outline"
+        className="mt-2 pointer-coarse:h-9"
         onClick={() => {
           setOpen(true);
         }}
-        className="rounded-xs text-foreground underline decoration-border-strong underline-offset-2 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {m.settings_blacklist_edit()}
-      </button>
-      {" · "}
-      {m.settings_blacklist_count({ count: blacklist.rows.length })}
+        {m.settings_blacklist_edit()} ·{" "}
+        {m.settings_blacklist_count({ count: blacklist.rows.length })}
+      </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
@@ -51,7 +55,7 @@ export function BlacklistSummary() {
               {blacklist.rows.map((row) => (
                 <li
                   key={row.key}
-                  className="flex items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 font-mono text-xs"
+                  className="flex items-center gap-1 rounded-md border bg-background py-0.5 pr-0.5 pl-2 font-mono text-xs pointer-coarse:py-1"
                 >
                   <span>{row.term}</span>
                   <span className="text-muted-foreground">
@@ -60,10 +64,22 @@ export function BlacklistSummary() {
                   <button
                     type="button"
                     aria-label={m.blacklist_remove({ term: row.term })}
-                    onClick={() => void blacklist.remove(row)}
-                    className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => {
+                      void blacklist.remove(row).then(() => {
+                        toast(m.blacklist_removed_toast({ term: row.term }), {
+                          action: {
+                            label: m.blacklist_undo(),
+                            onClick: () => void blacklist.add(row.term, row.source),
+                          },
+                        });
+                      });
+                    }}
+                    className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-8"
                   >
-                    <span aria-hidden>×</span>
+                    <LuX
+                      aria-hidden
+                      className="size-3.5"
+                    />
                   </button>
                 </li>
               ))}

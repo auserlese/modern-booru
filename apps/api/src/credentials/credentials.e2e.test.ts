@@ -274,12 +274,10 @@ describe("the ephemeral Credential flow", () => {
     expect(wrongE621.json()).toMatchObject({ code: "forbidden" });
   });
 
-  it("refuses a Source that has no key", async () => {
+  it("accepts an optional key for Safebooru, and refuses a Source that does not exist", async () => {
     const v = visitor(await boot());
-    const response = await connect(v, "safebooru", "x", "y");
 
-    expect(response.status).toBe(422);
-    expect(response.json()).toMatchObject({ code: "credentials_unsupported" });
+    expect((await connect(v, "safebooru", "x", "y")).status).toBe(200);
     expect((await connect(v, "nowhere", "x", "y")).status).toBe(400);
     expect((await v.call("POST", "/credentials/gelbooru", { user: "", key: "" })).status).toBe(400);
   });

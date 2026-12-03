@@ -170,7 +170,7 @@ try {
   await remember.click();
   assert.match((await form.textContent()) ?? "", /encrypted on the server/);
   await shot("remember-form");
-  await form.getByRole("button", { name: "Save and test" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Connected as e2e-user").waitFor();
   assert.match((await page.getByRole("main").textContent()) ?? "", /Saved on your account/);
   await shot("saved-key");
@@ -265,7 +265,7 @@ try {
 
   await gelForm.getByLabel("User ID").fill(GELBOORU.user);
   await gelForm.getByLabel("API key").fill(GELBOORU.key);
-  await gelForm.getByRole("button", { name: "Save and test" }).click();
+  await gelForm.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Connected as 4242").waitFor();
   await page.getByRole("button", { name: "Browse: Gelbooru" }).click();
   await tiles().first().waitFor();

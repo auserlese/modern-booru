@@ -1,8 +1,10 @@
 import { zPreferencesDto } from "@unibooru/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 
 import { useCapture } from "~/shared/analytics";
+import { m } from "~/shared/i18n";
 import { ANONYMOUS_OWNER, localPreferencesStore } from "~/shared/storage";
 
 import {
@@ -110,7 +112,11 @@ export function usePreferences(): PreferencesApi {
                 void client.invalidateQueries({ queryKey: ["collection-items"] });
               }
             })
-            .catch(() => client.invalidateQueries({ queryKey: meKey }));
+            .catch(() => {
+              toast.error(m.settings_save_error());
+
+              return client.invalidateQueries({ queryKey: meKey });
+            });
         }, SAVE_DELAY_MS),
       };
     },

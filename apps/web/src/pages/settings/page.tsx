@@ -10,7 +10,7 @@ import { pageMeta } from "~/shared/lib/page-meta";
 
 const sideLink = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "flex h-9 items-center justify-between gap-3 rounded-lg px-3 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+    "flex h-9 pointer-coarse:h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
     isActive ? "bg-muted text-foreground" : "text-subtle hover:text-foreground"
   );
 

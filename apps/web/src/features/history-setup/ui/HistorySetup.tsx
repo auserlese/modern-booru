@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import { LuArrowRight, LuCheck, LuRotateCw } from "react-icons/lu";
 
 import { useConnectCredential } from "~/entities/credential";
-import { useSavingEnabled } from "~/entities/source";
+import { sourceCopy, useSavingEnabled } from "~/entities/source";
 import { historyQuery, useCancelHistory, useKeepSynced, useStartHistory } from "~/entities/history";
 import { categoryText } from "~/entities/tag";
 import { tasteQuery } from "~/entities/taste";
@@ -259,7 +259,7 @@ function ConnectStep({
         {m.history_connect_body({ source: source.name })}
       </p>
       <Field
-        label={m.history_connect_user()}
+        label={sourceCopy(source).userLabel || m.history_connect_user()}
         value={user}
         onChange={(event) => {
           setUser(event.target.value);
@@ -335,7 +335,11 @@ function ConnectStep({
             size="sm"
             disabled={connect.isPending || start.isPending}
           >
-            {connect.isPending ? m.source_key_testing() : m.history_connect_submit()}
+            {connect.isPending
+              ? m.source_key_testing()
+              : canImport && bringIn
+                ? m.history_connect_submit()
+                : m.source_key_save()}
             <LuArrowRight data-icon="inline-end" />
           </Button>
         }

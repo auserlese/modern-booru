@@ -15,6 +15,8 @@ export function useSourceRows(): {
   rows: SourceRow[];
   isPending: boolean;
   isError: boolean;
+  error: unknown;
+  refetch: () => void;
   savingEnabled: boolean;
 } {
   const sources = useQuery(sourcesQuery);
@@ -28,6 +30,8 @@ export function useSourceRows(): {
     rows,
     isPending: sources.isPending,
     isError: sources.isError,
+    error: sources.error,
+    refetch: () => void sources.refetch(),
     savingEnabled: sources.data?.savingEnabled ?? false,
   };
 }

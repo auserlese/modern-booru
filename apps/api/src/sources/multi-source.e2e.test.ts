@@ -63,7 +63,7 @@ const CASES: Case[] = [
     id: "safebooru",
     kind: "safebooru",
     baseUrlVar: "SAFEBOORU_BASE_URL",
-    auth: "none",
+    auth: "optional",
     burst: 5,
     knownPostId: "4998",
     knownTag: "scenery",
@@ -280,6 +280,11 @@ describe("optional keys", () => {
       expect(signedBy(entry, 0)).toBe(false);
       await anonymous.close();
       fakeOf(entry).reset();
+
+      // A Source with no server key setting (Safebooru) is signed only by a visitor's own key.
+      if (!entry.credentialEnv) {
+        return;
+      }
 
       const signed = await start(entry.credentialEnv);
 

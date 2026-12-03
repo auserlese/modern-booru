@@ -14,10 +14,11 @@ export function safebooruInfo(origin: string): SourceInfo {
     name: "Safebooru",
     siteUrl: origin,
     host: new URL(origin).host,
-    auth: "none",
-    userLabel: null,
-    hint: "",
-    perk: "",
+    // Works without a key; a Gelbooru 0.2 key (user ID and API key) is accepted for a better rate limit and tag limit.
+    auth: "optional",
+    userLabel: "User ID",
+    hint: "Optional. Your user ID and API key are on your Safebooru account options page.",
+    perk: "Safebooru works without a key. Adding one can raise your rate limit and tag limit.",
     capabilities: [],
     // DAPI reads posts, tags and comments. Writes exist only on the site.
     supports: ["comment_read", "similar"],

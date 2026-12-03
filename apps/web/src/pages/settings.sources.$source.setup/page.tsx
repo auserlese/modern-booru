@@ -1,8 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { LuArrowLeft } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { useAccount } from "~/entities/account";
+import { historyQuery } from "~/entities/history";
 import { SourceMark } from "~/entities/source";
 import { HistorySetup } from "~/features/history-setup";
 import { useSourceRows } from "~/features/source-keys";
@@ -27,6 +29,7 @@ export default function HistorySetupPage() {
   const navigate = useNavigate();
   const { account, isPending: accountPending } = useAccount();
   const { rows, isPending } = useSourceRows();
+  const history = useQuery(historyQuery);
   const row = isSourceId(params.source)
     ? rows.find((item) => item.source.id === params.source)
     : undefined;
@@ -45,6 +48,9 @@ export default function HistorySetupPage() {
   }
 
   const { source, credential } = row;
+  // Until the import's state arrives the page promises nothing it might not deliver.
+  const canImport =
+    (history.data?.items.find((item) => item.source === source.id)?.kinds.length ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,10 +67,11 @@ export default function HistorySetupPage() {
           name={source.name}
         />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] tracking-[0.08em] text-subtle uppercase">
-            {m.history_setup_eyebrow({ source: source.name })}
-          </p>
-          <h2 className="text-base font-medium">{m.history_setup_title()}</h2>
+          <h2 className="text-base font-medium">
+            {canImport
+              ? m.history_setup_title({ source: source.name })
+              : m.history_setup_title_key({ source: source.name })}
+          </h2>
         </div>
       </div>
       {account ? (

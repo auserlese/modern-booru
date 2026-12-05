@@ -372,7 +372,7 @@ describe("Preferences", () => {
 
     expect(await preferencesOf(first)).toMatchObject({
       initialized: false,
-      preferences: { theme: "dark", density: 7, safeMode: true },
+      preferences: { theme: "dark", density: 4, safeMode: true },
     });
 
     const saved = read(

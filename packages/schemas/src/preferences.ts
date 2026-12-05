@@ -20,7 +20,7 @@ export const DENSITY_MAX = 10;
 export const preferencesSchema = z.object({
   theme: themeSchema.default("dark"),
   /** 1 (large thumbs) to 10 (many small ones). */
-  density: z.number().int().min(DENSITY_MIN).max(DENSITY_MAX).default(7),
+  density: z.number().int().min(DENSITY_MIN).max(DENSITY_MAX).default(4),
   /** Backend-enforced; only an Account that confirmed adulthood can turn it off. */
   safeMode: z.boolean().default(true),
   blacklistMode: blacklistModeSchema.default("blur"),

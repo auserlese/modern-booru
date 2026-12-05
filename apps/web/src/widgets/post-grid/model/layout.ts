@@ -1,7 +1,7 @@
 import { clamp } from "es-toolkit";
 import type { GridStyle } from "~/shared/storage";
 
-export const DEFAULT_DENSITY = 7;
+export const DEFAULT_DENSITY = 4;
 /** At or under this width the grid uses its phone sizes and the bottom tab bar replaces the top tabs. */
 export const NARROW_PX = 720;
 

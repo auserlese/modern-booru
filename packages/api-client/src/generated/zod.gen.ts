@@ -16,7 +16,7 @@ export const zMeDtoOutput = z.object({
                 'mocha',
                 'light'
             ]).default('dark'),
-            density: z.int().gte(1).lte(10).default(7),
+            density: z.int().gte(1).lte(10).default(4),
             safeMode: z.boolean().default(true),
             blacklistMode: z.enum([
                 'blur',
@@ -102,7 +102,7 @@ export const zPreferencesDto = z.object({
         'mocha',
         'light'
     ]).optional().default('dark'),
-    density: z.int().gte(1).lte(10).optional().default(7),
+    density: z.int().gte(1).lte(10).optional().default(4),
     safeMode: z.boolean().optional().default(true),
     blacklistMode: z.enum([
         'blur',
@@ -124,7 +124,7 @@ export const zPreferencesStateDtoOutput = z.object({
             'mocha',
             'light'
         ]).default('dark'),
-        density: z.int().gte(1).lte(10).default(7),
+        density: z.int().gte(1).lte(10).default(4),
         safeMode: z.boolean().default(true),
         blacklistMode: z.enum([
             'blur',

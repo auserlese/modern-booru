@@ -1,5 +1,6 @@
 import {
   zAddCollectionItemResponse,
+  zBatchCollectionItemsResponse,
   zCreateCollectionResponse,
   zGetMembershipResponse,
   zListCollectionItemsResponse,
@@ -46,16 +47,28 @@ const firstPage = (): string | undefined => undefined;
 
 export const COLLECTION_PAGE_SIZE = 30;
 
-export const collectionItemsQuery = (id: string) =>
+export type ItemSort = "newest" | "oldest";
+
+/** How a Collection's items are read: the order, and optionally only one Source's. */
+export type ItemView = { sort: ItemSort; source: string | null };
+
+export const DEFAULT_ITEM_VIEW: ItemView = { sort: "newest", source: null };
+
+export const collectionItemsQuery = (id: string, view: ItemView = DEFAULT_ITEM_VIEW) =>
   infiniteQueryOptions({
-    queryKey: [...collectionItemsKey, id],
+    queryKey: [...collectionItemsKey, id, view.sort, view.source],
     initialPageParam: firstPage(),
     queryFn: ({ pageParam, signal }) =>
       request(
         zListCollectionItemsResponse,
         http
           .options({ signal })
-          .query({ limit: COLLECTION_PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) })
+          .query({
+            limit: COLLECTION_PAGE_SIZE,
+            ...(view.sort === "oldest" ? { sort: view.sort } : {}),
+            ...(view.source ? { source: view.source } : {}),
+            ...(pageParam ? { cursor: pageParam } : {}),
+          })
           .get(`/collections/${id}/items`)
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -71,10 +84,21 @@ export const deleteCollection = (id: string) =>
   requestNoContent(http.url(`/collections/${id}`).delete());
 
 export const addCollectionItem = (id: string, postId: string) =>
-  request(
-    zAddCollectionItemResponse,
-    http.url(`/collections/${id}/items/${postId}`).put()
-  );
+  request(zAddCollectionItemResponse, http.url(`/collections/${id}/items/${postId}`).put());
 
 export const removeCollectionItem = (id: string, postId: string) =>
   requestNoContent(http.url(`/collections/${id}/items/${postId}`).delete());
+
+/** The most Posts one batch call takes. */
+export const BATCH_MAX = 100;
+
+export type BatchAction = "remove" | "copy" | "move";
+
+export const batchCollectionItems = (
+  id: string,
+  body: { action: BatchAction; postIds: string[]; to?: string }
+) =>
+  request(
+    zBatchCollectionItemsResponse,
+    http.url(`/collections/${id}/items/batch`).json(body).post()
+  );

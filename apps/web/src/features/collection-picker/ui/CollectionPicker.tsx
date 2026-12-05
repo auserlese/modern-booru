@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { LuSearch } from "react-icons/lu";
 
 import { useAccount } from "~/entities/account";
 import {
+  sortCollections,
   useCollections,
   useCreateCollection,
   useMemberships,
@@ -14,9 +16,16 @@ import { NAME_MAX, useNameForm } from "~/shared/lib/name-form";
 import { Checkbox } from "~/shared/ui/primitives/checkbox";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { InputWithAction } from "~/shared/ui/components/InputWithAction";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/shared/ui/primitives/input-group";
 
-/** Which of the Account's Collections hold this Post, with a box for each and a field for a new one. */
-/** `ready` is false while the Post is only the grid's copy: what the Account holds comes with the real answer. */
+/** Past this many Collections the list gets a filter box. */
+const FILTER_AFTER = 6;
+
+/**
+ * Which of the Account's Collections hold this Post, with a box for each (the most recently added to first) and a
+ * field for a new one. `ready` is false while the Post is only the grid's copy: what the Account holds comes with
+ * the real answer.
+ */
 export function CollectionPicker({ postId, ready = true }: { postId: string; ready?: boolean }) {
   const { account } = useAccount();
   const capture = useCapture();
@@ -26,6 +35,7 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
   const setMembership = useSetMembership();
   const { register, handleSubmit, reset, formState } = useNameForm();
   const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState("");
 
   if (!account) {
     return (
@@ -45,7 +55,14 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
   }
 
   const held = new Set(memberships.get(postId) ?? []);
-  const userCollections = collections.data.items.filter((item) => item.kind === "user");
+  const userCollections = sortCollections(
+    collections.data.items.filter((item) => item.kind === "user"),
+    "recent"
+  );
+  const needle = filter.trim().toLowerCase();
+  const shown = needle
+    ? userCollections.filter((item) => item.name.toLowerCase().includes(needle))
+    : userCollections;
 
   const toggle = (collectionId: string, member: boolean) => {
     setFailed(false);
@@ -77,27 +94,49 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
 
   return (
     <div className="flex flex-col gap-3">
-      <ul
-        aria-label={m.picker_title()}
-        className="flex flex-col gap-1.5"
-      >
-        {userCollections.map((collection) => (
-          <li key={collection.id}>
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                checked={held.has(collection.id)}
-                onCheckedChange={(checked) => {
-                  toggle(collection.id, checked);
-                }}
-              />
-              <span className="min-w-0 flex-1 truncate">{collection.name}</span>
-              <span className="font-mono text-xs text-muted-foreground">
-                {collection.itemCount}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
+      {userCollections.length > FILTER_AFTER ? (
+        <InputGroup size="md">
+          <InputGroupAddon align="inline-start">
+            <LuSearch size={14} />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={m.targets_filter_label()}
+            placeholder={m.targets_filter_placeholder()}
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value);
+            }}
+          />
+        </InputGroup>
+      ) : null}
+      {userCollections.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{m.picker_empty()}</p>
+      ) : (
+        <ul
+          aria-label={m.picker_title()}
+          className="flex max-h-52 flex-col gap-0.5 overflow-y-auto overscroll-contain"
+        >
+          {shown.map((collection) => (
+            <li key={collection.id}>
+              <label className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 text-sm hover:bg-muted pointer-coarse:min-h-11">
+                <Checkbox
+                  checked={held.has(collection.id)}
+                  onCheckedChange={(checked) => {
+                    toggle(collection.id, checked);
+                  }}
+                />
+                <span className="min-w-0 flex-1 truncate">{collection.name}</span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {collection.itemCount}
+                </span>
+              </label>
+            </li>
+          ))}
+          {shown.length === 0 ? (
+            <li className="px-1 py-1 text-sm text-muted-foreground">{m.targets_none()}</li>
+          ) : null}
+        </ul>
+      )}
       <form
         className="flex items-end gap-2"
         onSubmit={(event) => void createAndAdd(event)}
@@ -119,6 +158,12 @@ export function CollectionPicker({ postId, ready = true }: { postId: string; rea
           {m.picker_failed()}
         </p>
       ) : null}
+      <AppLink
+        to="/collections"
+        className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline"
+      >
+        {m.picker_manage()}
+      </AppLink>
     </div>
   );
 }

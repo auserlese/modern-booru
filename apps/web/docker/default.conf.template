@@ -4,6 +4,7 @@
 #   /assets/*    the hashed build output, straight from disk
 #   /api/*       the API, with the /api prefix removed (Better Auth is /api/auth/*, the OpenAPI document /api/openapi.json)
 #   /img/*       imagor Renditions, with the /img prefix removed (the URLs are signed by the API)
+#   /ingest/*    PostHog (events, and the SDK under /ingest/static), so an ad blocker that lists its hosts does not see it
 
 # The address of whoever really asked: behind another reverse proxy (Caddy, Traefik, a load balancer) the
 # connection comes from that proxy, so trust its X-Forwarded-For. Everything else is untrusted and ignored.
@@ -52,6 +53,8 @@ server {
   resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
   set $api_upstream ${API_UPSTREAM};
   set $imagor_upstream ${IMAGOR_UPSTREAM};
+  set $posthog_ingest_upstream ${POSTHOG_REGION}.i.posthog.com;
+  set $posthog_assets_upstream ${POSTHOG_REGION}-assets.i.posthog.com;
   set $ssr_upstream ${SSR_UPSTREAM};
 
   gzip on;
@@ -135,6 +138,22 @@ server {
     # anything it did not mark is no-store.
     proxy_hide_header Cache-Control;
     add_header Cache-Control $api_cache_control always;
+  }
+
+  # Analytics. The SDK and its modules come from the assets host, events go to the ingestion host. The visitor's
+  # cookies stay here (PostHog has its own), and the address it geolocates by is the one real_ip resolved above.
+  location /ingest/static/ {
+    include /etc/nginx/snippets/posthog.conf;
+    rewrite ^/ingest/(.*)$ /$1 break;
+    proxy_set_header Host $posthog_assets_upstream;
+    proxy_pass https://$posthog_assets_upstream;
+  }
+
+  location /ingest/ {
+    include /etc/nginx/snippets/posthog.conf;
+    rewrite ^/ingest/(.*)$ /$1 break;
+    proxy_set_header Host $posthog_ingest_upstream;
+    proxy_pass https://$posthog_ingest_upstream;
   }
 
   # Signed Renditions: the signature is the authorization, imagor sets its own long cache headers. imagor is the cache (result storage on a volume), so nginx keeps no copy and strips nothing.

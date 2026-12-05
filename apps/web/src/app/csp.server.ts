@@ -4,8 +4,6 @@ import { createHash, randomBytes } from "node:crypto";
 // policy allows it by the hash of its text, read out of the package at build time so an upgrade keeps matching.
 import sonnerSource from "../../node_modules/sonner/dist/index.mjs?raw";
 
-import { posthogConfig } from "./lib/posthog-config.server";
-
 const sha256 = (source: string) =>
   `'sha256-${createHash("sha256").update(source).digest("base64")}'`;
 
@@ -27,26 +25,15 @@ const EMPTY_STYLE_HASH = sha256("");
 
 export const createNonce = () => randomBytes(16).toString("base64");
 
-/** The origin the PostHog browser SDK sends events to, empty when it is not configured. */
-function posthogIngestionSource(): string {
-  try {
-    return posthogConfig ? new URL(posthogConfig.host).origin : "";
-  } catch {
-    return "";
-  }
-}
-
 /**
  * The Content-Security-Policy of one document response, the nonce-based strict policy from
  * https://web.dev/articles/strict-csp. Every inline script carries the nonce, and 'strict-dynamic' lets those
- * scripts load the ones they need (the app's modules, PostHog's) without an allowlist. `https:` and
+ * scripts load the ones they need (the app's modules, PostHog's SDK) without an allowlist. `https:` and
  * 'unsafe-inline' are only the fallback for browsers that predate 'strict-dynamic'; the others ignore them.
  * Inline style attributes are allowed because the server renders the grid's tile offsets and avatar colours into
  * the markup; `<style>` elements and stylesheets still have to come from this origin.
  */
 export function contentSecurityPolicy(nonce: string): string {
-  const posthog = posthogIngestionSource();
-
   return [
     "default-src 'none'",
     `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:`,
@@ -56,7 +43,7 @@ export function contentSecurityPolicy(nonce: string): string {
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
     "font-src 'self'",
-    `connect-src 'self'${posthog ? ` ${posthog}` : ""}`,
+    "connect-src 'self'",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     "base-uri 'none'",

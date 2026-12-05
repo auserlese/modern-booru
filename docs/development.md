@@ -82,7 +82,7 @@ Browser events go through `useCapture()` from `apps/web/src/shared/analytics`, n
 - Names are `category:object_action`, lower snake case, present-tense verb from the list in `events.ts` (`post:favorite_add`, `search:query_submit`). What varies goes in a property, never in the name.
 - Property names are snake case; booleans start with `is_` or `has_`. No free text, emails or literal search terms.
 - Capture where the action succeeds, in the hook or mutation that owns it, so every caller is covered once.
-- A new event is one line in `AnalyticsEvents` plus the call. PostHog stays off until `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` and `VITE_PUBLIC_POSTHOG_HOST` are set.
+- A new event is one line in `AnalyticsEvents` plus the call. PostHog stays off until `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` and `VITE_PUBLIC_POSTHOG_HOST` are set. The server reads them when it starts and writes them into an inline script on every page (`analyticsBootstrapScript`), so no image rebuild is needed. The script loads the SDK through `/ingest` on the app's own origin: nginx forwards it in production (`POSTHOG_REGION`, `us` or `eu`), and the dev server's proxy does the same.
 
 ## Conventions
 

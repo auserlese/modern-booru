@@ -7,6 +7,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches, useNavigation, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
 
 import { useNonce } from "./nonce";
+import { posthogConfig } from "./lib/posthog-config.server";
 import { withRequestContext } from "./request-context.server";
 import { dehydratedOf, getQueryClient, mergeDehydrated, prefetch } from "~/shared/api";
 import { meQuery, useAccount, usePreferences, usePreferencesSync } from "~/entities/account";
@@ -15,7 +16,7 @@ import { ImportLocalDialog } from "~/features/import-local";
 import { LiveUpdates } from "~/features/live-updates";
 import { ShortcutsHost } from "~/features/shortcuts";
 import { TopProgress } from "~/features/top-progress";
-import { useAnalyticsClient } from "~/shared/analytics";
+import { analyticsBootstrapScript, analyticsConfig, withAnalytics, type AnalyticsConfig } from "~/shared/analytics";
 import { baseLocale, m } from "~/shared/i18n";
 import { pageTitle } from "~/shared/lib/page-title";
 import { canonicalUrl, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
@@ -37,6 +38,7 @@ export const middleware: MiddlewareFunction<Response>[] = [
 export const loader = async ({ request }: LoaderFunctionArgs) => ({
   ...(await prefetch((client) => Promise.all([client.prefetchQuery(meQuery), client.prefetchQuery(sourcesQuery)]))),
   origin: siteOrigin(request),
+  analytics: analyticsConfig(posthogConfig),
 });
 
 // After the first load the browser keeps those in its own cache, so a navigation never asks the server for them.
@@ -99,7 +101,9 @@ function serverTheme(data: { dehydrated?: DehydratedState } | undefined): Theme 
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const nonce = useNonce();
-  const theme = serverTheme(useRouteLoaderData<{ dehydrated?: DehydratedState }>("root"));
+  const rootData = useRouteLoaderData<{ dehydrated?: DehydratedState; analytics?: AnalyticsConfig | null }>("root");
+  const theme = serverTheme(rootData);
+  const analytics = rootData?.analytics;
 
   return (
     <html
@@ -147,7 +151,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
         />
-        
+
+        {/* PostHog's queueing stub, then its SDK once the page has loaded: it does not wait for the app, which hydrates on the first interaction. */}
+        {analytics ? (
+          <script
+            nonce={nonce}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: analyticsBootstrapScript(analytics) }}
+          />
+        ) : null}
+
         <Meta />
         <SiteHead />
         <Links />
@@ -171,7 +184,6 @@ function PreferencesSync() {
 /** Keeps the browser analytics identity aligned with the authenticated account session. */
 function PostHogIdentity() {
   const { account, isPending } = useAccount();
-  const posthog = useAnalyticsClient();
   const previousAccountId = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -186,17 +198,15 @@ function PostHogIdentity() {
     }
 
     if (previousAccountId.current) {
-      posthog?.reset();
+      withAnalytics((posthog) => posthog.reset());
     }
 
     if (account) {
-      posthog?.identify(account.id, {
-        username: account.username,
-      });
+      withAnalytics((posthog) => posthog.identify(account.id, { username: account.username }));
     }
 
     previousAccountId.current = accountId;
-  }, [account, isPending, posthog]);
+  }, [account, isPending]);
 
   return null;
 }

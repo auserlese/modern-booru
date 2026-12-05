@@ -14,6 +14,14 @@ export default defineConfig(({ mode }) => {
   // The dev server renders pages too, so its loaders reach the API at the address the browser's proxy uses.
   process.env.API_INTERNAL_URL ??= env.API_PROXY_TARGET ?? "http://localhost:3000";
 
+  // The browser sends analytics to /ingest on its own origin, which nginx forwards in production.
+  const configuredPosthogHost = env.VITE_PUBLIC_POSTHOG_HOST?.trim();
+  const posthogHost =
+    configuredPosthogHost === undefined || configuredPosthogHost === ""
+      ? "https://us.i.posthog.com"
+      : configuredPosthogHost;
+  const posthogAssetsHost = posthogHost.replace(".i.posthog.com", "-assets.i.posthog.com");
+
   return {
     envDir,
     plugins: [
@@ -30,9 +38,6 @@ export default defineConfig(({ mode }) => {
     resolve: {
       tsconfigPaths: true,
     },
-    ssr: {
-      noExternal: ["posthog-js", "@posthog/react"],
-    },
     build: {
       // A small font would be inlined as a data: URI, which the production `font-src 'self'` refuses.
       assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
@@ -44,6 +49,18 @@ export default defineConfig(({ mode }) => {
           target: env.API_PROXY_TARGET ?? "http://localhost:3000",
           changeOrigin: true,
           rewrite: (path: string) => path.replace(/^\/api/, ""),
+        },
+
+        "/ingest/static": {
+          target: posthogAssetsHost,
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/ingest/, ""),
+        },
+
+        "/ingest": {
+          target: posthogHost,
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/ingest/, ""),
         },
 
         "/img": {

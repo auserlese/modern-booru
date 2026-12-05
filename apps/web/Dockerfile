@@ -15,12 +15,6 @@ COPY packages packages
 COPY apps/web apps/web
 # The browser calls its own origin: /api is proxied to the API by the nginx below.
 ENV VITE_API_BASE_URL=/api
-# Vite inlines VITE_ variables into the browser bundle at build time, so PostHog needs them here, not at runtime.
-# Blank leaves analytics off.
-ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=
-ARG VITE_PUBLIC_POSTHOG_HOST=
-ENV VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=$VITE_PUBLIC_POSTHOG_PROJECT_TOKEN \
-    VITE_PUBLIC_POSTHOG_HOST=$VITE_PUBLIC_POSTHOG_HOST
 RUN pnpm --filter @unibooru/web build \
  && pnpm --filter @unibooru/web deploy --prod --legacy /out
 
@@ -45,8 +39,9 @@ ENV API_UPSTREAM=api:3000 \
     IMAGOR_UPSTREAM=imagor:8000 \
     SSR_UPSTREAM=ssr:3000 \
     NGINX_RESOLVER=127.0.0.11 \
+    POSTHOG_REGION=us \
     TRUSTED_PROXY_CIDR=172.16.0.0/12 \
-    NGINX_ENVSUBST_FILTER='^(API_UPSTREAM|IMAGOR_UPSTREAM|SSR_UPSTREAM|NGINX_RESOLVER|TRUSTED_PROXY_CIDR)$'
+    NGINX_ENVSUBST_FILTER='^(API_UPSTREAM|IMAGOR_UPSTREAM|SSR_UPSTREAM|NGINX_RESOLVER|POSTHOG_REGION|TRUSTED_PROXY_CIDR)$'
 COPY apps/web/docker/default.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/web/docker/snippets/ /etc/nginx/snippets/
 # Only the hashed assets and the favicon: every page comes from the server.

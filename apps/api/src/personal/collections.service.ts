@@ -2,6 +2,11 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   COLLECTIONS_MAX,
   type Collection,
+  type CollectionBatch,
+  type CollectionBatchResult,
+  type CollectionItemSort,
+  type SourceId,
+  sourceIdSchema,
   type CollectionItem,
   type CollectionItemPage,
   type CollectionList,
@@ -14,7 +19,8 @@ import {
   safeRatings,
 } from "@unibooru/schemas";
 import { z } from "zod";
-import { and, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, like, lt, or, sql } from "drizzle-orm";
+import { count } from "drizzle-orm";
 
 import type { Viewer } from "../auth/viewer";
 import type { Env } from "../config/env";
@@ -34,6 +40,8 @@ import { isUniqueViolation } from "./unique-violation";
 type CollectionRow = typeof collections.$inferSelect;
 type ItemRow = typeof collectionItems.$inferSelect;
 
+type CollectionStats = { itemCount: number; sources: SourceId[]; lastAddedAt: Date | null };
+
 const FAVORITES_NAME = "Favorites";
 /** Snapshots older than this are re-read from the Source when a page of the Collection is listed. */
 const REFRESH_PER_PAGE = 6;
@@ -45,7 +53,9 @@ const cursorSchema = z.tuple([z.iso.datetime(), z.string().min(1)]);
 
 function decodeCursor(cursor: string): { addedAt: Date; postId: string } {
   try {
-    const [addedAt, postId] = cursorSchema.parse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    const [addedAt, postId] = cursorSchema.parse(
+      JSON.parse(Buffer.from(cursor, "base64url").toString())
+    );
 
     return { addedAt: new Date(addedAt), postId };
   } catch {
@@ -76,21 +86,11 @@ export class CollectionsService {
       .where(eq(collections.userId, accountId))
       .orderBy(sql`${collections.kind} = 'favorites' desc`, collections.createdAt, collections.id);
     const ids = rows.map((row) => row.id);
-    const counts = new Map(
-      (
-        await this.db
-          .select({ id: collectionItems.collectionId, total: count() })
-          .from(collectionItems)
-          .where(inArray(collectionItems.collectionId, ids))
-          .groupBy(collectionItems.collectionId)
-      ).map((row) => [row.id, row.total])
-    );
+    const stats = await this.stats(ids);
     const covers = await this.covers(ids, await this.safeMode.isSafe(viewer));
 
     return {
-      items: rows.map((row) =>
-        this.toCollection(row, counts.get(row.id) ?? 0, covers.get(row.id) ?? [])
-      ),
+      items: rows.map((row) => this.toCollection(row, stats.get(row.id), covers.get(row.id) ?? [])),
     };
   }
 
@@ -118,7 +118,7 @@ export class CollectionsService {
         throw new Error("Insert returned no row.");
       }
 
-      return this.toCollection(row, 0, []);
+      return this.toCollection(row, undefined, []);
     } catch (error) {
       throw this.nameTaken(error);
     }
@@ -146,12 +146,7 @@ export class CollectionsService {
         throw new SourceError("not_found", "No such Collection.");
       }
 
-      const [{ total } = { total: 0 }] = await this.db
-        .select({ total: count() })
-        .from(collectionItems)
-        .where(eq(collectionItems.collectionId, row.id));
-
-      return this.toCollection(updated, total, []);
+      return this.toCollection(updated, (await this.stats([row.id])).get(row.id), []);
     } catch (error) {
       throw this.nameTaken(error);
     }
@@ -174,35 +169,47 @@ export class CollectionsService {
     viewer: Viewer,
     accountId: string,
     id: string,
-    { cursor, limit }: { cursor?: string; limit: number }
+    {
+      cursor,
+      limit,
+      sort = "newest",
+      source,
+    }: { cursor?: string; limit: number; sort?: CollectionItemSort; source?: SourceId }
   ): Promise<CollectionItemPage> {
     const collection = await this.owned(accountId, id);
     const after = cursor ? decodeCursor(cursor) : null;
+    // Oldest first walks the same keys the other way.
+    const before = sort === "oldest" ? gt : lt;
+    const order = sort === "oldest" ? asc : desc;
     const rows = await this.db
       .select()
       .from(collectionItems)
       .where(
         and(
           eq(collectionItems.collectionId, collection.id),
+          source ? like(collectionItems.postId, `${source}:%`) : undefined,
           after
             ? or(
-                lt(collectionItems.addedAt, after.addedAt),
+                before(collectionItems.addedAt, after.addedAt),
                 and(
                   eq(collectionItems.addedAt, after.addedAt),
-                  lt(collectionItems.postId, after.postId)
+                  before(collectionItems.postId, after.postId)
                 )
               )
             : undefined
         )
       )
-      .orderBy(desc(collectionItems.addedAt), desc(collectionItems.postId))
+      .orderBy(order(collectionItems.addedAt), order(collectionItems.postId))
       .limit(limit + 1);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const refreshed = await this.refreshStale(page);
     const syncs =
       collection.kind === "favorites"
-        ? await this.actions.favoriteSyncs(accountId, page.map((row) => row.postId))
+        ? await this.actions.favoriteSyncs(
+            accountId,
+            page.map((row) => row.postId)
+          )
         : new Map<string, Sync>();
     const safe = await this.safeMode.isSafe(viewer);
     const blacklist = await this.blacklist.forViewer(viewer);
@@ -216,7 +223,10 @@ export class CollectionsService {
         continue;
       }
 
-      if ((safe && !safeRatings.includes(item.post.rating)) || (item.post.blacklistedBy && blacklist.hides)) {
+      if (
+        (safe && !safeRatings.includes(item.post.rating)) ||
+        (item.post.blacklistedBy && blacklist.hides)
+      ) {
         hidden += 1;
       } else {
         items.push(item);
@@ -231,7 +241,12 @@ export class CollectionsService {
   }
 
   /** Adds a Post, reading its snapshot from the Source now. Adding what is already there changes nothing. */
-  async add(viewer: Viewer, accountId: string, id: string, postId: string): Promise<CollectionItem> {
+  async add(
+    viewer: Viewer,
+    accountId: string,
+    id: string,
+    postId: string
+  ): Promise<CollectionItem> {
     const collection = await this.owned(accountId, id);
     const parsed = parsePostId(postId);
 
@@ -243,7 +258,13 @@ export class CollectionsService {
     const snapshot = await this.sources.getSourcePost(postId, viewer);
     const [inserted] = await this.db
       .insert(collectionItems)
-      .values({ collectionId: collection.id, postId, snapshot, addedAt: new Date(), snapshotAt: new Date() })
+      .values({
+        collectionId: collection.id,
+        postId,
+        snapshot,
+        addedAt: new Date(),
+        snapshotAt: new Date(),
+      })
       .onConflictDoNothing()
       .returning();
     const row =
@@ -252,7 +273,9 @@ export class CollectionsService {
         await this.db
           .select()
           .from(collectionItems)
-          .where(and(eq(collectionItems.collectionId, collection.id), eq(collectionItems.postId, postId)))
+          .where(
+            and(eq(collectionItems.collectionId, collection.id), eq(collectionItems.postId, postId))
+          )
       )[0];
 
     if (!row) {
@@ -281,7 +304,9 @@ export class CollectionsService {
     const collection = await this.owned(accountId, id);
     const removed = await this.db
       .delete(collectionItems)
-      .where(and(eq(collectionItems.collectionId, collection.id), eq(collectionItems.postId, postId)))
+      .where(
+        and(eq(collectionItems.collectionId, collection.id), eq(collectionItems.postId, postId))
+      )
       .returning({ postId: collectionItems.postId });
 
     if (removed.length === 0) {
@@ -291,6 +316,99 @@ export class CollectionsService {
     if (collection.kind === "favorites") {
       await this.actions.record(viewer, accountId, postId, "favorite", 0);
     }
+  }
+
+  /**
+   * Removes, copies or moves several Posts. A copy reuses each saved snapshot, so it asks no Source for anything,
+   * except that a Post that lands in Favorites is also pushed to its Source, as a single add would.
+   */
+  async batch(
+    viewer: Viewer,
+    accountId: string,
+    id: string,
+    { action, postIds, to }: CollectionBatch
+  ): Promise<CollectionBatchResult> {
+    const from = await this.owned(accountId, id);
+    const ids = [...new Set(postIds)];
+
+    if (action === "remove") {
+      return { done: await this.removeMany(viewer, accountId, from, ids) };
+    }
+
+    const target = await this.owned(accountId, to ?? "");
+
+    if (target.id === from.id) {
+      throw new SourceError("conflict", "Choose another Collection.");
+    }
+
+    const rows = await this.db
+      .select()
+      .from(collectionItems)
+      .where(and(eq(collectionItems.collectionId, from.id), inArray(collectionItems.postId, ids)));
+    const now = new Date();
+    const inserted = rows.length
+      ? await this.db
+          .insert(collectionItems)
+          .values(
+            rows.map((row) => ({
+              collectionId: target.id,
+              postId: row.postId,
+              snapshot: row.snapshot,
+              snapshotAt: row.snapshotAt,
+              status: row.status,
+              addedAt: now,
+            }))
+          )
+          .onConflictDoNothing()
+          .returning({ postId: collectionItems.postId })
+      : [];
+
+    if (target.kind === "favorites") {
+      for (const { postId } of inserted) {
+        // Sequential: each one queues a write-back for its Source.
+        // oxlint-disable-next-line no-await-in-loop
+        await this.actions.record(viewer, accountId, postId, "favorite", 1);
+        // oxlint-disable-next-line no-await-in-loop
+        await this.actions.upvoteUnlessUp(viewer, accountId, postId);
+      }
+    }
+
+    if (action === "move") {
+      await this.removeMany(
+        viewer,
+        accountId,
+        from,
+        rows.map((row) => row.postId)
+      );
+    }
+
+    return { done: inserted.length };
+  }
+
+  private async removeMany(
+    viewer: Viewer,
+    accountId: string,
+    collection: CollectionRow,
+    postIds: string[]
+  ): Promise<number> {
+    const removed = await this.db
+      .delete(collectionItems)
+      .where(
+        and(
+          eq(collectionItems.collectionId, collection.id),
+          inArray(collectionItems.postId, postIds)
+        )
+      )
+      .returning({ postId: collectionItems.postId });
+
+    if (collection.kind === "favorites") {
+      for (const { postId } of removed) {
+        // oxlint-disable-next-line no-await-in-loop
+        await this.actions.record(viewer, accountId, postId, "favorite", 0);
+      }
+    }
+
+    return removed.length;
   }
 
   async membership(accountId: string, postIds: string[]): Promise<Membership> {
@@ -407,13 +525,69 @@ export class CollectionsService {
     return row;
   }
 
-  private toCollection(row: CollectionRow, itemCount: number, covers: Rendition[]): Collection {
+  /** Per Collection: how many items, from which Sources (most first), and when one was last added. */
+  private async stats(ids: string[]): Promise<Map<string, CollectionStats>> {
+    const stats = new Map<string, CollectionStats>();
+
+    if (ids.length === 0) {
+      return stats;
+    }
+
+    const rows = await this.db
+      .select({
+        id: collectionItems.collectionId,
+        source: sql<string>`split_part(${collectionItems.postId}, ':', 1)`,
+        total: count(),
+        last: sql<Date>`max(${collectionItems.addedAt})`.mapWith(collectionItems.addedAt),
+      })
+      .from(collectionItems)
+      .where(inArray(collectionItems.collectionId, ids))
+      .groupBy(collectionItems.collectionId, sql`split_part(${collectionItems.postId}, ':', 1)`);
+    const bySource = new Map<string, { source: SourceId; total: number }[]>();
+
+    for (const row of rows) {
+      const parsed = sourceIdSchema.safeParse(row.source);
+      const current = stats.get(row.id) ?? { itemCount: 0, sources: [], lastAddedAt: null };
+
+      current.itemCount += row.total;
+      current.lastAddedAt =
+        current.lastAddedAt === null || row.last > current.lastAddedAt
+          ? row.last
+          : current.lastAddedAt;
+      stats.set(row.id, current);
+
+      if (parsed.success) {
+        bySource.set(row.id, [
+          ...(bySource.get(row.id) ?? []),
+          { source: parsed.data, total: row.total },
+        ]);
+      }
+    }
+
+    for (const [id, list] of bySource) {
+      const current = stats.get(id);
+
+      if (current) {
+        current.sources = list.toSorted((a, b) => b.total - a.total).map((entry) => entry.source);
+      }
+    }
+
+    return stats;
+  }
+
+  private toCollection(
+    row: CollectionRow,
+    stats: CollectionStats = { itemCount: 0, sources: [], lastAddedAt: null },
+    covers: Rendition[]
+  ): Collection {
     return {
       id: row.id,
       kind: row.kind,
       name: row.name,
-      itemCount,
+      itemCount: stats.itemCount,
       covers,
+      sources: stats.sources,
+      lastAddedAt: stats.lastAddedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     };
   }
@@ -436,7 +610,10 @@ export class CollectionsService {
         select collection_id, snapshot,
                row_number() over (partition by collection_id order by added_at desc, post_id desc) as rn
         from collection_items
-        where collection_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
+        where collection_id in (${sql.join(
+          ids.map((id) => sql`${id}::uuid`),
+          sql`, `
+        )})
           ${safe ? sql`and snapshot->>'rating' in ('g', 's')` : sql``}
       ) ranked where rn <= 4 order by collection_id, rn`);
 
@@ -508,7 +685,11 @@ export class CollectionsService {
     }
   }
 
-  private present(row: ItemRow, blacklist: ViewerBlacklist, sync: Sync | null): CollectionItem | null {
+  private present(
+    row: ItemRow,
+    blacklist: ViewerBlacklist,
+    sync: Sync | null
+  ): CollectionItem | null {
     const snapshot = sourcePostSchema.safeParse(row.snapshot);
     const id = postIdSchema.safeParse(row.postId);
 

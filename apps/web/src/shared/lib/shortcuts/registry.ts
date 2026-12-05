@@ -15,6 +15,7 @@ export type ShortcutId =
   | "cursorDown"
   | "cursorUp"
   | "cursorFavorite"
+  | "cursorCollect"
   | "cursorClear"
   | "next"
   | "previous"
@@ -97,6 +98,13 @@ export const shortcuts: readonly Shortcut[] = [
     description: m.shortcut_cursor_favorite,
   },
   {
+    id: "cursorCollect",
+    scope: "grid",
+    combos: [{ key: "c" }],
+    display: ["C"],
+    description: m.shortcut_cursor_collect,
+  },
+  {
     id: "cursorClear",
     scope: "grid",
     combos: [{ key: "Escape" }],
@@ -156,7 +164,8 @@ export function matches(event: KeyInfo, combo: Combo): boolean {
 export function shortcutFor(event: KeyInfo, ids: readonly ShortcutId[]): ShortcutId | null {
   return (
     shortcuts.find(
-      (shortcut) => ids.includes(shortcut.id) && shortcut.combos.some((combo) => matches(event, combo))
+      (shortcut) =>
+        ids.includes(shortcut.id) && shortcut.combos.some((combo) => matches(event, combo))
     )?.id ?? null
   );
 }

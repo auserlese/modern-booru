@@ -31,11 +31,19 @@ export function patchFollow(
 ): void {
   const key = followKey(target.q, target.raw);
 
-  for (const [queryKey, data] of client.getQueriesData<Listed>({ queryKey: ["posts", target.source] })) {
+  for (const [queryKey, data] of client.getQueriesData<Listed>({
+    queryKey: ["posts", target.source],
+  })) {
     const [, , q, raw] = queryKey;
     const [first, ...rest] = data?.pages ?? [];
 
-    if (!data || !first || typeof q !== "string" || typeof raw !== "boolean" || followKey(q, raw) !== key) {
+    if (
+      !data ||
+      !first ||
+      typeof q !== "string" ||
+      typeof raw !== "boolean" ||
+      followKey(q, raw) !== key
+    ) {
       continue;
     }
 
@@ -43,11 +51,17 @@ export function patchFollow(
   }
 }
 
-function withPatched<TPage extends { items: PostCard[] }>(page: TPage, postId: string, patch: Partial<PostCardMine>): TPage {
+function withPatched<TPage extends { items: PostCard[] }>(
+  page: TPage,
+  postId: string,
+  patch: Partial<PostCardMine>
+): TPage {
   const items: PostCard[] = [];
 
   for (const post of page.items) {
-    items.push(post.id === postId && post.mine ? { ...post, mine: { ...post.mine, ...patch } } : post);
+    items.push(
+      post.id === postId && post.mine ? { ...post, mine: { ...post.mine, ...patch } } : post
+    );
   }
 
   return { ...page, items };
@@ -62,6 +76,9 @@ export function patchCard(client: QueryClient, postId: string, patch: Partial<Po
       continue;
     }
 
-    client.setQueryData<Listed>(key, { ...data, pages: data.pages.map((page) => withPatched(page, postId, patch)) });
+    client.setQueryData<Listed>(key, {
+      ...data,
+      pages: data.pages.map((page) => withPatched(page, postId, patch)),
+    });
   }
 }

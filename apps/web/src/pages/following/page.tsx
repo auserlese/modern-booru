@@ -46,7 +46,13 @@ const kindText = (follow: Follow) =>
       ? m.following_raw_kind()
       : m.following_search_kind();
 
-function Manage({ follows, sourceName }: { follows: Follow[]; sourceName: (id: string) => string }) {
+function Manage({
+  follows,
+  sourceName,
+}: {
+  follows: Follow[];
+  sourceName: (id: string) => string;
+}) {
   const client = useQueryClient();
   const deleteFollow = useDeleteFollow();
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,11 @@
 import { Controller, Get, Inject, Query } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { forYouPageSchema, sourceIdSchema, tasteProfileSchema } from "@unibooru/schemas";
+import {
+  forYouPageSchema,
+  sourceIdSchema,
+  tastePostsSchema,
+  tasteProfileSchema,
+} from "@unibooru/schemas";
 import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
@@ -13,14 +18,28 @@ import { TasteService } from "./taste.service";
 
 class ForYouPageDto extends createZodDto(forYouPageSchema) {}
 class TasteProfileDto extends createZodDto(tasteProfileSchema) {}
-class TasteQueryDto extends createZodDto(z.object({ source: sourceIdSchema.default("danbooru") })) {}
+class TastePostsDto extends createZodDto(tastePostsSchema) {}
+class TastePostsQueryDto extends createZodDto(
+  z.object({
+    source: sourceIdSchema.default("danbooru"),
+    /** One tag, or two joined by a comma for a combination. */
+    tags: z.string().regex(/^[^,\s]{1,200}(,[^,\s]{1,200})?$/),
+    limit: z.coerce.number().int().min(1).max(24).default(12),
+  })
+) {}
+class TasteQueryDto extends createZodDto(
+  z.object({ source: sourceIdSchema.default("danbooru") })
+) {}
 class ForYouQueryDto extends createZodDto(
   z.object({
     cursor: z.string().max(20).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     /** Same seed, same searches and pool; a new one asks the Sources something new. */
     source: sourceIdSchema.default("danbooru"),
-    seed: z.string().regex(/^[\w-]{1,40}$/).default("default"),
+    seed: z
+      .string()
+      .regex(/^[\w-]{1,40}$/)
+      .default("default"),
   })
 ) {}
 
@@ -41,7 +60,8 @@ export class TasteController {
   @UserRateLimit(READ_LIMIT)
   @ApiOperation({
     operationId: "getForYou",
-    summary: "Posts ranked by the Account's taste, learned from its Favorites and Votes on that Source",
+    summary:
+      "Posts ranked by the Account's taste, learned from its Favorites and Votes on that Source",
   })
   @ZodResponse({ status: 200, type: ForYouPageDto })
   async forYou(@CurrentViewer() viewer: Viewer, @Query() query: ForYouQueryDto) {
@@ -63,7 +83,33 @@ export class TasteController {
     summary: "The tags the Account's Favorites and Votes on a Source lean to and away from",
   })
   @ZodResponse({ status: 200, type: TasteProfileDto })
-  profile(@CurrentViewer() viewer: Viewer, @Query() query: TasteQueryDto) {
-    return this.taste.profile(viewer, accountIdOf(viewer), query.source);
+  async profile(@CurrentViewer() viewer: Viewer, @Query() query: TasteQueryDto) {
+    const { shelf, ...profile } = await this.taste.profile(
+      viewer,
+      accountIdOf(viewer),
+      query.source
+    );
+
+    return { ...profile, shelf: (await this.cards.page(shelf, viewer)).items };
+  }
+
+  @Get("taste/posts")
+  @RequireSession()
+  @UserRateLimit(READ_LIMIT)
+  @ApiOperation({
+    operationId: "getTastePosts",
+    summary: "The Posts the Account liked on a Source that carry every one of some tags",
+  })
+  @ZodResponse({ status: 200, type: TastePostsDto })
+  async likedPosts(@CurrentViewer() viewer: Viewer, @Query() query: TastePostsQueryDto) {
+    const { posts, total } = await this.taste.likedPosts(
+      viewer,
+      accountIdOf(viewer),
+      query.source,
+      query.tags.split(","),
+      query.limit
+    );
+
+    return { items: (await this.cards.page(posts, viewer)).items, total };
   }
 }

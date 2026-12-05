@@ -31,7 +31,10 @@ export const moreFromArtistQuery = (postId: string) =>
     queryFn: ({ signal }) =>
       request(
         zListMoreFromArtistResponse,
-        http.query({ limit: SIMILAR_LIMIT }).options({ signal }).get(path(postId, "more-from-artist"))
+        http
+          .query({ limit: SIMILAR_LIMIT })
+          .options({ signal })
+          .get(path(postId, "more-from-artist"))
       ),
     staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
   });

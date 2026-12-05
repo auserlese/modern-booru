@@ -206,6 +206,16 @@ try {
     "the Collections page lists Favorites and the new Collection with counts; the Collection page shows its post"
   );
 
+  // Select mode: move the picked post to a new Collection, which makes it on the way -------------------------
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.locator('a[role="checkbox"]').first().click();
+  await page.getByRole("button", { name: "Move to" }).click();
+  await page.getByLabel("New collection name").fill("Archive");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByText("Moved 1 post to Archive").waitFor();
+  await page.getByText("Nothing here yet").waitFor();
+  step("select mode moves a post into a Collection made from the move list, leaving this one empty");
+
   // The Blacklist: blur, then hide ---------------------------------------------------------------------------
   await go(page, `${baseUrl}/danbooru`);
   await tiles(page).first().waitFor();

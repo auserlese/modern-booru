@@ -1,6 +1,6 @@
 import { type InfiniteData, type UseInfiniteQueryResult, useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LuArrowUp } from "react-icons/lu";
 
 import { useAccount, usePreferences } from "~/entities/account";
@@ -10,7 +10,6 @@ import { useBlacklistFilter } from "~/features/blacklist";
 import { useCardFavorites } from "~/features/favorites";
 import { HoverPeek } from "~/features/hover-peek";
 import { ShortcutsButton } from "~/features/shortcuts";
-import { KeyRequired } from "~/features/source-keys";
 import { ApiError, type PostCard, type PostPage, type PostTile } from "~/shared/api";
 import { type BrowseParams, postHref } from "~/shared/lib/routes";
 import { m } from "~/shared/i18n";
@@ -23,7 +22,9 @@ import { Button } from "~/shared/ui/primitives/button";
 import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 import {
+  gridGap,
   gridMetrics,
+  minTileWidth,
   NARROW_PX,
   placeholderCount,
   placeholderShape,
@@ -39,11 +40,14 @@ import { RefineStrip, RefineStripSkeleton } from "./RefineStrip";
 
 /** How far past the viewport the next page is asked for, and how far tiles stay mounted. */
 const LOOKAHEAD_PX = 900;
+/** The first tiles load their images at once: they are the ones on the first screen. */
+const PRIORITY_TILES = 1;
+/** What the server sends before hydration: a first screen's worth, in the CSS grid that `ServerGridStyle` describes. */
+const SERVER_TILES = 10;
 /** The position pill shows once the viewer has scrolled this far. */
 const PILL_AFTER_PX = 700;
 /** The end marker's rules only show on a list long enough to have a bottom worth marking. */
 const END_RULES_AFTER = 12;
-
 
 /** Read synchronously so the first render already has the final height; Back restores scroll against that height. */
 function initialWidth(): number {
@@ -53,11 +57,45 @@ function initialWidth(): number {
 /** The width the server lays the grid out for; the browser measures its own right after hydration. */
 const SERVER_WIDTH = 1280;
 
+/**
+ * Before the browser has measured the list, the server's markup is a CSS grid whose columns follow the same rule
+ * as `gridMetrics` (as many as fit at the density's minimum tile width, two at least), so the tiles are where
+ * hydration will put them and the page is readable from the first paint. A grid style kept in this browser that is
+ * not the server's (masonry) hides it until then: `data-grid` is set on the root before the first paint.
+ */
+const serverGridClass = [
+  "grid [grid-auto-rows:min-content]",
+  "[grid-template-columns:repeat(auto-fill,minmax(min(var(--tile-min),calc((100%_-_var(--tile-gap))/2)),1fr))]",
+  "gap-[var(--tile-gap)]",
+  "max-[720px]:[grid-template-columns:repeat(auto-fill,minmax(min(var(--tile-min-narrow),calc((100%_-_var(--tile-gap-narrow))/2)),1fr))]",
+  "max-[720px]:gap-[var(--tile-gap-narrow)]",
+  "[[data-grid=masonry]_&]:invisible",
+].join(" ");
+
+/** The sizes `serverGridClass` reads: the density's minimum tile width and gap, for a wide screen and a narrow one. */
+function serverGridVars(density: number): CSSProperties & Record<`--${string}`, string> {
+  return {
+    "--tile-min": `${minTileWidth(density)}px`,
+    "--tile-gap": `${gridGap(density)}px`,
+    "--tile-min-narrow": `${minTileWidth(density, true)}px`,
+    "--tile-gap-narrow": `${gridGap(density, true)}px`,
+  };
+}
+
+// Only shown when a Source asks for a key, and it brings the form library with it.
+const KeyRequired = lazy(() =>
+  import("~/features/source-keys/key-required").then((module) => ({ default: module.KeyRequired }))
+);
+
 const noopSubscribe = () => () => {};
 
 /** False while the server's markup is being hydrated, so the first client render matches it. */
 function useHydrated(): boolean {
-  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
 }
 
 const NARROW = `(max-width: ${NARROW_PX}px)`;
@@ -155,7 +193,10 @@ export function PostGrid({
   // While the Source has more, placeholders continue the same grid after the last post: same columns, same gaps.
   const fillers = query.hasNextPage ? placeholderCount(posts.length, style, metrics.columns) : 0;
   const withFillers = placeTiles(
-    [...posts, ...Array.from({ length: fillers }, (_, index) => placeholderShape(posts.length + index))],
+    [
+      ...posts,
+      ...Array.from({ length: fillers }, (_, index) => placeholderShape(posts.length + index)),
+    ],
     style,
     metrics
   );
@@ -225,7 +266,11 @@ export function PostGrid({
   }
 
   if (query.error instanceof ApiError && query.error.code === "credentials_required") {
-    return <KeyRequired source={search.source} />;
+    return (
+      <Suspense fallback={null}>
+        <KeyRequired source={search.source} />
+      </Suspense>
+    );
   }
 
   if (query.isError) {
@@ -267,9 +312,13 @@ export function PostGrid({
     return empty ?? <EmptyResults search={search} />;
   }
 
-  const from = view.top - offsetTop - LOOKAHEAD_PX;
-  const to = view.top - offsetTop + view.height + 2 * LOOKAHEAD_PX;
-  const mounted = withFillers.tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
+  // The server's markup stays hidden until hydration, so it only carries one screen of tiles; the lookahead
+  // joins in as soon as the browser has taken over, and a smaller page hydrates sooner.
+  const ahead = hydrated ? LOOKAHEAD_PX : 0;
+  const from = view.top - offsetTop - ahead;
+  const to = view.top - offsetTop + view.height + 2 * ahead;
+  const inView = withFillers.tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
+  const mounted = hydrated ? inView : inView.slice(0, SERVER_TILES);
   // How far down the list the viewer has seen: the number of tiles that start above the bottom of the view.
   const seen = placement.tiles.filter(
     (tile) => tile.y + offsetTop < view.top + view.height + 200
@@ -292,8 +341,8 @@ export function PostGrid({
           ref={setList}
           role="list"
           aria-label={m.browse_heading()}
-          className="relative w-full"
-          style={{ height: placement.height, visibility: hydrated ? undefined : "hidden" }}
+          className={cn("relative w-full", !hydrated && serverGridClass)}
+          style={hydrated ? { height: placement.height } : serverGridVars(preferences.density)}
         >
           {mounted.map((tile) => {
             const post = posts[tile.index];
@@ -303,8 +352,8 @@ export function PostGrid({
                 <Skeleton
                   key={`placeholder-${tile.index}`}
                   aria-hidden
-                  className="absolute rounded-lg"
-                  style={{ left: tile.x, top: tile.y, width: tile.width, height: tile.height }}
+                  className={cn("rounded-lg", hydrated ? "absolute" : "aspect-square")}
+                  style={hydrated ? { left: tile.x, top: tile.y, width: tile.width, height: tile.height } : undefined}
                 />
               );
             }
@@ -313,14 +362,19 @@ export function PostGrid({
               <div
                 key={post.id}
                 role="listitem"
-                className="absolute min-h-0 min-w-0"
-                style={{ left: tile.x, top: tile.y, width: tile.width, height: tile.height }}
+                className={cn("min-h-0 min-w-0", hydrated ? "absolute" : "aspect-square")}
+                style={
+                  hydrated
+                    ? { left: tile.x, top: tile.y, width: tile.width, height: tile.height }
+                    : undefined
+                }
               >
                 <PostThumb
                   post={post}
                   search={search}
                   to={hrefOf(post)}
                   tileWidth={tile.width}
+                  priority={tile.index < PRIORITY_TILES}
                   cursor={post.id === cursor}
                   animateGifs={preferences.animateGifsOnHover}
                   visited={preferences.visitedMarks && visited.includes(post.id)}
@@ -335,6 +389,7 @@ export function PostGrid({
                         canVote={canVote}
                         canAct={account !== null || (canVote && hasKey)}
                         vote={post.mine?.vote ?? 0}
+                        signedIn={account !== null}
                       />
                       {quickExtra?.(post)}
                     </>
@@ -376,9 +431,7 @@ export function PostGrid({
           <LuArrowUp size={12} />
           {m.grid_top()}
         </button>
-        <ShortcutsButton
-          className="flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        />
+        <ShortcutsButton className="flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
       </div>
       {isFetchNextPageError ? (
         <div className="py-9 text-center">

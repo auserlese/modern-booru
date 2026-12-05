@@ -39,8 +39,15 @@ function useTab() {
 export default function AuthLayout() {
   const back = useBackToBrowsing();
   const tab = useTab();
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
   const keep = keepReturnTo(search);
+
+  // The first field autofocuses; on a touch screen that raises the keyboard over the form, so let it go.
+  useEffect(() => {
+    if (window.matchMedia("(pointer: coarse)").matches && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, [pathname]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -59,7 +66,7 @@ export default function AuthLayout() {
   return (
     <div className="grid h-dvh grid-cols-1 bg-background min-[821px]:grid-cols-[minmax(0,1fr)_minmax(380px,520px)]">
       <AuthArt />
-      
+
       <div className="flex flex-col overflow-y-auto px-6 pt-4 pb-8 min-[821px]:border-l">
         <div className="flex">
           <button

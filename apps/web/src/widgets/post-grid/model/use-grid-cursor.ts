@@ -10,7 +10,7 @@ import { type Placement, tileVertically } from "./layout";
 const TOP_BAR_PX = 72;
 
 /**
- * The keyboard cursor of the grid: j and k (or the arrows, once it is on) move it, Enter or o opens, f favorites,
+ * The keyboard cursor of the grid: j and k (or the arrows, once it is on) move it, Enter or o opens, f favorites, c opens the collections of the tile,
  * Esc clears. It is the Post id, so it survives the list growing. Off while a post's detail is open.
  */
 export function useGridCursor({
@@ -62,7 +62,9 @@ export function useGridCursor({
 
   // The first press lands on the first tile in view; after that it steps from the cursor.
   const firstInView = () => {
-    const index = placement.tiles.findIndex((tile) => offsetTop + tile.y >= window.scrollY + TOP_BAR_PX - 1);
+    const index = placement.tiles.findIndex(
+      (tile) => offsetTop + tile.y >= window.scrollY + TOP_BAR_PX - 1
+    );
 
     return Math.max(0, index);
   };
@@ -121,6 +123,19 @@ export function useGridCursor({
         if (post) {
           event.preventDefault();
           onFavorite(post.id);
+        }
+      },
+      cursorCollect: (event) => {
+        const post = posts[at];
+        const trigger = post
+          ? document.querySelector<HTMLButtonElement>(
+              `[data-post-id="${CSS.escape(post.id)}"] [data-collect-trigger]`
+            )
+          : null;
+
+        if (trigger) {
+          event.preventDefault();
+          trigger.click();
         }
       },
       cursorClear: () => {

@@ -31,7 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/primitives/
 import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 
 const toolClass = cn(
-  "inline-flex size-[30px] min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
+  "inline-flex size-[30px] pointer-coarse:size-9 min-w-0 shrink items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground aria-pressed:bg-primary/15 aria-pressed:text-primary data-[popup-open]:bg-primary/15 data-[popup-open]:text-primary"
 );
 
 const tipText = (label: string, why?: string) => (why ? `${label}\n${why}` : label);
@@ -190,7 +190,7 @@ export function PostActions({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-[420px]:gap-1.5">
         <Group>
           <Tool
             label={favoriteLabel}
@@ -221,7 +221,7 @@ export function PostActions({
                 align="start"
                 sideOffset={8}
                 aria-label={m.picker_menu_label()}
-                className="w-[220px] p-3"
+                className="w-[264px] p-3"
               >
                 <CollectionPicker
                   postId={post.id}

@@ -41,7 +41,7 @@ function Arrow({
         className={cn(
           side === "previous" ? "col-start-1" : "col-start-3",
           glass,
-          "row-start-2 inline-flex h-18 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-background/60 aria-disabled:hover:text-muted-foreground"
+          "max-lg:hidden row-start-2 inline-flex h-18 w-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-background/60 aria-disabled:hover:text-muted-foreground"
         )}
       >
         {side === "previous" ? <LuChevronLeft /> : <LuChevronRight />}
@@ -80,8 +80,8 @@ export function PostStage({
       : undefined;
 
   return (
-    <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[52px_minmax(0,1fr)_52px] grid-rows-[auto_minmax(0,1fr)] items-center justify-items-center gap-x-2 gap-y-3 bg-stage/70 backdrop-blur-sm px-3.5 pt-3.5 pb-5">
-      <div className="col-span-full flex h-8 items-center gap-2 justify-self-stretch font-mono text-[11px] text-muted-foreground">
+    <div className="grid min-h-0 min-w-0 flex-1 max-lg:grid-cols-[minmax(0,1fr)] grid-cols-[52px_minmax(0,1fr)_52px] grid-rows-[auto_minmax(0,1fr)] items-center justify-items-center gap-x-2 gap-y-3 bg-stage/70 backdrop-blur-sm px-3.5 pt-3.5 pb-5 max-lg:px-0 max-lg:pt-[calc(0.875rem+env(safe-area-inset-top))] max-lg:pb-9">
+      <div className="col-span-full flex h-8 items-center gap-2 justify-self-stretch max-lg:px-3.5 font-mono text-[11px] text-muted-foreground">
         <Tip label={m.detail_close()}>
           <Dialog.Close
             aria-label={m.detail_close()}
@@ -126,7 +126,7 @@ export function PostStage({
         target={neighbors.next}
         onNavigate={onNavigate}
       />
-      <div className="col-start-2 row-start-2 flex size-full min-h-0 items-center justify-center">
+      <div className="col-start-2 max-lg:col-start-1 row-start-2 flex size-full min-h-0 items-center justify-center">
         <BlurCover term={post.blacklistedBy}>
           {post.kind === "image" ? (
             <ZoomStage

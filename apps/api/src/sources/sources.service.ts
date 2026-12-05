@@ -10,6 +10,7 @@ import {
   type SourceList,
   type SourceSummary,
   type Tag,
+  type TagCategory,
   parsePostId,
   safeRatings,
   showcaseSchema,
@@ -116,7 +117,10 @@ export class SourcesService {
 
   /** The Sources with the key this visitor connected for each, so one answer says what can be read and what is unlocked. */
   async listSources(viewer: Viewer): Promise<SourceList> {
-    const statuses = await this.vault.statuses(viewer.credentialSession, viewer.account?.id ?? null);
+    const statuses = await this.vault.statuses(
+      viewer.credentialSession,
+      viewer.account?.id ?? null
+    );
 
     return {
       items: this.declaredSources().map((source) => {
@@ -150,7 +154,10 @@ export class SourcesService {
    * page read, so nothing is skipped or repeated; a page may still come back short, or empty with a cursor,
    * and the UI keeps loading until the cursor is null.
    */
-  async listPosts({ source, q, raw, cursor, limit }: PostQuery, viewer: Viewer): Promise<PostListing> {
+  async listPosts(
+    { source, q, raw, cursor, limit }: PostQuery,
+    viewer: Viewer
+  ): Promise<PostListing> {
     const adapter = this.registry.get(source);
     const credential = await this.vault.scopeFor(viewer, source);
     const safe = await this.safeMode.isSafe(viewer);
@@ -241,7 +248,10 @@ export class SourcesService {
         const items = page.items.filter((post) => post.kind === "image");
 
         if (items.length === 0) {
-          throw new SourceError("upstream_unavailable", `${source} returned no posts for the showcase`);
+          throw new SourceError(
+            "upstream_unavailable",
+            `${source} returned no posts for the showcase`
+          );
         }
 
         return { items };
@@ -259,7 +269,11 @@ export class SourcesService {
   }
 
   /** The Post straight from its Source, bypassing the cache: what a snapshot refresh needs. Throws `not_found` for a deleted Post. */
-  async fetchSourcePost(source: SourceId, nativeId: string, viewer: Viewer = ANONYMOUS): Promise<SourcePost> {
+  async fetchSourcePost(
+    source: SourceId,
+    nativeId: string,
+    viewer: Viewer = ANONYMOUS
+  ): Promise<SourcePost> {
     const { context } = await this.vault.scopeFor(viewer, source);
 
     return this.registry.get(source).getPost(nativeId, context);
@@ -352,7 +366,11 @@ export class SourcesService {
     const adapter = this.registry.get(source);
     const { context, scope } = await this.vault.scopeFor(viewer, source);
 
-    const key = tagCacheKeys.autocomplete(this.registry.upstreamId(source), scope, keyOf([prefix, limit]));
+    const key = tagCacheKeys.autocomplete(
+      this.registry.upstreamId(source),
+      scope,
+      keyOf([prefix, limit])
+    );
 
     return this.cache.remember(
       key.data,
@@ -361,6 +379,11 @@ export class SourcesService {
       () => adapter.autocompleteTags(prefix, limit, context),
       { failureKey: key.failure }
     );
+  }
+
+  /** The category the Tag catalog gives each of the names it knows on a Source; the rest are absent. */
+  tagCategories(source: SourceId, names: readonly string[]): Promise<Record<string, TagCategory>> {
+    return this.catalog.categories(source, names);
   }
 
   /**
@@ -386,7 +409,11 @@ export class SourcesService {
     for (let at = 0; at < missing.length; at += TAG_COUNT_BATCH) {
       try {
         // oxlint-disable-next-line no-await-in-loop
-        const knowledge = await this.tagKnowledge(source, missing.slice(at, at + TAG_COUNT_BATCH), credential);
+        const knowledge = await this.tagKnowledge(
+          source,
+          missing.slice(at, at + TAG_COUNT_BATCH),
+          credential
+        );
 
         Object.assign(counts, knowledge.counts);
       } catch {
@@ -401,8 +428,13 @@ export class SourcesService {
    * Posts whose tags carry what the Tag catalog knows (category, count). Done after the cache, so a refresh shows at
    * once and no cached page keeps an old category. Sources without a catalog are left alone and cost no query.
    */
-  private dressed<T extends { tags: SourcePost["tags"] }>(source: SourceId, posts: readonly T[]): Promise<T[]> {
-    return this.registry.get(source).reads.catalog ? this.catalog.dress(source, posts) : Promise.resolve([...posts]);
+  private dressed<T extends { tags: SourcePost["tags"] }>(
+    source: SourceId,
+    posts: readonly T[]
+  ): Promise<T[]> {
+    return this.registry.get(source).reads.catalog
+      ? this.catalog.dress(source, posts)
+      : Promise.resolve([...posts]);
   }
 
   /** What a search on this Source can carry for this reader: a Credential can lift the tag limit. */
@@ -420,7 +452,10 @@ export class SourcesService {
    * Posts a Source gave for some other purpose (a Pool, a likeness search) as the UI gets them: Safe mode and the
    * Blacklist applied like on a feed, and what they removed counted.
    */
-  async present(posts: readonly SourcePost[], viewer: Viewer): Promise<{ items: Post[]; hidden: number }> {
+  async present(
+    posts: readonly SourcePost[],
+    viewer: Viewer
+  ): Promise<{ items: Post[]; hidden: number }> {
     const safe = await this.safeMode.isSafe(viewer);
     const blacklist = await this.blacklist.forViewer(viewer);
     const items: Post[] = [];
@@ -429,7 +464,12 @@ export class SourcesService {
     const dressedById = new Map(
       (
         await Promise.all(
-          sources.map((source) => this.dressed(source, posts.filter((candidate) => candidate.source === source)))
+          sources.map((source) =>
+            this.dressed(
+              source,
+              posts.filter((candidate) => candidate.source === source)
+            )
+          )
         )
       )
         .flat()
@@ -470,7 +510,7 @@ export class SourcesService {
       video: media.video ? { mimeType: media.video.mimeType } : null,
       blacklistedBy,
       renditions: {
-        thumb: this.urls.renditions(source, media.thumb, "still", THUMB_WIDTHS),
+        thumb: this.urls.renditions(source, media.thumb, "thumb", THUMB_WIDTHS),
         // A gif is the one kind whose display image moves; a video's display image is its poster.
         display: this.urls.renditions(
           source,

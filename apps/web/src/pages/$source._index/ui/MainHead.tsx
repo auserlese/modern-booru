@@ -10,16 +10,16 @@ import { GridDensityControl } from "~/features/grid-density";
 import type { PostPage } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import type { BrowseParams } from "~/shared/lib/routes";
-import { browseHref } from "~/shared/lib/routes";
 import { shortcuts } from "~/shared/lib/shortcuts/registry";
 import { cn } from "~/shared/lib/cn";
 import { FiltersMenu } from "~/widgets/browse-rail";
 import { useGridStyle } from "~/widgets/post-grid";
+import { browseHref } from "~/shared/lib/routes";
 
 import { type SortId, withSort } from "../model/sort";
 import { SortMenu } from "./SortMenu";
-import { Tip } from "~/shared/ui/components/Tip";
 import { ViewSwitch } from "~/shared/ui/components/ViewSwitch";
+import { Tip } from "~/shared/ui/components/Tip";
 import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 const RAIL_KEYS = shortcuts.find((shortcut) => shortcut.id === "rail")?.display[0] ?? "";
@@ -55,7 +55,7 @@ export function MainHead({
   const toggleLabel = railOpen ? m.head_toggle_hide() : m.head_toggle_show();
 
   return (
-    <div className="mb-4 flex items-center gap-3">
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3 max-[720px]:gap-y-2.5">
       <Tip label={`${toggleLabel}  ${RAIL_KEYS}`}>
         <button
           type="button"
@@ -115,7 +115,7 @@ export function MainHead({
           )}
         </p>
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2 max-[720px]:ml-0 max-[720px]:w-full max-[720px]:shrink">
         <FollowButton
           variant="head"
           target={followTargetOf(search.source, search.q, search.raw)}

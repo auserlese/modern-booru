@@ -30,6 +30,43 @@ export class TagCatalog {
   constructor(@Inject(DB) private readonly db: Database) {}
 
   /**
+   * The category the catalog gives each name it knows. A name it does not know is absent, and so is every name when
+   * the catalog cannot be read, so the caller keeps the category the Post carried.
+   */
+  async categories(
+    source: SourceId,
+    names: readonly string[]
+  ): Promise<Record<string, Tag["category"]>> {
+    const found: Record<string, Tag["category"]> = {};
+
+    try {
+      for (let at = 0; at < names.length; at += COUNT_BATCH) {
+        // oxlint-disable-next-line no-await-in-loop
+        const rows = await this.db
+          .select({ name: tags.name, category: tags.category })
+          .from(tags)
+          .where(
+            and(eq(tags.source, source), inArray(tags.name, names.slice(at, at + COUNT_BATCH)))
+          );
+
+        for (const row of rows) {
+          found[row.name] = row.category;
+        }
+      }
+    } catch (error) {
+      this.log.warn({
+        msg: "catalog unreadable, categories left as rated",
+        source,
+        error: String(error),
+      });
+
+      return {};
+    }
+
+    return found;
+  }
+
+  /**
    * Post counts of the names the catalog knows, for ranking. A name it does not know is absent, and so is every
    * name when the catalog cannot be read, so the caller asks the Source for what is missing.
    */
@@ -46,7 +83,9 @@ export class TagCatalog {
         const rows = await this.db
           .select({ name: tags.name, postCount: tags.postCount })
           .from(tags)
-          .where(and(eq(tags.source, source), inArray(tags.name, names.slice(at, at + COUNT_BATCH))));
+          .where(
+            and(eq(tags.source, source), inArray(tags.name, names.slice(at, at + COUNT_BATCH)))
+          );
 
         for (const row of rows) {
           found[row.name] = row.postCount;
@@ -55,7 +94,11 @@ export class TagCatalog {
 
       return found;
     } catch (error) {
-      this.log.warn({ msg: "catalog unreadable, counts left to the Source", source, error: String(error) });
+      this.log.warn({
+        msg: "catalog unreadable, counts left to the Source",
+        source,
+        error: String(error),
+      });
 
       return {};
     }
@@ -139,7 +182,11 @@ export class TagCatalog {
 
       return { aliases, implications, deferred: young !== undefined };
     } catch (error) {
-      this.log.warn({ msg: "catalog unreadable, relations left to the Source", source, error: String(error) });
+      this.log.warn({
+        msg: "catalog unreadable, relations left to the Source",
+        source,
+        error: String(error),
+      });
 
       return null;
     }

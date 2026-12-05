@@ -8,6 +8,7 @@ export {
 } from "./api/post-extras-queries";
 export { postTitle } from "./model/title";
 export { fallbackOf, srcSetOf } from "./model/srcset";
+export { KindMark } from "./ui/KindMark";
 export { PostThumb } from "./ui/PostThumb";
 export { PostImage } from "./ui/PostImage";
 export { GridMedia, PostMedia } from "./ui/PostMedia";

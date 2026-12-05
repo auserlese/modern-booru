@@ -15,7 +15,11 @@ const listeners = new Set<() => void>();
 
 const newSeed = () => Math.random().toString(36).slice(2, 12);
 
-const start = (): ForYouSession => ({ seed: newSeed(), dismissed: new Set(), startedAt: Date.now() });
+const start = (): ForYouSession => ({
+  seed: newSeed(),
+  dismissed: new Set(),
+  startedAt: Date.now(),
+});
 
 /** The session of a Source, replaced by a new one once the feed it asked for would be stale. */
 export function readSession(source: SourceId): ForYouSession {

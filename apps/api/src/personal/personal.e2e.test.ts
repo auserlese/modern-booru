@@ -87,7 +87,11 @@ function browser(instance: NestFastifyApplication) {
     return response;
   };
 
-  return { call, json: async <T>(method: Method, url: string, body?: unknown) => (await call(method, url, body)).json<T>() };
+  return {
+    call,
+    json: async <T>(method: Method, url: string, body?: unknown) =>
+      (await call(method, url, body)).json<T>(),
+  };
 }
 
 type Web = ReturnType<typeof browser>;
@@ -137,11 +141,16 @@ const posts = async (web: Web, path = "/posts?limit=100") => {
   const visitor = postPageSchema.parse((await browser(app).call("GET", path)).json());
   const names = new Map(visitor.items.map((item) => [item.id, item.tagNames ?? []]));
 
-  return { ...page, items: page.items.map((item) => Object.assign(item, { names: names.get(item.id) ?? [] })) };
+  return {
+    ...page,
+    items: page.items.map((item) => Object.assign(item, { names: names.get(item.id) ?? [] })),
+  };
 };
 
 const itemsOf = async (web: Web, id: string, query = "") =>
-  collectionItemPageSchema.parse((await web.call("GET", `/collections/${id}/items${query}`)).json());
+  collectionItemPageSchema.parse(
+    (await web.call("GET", `/collections/${id}/items${query}`)).json()
+  );
 
 async function collection(web: Web, name: string): Promise<string> {
   const response = await web.call("POST", "/collections", { name });
@@ -151,7 +160,9 @@ async function collection(web: Web, name: string): Promise<string> {
   return response.json<{ id: string }>().id;
 }
 
-const uniqueTags = (items: { names: string[] }[]) => [...new Set(items.flatMap((post) => post.names))];
+const uniqueTags = (items: { names: string[] }[]) => [
+  ...new Set(items.flatMap((post) => post.names)),
+];
 
 /** A tag some, but not all, of the safe Posts carry. */
 async function partialTag(web: Web): Promise<{ tag: string; carrying: number; total: number }> {
@@ -201,7 +212,9 @@ describe("collections", () => {
     const again = collectionListSchema.parse((await web.call("GET", "/collections")).json());
 
     expect(again.items).toHaveLength(1);
-    expect((await web.call("PATCH", "/collections/favorites", { name: "Mine" })).statusCode).toBe(403);
+    expect((await web.call("PATCH", "/collections/favorites", { name: "Mine" })).statusCode).toBe(
+      403
+    );
     expect((await web.call("DELETE", "/collections/favorites")).statusCode).toBe(403);
     expect((await web.call("POST", "/collections", { name: "favorites" })).statusCode).toBe(409);
   });
@@ -260,8 +273,12 @@ describe("collections", () => {
 
     expect(favorites.statusCode).toBe(200);
     expect(
-      (await web.json<{ memberships: Record<string, string[]> }>("GET", `/collections/membership?postIds=${first.id},danbooru:1`))
-        .memberships[first.id]
+      (
+        await web.json<{ memberships: Record<string, string[]> }>(
+          "GET",
+          `/collections/membership?postIds=${first.id},danbooru:1`
+        )
+      ).memberships[first.id]
     ).toHaveLength(2);
 
     const list = collectionListSchema.parse((await web.call("GET", "/collections")).json());
@@ -292,9 +309,76 @@ describe("collections", () => {
 
     expect(ids).toEqual(chosen.map((post) => post.id).toReversed());
     expect(third.nextCursor).toBeNull();
-    expect((await web.call("GET", `/collections/${id}/items?cursor=nonsense`)).json()).toMatchObject({
+    expect(
+      (await web.call("GET", `/collections/${id}/items?cursor=nonsense`)).json()
+    ).toMatchObject({
       code: "invalid_cursor",
     });
+  });
+
+  it("pages oldest first, filters by Source, and describes each Collection", async () => {
+    const web = await account(await boot());
+    const id = await collection(web, "Order");
+    const { items } = await posts(web);
+    const chosen = items.slice(0, 4);
+
+    for (const post of chosen) {
+      // oxlint-disable-next-line no-await-in-loop
+      await web.call("PUT", `/collections/${id}/items/${post.id}`);
+    }
+
+    const oldest = await itemsOf(web, id, "?sort=oldest&limit=3");
+    const rest = await itemsOf(web, id, `?sort=oldest&limit=3&cursor=${oldest.nextCursor}`);
+
+    expect([...oldest.items, ...rest.items].map((item) => item.postId)).toEqual(
+      chosen.map((post) => post.id)
+    );
+    expect((await itemsOf(web, id, "?source=e621")).items).toHaveLength(0);
+    expect((await itemsOf(web, id, "?source=danbooru")).items.length).toBe(chosen.length);
+
+    const list = collectionListSchema.parse((await web.call("GET", "/collections")).json());
+    const described = list.items.find((item) => item.id === id);
+
+    expect(described).toMatchObject({ itemCount: chosen.length, sources: ["danbooru"] });
+    expect(described?.lastAddedAt).not.toBeNull();
+    expect(list.items.find((item) => item.kind === "favorites")?.lastAddedAt).toBeNull();
+  });
+
+  it("copies, moves and removes Posts in a batch", async () => {
+    const web = await account(await boot());
+    const from = await collection(web, "From");
+    const to = await collection(web, "To");
+    const { items } = await posts(web);
+    const chosen = items.slice(0, 3).map((post) => post.id);
+
+    for (const postId of chosen) {
+      // oxlint-disable-next-line no-await-in-loop
+      await web.call("PUT", `/collections/${from}/items/${postId}`);
+    }
+
+    const batch = (collectionId: string, body: object) =>
+      web.call("POST", `/collections/${collectionId}/items/batch`, body);
+
+    expect((await batch(from, { action: "copy", postIds: chosen })).statusCode).toBe(400);
+    expect((await batch(from, { action: "copy", postIds: chosen, to: from })).statusCode).toBe(409);
+    expect((await batch(from, { action: "copy", postIds: chosen, to })).json()).toEqual({
+      done: 3,
+    });
+    expect((await batch(from, { action: "copy", postIds: chosen, to })).json()).toEqual({
+      done: 0,
+    });
+    expect((await itemsOf(web, from)).items).toHaveLength(3);
+    expect((await itemsOf(web, to)).items).toHaveLength(3);
+
+    const [first, ...others] = chosen;
+
+    expect(
+      (await batch(from, { action: "move", postIds: [first, others[0]], to: "favorites" })).json()
+    ).toEqual({ done: 2 });
+    expect((await itemsOf(web, from)).items.map((item) => item.postId)).toEqual([others[1]]);
+    expect((await itemsOf(web, "favorites")).items).toHaveLength(2);
+    expect((await batch(to, { action: "remove", postIds: chosen })).json()).toEqual({ done: 3 });
+    expect((await itemsOf(web, to)).items).toHaveLength(0);
   });
 
   it("marks an item gone when the Source answers 404 on refresh, and keeps its snapshot", async () => {
@@ -354,14 +438,23 @@ describe("collections", () => {
     expect((await bob.call("GET", `/collections/${id}/items`)).statusCode).toBe(404);
     expect((await bob.call("PUT", `/collections/${id}/items/${post?.id}`)).statusCode).toBe(404);
     expect((await bob.call("DELETE", `/collections/${id}/items/${post?.id}`)).statusCode).toBe(404);
-    expect((await bob.call("PATCH", `/collections/${id}`, { name: "Mine now" })).statusCode).toBe(404);
+    expect((await bob.call("PATCH", `/collections/${id}`, { name: "Mine now" })).statusCode).toBe(
+      404
+    );
     expect((await bob.call("DELETE", `/collections/${id}`)).statusCode).toBe(404);
     expect(
-      (await bob.json<{ memberships: object }>("GET", `/collections/membership?postIds=${post?.id}`)).memberships
+      (
+        await bob.json<{ memberships: object }>(
+          "GET",
+          `/collections/membership?postIds=${post?.id}`
+        )
+      ).memberships
     ).toEqual({});
     expect((await itemsOf(bob, "favorites")).items).toHaveLength(0);
     expect(
-      collectionListSchema.parse((await bob.call("GET", "/collections")).json()).items.map((item) => item.name)
+      collectionListSchema
+        .parse((await bob.call("GET", "/collections")).json())
+        .items.map((item) => item.name)
     ).toEqual(["Favorites"]);
     expect((await itemsOf(alice, id)).items).toHaveLength(1);
   });
@@ -370,20 +463,31 @@ describe("collections", () => {
     const instance = await boot();
     const adult = await adultAccount(instance);
     const careful = await account(instance);
-    const unsafe = (await posts(adult)).items.find((post) => post.rating !== "g" && post.rating !== "s");
+    const unsafe = (await posts(adult)).items.find(
+      (post) => post.rating !== "g" && post.rating !== "s"
+    );
 
     if (!unsafe) {
       throw new Error("The fixture has an unsafe post.");
     }
 
-    expect((await careful.call("PUT", `/collections/favorites/items/${unsafe.id}`)).statusCode).toBe(404);
-    expect((await adult.call("PUT", `/collections/favorites/items/${unsafe.id}`)).statusCode).toBe(200);
+    expect(
+      (await careful.call("PUT", `/collections/favorites/items/${unsafe.id}`)).statusCode
+    ).toBe(404);
+    expect((await adult.call("PUT", `/collections/favorites/items/${unsafe.id}`)).statusCode).toBe(
+      200
+    );
     expect((await itemsOf(adult, "favorites")).items).toHaveLength(1);
 
     // Safe mode comes back on: the unsafe item is left out and counted, not revealed.
     await adult.call("PUT", "/preferences", {
-      theme: "dark", density: 7, safeMode: true, blacklistMode: "blur",
-      translationNotes: true, visitedMarks: true, hoverPeek: true,
+      theme: "dark",
+      density: 7,
+      safeMode: true,
+      blacklistMode: "blur",
+      translationNotes: true,
+      visitedMarks: true,
+      hoverPeek: true,
     });
 
     const page = await itemsOf(adult, "favorites");
@@ -396,7 +500,10 @@ describe("collections", () => {
 describe("blacklist", () => {
   it("creates normalized entries once, lists them, and refuses what is not an entry", async () => {
     const web = await account(await boot());
-    const first = await web.call("POST", "/blacklist", { term: "  Black_Cat ", source: "danbooru" });
+    const first = await web.call("POST", "/blacklist", {
+      term: "  Black_Cat ",
+      source: "danbooru",
+    });
 
     expect(first.statusCode).toBe(201);
     expect(first.json<BlacklistEntry>()).toMatchObject({ term: "black_cat", source: "danbooru" });
@@ -408,8 +515,12 @@ describe("blacklist", () => {
     const everywhere = await web.call("POST", "/blacklist", { term: "black_cat" });
 
     expect(everywhere.json<BlacklistEntry>()).toMatchObject({ source: null });
-    expect(blacklistSchema.parse((await web.call("GET", "/blacklist")).json()).items).toHaveLength(2);
-    expect((await web.call("POST", "/blacklist", { term: "-solo" })).json()).toMatchObject({ code: "invalid_query" });
+    expect(blacklistSchema.parse((await web.call("GET", "/blacklist")).json()).items).toHaveLength(
+      2
+    );
+    expect((await web.call("POST", "/blacklist", { term: "-solo" })).json()).toMatchObject({
+      code: "invalid_query",
+    });
     expect((await web.call("POST", "/blacklist", { term: "" })).statusCode).toBe(400);
   });
 
@@ -421,7 +532,9 @@ describe("blacklist", () => {
 
     expect(blacklistSchema.parse((await bob.call("GET", "/blacklist")).json()).items).toEqual([]);
     expect((await bob.call("DELETE", `/blacklist/${entry.id}`)).statusCode).toBe(404);
-    expect(blacklistSchema.parse((await alice.call("GET", "/blacklist")).json()).items).toHaveLength(1);
+    expect(
+      blacklistSchema.parse((await alice.call("GET", "/blacklist")).json()).items
+    ).toHaveLength(1);
     expect((await alice.call("DELETE", `/blacklist/${entry.id}`)).statusCode).toBe(204);
   });
 
@@ -440,7 +553,9 @@ describe("blacklist", () => {
       expect(page.items).toHaveLength(total);
       expect(page.hidden).toBe(0);
       expect(page.items.filter((post) => post.blacklistedBy === tag)).toHaveLength(carrying);
-      expect(page.items.every((post) => (post.blacklistedBy !== null) === post.names.includes(tag))).toBe(true);
+      expect(
+        page.items.every((post) => (post.blacklistedBy !== null) === post.names.includes(tag))
+      ).toBe(true);
     });
 
     it("hides: the matching Posts go and the page says how many", async () => {
@@ -449,8 +564,13 @@ describe("blacklist", () => {
 
       await web.call("POST", "/blacklist", { term: tag, source: "danbooru" });
       await web.call("PUT", "/preferences", {
-        theme: "dark", density: 7, safeMode: true, blacklistMode: "hide",
-        translationNotes: true, visitedMarks: true, hoverPeek: true,
+        theme: "dark",
+        density: 7,
+        safeMode: true,
+        blacklistMode: "hide",
+        translationNotes: true,
+        visitedMarks: true,
+        hoverPeek: true,
       });
 
       const page = await posts(web, `/posts?limit=100${raw}`);
@@ -466,8 +586,13 @@ describe("blacklist", () => {
 
       await web.call("POST", "/blacklist", { term: tag });
       await web.call("PUT", "/preferences", {
-        theme: "dark", density: 7, safeMode: true, blacklistMode: "show",
-        translationNotes: true, visitedMarks: true, hoverPeek: true,
+        theme: "dark",
+        density: 7,
+        safeMode: true,
+        blacklistMode: "show",
+        translationNotes: true,
+        visitedMarks: true,
+        hoverPeek: true,
       });
 
       const page = await posts(web, `/posts?limit=100${raw}`);
@@ -481,14 +606,23 @@ describe("blacklist", () => {
     const web = await account(await boot());
     const { tag, carrying, total } = await partialTag(web);
     const hide = {
-      theme: "dark", density: 7, safeMode: true, blacklistMode: "hide",
-      translationNotes: true, visitedMarks: true, hoverPeek: true,
+      theme: "dark",
+      density: 7,
+      safeMode: true,
+      blacklistMode: "hide",
+      translationNotes: true,
+      visitedMarks: true,
+      hoverPeek: true,
     };
 
     await web.call("PUT", "/preferences", hide);
-    expect((await web.call("POST", "/blacklist", { term: tag, source: "nosuchbooru" })).statusCode).toBe(400);
+    expect(
+      (await web.call("POST", "/blacklist", { term: tag, source: "nosuchbooru" })).statusCode
+    ).toBe(400);
 
-    const everywhere = (await web.call("POST", "/blacklist", { term: tag, source: null })).json<BlacklistEntry>();
+    const everywhere = (
+      await web.call("POST", "/blacklist", { term: tag, source: null })
+    ).json<BlacklistEntry>();
 
     expect((await posts(web)).items).toHaveLength(total - carrying);
     await web.call("DELETE", `/blacklist/${everywhere.id}`);
@@ -503,8 +637,13 @@ describe("blacklist", () => {
 
     await web.call("POST", "/blacklist", { term: tag });
     await web.call("PUT", "/preferences", {
-      theme: "dark", density: 7, safeMode: true, blacklistMode: "hide",
-      translationNotes: true, visitedMarks: true, hoverPeek: true,
+      theme: "dark",
+      density: 7,
+      safeMode: true,
+      blacklistMode: "hide",
+      translationNotes: true,
+      visitedMarks: true,
+      hoverPeek: true,
     });
 
     expect((await posts(anonymous)).items).toHaveLength(total);
@@ -528,10 +667,17 @@ describe("blacklist", () => {
 
     const blurred: CollectionItemPage = await itemsOf(web, "favorites");
 
-    expect(new Set(blurred.items.map((item) => item.post.blacklistedBy))).toEqual(new Set([null, tag]));
+    expect(new Set(blurred.items.map((item) => item.post.blacklistedBy))).toEqual(
+      new Set([null, tag])
+    );
     await web.call("PUT", "/preferences", {
-      theme: "dark", density: 7, safeMode: true, blacklistMode: "hide",
-      translationNotes: true, visitedMarks: true, hoverPeek: true,
+      theme: "dark",
+      density: 7,
+      safeMode: true,
+      blacklistMode: "hide",
+      translationNotes: true,
+      visitedMarks: true,
+      hoverPeek: true,
     });
 
     const hidden = await itemsOf(web, "favorites");
@@ -551,18 +697,37 @@ describe("saved searches", () => {
     });
 
     expect(created.statusCode).toBe(201);
-    expect(created.json<SavedSearch>()).toMatchObject({ q: "cat night -dog", raw: false, source: "danbooru" });
+    expect(created.json<SavedSearch>()).toMatchObject({
+      q: "cat night -dog",
+      raw: false,
+      source: "danbooru",
+    });
     expect(
-      (await web.call("POST", "/saved-searches", { source: "danbooru", name: "cats at NIGHT", q: "x" })).statusCode
+      (
+        await web.call("POST", "/saved-searches", {
+          source: "danbooru",
+          name: "cats at NIGHT",
+          q: "x",
+        })
+      ).statusCode
     ).toBe(409);
 
     const { id } = created.json<SavedSearch>();
-    const raw = await web.call("POST", "/saved-searches", { source: "danbooru", name: "Raw one", q: "order:rank", raw: true });
+    const raw = await web.call("POST", "/saved-searches", {
+      source: "danbooru",
+      name: "Raw one",
+      q: "order:rank",
+      raw: true,
+    });
 
     expect(raw.json<SavedSearch>().raw).toBe(true);
-    expect((await web.json<{ items: SavedSearch[] }>("GET", "/saved-searches?source=danbooru")).items).toHaveLength(2);
+    expect(
+      (await web.json<{ items: SavedSearch[] }>("GET", "/saved-searches?source=danbooru")).items
+    ).toHaveLength(2);
     expect((await web.call("GET", "/saved-searches?source=nowhere")).statusCode).toBe(400);
-    expect((await web.call("PATCH", `/saved-searches/${id}`, { name: "Night cats" })).json()).toMatchObject({ name: "Night cats" });
+    expect(
+      (await web.call("PATCH", `/saved-searches/${id}`, { name: "Night cats" })).json()
+    ).toMatchObject({ name: "Night cats" });
     expect((await web.call("DELETE", `/saved-searches/${id}`)).statusCode).toBe(204);
     expect((await web.call("DELETE", `/saved-searches/${id}`)).statusCode).toBe(404);
   });
@@ -571,12 +736,19 @@ describe("saved searches", () => {
     const instance = await boot();
     const alice = await account(instance);
     const bob = await account(instance);
-    const { id } = (await alice.call("POST", "/saved-searches", { source: "danbooru", name: "Mine", q: "cat" })).json<SavedSearch>();
+    const { id } = (
+      await alice.call("POST", "/saved-searches", { source: "danbooru", name: "Mine", q: "cat" })
+    ).json<SavedSearch>();
 
     expect((await bob.json<{ items: SavedSearch[] }>("GET", "/saved-searches")).items).toEqual([]);
-    expect((await bob.call("PATCH", `/saved-searches/${id}`, { name: "Stolen" })).statusCode).toBe(404);
+    expect((await bob.call("PATCH", `/saved-searches/${id}`, { name: "Stolen" })).statusCode).toBe(
+      404
+    );
     expect((await bob.call("DELETE", `/saved-searches/${id}`)).statusCode).toBe(404);
-    expect((await bob.call("POST", "/saved-searches", { source: "danbooru", name: "Mine", q: "dog" })).statusCode).toBe(201);
+    expect(
+      (await bob.call("POST", "/saved-searches", { source: "danbooru", name: "Mine", q: "dog" }))
+        .statusCode
+    ).toBe(201);
   });
 });
 
@@ -590,12 +762,19 @@ describe("import of local data", () => {
     };
     const first = (await web.call("POST", "/import/local", body)).json<ImportResult>();
 
-    expect(first).toEqual({ favoritesAdded: 2, favoritesSkipped: 1, blacklistAdded: 1, blacklistSkipped: 1 });
+    expect(first).toEqual({
+      favoritesAdded: 2,
+      favoritesSkipped: 1,
+      blacklistAdded: 1,
+      blacklistSkipped: 1,
+    });
 
     await web.call("POST", "/import/local", body);
 
     expect((await itemsOf(web, "favorites")).items).toHaveLength(2);
-    expect(blacklistSchema.parse((await web.call("GET", "/blacklist")).json()).items).toHaveLength(1);
+    expect(blacklistSchema.parse((await web.call("GET", "/blacklist")).json()).items).toHaveLength(
+      1
+    );
   });
 });
 

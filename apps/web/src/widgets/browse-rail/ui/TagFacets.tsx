@@ -43,6 +43,102 @@ function flip(set: ReadonlySet<TagCategory>, category: TagCategory) {
 const action =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 font-mono text-[11px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
+/**
+ * One tag of the rail. The add and exclude buttons only show under the pointer or focus, so they are only rendered
+ * from then on: a rail of sixty rows would otherwise ship, and hydrate, a hundred and twenty buttons nobody sees.
+ */
+function FacetRow({
+  facet,
+  category,
+  query,
+  go,
+}: {
+  facet: Facet;
+  category: TagCategory;
+  query: ReturnType<typeof readQuery>;
+  go: (q: string) => void;
+}) {
+  const [engaged, setEngaged] = useState(false);
+  const state = tagState(query, facet.name);
+
+  return (
+    <li
+      className="group/tag flex h-[22px] items-center gap-2"
+      onPointerEnter={() => setEngaged(true)}
+      onFocus={() => setEngaged(true)}
+    >
+      <span
+        aria-hidden
+        className={cn("size-1.5 shrink-0 rounded-full", categoryDot[category])}
+      />
+      <button
+        type="button"
+        title={
+          state === "none" ? m.facet_only({ tag: facet.name }) : m.facet_remove({ tag: facet.name })
+        }
+        onClick={() => {
+          go(state === "none" ? onlyTag(facet.name) : clearTag(query, facet.name));
+        }}
+        className={cn(
+          "h-full min-w-0 flex-1 truncate text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          state === "excluded" && "text-muted-foreground line-through",
+          state === "included" && "text-foreground"
+        )}
+      >
+        {facet.name.replaceAll("_", " ")}
+      </button>
+      {state === "none" ? (
+        engaged ? (
+          <span className="hidden items-center group-focus-within/tag:flex group-hover/tag:flex">
+            <button
+              type="button"
+              aria-label={m.facet_add({ tag: facet.name })}
+              title={m.facet_add({ tag: facet.name })}
+              onClick={() => {
+                go(withTag(query, facet.name));
+              }}
+              className={action}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              aria-label={m.facet_exclude({ tag: facet.name })}
+              title={m.facet_exclude({ tag: facet.name })}
+              onClick={() => {
+                go(withoutTag(query, facet.name));
+              }}
+              className={action}
+            >
+              {"−"}
+            </button>
+          </span>
+        ) : null
+      ) : (
+        <button
+          type="button"
+          aria-label={m.facet_remove({ tag: facet.name })}
+          title={m.facet_remove({ tag: facet.name })}
+          onClick={() => {
+            go(clearTag(query, facet.name));
+          }}
+          className={action}
+        >
+          {"×"}
+        </button>
+      )}
+      <span
+        className={cn(
+          "w-8 shrink-0 text-right font-mono text-[10.5px] text-subtle tabular-nums",
+          state === "none" && "group-focus-within/tag:hidden group-hover/tag:hidden"
+        )}
+      >
+        {facet.count}
+      </span>
+    </li>
+  );
+}
+
 /** The tags of the posts on screen, grouped as on the post, each one a way to narrow the search. */
 export function TagFacets({ search }: { search: BrowseParams }) {
   const navigate = useNavigate();
@@ -97,85 +193,15 @@ export function TagFacets({ search }: { search: BrowseParams }) {
 
             <CollapsibleContent render={<ul className="flex flex-col" />}>
               <>
-                {rows.map((facet) => {
-                  const state = tagState(query, facet.name);
-
-                  return (
-                    <li
-                      key={facet.name}
-                      className="group/tag flex h-[22px] items-center gap-2"
-                    >
-                      <span
-                        aria-hidden
-                        className={cn("size-1.5 shrink-0 rounded-full", categoryDot[category])}
-                      />
-                      <button
-                        type="button"
-                        title={
-                          state === "none"
-                            ? m.facet_only({ tag: facet.name })
-                            : m.facet_remove({ tag: facet.name })
-                        }
-                        onClick={() => {
-                          go(state === "none" ? onlyTag(facet.name) : clearTag(query, facet.name));
-                        }}
-                        className={cn(
-                          "h-full min-w-0 flex-1 truncate text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                          state === "excluded" && "text-muted-foreground line-through",
-                          state === "included" && "text-foreground"
-                        )}
-                      >
-                        {facet.name.replaceAll("_", " ")}
-                      </button>
-                      {state === "none" ? (
-                        <span className="hidden items-center group-focus-within/tag:flex group-hover/tag:flex">
-                          <button
-                            type="button"
-                            aria-label={m.facet_add({ tag: facet.name })}
-                            title={m.facet_add({ tag: facet.name })}
-                            onClick={() => {
-                              go(withTag(query, facet.name));
-                            }}
-                            className={action}
-                          >
-                            +
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={m.facet_exclude({ tag: facet.name })}
-                            title={m.facet_exclude({ tag: facet.name })}
-                            onClick={() => {
-                              go(withoutTag(query, facet.name));
-                            }}
-                            className={action}
-                          >
-                            {"−"}
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={m.facet_remove({ tag: facet.name })}
-                          title={m.facet_remove({ tag: facet.name })}
-                          onClick={() => {
-                            go(clearTag(query, facet.name));
-                          }}
-                          className={action}
-                        >
-                          {"×"}
-                        </button>
-                      )}
-                      <span
-                        className={cn(
-                          "w-8 shrink-0 text-right font-mono text-[10.5px] text-subtle tabular-nums",
-                          state === "none" && "group-focus-within/tag:hidden group-hover/tag:hidden"
-                        )}
-                      >
-                        {facet.count}
-                      </span>
-                    </li>
-                  );
-                })}
+                {rows.map((facet) => (
+                  <FacetRow
+                    key={facet.name}
+                    facet={facet}
+                    category={category}
+                    query={query}
+                    go={go}
+                  />
+                ))}
                 {facets.length > VISIBLE ? (
                   <li>
                     <button

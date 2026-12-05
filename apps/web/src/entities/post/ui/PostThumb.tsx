@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { LuPlay, LuRepeat } from "react-icons/lu";
+import { LuCheck, LuPlay, LuRepeat } from "react-icons/lu";
 
 import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
@@ -41,8 +41,10 @@ export function PostThumb({
   quick,
   cursor = false,
   animateGifs = false,
+  priority = false,
   replace = false,
   to,
+  selection,
 }: {
   post: PostTile | Post;
   /** The search the tile sits in; only needed when the tile builds its own address. */
@@ -62,12 +64,22 @@ export function PostThumb({
   cursor?: boolean;
   /** The Preference that lets a gif or video tile move under a mouse pointer. */
   animateGifs?: boolean;
+  /** The tile is on the first screen: its image is fetched at once, not when scrolling nears it. */
+  priority?: boolean;
   /** Opening replaces the current history entry, so a tile inside the detail view does not stack Back steps. */
   replace?: boolean;
   /** Where the tile opens, when not the browse route (a Collection has its own). */
   to?: string;
+  /**
+   * Select mode: a click picks the tile instead of opening it, and the tile shows a mark. `onToggle` gets the
+   * click, so a shift-click can pick a range.
+   */
+  selection?: { selected: boolean; onToggle: (event: React.MouseEvent) => void };
 }) {
   const [hovered, setHovered] = useState(false);
+  // The hover overlay (names, score, quick buttons) is most of a tile's markup and nobody sees it until they
+  // point at the tile or move focus to it, so it is not rendered, on the server or in the browser, before then.
+  const [engaged, setEngaged] = useState(false);
   const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(peekTimer.current), []);
@@ -86,17 +98,28 @@ export function PostThumb({
         cursor && "rounded-[7px] outline-2 outline-offset-2 outline-primary"
       )}
       data-post-id={post.id}
+      onFocus={() => setEngaged(true)}
     >
       <AppLink
         to={href}
         state={{ overlay: true }}
         replace={replace}
         preventScrollReset
+        role={selection ? "checkbox" : undefined}
+        aria-checked={selection ? selection.selected : undefined}
         onClick={(event) => {
+          if (selection) {
+            event.preventDefault();
+            selection.onToggle(event);
+
+            return;
+          }
+
           onOpen?.();
 
           const plain =
-            event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+            event.button === 0 &&
+            !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
           // A detail already open (a similar or more-from tile) holds the morph name itself, and a second one in
           // the old state makes the browser drop the transition and log a duplicate name.
@@ -118,6 +141,7 @@ export function PostThumb({
         }}
         data-visited={visited ? "true" : undefined}
         onPointerEnter={(event) => {
+          setEngaged(true);
           clearTimeout(peekTimer.current);
 
           if (!animateGifs || event.pointerType !== "mouse") {
@@ -137,7 +161,10 @@ export function PostThumb({
           clearTimeout(peekTimer.current);
           setHovered(false);
         }}
-        className="relative block size-full overflow-hidden rounded-[6px] border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-[.62] data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100"
+        className={cn(
+          "relative block size-full overflow-hidden rounded-[6px] border bg-muted outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring data-[visited=true]:opacity-[.62] data-[visited=true]:hover:opacity-100 data-[visited=true]:focus-visible:opacity-100",
+          selection?.selected && "border-primary ring-2 ring-primary"
+        )}
       >
         <BlurCover
           term={post.blacklistedBy}
@@ -149,6 +176,7 @@ export function PostThumb({
             post={post}
             sizes={`${Math.round(tileWidth)}px`}
             animate={hovered}
+            priority={priority}
           />
         </BlurCover>
         {post.kind === "image" ? null : (
@@ -156,6 +184,7 @@ export function PostThumb({
             className={cn(
               "absolute top-[7px] left-[7px] inline-flex items-center gap-1 rounded-[3px] bg-black/76 px-[7px] py-[3px] font-mono text-[10px] backdrop-blur-[4px]",
               post.kind === "video" ? "text-[#ff8a8a]" : "text-[#7fdcb0]",
+              selection && "left-10",
               marks
             )}
           >
@@ -205,8 +234,26 @@ export function PostThumb({
           </span>
         )}
       </AppLink>
-      {covered ? null : (
-        <span className="pointer-events-none absolute inset-0 flex flex-col justify-between rounded-[6px] bg-[linear-gradient(180deg,rgba(0,0,0,0.62)_0%,transparent_28%,transparent_54%,rgba(0,0,0,0.84)_100%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+      {selection ? (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute top-2 left-2 z-[3] flex size-6 items-center justify-center rounded-full border text-primary-foreground backdrop-blur-[6px] transition-colors",
+            selection.selected
+              ? "border-primary bg-primary"
+              : "border-white/60 bg-[rgba(8,8,10,0.55)]"
+          )}
+        >
+          {selection.selected ? (
+            <LuCheck
+              size={14}
+              strokeWidth={3}
+            />
+          ) : null}
+        </span>
+      ) : null}
+      {covered || selection || !(engaged || cursor) ? null : (
+        <span className="pointer-events-none absolute inset-0 flex flex-col justify-between rounded-[6px] bg-[linear-gradient(180deg,rgba(0,0,0,0.62)_0%,transparent_28%,transparent_54%,rgba(0,0,0,0.84)_100%)] p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 group-has-[[data-popup-open]]:opacity-100">
           <span className="flex justify-end gap-[3px]">{quick}</span>
           <span className="flex items-end justify-between gap-1.5 pb-2">
             <span className="flex min-w-0 flex-col">

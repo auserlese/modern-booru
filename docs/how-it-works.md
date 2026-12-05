@@ -45,3 +45,12 @@ A video's seek-bar preview is a storyboard (ADR 0015): one sprite of frames, bui
 
 If a Source's CDN refuses imagor (referrer or user-agent checks), switch that Source to the origin route with config only: `MEDIA_ORIGIN_SOURCES=danbooru`. imagor then loads `MEDIA_ORIGIN_BASE_URL/<source>/<signature>/<base64url upstream URL>` from `GET /media/origin/...` on the API, which checks the HMAC (made with `IMAGOR_SECRET`, over the Source and the exact upstream URL), then fetches that URL with the Source's headers. Without a valid signature it answers 403 and fetches nothing, so it is not an open proxy; still keep the port off the public internet. `MEDIA_ORIGIN_BASE_URL` must be a host imagor may load from (`host.docker.internal:3000` is in `IMAGOR_ALLOWED_SOURCES` by default). `pnpm --filter @unibooru/web e2e:media` drives the video, gif and badge flows in a real browser. `pnpm prove:media` (`scripts/prove-media.mjs`) proves the origin route against the real imagor container and the fake Danbooru: renditions come back 200 through the signed route, a gif's animated rendition keeps every frame and its still has one, and unsigned or tampered URLs are refused. It recreates the `imagor` service with an env override and again with the default env afterwards, and never touches volumes.
 
+
+## First load
+
+A browse page is readable before any JavaScript runs, and the app's JavaScript is downloaded after the page has loaded but runs at the visitor's first touch, scroll, key press or pointer movement (or after ten seconds).
+
+- The server sends the first screen of tiles as a plain CSS grid whose columns follow the same rule as the browser's layout (`gridMetrics`), so hydration puts them where they already are. A masonry grid kept in this browser is hidden until then (`data-grid`, set by the head script).
+- The first six tiles preload their images from the document head. The hover overlay and the rail's row buttons are not rendered until pointer or focus reaches them.
+- `entry.server.tsx` marks the module script and its preloads, and the head script (`themeBootstrapScript`) downloads them on `load` and runs them on the first interaction, or after ten seconds. The Inter and JetBrains Mono stylesheets and the PostHog SDK wait the same way, so text first paints in the system font and swaps. A tap that lands before the app has run follows its link as a normal page load.
+- Zod runs without its `eval` probe (`jitless`, set by the head script) because the Content-Security-Policy forbids `eval`.

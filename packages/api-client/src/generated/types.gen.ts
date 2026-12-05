@@ -773,6 +773,8 @@ export type CollectionListDtoOutput = {
             width: number;
             height: number;
         }>;
+        sources: Array<'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan'>;
+        lastAddedAt: string | null;
         createdAt: string;
     }>;
 };
@@ -791,6 +793,8 @@ export type CollectionDtoOutput = {
         width: number;
         height: number;
     }>;
+    sources: Array<'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan'>;
+    lastAddedAt: string | null;
     createdAt: string;
 };
 
@@ -868,6 +872,16 @@ export type CollectionItemPageDtoOutput = {
     }>;
     nextCursor: string | null;
     hidden: number;
+};
+
+export type CollectionBatchDto = {
+    action: 'remove' | 'copy' | 'move';
+    postIds: Array<string>;
+    to?: 'favorites' | string;
+};
+
+export type CollectionBatchResultDtoOutput = {
+    done: number;
 };
 
 export type CollectionItemDtoOutput = {
@@ -1320,6 +1334,164 @@ export type TasteProfileDtoOutput = {
         affinity: number;
         posts: number;
     }>;
+    leaders: {
+        artist: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            affinity: number;
+            posts: number;
+        }>;
+        voiceActor: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            affinity: number;
+            posts: number;
+        }>;
+        character: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            affinity: number;
+            posts: number;
+        }>;
+        copyright: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            affinity: number;
+            posts: number;
+        }>;
+        general: Array<{
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+            affinity: number;
+            posts: number;
+        }>;
+    };
+    pairs: Array<{
+        a: {
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        };
+        b: {
+            name: string;
+            category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        };
+        posts: number;
+    }>;
+    favorites: number;
+    upVotes: number;
+    since: string | null;
+    mix: {
+        artist: number;
+        character: number;
+        copyright: number;
+        general: number;
+    };
+    focus: number;
+    rising: Array<{
+        name: string;
+        category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
+        affinity: number;
+        posts: number;
+    }>;
+    recentLiked: number;
+    shelf: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        artist: string | null;
+        character: string | null;
+        tagNames: Array<string> | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+            animated: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+        };
+        mine: {
+            favorite: boolean;
+            vote: -1 | 0 | 1;
+        } | null;
+    }>;
+    covers: {
+        [key: string]: Array<string>;
+    };
+    recent: Array<string>;
+};
+
+export type TastePostsDtoOutput = {
+    items: Array<{
+        id: string;
+        source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        sourceId: string;
+        rating: 'g' | 's' | 'q' | 'e';
+        score: number;
+        favCount: number | null;
+        width: number;
+        height: number;
+        kind: 'image' | 'gif' | 'video';
+        duration: number | null;
+        video: {
+            mimeType: 'video/mp4' | 'video/webm';
+        } | null;
+        blacklistedBy: string | null;
+        artist: string | null;
+        character: string | null;
+        tagNames: Array<string> | null;
+        renditions: {
+            thumb: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }>;
+            poster: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+            placeholder: {
+                url: string;
+                width: number;
+                height: number;
+            };
+            animated: Array<{
+                url: string;
+                width: number;
+                height: number;
+            }> | null;
+        };
+        mine: {
+            favorite: boolean;
+            vote: -1 | 0 | 1;
+        } | null;
+    }>;
+    total: number;
 };
 
 export type StoryboardDtoOutput = {
@@ -2556,6 +2728,8 @@ export type ListCollectionItemsData = {
     query?: {
         cursor?: string;
         limit?: number;
+        sort?: 'newest' | 'oldest';
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
     };
     url: '/collections/{id}/items';
 };
@@ -2582,6 +2756,38 @@ export type ListCollectionItemsResponses = {
 };
 
 export type ListCollectionItemsResponse = ListCollectionItemsResponses[keyof ListCollectionItemsResponses];
+
+export type BatchCollectionItemsData = {
+    body: CollectionBatchDto;
+    path: {
+        id: 'favorites' | string;
+    };
+    query?: never;
+    url: '/collections/{id}/items/batch';
+};
+
+export type BatchCollectionItemsErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+    /**
+     * not_found
+     */
+    404: PersonalErrorDto;
+    /**
+     * conflict
+     */
+    409: PersonalErrorDto;
+};
+
+export type BatchCollectionItemsError = BatchCollectionItemsErrors[keyof BatchCollectionItemsErrors];
+
+export type BatchCollectionItemsResponses = {
+    200: CollectionBatchResultDtoOutput;
+};
+
+export type BatchCollectionItemsResponse = BatchCollectionItemsResponses[keyof BatchCollectionItemsResponses];
 
 export type RemoveCollectionItemData = {
     body?: never;
@@ -3106,6 +3312,32 @@ export type GetTasteResponses = {
 };
 
 export type GetTasteResponse = GetTasteResponses[keyof GetTasteResponses];
+
+export type GetTastePostsData = {
+    body?: never;
+    path?: never;
+    query: {
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+        tags: string;
+        limit?: number;
+    };
+    url: '/taste/posts';
+};
+
+export type GetTastePostsErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type GetTastePostsError = GetTastePostsErrors[keyof GetTastePostsErrors];
+
+export type GetTastePostsResponses = {
+    200: TastePostsDtoOutput;
+};
+
+export type GetTastePostsResponse = GetTastePostsResponses[keyof GetTastePostsResponses];
 
 export type EnsureStoryboardData = {
     body?: never;

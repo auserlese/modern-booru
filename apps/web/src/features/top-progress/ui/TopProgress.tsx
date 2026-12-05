@@ -1,3 +1,4 @@
+import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 
 import { TOP_PROGRESS_TIMING, useTopProgress } from "../model/use-top-progress";
@@ -14,11 +15,12 @@ export function TopProgress({ pending }: { pending: boolean }) {
 
   return (
     <div
-      role="progressbar"
-      aria-hidden={reducedMotion ? "true" : undefined}
-      aria-valuemin={reducedMotion ? undefined : 0}
-      aria-valuemax={reducedMotion ? undefined : 100}
-      aria-valuenow={reducedMotion ? undefined : Math.round(value)}
+      role={visible && !reducedMotion ? "progressbar" : undefined}
+      aria-label={visible && !reducedMotion ? m.top_progress_label() : undefined}
+      aria-hidden={reducedMotion || !visible ? "true" : undefined}
+      aria-valuemin={reducedMotion || !visible ? undefined : 0}
+      aria-valuemax={reducedMotion || !visible ? undefined : 100}
+      aria-valuenow={reducedMotion || !visible ? undefined : Math.round(value)}
       className={cn(
         "pointer-events-none fixed top-0 inset-x-0 z-[60] h-[2px] origin-left bg-primary opacity-0",
         "shadow-[0_0_10px_var(--primary)]",

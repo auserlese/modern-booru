@@ -29,9 +29,10 @@ export type ImagorConfig = {
 /**
  * Widths each Rendition list is cut at, ascending caps. An image is never upscaled, and two sources that
  * collapse to one width are one Rendition. The grid asks for at most 720 (its tiles are 200 to 360 CSS
- * pixels, so 2x covers them); the detail view ladders up to the screen sizes people have.
+ * pixels, so 2x covers them); 340 is the rung a phone's tile (about 190 CSS pixels at 1.75x) lands on, so it
+ * is not sent the 510 wide image it would otherwise take. The detail view ladders up to the screen sizes people have.
  */
-export const THUMB_WIDTHS = [720] as const;
+export const THUMB_WIDTHS = [340, 720] as const;
 export const DISPLAY_WIDTHS = [1280, 1920] as const;
 export const POSTER_WIDTHS = [720] as const;
 const PLACEHOLDER_WIDTH = 24;
@@ -41,10 +42,12 @@ const PLACEHOLDER_WIDTH = 24;
  * `animated` keeps every frame the imagor deployment allows (VIPS_MAX_ANIMATION_FRAMES); WebP carries
  * animation, AVIF output would fall back to it. `avif` is a still in AVIF, offered beside the WebP one.
  */
-export type RenditionStyle = "still" | "animated" | "avif";
+export type RenditionStyle = "still" | "thumb" | "animated" | "avif";
 
 const STYLE_FILTERS: Record<RenditionStyle, string> = {
   still: "filters:max_frames(1):format(webp):quality(85)/",
+  // A tile is looked at small and among many: a lower quality keeps the grid light without being seen.
+  thumb: "filters:max_frames(1):format(webp):quality(72)/",
   animated: "filters:format(webp):quality(80)/",
   avif: "filters:max_frames(1):format(avif):quality(55)/",
 };

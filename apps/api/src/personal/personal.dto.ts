@@ -2,7 +2,10 @@ import {
   apiErrorSchema,
   blacklistEntrySchema,
   blacklistSchema,
+  collectionBatchResultSchema,
+  collectionBatchSchema,
   collectionItemPageSchema,
+  collectionItemSortSchema,
   collectionItemSchema,
   collectionListSchema,
   collectionSchema,
@@ -43,8 +46,12 @@ export class CollectionItemsQueryDto extends createZodDto(
   z.object({
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(30),
+    sort: collectionItemSortSchema.default("newest"),
+    source: sourceIdSchema.optional(),
   })
 ) {}
+export class CollectionBatchDto extends createZodDto(collectionBatchSchema) {}
+export class CollectionBatchResultDto extends createZodDto(collectionBatchResultSchema) {}
 export class MembershipQueryDto extends createZodDto(
   z.object({
     postIds: z

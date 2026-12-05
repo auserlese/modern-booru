@@ -72,8 +72,11 @@ function ComboboxInput({
   disabled = false,
   showTrigger = true,
   showClear = false,
+  triggerLabel,
   ...props
 }: ComboboxPrimitive.Input.Props & {
+  /** The name of the button that opens the list. */
+  triggerLabel?: string;
   showTrigger?: boolean;
   showClear?: boolean;
 }) {
@@ -95,6 +98,7 @@ function ComboboxInput({
             variant="ghost"
             render={<ComboboxTrigger />}
             data-slot="input-group-button"
+            aria-label={triggerLabel}
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
             disabled={disabled}
           />

@@ -44,7 +44,9 @@ const CAPS: Record<SourceId, QueryCapabilities> = {
 
 /** Whether the Source can produce this sort. A sort it cannot do is disabled, with the reason, not hidden. */
 export function sortSupported(sort: Sort, source: SourceId): boolean {
-  return sort.order === null || CAPS[source].orders[sort.order.field]?.[sort.order.dir] !== undefined;
+  return (
+    sort.order === null || CAPS[source].orders[sort.order.field]?.[sort.order.dir] !== undefined
+  );
 }
 
 /** The sort the Query asks for (its last `order:`), or null for an order the menu has no entry for. */
@@ -57,7 +59,9 @@ export function sortOf(q: string): SortId | null {
 
   const field: OrderField = last.field;
 
-  return SORTS.find((sort) => sort.order?.field === field && sort.order.dir === last.dir)?.id ?? null;
+  return (
+    SORTS.find((sort) => sort.order?.field === field && sort.order.dir === last.dir)?.id ?? null
+  );
 }
 
 /** The Query text with this sort and no other `order:`. */

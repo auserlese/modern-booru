@@ -295,7 +295,7 @@ export function SearchBox({
             {q === "" && draft === "" ? (
               <Kbd
                 aria-hidden
-                className="max-[720px]:hidden"
+                className="max-[900px]:hidden"
               >
                 /
               </Kbd>

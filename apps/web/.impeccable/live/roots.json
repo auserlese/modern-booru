@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "appRoot": "/home/edumudu/projects/perssonal/booru/apps/web",
+  "repoRoot": "/home/edumudu/projects/perssonal/booru",
+  "contextRoot": "/home/edumudu/projects/perssonal/booru/apps/web",
+  "sessionRoot": "/home/edumudu/projects/perssonal/booru/apps/web/.impeccable/live",
+  "productPath": "/home/edumudu/projects/perssonal/booru/apps/web/PRODUCT.md",
+  "designPath": null,
+  "resolvedFrom": "target:src/features/taste-dashboard/ui/Profile.tsx"
+}

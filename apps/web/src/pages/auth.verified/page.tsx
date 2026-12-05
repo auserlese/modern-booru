@@ -43,7 +43,6 @@ export default function VerifiedPage() {
       >
         {m.auth_verified_continue()}
       </Button>
-
     </div>
   );
 }

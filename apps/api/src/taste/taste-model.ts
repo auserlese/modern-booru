@@ -1,5 +1,13 @@
 import { sumBy, uniq } from "es-toolkit";
-import type { Post, TagCategory, TasteAffinity, TasteTag } from "@unibooru/schemas";
+import { RISING_DAYS } from "@unibooru/schemas";
+import type {
+  Post,
+  TagCategory,
+  TasteAffinity,
+  TasteGroup,
+  TastePair,
+  TasteTag,
+} from "@unibooru/schemas";
 
 /** Everything that tunes the model, in one place so an offline run can compare settings with the same code the feed runs. */
 export type TasteConfig = {
@@ -94,7 +102,8 @@ export type Affinity = TasteAffinity;
 /** `strength` is the pair's affinity, like a tag's, less `pairBaseline` of its two tags' average. */
 export type Pair = { a: string; b: string; strength: number; posts: number };
 
-export const pairKey = (a: string, b: string): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
+export const pairKey = (a: string, b: string): string =>
+  a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
 
 /** Only a Post's strongest tags are paired, so a long tag list does not make hundreds of pairs. */
 const PAIR_TAGS = 10;
@@ -112,11 +121,20 @@ export type TasteModel = {
   config: TasteConfig;
 };
 
-export const isUsableTag = (tag: TasteTag): boolean => tag.category !== "meta" && !GENERIC_TAGS.has(tag.name);
+export const isUsableTag = (tag: TasteTag): boolean =>
+  tag.category !== "meta" && !GENERIC_TAGS.has(tag.name);
 
 /** Net weight of a rating before it ages. A "low quality" down Vote counts 0. */
-export function weightOf(rated: Pick<Rated, "favorite" | "vote" | "quality">, config: TasteConfig = DEFAULT_CONFIG): number {
-  const vote = rated.vote === 1 ? config.upWeight : rated.vote === -1 && !rated.quality ? config.downWeight : 0;
+export function weightOf(
+  rated: Pick<Rated, "favorite" | "vote" | "quality">,
+  config: TasteConfig = DEFAULT_CONFIG
+): number {
+  const vote =
+    rated.vote === 1
+      ? config.upWeight
+      : rated.vote === -1 && !rated.quality
+        ? config.downWeight
+        : 0;
 
   return (rated.favorite === 1 ? config.favoriteWeight : 0) + vote;
 }
@@ -135,13 +153,66 @@ export function decayOf(at: Date | null, now: Date, config: TasteConfig = DEFAUL
 }
 
 /**
+ * Gives each tag the category the Source's own Tag catalog states, where it states one other than `general`. The
+ * snapshot a rating kept can carry `general` for a tag the Source did not type on that Post, so the catalog, which
+ * types every tag it knows, wins; a tag it does not know keeps what the Post carried.
+ */
+export function withCatalogCategories(
+  rated: readonly Rated[],
+  categories: Readonly<Record<string, TagCategory>>
+): Rated[] {
+  return rated.map((post) => ({
+    ...post,
+    tags: post.tags.map(({ name, category }) => {
+      const stated = categories[name];
+
+      return { name, category: stated && stated !== "general" ? stated : category };
+    }),
+  }));
+}
+
+/**
+ * One category per tag name across every rated Post. A Source that does not type a tag on some Posts files it as
+ * `general`, so the same character reads "character" on one Post and "general" on another. Any typed reading beats
+ * `general`, and between typed readings the commoner wins.
+ */
+export function withUnifiedCategories(rated: readonly Rated[]): Rated[] {
+  const seen = new Map<string, Map<TagCategory, number>>();
+
+  for (const post of rated) {
+    for (const { name, category } of post.tags) {
+      const counts = seen.get(name) ?? new Map<TagCategory, number>();
+
+      counts.set(category, (counts.get(category) ?? 0) + 1);
+      seen.set(name, counts);
+    }
+  }
+
+  const resolved = new Map<string, TagCategory>();
+
+  for (const [name, counts] of seen) {
+    const typed = [...counts]
+      .filter(([category]) => category !== "general")
+      .toSorted((a, b) => b[1] - a[1]);
+
+    resolved.set(name, typed[0]?.[0] ?? "general");
+  }
+
+  return rated.map((post) => ({
+    ...post,
+    tags: post.tags.map(({ name }) => ({ name, category: resolved.get(name) ?? "general" })),
+  }));
+}
+
+/**
  * Per tag: the summed, aged weight of the rated Posts that carry it, over how many there are plus a prior. A tag on
  * three liked Posts beats one on a single liked Post, and a tag on liked and disliked Posts lands near 0.
  */
 export function buildModel(
-  rated: readonly Rated[],
+  unified: readonly Rated[],
   { config = DEFAULT_CONFIG, now = new Date() }: { config?: TasteConfig; now?: Date } = {}
 ): TasteModel {
+  const rated = withUnifiedCategories(unified);
   const sums = new Map<string, { tag: TasteTag; sum: number; posts: number }>();
   const seeds: { tags: readonly TasteTag[]; weight: number }[] = [];
   const weighed: { tags: TasteTag[]; weight: number }[] = [];
@@ -199,14 +270,27 @@ export function buildModel(
   const affinities = new Map<string, Affinity>();
 
   for (const [name, { tag, sum, posts }] of sums) {
-    affinities.set(name, { name, category: tag.category, affinity: affinityOf(sum, posts, config), posts });
+    affinities.set(name, {
+      name,
+      category: tag.category,
+      affinity: affinityOf(sum, posts, config),
+      posts,
+    });
   }
 
   for (const { post, weight } of counted) {
     weighed.push({ tags: post.tags.filter(isUsableTag), weight });
   }
 
-  return { liked, disliked, affinities, seeds, pairs: learnPairs(weighed, sums, config), rarity: new Map(), config };
+  return {
+    liked,
+    disliked,
+    affinities,
+    seeds,
+    pairs: learnPairs(weighed, sums, config),
+    rarity: new Map(),
+    config,
+  };
 }
 
 /** A tag's affinity from its summed, aged weight over `posts` rated Posts. Scaled so a tag on every Post a Favorite and an up Vote rated sits near 1.5. */
@@ -233,7 +317,9 @@ function learnPairs(
   const pull = (name: string) => {
     const entry = singles.get(name);
 
-    return entry ? Math.abs(mean(name)) * Math.sqrt(entry.posts) * config.categoryWeight[entry.tag.category] : 0;
+    return entry
+      ? Math.abs(mean(name)) * Math.sqrt(entry.posts) * config.categoryWeight[entry.tag.category]
+      : 0;
   };
 
   for (const { tags, weight } of posts) {
@@ -263,7 +349,8 @@ function learnPairs(
 
     // Compared as plain averages: shrinking a pair seen on few Posts harder than its tags would make every pair look worse than its parts.
     const strength =
-      ((sum / count - (config.pairBaseline * (mean(a) + mean(b))) / 2) / (config.favoriteWeight + config.upWeight)) *
+      ((sum / count - (config.pairBaseline * (mean(a) + mean(b))) / 2) /
+        (config.favoriteWeight + config.upWeight)) *
       1.5 *
       (count / (count + config.shrink));
 
@@ -285,11 +372,17 @@ export function rarityOf(postCount: number): number {
     return 1;
   }
 
-  return Math.min(1, Math.max(RARITY_FLOOR, Math.log(NOMINAL_CATALOG / postCount) / Math.log(NOMINAL_CATALOG)));
+  return Math.min(
+    1,
+    Math.max(RARITY_FLOOR, Math.log(NOMINAL_CATALOG / postCount) / Math.log(NOMINAL_CATALOG))
+  );
 }
 
 /** The same model with tag rarity applied. `counts` are Posts per tag name on the Source; tags it lacks stay at 1. */
-export function withRarity(model: TasteModel, counts: Readonly<Record<string, number>>): TasteModel {
+export function withRarity(
+  model: TasteModel,
+  counts: Readonly<Record<string, number>>
+): TasteModel {
   const rarity = new Map<string, number>();
 
   for (const name of model.affinities.keys()) {
@@ -307,10 +400,13 @@ export function withRarity(model: TasteModel, counts: Readonly<Record<string, nu
 const pairRarity = (model: TasteModel, pair: Pair): number =>
   Math.sqrt((model.rarity.get(pair.a) ?? 1) * (model.rarity.get(pair.b) ?? 1));
 
-const pairContribution = (model: TasteModel, pair: Pair): number => model.config.pairWeight * pair.strength * pairRarity(model, pair);
+const pairContribution = (model: TasteModel, pair: Pair): number =>
+  model.config.pairWeight * pair.strength * pairRarity(model, pair);
 
 const contribution = (model: TasteModel, affinity: Affinity) =>
-  model.config.categoryWeight[affinity.category] * affinity.affinity * (model.rarity.get(affinity.name) ?? 1);
+  model.config.categoryWeight[affinity.category] *
+  affinity.affinity *
+  (model.rarity.get(affinity.name) ?? 1);
 
 export type Scored = { score: number; vetoed: boolean; because: string[] };
 
@@ -370,7 +466,8 @@ export function scorePost(model: TasteModel, post: Pick<Post, "tags" | "score">)
 export type Candidate = { post: Post; explore: boolean };
 export type Ranked = { post: Post; because: string[]; explore: boolean };
 
-const artistsOf = (post: Post) => post.tags.filter((tag) => tag.category === "artist").map((tag) => tag.name);
+const artistsOf = (post: Post) =>
+  post.tags.filter((tag) => tag.category === "artist").map((tag) => tag.name);
 
 /** What a Post is mostly about to this Account: its liked character or copyright tag that weighs most. Null when it has none. */
 function themeOf(model: TasteModel, post: Post): string | null {
@@ -380,7 +477,11 @@ function themeOf(model: TasteModel, post: Post): string | null {
   for (const tag of post.tags) {
     const affinity = model.affinities.get(tag.name);
 
-    if (!affinity || affinity.affinity <= 0 || (affinity.category !== "character" && affinity.category !== "copyright")) {
+    if (
+      !affinity ||
+      affinity.affinity <= 0 ||
+      (affinity.category !== "character" && affinity.category !== "copyright")
+    ) {
       continue;
     }
 
@@ -418,9 +519,20 @@ export function rank(model: TasteModel, candidates: readonly Candidate[]): Ranke
     }
 
     if (candidate.explore) {
-      explore.push({ post: candidate.post, because, explore: true, score: score + Math.log10(1 + Math.max(0, candidate.post.score)) * 0.3 });
+      explore.push({
+        post: candidate.post,
+        because,
+        explore: true,
+        score: score + Math.log10(1 + Math.max(0, candidate.post.score)) * 0.3,
+      });
     } else if (score > 0) {
-      exploit.push({ post: candidate.post, because, explore: false, score, theme: themeOf(model, candidate.post) });
+      exploit.push({
+        post: candidate.post,
+        because,
+        explore: false,
+        score,
+        theme: themeOf(model, candidate.post),
+      });
     }
   }
 
@@ -455,7 +567,8 @@ export function rank(model: TasteModel, candidates: readonly Candidate[]): Ranke
     for (const [index, entry] of pool.entries()) {
       const repeats = sumBy(artistsOf(entry.post), (name) => artistCounts.get(name) ?? 0);
       const themed = entry.theme === null ? 0 : (themeCounts.get(entry.theme) ?? 0);
-      const value = entry.score - model.config.repeatPenalty * repeats - model.config.themePenalty * themed;
+      const value =
+        entry.score - model.config.repeatPenalty * repeats - model.config.themePenalty * themed;
 
       if (value > bestValue) {
         best = index;
@@ -492,7 +605,12 @@ export const EXPLORE_TAGS = 2;
 export const MAX_QUERY_TAGS = 4;
 
 /** Picks `count` items by weight without replacement. `random` returns [0, 1). */
-function sampleWeighted<T>(items: readonly T[], weight: (item: T) => number, count: number, random: () => number): T[] {
+function sampleWeighted<T>(
+  items: readonly T[],
+  weight: (item: T) => number,
+  count: number,
+  random: () => number
+): T[] {
   const pool = items.map((item) => ({ item, weight: Math.max(weight(item), 1e-6) }));
   const picked: T[] = [];
 
@@ -521,7 +639,11 @@ function sampleWeighted<T>(items: readonly T[], weight: (item: T) => number, cou
  * exist: with room for several tags that is a narrow, on-taste search, with room for one it is the Post's strongest tag.
  * Broad single-tag searches and a few rarely seen liked tags (exploration) are added on top. Each refresh draws anew.
  */
-export function planQueries(model: TasteModel, maxTags: number, random: () => number): PlannedQuery[] {
+export function planQueries(
+  model: TasteModel,
+  maxTags: number,
+  random: () => number
+): PlannedQuery[] {
   const width = Math.max(1, Math.min(maxTags, MAX_QUERY_TAGS));
   const positive = [...model.affinities.values()].filter((a) => a.affinity > 0);
   const queries = new Map<string, boolean>();
@@ -544,10 +666,17 @@ export function planQueries(model: TasteModel, maxTags: number, random: () => nu
     );
   }
 
-  const strong = positive.filter((a) => a.category !== "meta" && (a.category !== "general" || a.posts >= 2));
+  const strong = positive.filter(
+    (a) => a.category !== "meta" && (a.category !== "general" || a.posts >= 2)
+  );
 
   if (width > 1) {
-    for (const a of sampleWeighted(strong, (t) => contribution(model, t) * Math.sqrt(t.posts), BROAD_QUERIES, random)) {
+    for (const a of sampleWeighted(
+      strong,
+      (t) => contribution(model, t) * Math.sqrt(t.posts),
+      BROAD_QUERIES,
+      random
+    )) {
       add(a.name, false);
     }
   }
@@ -555,7 +684,12 @@ export function planQueries(model: TasteModel, maxTags: number, random: () => nu
   if (width > 1) {
     const together = [...model.pairs.values()].filter((pair) => pair.strength > 0);
 
-    for (const pair of sampleWeighted(together, (p) => p.strength * pairRarity(model, p) * Math.sqrt(p.posts), PAIR_QUERIES, random)) {
+    for (const pair of sampleWeighted(
+      together,
+      (p) => p.strength * pairRarity(model, p) * Math.sqrt(p.posts),
+      PAIR_QUERIES,
+      random
+    )) {
       add(`${pair.a} ${pair.b}`, false);
     }
   }
@@ -574,15 +708,182 @@ export function planQueries(model: TasteModel, maxTags: number, random: () => nu
   return [...queries].map(([q, explore]) => ({ q, explore }));
 }
 
-const plain = ({ name, category, affinity, posts }: Affinity): TasteAffinity => ({ name, category, affinity, posts });
+const plain = ({ name, category, affinity, posts }: Affinity): TasteAffinity => ({
+  name,
+  category,
+  affinity,
+  posts,
+});
 
 /** The most-liked and most-disliked tags, for the profile page: best first, one list per direction. */
-export function summarize(model: TasteModel, take: number): { likes: TasteAffinity[]; dislikes: TasteAffinity[] } {
+export function summarize(
+  model: TasteModel,
+  take: number
+): { likes: TasteAffinity[]; dislikes: TasteAffinity[] } {
   const all = [...model.affinities.values()].filter((a) => a.category !== "meta");
-  const byStrength = (a: Affinity, b: Affinity) => Math.abs(contribution(model, b)) - Math.abs(contribution(model, a));
+  const byStrength = (a: Affinity, b: Affinity) =>
+    Math.abs(contribution(model, b)) - Math.abs(contribution(model, a));
 
   return {
-    likes: all.filter((a) => a.affinity > 0.05).toSorted(byStrength).slice(0, take).map(plain),
-    dislikes: all.filter((a) => a.affinity < -0.05).toSorted(byStrength).slice(0, take).map(plain),
+    likes: all
+      .filter((a) => a.affinity > 0.05)
+      .toSorted(byStrength)
+      .slice(0, take)
+      .map(plain),
+    dislikes: all
+      .filter((a) => a.affinity < -0.05)
+      .toSorted(byStrength)
+      .slice(0, take)
+      .map(plain),
   };
+}
+
+/** A voice actor's tag ends like this, and the Sources file it with the artists. */
+const VOICE_ACTOR_SUFFIX = "_(voice_actor)";
+
+const isVoiceActor = (a: Affinity): boolean =>
+  a.category === "artist" && a.name.endsWith(VOICE_ACTOR_SUFFIX);
+
+/**
+ * The most-liked tags of each category the profile page reads, strongest first. Voice actors are told apart from the
+ * artists by their tag's ending and listed on their own.
+ */
+export function leaders(
+  model: TasteModel,
+  take: number
+): Record<TasteGroup | "voiceActor", TasteAffinity[]> {
+  const liked = [...model.affinities.values()].filter((a) => a.affinity > 0.05);
+  const byStrength = (a: Affinity, b: Affinity) => contribution(model, b) - contribution(model, a);
+  const top = (keep: (a: Affinity) => boolean) =>
+    liked.filter(keep).toSorted(byStrength).slice(0, take).map(plain);
+  const of = (group: TasteGroup) => top((a) => a.category === group && !isVoiceActor(a));
+
+  return {
+    artist: of("artist"),
+    voiceActor: top(isVoiceActor),
+    character: of("character"),
+    copyright: of("copyright"),
+    general: of("general"),
+  };
+}
+
+/** The combinations liked more than their tags explain, strongest first, with the Posts that carry them. */
+export function signaturePairs(model: TasteModel, take: number): TastePair[] {
+  const ref = (name: string): TasteTag | null => {
+    const found = model.affinities.get(name);
+
+    return found && found.category !== "meta" ? { name, category: found.category } : null;
+  };
+
+  return [...model.pairs.values()]
+    .filter((pair) => pair.strength > 0)
+    .toSorted((x, y) => y.strength * Math.sqrt(y.posts) - x.strength * Math.sqrt(x.posts))
+    .flatMap((pair) => {
+      const [a, b] = [ref(pair.a), ref(pair.b)];
+
+      return a && b ? [{ a, b, posts: pair.posts }] : [];
+    })
+    .slice(0, take);
+}
+
+export type TasteInsights = {
+  favorites: number;
+  upVotes: number;
+  since: Date | null;
+  recentLiked: number;
+  rising: TasteAffinity[];
+};
+
+const RISING_MIN_POSTS = 2;
+const RISING_MARGIN = 0.15;
+
+/** What the ratings say that the model does not keep: how many of each kind, since when, and what the last weeks leaned into against the history before them. */
+export function insightsOf(
+  rated: readonly Rated[],
+  { now = new Date(), take = 6 }: { now?: Date; take?: number } = {}
+): TasteInsights {
+  const cutoff = now.getTime() - RISING_DAYS * DAY_MS;
+  const isRecent = (post: Rated) => post.at !== null && post.at.getTime() >= cutoff;
+  const flat = { config: { ...DEFAULT_CONFIG, halfLifeDays: null }, now };
+  const lately = buildModel(rated.filter(isRecent), flat);
+  const before = buildModel(
+    rated.filter((post) => !isRecent(post)),
+    flat
+  );
+  const dates = rated.flatMap((post) => (post.at ? [post.at.getTime()] : []));
+
+  return {
+    favorites: rated.filter((post) => post.favorite === 1).length,
+    upVotes: rated.filter((post) => post.vote === 1).length,
+    since: dates.length > 0 ? new Date(Math.min(...dates)) : null,
+    recentLiked: lately.liked,
+    rising: [...lately.affinities.values()]
+      .filter((tag) => tag.category !== "meta" && tag.posts >= RISING_MIN_POSTS)
+      .filter(
+        (tag) => tag.affinity - (before.affinities.get(tag.name)?.affinity ?? 0) > RISING_MARGIN
+      )
+      .toSorted((a, b) => b.affinity * Math.sqrt(b.posts) - a.affinity * Math.sqrt(a.posts))
+      .slice(0, take)
+      .map(plain),
+  };
+}
+
+const FOCUS_TAGS = 10;
+
+/** How the liking splits across the four groups, and how much the ten strongest tags carry of it. */
+export function shapeOf(model: TasteModel): { mix: Record<TasteGroup, number>; focus: number } {
+  const liked = [...model.affinities.values()]
+    .filter((a) => a.affinity > 0.05 && a.category !== "meta")
+    .map((a) => ({ category: a.category, value: contribution(model, a) }));
+  const total = sumBy(liked, (a) => a.value);
+  const share = (group: TasteGroup) =>
+    total > 0
+      ? sumBy(
+          liked.filter((a) => a.category === group),
+          (a) => a.value
+        ) / total
+      : 0;
+  const top = liked.toSorted((a, b) => b.value - a.value).slice(0, FOCUS_TAGS);
+
+  return {
+    mix: {
+      artist: share("artist"),
+      character: share("character"),
+      copyright: share("copyright"),
+      general: share("general"),
+    },
+    focus: total > 0 ? sumBy(top, (a) => a.value) / total : 0,
+  };
+}
+
+/** Favorites shown under a name on the profile. */
+export const COVERS_PER_NAME = 4;
+
+/**
+ * The Favorites that show each tag or pair the profile names, newest first, all carrying every tag. The first is the
+ * name's picture, and one not already the picture of another name when there is a choice, so a page of pictures is not
+ * one image repeated. `posts` come newest first.
+ */
+export function pickCovers(
+  wanted: readonly { key: string; tags: readonly string[] }[],
+  posts: readonly { id: string; tags: ReadonlySet<string> }[],
+  perName = COVERS_PER_NAME
+): Record<string, string[]> {
+  const covers: Record<string, string[]> = {};
+  const used = new Set<string>();
+
+  for (const { key, tags } of wanted) {
+    const fits = posts.filter((post) => tags.every((tag) => post.tags.has(tag)));
+    const first = fits.find((post) => !used.has(post.id)) ?? fits[0];
+
+    if (first) {
+      covers[key] = [
+        first.id,
+        ...fits.filter((post) => post.id !== first.id).map((post) => post.id),
+      ].slice(0, perName);
+      used.add(first.id);
+    }
+  }
+
+  return covers;
 }

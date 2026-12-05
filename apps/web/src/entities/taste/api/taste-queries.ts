@@ -1,4 +1,8 @@
-import { zGetForYouResponse, zGetTasteResponse } from "@unibooru/api-client";
+import {
+  zGetForYouResponse,
+  zGetTastePostsResponse,
+  zGetTasteResponse,
+} from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, type SourceId } from "~/shared/api";
@@ -25,7 +29,12 @@ export const forYouQuery = (source: SourceId, seed: string) =>
         zGetForYouResponse,
         http
           .options({ signal })
-          .query({ limit: FOR_YOU_PAGE_SIZE, source, seed, ...(pageParam ? { cursor: pageParam } : {}) })
+          .query({
+            limit: FOR_YOU_PAGE_SIZE,
+            source,
+            seed,
+            ...(pageParam ? { cursor: pageParam } : {}),
+          })
           .get("/for-you")
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -39,4 +48,22 @@ export const tasteQuery = (source: SourceId) =>
     queryFn: ({ signal }) =>
       request(zGetTasteResponse, http.options({ signal }).query({ source }).get("/taste")),
     staleTime: inMilliseconds(1, TIME_UNIT.MINUTE),
+  });
+
+/** The most Posts a drawer under a name asks for, the most the API gives. */
+const LIKED_LIMIT = 8;
+
+/** The Posts the Account liked on a Source that carry every one of some tags (a tag, or the two of a combination). */
+export const tasteLikedQuery = (source: SourceId, tags: readonly string[]) =>
+  queryOptions({
+    queryKey: [...tasteKey, source, "liked", ...tags],
+    queryFn: ({ signal }) =>
+      request(
+        zGetTastePostsResponse,
+        http
+          .options({ signal })
+          .query({ source, tags: tags.join(","), limit: LIKED_LIMIT })
+          .get("/taste/posts")
+      ),
+    staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
   });

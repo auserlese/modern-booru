@@ -19,6 +19,8 @@ import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
 import { accountIdOf } from "./account-id";
 import { CollectionsService } from "./collections.service";
 import {
+  CollectionBatchDto,
+  CollectionBatchResultDto,
   CollectionDto,
   CollectionItemDto,
   CollectionItemPageDto,
@@ -68,7 +70,8 @@ export class CollectionsController {
   @RequireSession()
   @ApiOperation({
     operationId: "getMembership",
-    summary: "Which of the Account's Collections hold each of up to 100 Posts (comma separated ids)",
+    summary:
+      "Which of the Account's Collections hold each of up to 100 Posts (comma separated ids)",
   })
   @ZodResponse({ status: 200, type: MembershipDto })
   membership(@CurrentViewer() viewer: Viewer, @Query() query: MembershipQueryDto) {
@@ -95,7 +98,10 @@ export class CollectionsController {
   @HttpCode(204)
   @RequireSession()
   @UserRateLimit(WRITE_LIMIT)
-  @ApiOperation({ operationId: "deleteCollection", summary: "Delete a Collection and its items (not Favorites)" })
+  @ApiOperation({
+    operationId: "deleteCollection",
+    summary: "Delete a Collection and its items (not Favorites)",
+  })
   @ApiResponse({ status: 403, type: PersonalErrorDto, description: "forbidden" })
   @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })
   async remove(@CurrentViewer() viewer: Viewer, @Param() params: CollectionParamsDto) {
@@ -106,7 +112,8 @@ export class CollectionsController {
   @RequireSession()
   @ApiOperation({
     operationId: "listCollectionItems",
-    summary: "A page of a Collection's items, newest first. Stale snapshots are refreshed; deleted Posts come back as `gone`.",
+    summary:
+      "A page of a Collection's items, newest first. Stale snapshots are refreshed; deleted Posts come back as `gone`.",
   })
   @ZodResponse({ status: 200, type: CollectionItemPageDto })
   @ApiResponse({ status: 400, type: PersonalErrorDto, description: "invalid_cursor" })
@@ -117,6 +124,26 @@ export class CollectionsController {
     @Query() query: CollectionItemsQueryDto
   ) {
     return this.collections.items(viewer, accountIdOf(viewer), params.id, query);
+  }
+
+  @Post(":id/items/batch")
+  @HttpCode(200)
+  @RequireSession()
+  @UserRateLimit(WRITE_LIMIT)
+  @ApiOperation({
+    operationId: "batchCollectionItems",
+    summary:
+      "Remove, copy or move up to 100 Posts at once. Copies reuse the saved snapshot, so they spend no Source requests.",
+  })
+  @ZodResponse({ status: 200, type: CollectionBatchResultDto })
+  @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })
+  @ApiResponse({ status: 409, type: PersonalErrorDto, description: "conflict" })
+  batch(
+    @CurrentViewer() viewer: Viewer,
+    @Param() params: CollectionParamsDto,
+    @Body() body: CollectionBatchDto
+  ) {
+    return this.collections.batch(viewer, accountIdOf(viewer), params.id, body);
   }
 
   @Put(":id/items/:postId")

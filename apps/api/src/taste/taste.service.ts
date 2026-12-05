@@ -10,26 +10,34 @@ import {
   type TasteTag,
   forYouItemSchema,
 } from "@unibooru/schemas";
-import { and, count, eq, isNull, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Viewer } from "../auth/viewer";
 import type { Database } from "../db/db.module";
-import { forYouPicks, postActions } from "../db/schema";
+import { collectionItems, collections, forYouPicks, postActions } from "../db/schema";
 import { inMilliseconds, TIME_UNIT } from "../platform/duration";
 import { DB } from "../db/tokens";
 import type { UpstreamCache } from "../sources/cache";
 import { SourceError } from "../sources/errors";
 import { UPSTREAM_CACHE } from "../sources/tokens";
+import { sourcePostSchema } from "../sources/adapter";
 import { SourcesService } from "../sources/sources.service";
 import {
   buildModel,
   type Candidate,
+  insightsOf,
+  leaders,
   MAX_QUERY_TAGS,
+  pickCovers,
   planQueries,
   rank,
   type Rated,
+  withCatalogCategories as catalogCategories,
+  shapeOf,
+  signaturePairs,
   summarize,
+  type TasteInsights,
   type TasteModel,
   weightOf,
   withRarity,
@@ -48,6 +56,16 @@ const MAX_BUILDS_PER_PAGE = 3;
 /** Posts remembered as served within one feed, so a later generation never repeats them. */
 const SEEN_MAX = 3000;
 const PROFILE_TAGS = 12;
+const LEADERS_PER_GROUP = 8;
+const PROFILE_PAIRS = 6;
+/** Favorites read to find a picture for each name on the profile, and how many of the newest show on their own. */
+const SHELF_FAVORITES = 400;
+const SHELF_RECENT = 18;
+/** What the page shows of each list, so only those names need a picture: characters in the wall, other lists in rows. */
+const SHOWN_CHARACTERS = 9;
+const SHOWN_ROWS = 6;
+/** Names without a Favorite to picture them that the profile reads a liked Post for, per request. */
+const COVER_BACKFILL = 24;
 /** How many tags the Source may be asked about when the catalog lacks their counts: the strongest likes and dislikes. */
 const RARITY_UPSTREAM_TAGS = 200;
 const MODEL_TTL_MS = inMilliseconds(5, TIME_UNIT.MINUTE);
@@ -56,7 +74,13 @@ const MODEL_CACHE_MAX = 32;
  * The lowest post score a search asks for, per Source. These are guesses from how scores usually run, not measurements,
  * so a search that finds fewer than `MIN_FLOORED_RESULTS` Posts with the floor is asked again without it.
  */
-const QUALITY_FLOOR: Partial<Record<SourceId, number>> = { danbooru: 10, gelbooru: 5, e621: 15, yandere: 10, konachan: 5 };
+const QUALITY_FLOOR: Partial<Record<SourceId, number>> = {
+  danbooru: 10,
+  gelbooru: 5,
+  e621: 15,
+  yandere: 10,
+  konachan: 5,
+};
 const MIN_FLOORED_RESULTS = 8;
 /** Terms Safe mode adds to a search, which share its tag limit. */
 const SAFE_MODE_TERMS = 2;
@@ -68,7 +92,10 @@ const SAFE_MODE_TERMS = 2;
 const poolSchema = z.object({
   items: z.array(forYouItemSchema),
   hidden: z.number().int().nonnegative(),
-  searches: z.record(z.string(), z.object({ mode: z.enum(["floor", "plain"]), cursor: z.string().nullable() })),
+  searches: z.record(
+    z.string(),
+    z.object({ mode: z.enum(["floor", "plain"]), cursor: z.string().nullable() })
+  ),
   /** Every Post this generation and the ones before it served. */
   seen: z.array(z.string()),
 });
@@ -94,7 +121,8 @@ function parseCursor(cursor: string | null): { generation: number; offset: numbe
     : { generation: Number(match[1]), offset: Number(match[2]) };
 }
 
-const exhausted = (pool: Pool) => Object.values(pool.searches).every((search) => search.cursor === null);
+const exhausted = (pool: Pool) =>
+  Object.values(pool.searches).every((search) => search.cursor === null);
 
 /** Small seeded generator (mulberry32): the same seed asks the same questions, a new one asks new ones. */
 function randomFrom(seed: string): () => number {
@@ -111,8 +139,9 @@ function randomFrom(seed: string): () => number {
   };
 }
 
-const toTasteTags = (tags: readonly { name: string; category: TasteTag["category"] }[]): TasteTag[] =>
-  tags.map(({ name, category }) => ({ name, category }));
+const toTasteTags = (
+  tags: readonly { name: string; category: TasteTag["category"] }[]
+): TasteTag[] => tags.map(({ name, category }) => ({ name, category }));
 
 type Rating = { rated: Rated[]; acted: ReadonlySet<string> };
 
@@ -128,7 +157,13 @@ export class TasteService {
   private readonly log = new Logger(TasteService.name);
   private readonly models = new Map<
     string,
-    { version: string; expiresAt: number; model: TasteModel; acted: ReadonlySet<string> }
+    {
+      version: string;
+      expiresAt: number;
+      model: TasteModel;
+      acted: ReadonlySet<string>;
+      insights: TasteInsights;
+    }
   >();
 
   constructor(
@@ -148,11 +183,23 @@ export class TasteService {
       .where(and(eq(postActions.accountId, accountId), eq(postActions.source, source)));
     const byPost = new Map<
       string,
-      { favorite: 0 | 1; vote: -1 | 0 | 1; quality: boolean; at: Date | null; tags: TasteTag[] | null }
+      {
+        favorite: 0 | 1;
+        vote: -1 | 0 | 1;
+        quality: boolean;
+        at: Date | null;
+        tags: TasteTag[] | null;
+      }
     >();
 
     for (const row of rows) {
-      const entry = byPost.get(row.postId) ?? { favorite: 0, vote: 0, quality: false, at: null, tags: null };
+      const entry = byPost.get(row.postId) ?? {
+        favorite: 0,
+        vote: 0,
+        quality: false,
+        at: null,
+        tags: null,
+      };
 
       if (row.kind === "favorite") {
         entry.favorite = row.value === 1 ? 1 : 0;
@@ -198,15 +245,26 @@ export class TasteService {
   }
 
   /** The model with how common each of its strongest tags is on the Source. Counts that cannot be read leave the model as it was. */
-  private async withSourceRarity(viewer: Viewer, source: SourceId, model: TasteModel): Promise<TasteModel> {
+  private async withSourceRarity(
+    viewer: Viewer,
+    source: SourceId,
+    model: TasteModel
+  ): Promise<TasteModel> {
     const names = [...model.affinities.values()]
       .toSorted((a, b) => Math.abs(b.affinity) - Math.abs(a.affinity))
       .map((affinity) => affinity.name);
 
-    return withRarity(model, await this.sources.tagCounts(source, names, viewer, RARITY_UPSTREAM_TAGS));
+    return withRarity(
+      model,
+      await this.sources.tagCounts(source, names, viewer, RARITY_UPSTREAM_TAGS)
+    );
   }
 
-  private async readTags(viewer: Viewer, accountId: string, postId: string): Promise<TasteTag[] | null> {
+  private async readTags(
+    viewer: Viewer,
+    accountId: string,
+    postId: string
+  ): Promise<TasteTag[] | null> {
     try {
       const post = await this.sources.getSourcePost(postId, viewer);
       const tags = toTasteTags(post.tags);
@@ -214,7 +272,13 @@ export class TasteService {
       await this.db
         .update(postActions)
         .set({ tags })
-        .where(and(eq(postActions.accountId, accountId), eq(postActions.postId, postId), isNull(postActions.tags)));
+        .where(
+          and(
+            eq(postActions.accountId, accountId),
+            eq(postActions.postId, postId),
+            isNull(postActions.tags)
+          )
+        );
 
       return tags;
     } catch (error) {
@@ -223,6 +287,13 @@ export class TasteService {
 
       return null;
     }
+  }
+
+  /** The rated Posts with each tag's category as the Source's Tag catalog states it, since a kept snapshot can say `general` for a tag the Source typed elsewhere. */
+  private async withCatalogCategories(source: SourceId, rated: Rated[]): Promise<Rated[]> {
+    const names = [...new Set(rated.flatMap((post) => post.tags.map((tag) => tag.name)))];
+
+    return catalogCategories(rated, await this.sources.tagCategories(source, names));
   }
 
   /** What a model was built from: it changes when a rating changes or when a missing tag snapshot is filled in. */
@@ -248,7 +319,7 @@ export class TasteService {
     viewer: Viewer,
     accountId: string,
     source: SourceId
-  ): Promise<{ model: TasteModel; acted: ReadonlySet<string> }> {
+  ): Promise<{ model: TasteModel; acted: ReadonlySet<string>; insights: TasteInsights }> {
     const key = `${accountId}:${source}`;
     const version = await this.ratingsVersion(accountId, source);
     const kept = this.models.get(key);
@@ -260,8 +331,17 @@ export class TasteService {
       return kept;
     }
 
-    const { rated, acted } = await this.rating(viewer, accountId, source);
-    const entry = { version, expiresAt: Date.now() + MODEL_TTL_MS, model: buildModel(rated), acted };
+    const rating = await this.rating(viewer, accountId, source);
+    const { acted } = rating;
+    const rated = await this.withCatalogCategories(source, rating.rated);
+    const model = buildModel(rated);
+    const entry = {
+      version,
+      expiresAt: Date.now() + MODEL_TTL_MS,
+      model,
+      acted,
+      insights: insightsOf(rated),
+    };
 
     this.models.delete(key);
     this.models.set(key, entry);
@@ -277,10 +357,137 @@ export class TasteService {
     return entry;
   }
 
-  async profile(viewer: Viewer, accountId: string, source: SourceId): Promise<TasteProfile> {
+  /** The newest Favorites on a Source as whole Posts, for the pictures a profile shows. Rows that no longer parse are left out. */
+  private async favoritePosts(
+    viewer: Viewer,
+    accountId: string,
+    source: SourceId
+  ): Promise<Post[]> {
+    const safe = await this.sources.isSafe(viewer);
+    const rows = await this.db
+      .select({ snapshot: collectionItems.snapshot })
+      .from(collectionItems)
+      .innerJoin(collections, eq(collections.id, collectionItems.collectionId))
+      .where(
+        and(
+          eq(collections.userId, accountId),
+          eq(collections.kind, "favorites"),
+          eq(collectionItems.status, "live"),
+          sql`${collectionItems.snapshot}->>'source' = ${source}`,
+          safe ? sql`${collectionItems.snapshot}->>'rating' in ('g', 's')` : sql`true`
+        )
+      )
+      .orderBy(desc(collectionItems.addedAt))
+      .limit(SHELF_FAVORITES);
+
+    return rows.flatMap(({ snapshot }) => {
+      const parsed = sourcePostSchema.safeParse(snapshot);
+
+      return parsed.success ? [this.sources.toPost(parsed.data)] : [];
+    });
+  }
+
+  /**
+   * The Posts the Account liked (a Favorite or an up Vote) that carry every given tag, newest first, read from the
+   * tags saved when it rated them. A Post the Source no longer serves, or the Blacklist or safe mode hides, is left out.
+   */
+  async likedPosts(
+    viewer: Viewer,
+    accountId: string,
+    source: SourceId,
+    tags: readonly string[],
+    limit: number
+  ): Promise<{ posts: Post[]; total: number }> {
+    const carries = tags.map(
+      (name) => sql`${postActions.tags} @> ${JSON.stringify([{ name }])}::jsonb`
+    );
+    const rows = await this.db
+      .select({ postId: postActions.postId, at: max(postActions.updatedAt) })
+      .from(postActions)
+      .where(
+        and(
+          eq(postActions.accountId, accountId),
+          eq(postActions.source, source),
+          eq(postActions.value, 1),
+          ...carries
+        )
+      )
+      .groupBy(postActions.postId)
+      .orderBy(desc(max(postActions.updatedAt)));
+    const safe = await this.sources.isSafe(viewer);
+    const visible = (post: Post | null): post is Post =>
+      post?.blacklistedBy === null && (!safe || post.rating === "g" || post.rating === "s");
+    const posts: Post[] = [];
+    const ids = rows.slice(0, limit).map((row) => row.postId);
+
+    for (let at = 0; at < ids.length; at += BACKFILL_PARALLEL) {
+      // oxlint-disable-next-line no-await-in-loop
+      const read = await Promise.all(
+        ids
+          .slice(at, at + BACKFILL_PARALLEL)
+          .map((id) => this.sources.getPost(id, viewer).catch(() => null))
+      );
+
+      posts.push(...read.filter(visible));
+    }
+
+    return { posts, total: rows.length };
+  }
+
+  async profile(
+    viewer: Viewer,
+    accountId: string,
+    source: SourceId
+  ): Promise<Omit<TasteProfile, "shelf"> & { shelf: Post[] }> {
     const kept = await this.modelOf(viewer, accountId, source);
     const model = await this.withSourceRarity(viewer, source, kept.model);
     const { likes, dislikes } = summarize(model, PROFILE_TAGS);
+    const leading = leaders(model, LEADERS_PER_GROUP);
+    const pairs = signaturePairs(model, PROFILE_PAIRS);
+    const { rising } = kept.insights;
+    const favorites = await this.favoritePosts(viewer, accountId, source);
+    const wanted = [
+      ...pairs.map((pair) => ({
+        key: `${pair.a.name}|${pair.b.name}`,
+        tags: [pair.a.name, pair.b.name],
+      })),
+      ...[
+        ...leading.character.slice(0, SHOWN_CHARACTERS),
+        ...leading.artist.slice(0, SHOWN_ROWS),
+        ...leading.voiceActor.slice(0, SHOWN_ROWS),
+        ...leading.copyright.slice(0, SHOWN_ROWS),
+        ...leading.general.slice(0, SHOWN_ROWS),
+        ...rising.slice(0, SHOWN_ROWS),
+      ].map((tag) => ({ key: tag.name, tags: [tag.name] })),
+    ];
+    const covers = pickCovers(
+      wanted,
+      favorites.map((post) => ({ id: post.id, tags: new Set(post.tags.map((tag) => tag.name)) }))
+    );
+    const lacking = wanted.filter((entry) => !covers[entry.key]).slice(0, COVER_BACKFILL);
+    const upvoted = new Map<string, Post>();
+
+    // A name whose liked Posts were only up-voted has no Favorite snapshot, so its picture is read from the Source.
+    for (let at = 0; at < lacking.length; at += BACKFILL_PARALLEL) {
+      // oxlint-disable-next-line no-await-in-loop
+      await Promise.all(
+        lacking.slice(at, at + BACKFILL_PARALLEL).map(async (entry) => {
+          const [post] = (await this.likedPosts(viewer, accountId, source, entry.tags, 1)).posts;
+
+          if (post) {
+            covers[entry.key] = [post.id];
+            upvoted.set(post.id, post);
+          }
+        })
+      );
+    }
+
+    const recent = favorites.slice(0, SHELF_RECENT).map((post) => post.id);
+    const shown = new Set([...Object.values(covers).flat(), ...recent]);
+    const shelf = [
+      ...favorites.filter((post) => shown.has(post.id)),
+      ...[...upvoted.values()].filter((post) => !favorites.some((fav) => fav.id === post.id)),
+    ];
 
     return {
       liked: model.liked,
@@ -288,13 +495,29 @@ export class TasteService {
       ready: model.liked >= TASTE_MIN_LIKES,
       likes,
       dislikes,
+      leaders: leading,
+      pairs,
+      favorites: kept.insights.favorites,
+      upVotes: kept.insights.upVotes,
+      since: kept.insights.since?.toISOString() ?? null,
+      ...shapeOf(model),
+      rising,
+      recentLiked: kept.insights.recentLiked,
+      shelf,
+      covers,
+      recent,
     };
   }
 
   async page(
     viewer: Viewer,
     accountId: string,
-    { cursor, limit, seed, source }: { cursor: string | null; limit: number; seed: string; source: SourceId }
+    {
+      cursor,
+      limit,
+      seed,
+      source,
+    }: { cursor: string | null; limit: number; seed: string; source: SourceId }
   ): Promise<ForYouListing> {
     const start = parseCursor(cursor);
     const { model, acted } = await this.modelOf(viewer, accountId, source);
@@ -313,7 +536,13 @@ export class TasteService {
 
     while (taken.length < limit) {
       // oxlint-disable-next-line no-await-in-loop
-      pool = await this.generation(viewer, model, acted, { accountId, source, safe, seed, generation }, builds < MAX_BUILDS_PER_PAGE);
+      pool = await this.generation(
+        viewer,
+        model,
+        acted,
+        { accountId, source, safe, seed, generation },
+        builds < MAX_BUILDS_PER_PAGE
+      );
 
       if (!pool) {
         break;
@@ -340,14 +569,19 @@ export class TasteService {
     await this.recordPicks(accountId, source, taken);
 
     const more = pool !== null && (offset < pool.items.length || !exhausted(pool));
-    const next = pool !== null && offset >= pool.items.length ? `${generation + 1}.0` : `${generation}.${offset}`;
+    const next =
+      pool !== null && offset >= pool.items.length
+        ? `${generation + 1}.0`
+        : `${generation}.${offset}`;
 
     return {
       items: taken.map((item) => item.post),
       nextCursor: more ? next : null,
       ready: true,
       hidden,
-      why: Object.fromEntries(taken.map((item) => [item.post.id, { because: item.because, explore: item.explore }])),
+      why: Object.fromEntries(
+        taken.map((item) => [item.post.id, { because: item.because, explore: item.explore }])
+      ),
     };
   }
 
@@ -378,13 +612,22 @@ export class TasteService {
       return running;
     }
 
-    const previous = at.generation === 0 ? null : await this.cache.peek(key(at.generation - 1), poolSchema);
+    const previous =
+      at.generation === 0 ? null : await this.cache.peek(key(at.generation - 1), poolSchema);
 
     if (at.generation > 0 && !previous) {
       return null;
     }
 
-    const flight = this.build(viewer, model, acted, at.source, at.safe, `${at.accountId}:${at.seed}`, previous)
+    const flight = this.build(
+      viewer,
+      model,
+      acted,
+      at.source,
+      at.safe,
+      `${at.accountId}:${at.seed}`,
+      previous
+    )
       .then(async (pool) => {
         await this.cache.put(key(at.generation), POOL_TTL_SECONDS, pool);
 
@@ -419,7 +662,9 @@ export class TasteService {
 
     await this.db
       .insert(forYouPicks)
-      .values(items.map((item) => ({ accountId, postId: item.post.id, source, explore: item.explore })))
+      .values(
+        items.map((item) => ({ accountId, postId: item.post.id, source, explore: item.explore }))
+      )
       .onConflictDoNothing();
   }
 
@@ -471,7 +716,9 @@ export class TasteService {
     // A score term takes a tag slot on Sources where it is not free.
     const floorTerms = floor === undefined || caps.freeMetatags.includes("score") ? 0 : 1;
     const maxTags =
-      caps.tagLimit === null ? MAX_QUERY_TAGS : Math.max(1, caps.tagLimit - (safe ? SAFE_MODE_TERMS : 0) - floorTerms);
+      caps.tagLimit === null
+        ? MAX_QUERY_TAGS
+        : Math.max(1, caps.tagLimit - (safe ? SAFE_MODE_TERMS : 0) - floorTerms);
     const ranked = await this.withSourceRarity(viewer, source, model);
     const plan = planQueries(ranked, maxTags, randomFrom(seed));
     const seen = new Set(previous?.seen ?? []);
@@ -495,7 +742,13 @@ export class TasteService {
       // oxlint-disable-next-line no-await-in-loop
       const results = await Promise.allSettled(
         live.slice(at, at + QUERY_PARALLEL).map(async (query) => {
-          const found = await this.search(viewer, source, query.q, floor, previous?.searches[query.q]);
+          const found = await this.search(
+            viewer,
+            source,
+            query.q,
+            floor,
+            previous?.searches[query.q]
+          );
 
           return { query, page: found.page, state: found.state };
         })
@@ -529,7 +782,10 @@ export class TasteService {
     const items: ForYouItem[] = rank(ranked, candidates).slice(0, POOL_SIZE);
 
     if (items.length === 0 && answered === 0 && live.length > 0) {
-      throw new SourceError("upstream_unavailable", `${source} answered none of the For You searches.`);
+      throw new SourceError(
+        "upstream_unavailable",
+        `${source} answered none of the For You searches.`
+      );
     }
 
     for (const item of items) {

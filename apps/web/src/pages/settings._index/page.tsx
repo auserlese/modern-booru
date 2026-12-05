@@ -196,7 +196,7 @@ function ThemePicker() {
     <div
       role="group"
       aria-label={m.settings_theme_label()}
-      className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4"
+      className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-[repeat(4,minmax(0,9.5rem))]"
     >
       {THEMES.map((theme) => {
         const selected = preferences.theme === theme;
@@ -210,7 +210,7 @@ function ThemePicker() {
               update({ theme });
             }}
             className={cn(
-              "flex flex-col gap-2 rounded-lg border p-2 text-left text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "flex flex-col gap-2 rounded-lg border p-0 pb-2 text-left text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               selected
                 ? "border-primary text-foreground"
                 : "text-muted-foreground hover:border-border-strong hover:text-foreground"
@@ -220,18 +220,18 @@ function ThemePicker() {
               aria-hidden
               className={cn(
                 themeClass(theme),
-                "flex flex-col gap-1.5 rounded-md bg-background p-2.5"
+                "flex flex-col gap-2 rounded-t-[calc(var(--radius-lg)-1px)] bg-background p-3"
               )}
             >
               <span className="h-1 w-3/5 rounded-full bg-foreground" />
               <span className="h-1 w-2/5 rounded-full bg-primary" />
               <span className="mt-1 grid grid-cols-3 gap-1">
-                <span className="h-4 rounded-xs bg-secondary" />
-                <span className="h-4 rounded-xs bg-secondary" />
-                <span className="h-4 rounded-xs bg-secondary" />
+                <span className="h-10 rounded-xs bg-secondary" />
+                <span className="h-10 rounded-xs bg-secondary" />
+                <span className="h-10 rounded-xs bg-secondary" />
               </span>
             </span>
-            <span className="px-0.5 pb-0.5">{labels[theme]}</span>
+            <span className="px-2.5">{labels[theme]}</span>
           </button>
         );
       })}

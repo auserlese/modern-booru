@@ -1,4 +1,5 @@
 import { addTerm, parse, serialize, tagTerm } from "@unibooru/query";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { LuMinus } from "react-icons/lu";
 
@@ -55,14 +56,41 @@ export function RefineStrip({
       </span>
       <ul className="flex min-w-0 gap-1.5 overflow-x-auto pr-10 [mask-image:linear-gradient(90deg,#000_90%,transparent)] [scrollbar-width:none]">
         {chips.map(({ tag, share }) => (
-          <li
+          <RefineChip
             key={tag.name}
+            tag={tag}
+            share={share}
+            onRefine={refine}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The exclude button only shows under the pointer or focus, so it is only rendered from then on. */
+function RefineChip({
+  tag,
+  share,
+  onRefine,
+}: {
+  tag: Pick<TagCount, "name" | "category">;
+  share: number;
+  onRefine: (name: string, exclude: boolean) => void;
+}) {
+  const [engaged, setEngaged] = useState(false);
+
+  return (
+    <>
+          <li
             className="group/chip flex shrink-0 items-stretch overflow-hidden rounded-full border bg-card transition-colors hover:border-border-strong"
+            onPointerEnter={() => setEngaged(true)}
+            onFocus={() => setEngaged(true)}
           >
             <button
               type="button"
               onClick={() => {
-                refine(tag.name, false);
+                onRefine(tag.name, false);
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-[5px] text-[12.5px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
@@ -73,21 +101,21 @@ export function RefineStrip({
               {tagLabel(tag.name)}
               <span className="font-mono text-[10.5px] text-subtle">{Math.round(share * 100)}%</span>
             </button>
+            {engaged ? (
             <button
               type="button"
               aria-label={m.refine_exclude({ tag: tagLabel(tag.name) })}
               title={m.refine_exclude({ tag: tagLabel(tag.name) })}
               onClick={() => {
-                refine(tag.name, true);
+                onRefine(tag.name, true);
               }}
               className="flex w-0 items-center justify-center overflow-hidden border-l text-muted-foreground opacity-0 transition-[width,opacity] outline-none group-focus-within/chip:w-7 group-focus-within/chip:opacity-100 group-hover/chip:w-7 group-hover/chip:opacity-100 hover:bg-muted hover:text-destructive"
             >
               <LuMinus />
             </button>
+            ) : null}
           </li>
-        ))}
-      </ul>
-    </div>
+    </>
   );
 }
 

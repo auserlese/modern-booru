@@ -1,3 +1,5 @@
+import { LuSparkles } from "react-icons/lu";
+
 import type { SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { forYouHref } from "~/shared/lib/routes";
@@ -11,6 +13,7 @@ export function ForYouNavLink({ source, variant = "pill" }: { source: SourceId; 
       to={forYouHref(source)}
       className={variant === "pill" ? navPill : tabLink}
     >
+      {variant === "tab" ? <LuSparkles aria-hidden /> : null}
       {m.nav_for_you()}
     </AppNavLink>
   );

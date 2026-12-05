@@ -26,6 +26,14 @@ describe("applyStoredTheme", () => {
     );
   });
 
+  it("leaves a theme the server already put on the root element", () => {
+    const root = { className: "theme-mocha" };
+
+    applyStoredTheme(LOCAL_PREFERENCES_KEY, THEMES, DEFAULT_THEME, storing({ preferences: { theme: "light" } }), root);
+
+    expect(root.className).toBe("theme-mocha");
+  });
+
   it("falls back to dark for nothing, junk or an unknown theme", () => {
     expect(classAfter(() => null)).toBe("theme-dark");
     expect(classAfter(() => "{junk")).toBe("theme-dark");

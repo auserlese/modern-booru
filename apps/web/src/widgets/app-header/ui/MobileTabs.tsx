@@ -1,3 +1,4 @@
+import { LuBookmark, LuLayoutGrid, LuLibrary } from "react-icons/lu";
 import { useMatch } from "react-router";
 
 import { ForYouNavLink } from "~/features/for-you-nav";
@@ -19,26 +20,29 @@ export function MobileTabs({ search }: { search: BrowseParams }) {
   return (
     <nav
       aria-label={m.nav_tabs_label()}
-      className="fixed inset-x-0 bottom-0 z-30 hidden h-14 border-t bg-background max-[720px]:flex"
+      className="fixed inset-x-0 bottom-0 z-30 hidden h-[calc(3.5rem+env(safe-area-inset-bottom))] border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur max-[720px]:flex"
     >
       <AppNavLink
         to={browseHref({ source: search.source })}
         className={() => tabLink({ isActive: onBrowse })}
       >
+        <LuLayoutGrid aria-hidden />
         {m.nav_browse()}
       </AppNavLink>
       <ForYouNavLink source={search.source} variant="tab" />
       <FollowingNavLink variant="tab" />
       <SavedMenu
         search={search}
-        className="h-full min-w-0 flex-1 rounded-none text-xs"
+        className="h-full min-w-0 flex-1 flex-col gap-0.5 rounded-none text-[10.5px] font-medium [&_svg]:size-[22px]"
       >
+        <LuBookmark aria-hidden />
         {m.nav_saved()}
       </SavedMenu>
       <AppNavLink
         to={poolsHref(search.source)}
         className={tabLink}
       >
+        <LuLibrary aria-hidden />
         {m.nav_pools()}
       </AppNavLink>
     </nav>

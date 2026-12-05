@@ -18,19 +18,26 @@ function titleFromGrid(id: string): string {
   const pages = client.getQueriesData<{ pages: { items: Parameters<typeof postTitle>[0][] }[] }>({
     queryKey: ["posts"],
   });
-  const card = pages.flatMap(([, data]) => data?.pages ?? []).flatMap((page) => page.items).find((item) => item.id === id);
+  const card = pages
+    .flatMap(([, data]) => data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .find((item) => item.id === id);
 
   return card ? postTitle(card) : m.meta_post({ id: id.slice(id.indexOf(":") + 1) });
 }
 
 /** The server asks for the Post so the address carries its title and picture; the page opens from the same answer. */
-export async function loader({ params, request }: LoaderFunctionArgs): Promise<Prefetched & { seo: Seo }> {
+export async function loader({
+  params,
+  request,
+}: LoaderFunctionArgs): Promise<Prefetched & { seo: Seo }> {
   const id = postIdFromRoute(params.source, params.postId ?? "");
   let seo: Seo = { title: titleFromGrid(id), image: null, origin: publicOrigin(request) };
 
   const prefetched = await prefetch(async (client) => {
     const detail = await client.fetchQuery(postDetailQuery(client, id));
-    const tag = (category: string) => detail.post.tags.find((candidate) => candidate.category === category)?.name ?? null;
+    const tag = (category: string) =>
+      detail.post.tags.find((candidate) => candidate.category === category)?.name ?? null;
     const largest = detail.post.renditions.display.at(-1);
 
     seo = {
@@ -47,7 +54,13 @@ export async function loader({ params, request }: LoaderFunctionArgs): Promise<P
 export function clientLoader(args: Parameters<typeof postDetailClientLoader>[0]): { seo: Seo } {
   postDetailClientLoader(args);
 
-  return { seo: { title: titleFromGrid(postIdFromRoute(args.params.source, args.params.postId ?? "")), image: null, origin: "" } };
+  return {
+    seo: {
+      title: titleFromGrid(postIdFromRoute(args.params.source, args.params.postId ?? "")),
+      image: null,
+      origin: "",
+    },
+  };
 }
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
@@ -56,10 +69,17 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, params }) => {
   const title = seo?.title ?? m.meta_post({ id: params.postId ?? "" });
 
   return [
-    ...pageMeta(title, { description: m.meta_post_description({ title, source: params.source ?? "" }) }),
+    ...pageMeta(title, {
+      description: m.meta_post_description({ title, source: params.source ?? "" }),
+    }),
     { property: "og:title", content: title },
     { property: "og:type", content: "article" },
-    ...(seo?.image ? [{ property: "og:image", content: seo.image }, { name: "twitter:card", content: "summary_large_image" }] : []),
+    ...(seo?.image
+      ? [
+          { property: "og:image", content: seo.image },
+          { name: "twitter:card", content: "summary_large_image" },
+        ]
+      : []),
   ];
 };
 
@@ -78,7 +98,12 @@ export default function PostPage() {
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
 
   useEffect(() => {
-    if (position !== -1 && hasNextPage && !isFetchingNextPage && position >= loaded - PREFETCH_AHEAD) {
+    if (
+      position !== -1 &&
+      hasNextPage &&
+      !isFetchingNextPage &&
+      position >= loaded - PREFETCH_AHEAD
+    ) {
       void fetchNextPage();
     }
   }, [position, loaded, hasNextPage, isFetchingNextPage, fetchNextPage]);

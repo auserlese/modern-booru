@@ -1,11 +1,14 @@
-import { useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 
 import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 
 import { videoSrc } from "../model/video-src";
 import { PostImage } from "./PostImage";
-import { VideoPlayer } from "./VideoPlayer";
+// The detail view's player is large and a grid never shows one.
+const VideoPlayer = lazy(() =>
+  import("./VideoPlayer").then((module) => ({ default: module.VideoPlayer }))
+);
 
 const DETAIL_SIZES = "(min-width: 1024px) calc(100vw - 408px), 100vw";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -58,7 +61,11 @@ export function PostMedia({ post }: { post: Post }) {
   const { display, displayAvif, placeholder } = post.renditions;
 
   if (post.kind === "video" && post.video) {
-    return <VideoPlayer post={post} />;
+    return (
+      <Suspense fallback={null}>
+        <VideoPlayer post={post} />
+      </Suspense>
+    );
   }
 
   if (post.kind === "gif") {
@@ -96,8 +103,11 @@ export function GridMedia({
   post,
   sizes,
   animate = false,
+  priority = false,
 }: {
   post: PostTile | Post;
+  /** The tile is on the first screen. */
+  priority?: boolean;
   /** The `sizes` attribute for the tile. */
   sizes?: string;
   /** A gif tile shows its moving rendition while this is true. */
@@ -107,26 +117,27 @@ export function GridMedia({
 
   return (
     <>
-        <PostImage
-          alt={m.post_alt({ id: post.sourceId })}
-          renditions={(animate ? animatedOf(post) : null) ?? thumb}
-          placeholder={placeholder}
-          sizes={sizes ?? "200px"}
-          className="size-full"
-          imgClassName="size-full object-cover"
+      <PostImage
+        alt={m.post_alt({ id: post.sourceId })}
+        renditions={(animate ? animatedOf(post) : null) ?? thumb}
+        placeholder={placeholder}
+        sizes={sizes ?? "200px"}
+        priority={priority}
+        className="size-full"
+        imgClassName="size-full object-cover"
+      />
+      {animate && post.kind === "video" && post.video ? (
+        <video
+          src={videoSrc(post.id)}
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden
+          tabIndex={-1}
+          className="pointer-events-none absolute inset-0 size-full object-cover"
         />
-        {animate && post.kind === "video" && post.video ? (
-          <video
-            src={videoSrc(post.id)}
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-hidden
-            tabIndex={-1}
-            className="pointer-events-none absolute inset-0 size-full object-cover"
-          />
-        ) : null}
+      ) : null}
     </>
   );
 }

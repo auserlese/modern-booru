@@ -1,5 +1,5 @@
-import { useForesight } from "@foresightjs/react";
-import { type ComponentPropsWithRef, type Ref, useState } from "react";
+import { type ComponentPropsWithRef, type Ref, useCallback, useEffect, useRef, useState } from "react";
+import type { ForesightManager } from "@foresightjs/react";
 import { Link, NavLink, PrefetchPageLinks, type To } from "react-router";
 
 import { prefetchRouteData } from "~/shared/lib/route-prefetch";
@@ -13,6 +13,29 @@ const pathOf = (to: To): string =>
 const hrefOf = (to: To): string =>
   typeof to === "string" ? to : `${to.pathname ?? ""}${to.search ?? ""}`;
 
+type Manager = typeof ForesightManager;
+
+let manager: Promise<Manager> | undefined;
+
+/** ForesightJS is loaded once the browser is idle: predicting a pointer is no use before the page is usable. */
+function loadManager(): Promise<Manager> {
+  manager ??= new Promise<Manager>((resolve) => {
+    const load = () => {
+      void import("@foresightjs/react").then((module) => {
+        resolve(module.ForesightManager);
+      });
+    };
+
+    if ("requestIdleCallback" in window) {
+      requestIdleCallback(load, { timeout: 3000 });
+    } else {
+      setTimeout(load, 1500);
+    }
+  });
+
+  return manager;
+}
+
 /**
  * Registers a link with ForesightJS: when the pointer's trajectory, a keyboard focus or a scroll toward it says
  * the visitor is about to open it, the route's chunk is fetched. Nothing is fetched for a link nobody heads to.
@@ -20,18 +43,54 @@ const hrefOf = (to: To): string =>
 function usePredictivePrefetch(to: To, enabled: boolean) {
   const page = pathOf(to);
   const [asked, setAsked] = useState(() => warmed.has(page));
-  const { elementRef } = useForesight<HTMLAnchorElement>({
-    name: page,
-    enabled: enabled && page.startsWith("/") && !asked,
-    callback: () => {
+  const [element, setElement] = useState<HTMLAnchorElement | null>(null);
+  const callback = useRef(() => {});
+  const href = hrefOf(to);
+
+  useEffect(() => {
+    callback.current = () => {
       warmed.add(page);
       setAsked(true);
-      prefetchRouteData(hrefOf(to));
-    },
-  });
+      prefetchRouteData(href);
+    };
+  }, [page, href]);
+
+  const active = enabled && page.startsWith("/") && !asked;
+
+  useEffect(() => {
+    if (!element || !active) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let unregister: (() => void) | undefined;
+
+    void loadManager().then((foresight) => {
+      if (!cancelled) {
+        const registered = foresight.instance.register({
+          element,
+          name: page,
+          callback: () => {
+            callback.current();
+          },
+        });
+
+        unregister = () => {
+          registered.unregister();
+        };
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unregister?.();
+    };
+  }, [element, active, page]);
 
   return {
-    elementRef,
+    elementRef: useCallback((node: HTMLAnchorElement | null) => {
+      setElement(node);
+    }, []),
     prefetch: asked && page.startsWith("/") ? <PrefetchPageLinks page={page} /> : null,
   };
 }

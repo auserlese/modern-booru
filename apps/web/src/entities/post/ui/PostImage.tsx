@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { preload } from "react-dom";
 
 import type { Post, Rendition } from "~/shared/api";
 import { cn } from "~/shared/lib/cn";
@@ -13,6 +14,8 @@ type Props = {
   placeholder: Post["renditions"]["placeholder"];
   sizes: string;
   eager?: boolean;
+  /** Above the fold: fetched first, ahead of everything else the page asks for. */
+  priority?: boolean;
   className?: string;
   imgClassName?: string;
   /** The detail image: the tile morphs into it (and back) through a view transition. */
@@ -30,12 +33,25 @@ export function PostImage({
   placeholder,
   sizes,
   eager = false,
+  priority = false,
   className,
   imgClassName,
   morph = false,
 }: Props) {
-  const [loaded, setLoaded] = useState(false);
+  // An image is shown as it arrives. Only one the browser is still fetching when React reaches it waits, hidden
+  // under the blurred stand-in, to fade in: one that already finished (the server's first screen) stays put.
+  const [waiting, setWaiting] = useState(false);
   const fallback = fallbackOf(renditions);
+
+  if (priority) {
+    // The page's first images are asked for from the document's head, before the markup that holds them has arrived.
+    preload(fallback.url, {
+      as: "image",
+      imageSrcSet: srcSetOf(renditions),
+      imageSizes: sizes,
+      fetchPriority: "high",
+    });
+  }
 
   return (
     <span
@@ -47,6 +63,7 @@ export function PostImage({
         alt=""
         aria-hidden
         draggable={false}
+        loading={eager || priority ? undefined : "lazy"}
         className="absolute inset-0 size-full scale-110 object-cover blur-xl"
       />
       <picture>
@@ -59,9 +76,8 @@ export function PostImage({
         ) : null}
         <img
           ref={(node) => {
-            // A cached image can finish before React attaches onLoad.
-            if (node?.complete && node.naturalWidth > 0) {
-              setLoaded(true);
+            if (node && !node.complete) {
+              setWaiting(true);
             }
           }}
           src={fallback.url}
@@ -70,13 +86,14 @@ export function PostImage({
           width={fallback.width}
           height={fallback.height}
           alt={alt}
-          loading={eager ? "eager" : "lazy"}
+          loading={eager || priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : eager ? undefined : "low"}
           decoding="async"
           draggable={false}
-          onLoad={() => setLoaded(true)}
+          onLoad={() => setWaiting(false)}
           className={cn(
             "relative transition-opacity duration-300 motion-reduce:transition-none",
-            loaded ? "opacity-100" : "opacity-0",
+            waiting ? "opacity-0" : "opacity-100",
             imgClassName
           )}
         />

@@ -2551,6 +2551,35 @@
               "default": 30,
               "type": "integer"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "newest",
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2596,6 +2625,89 @@
           }
         },
         "summary": "A page of a Collection's items, newest first. Stale snapshots are refreshed; deleted Posts come back as `gone`.",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/collections/{id}/items/batch": {
+      "post": {
+        "operationId": "batchCollectionItems",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "favorites"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionBatchResultDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove, copy or move up to 100 Posts at once. Copies reuse the saved snapshot, so they spend no Source requests.",
         "tags": [
           "collections"
         ]
@@ -3698,6 +3810,76 @@
           }
         },
         "summary": "The tags the Account's Favorites and Votes on a Source lean to and away from",
+        "tags": [
+          "taste"
+        ]
+      }
+    },
+    "/taste/posts": {
+      "get": {
+        "operationId": "getTastePosts",
+        "parameters": [
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "danbooru",
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          },
+          {
+            "name": "tags",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^[^,\\s]{1,200}(,[^,\\s]{1,200})?$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 24,
+              "default": 12,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TastePostsDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The Posts the Account liked on a Source that carry every one of some tags",
         "tags": [
           "taste"
         ]
@@ -8466,6 +8648,26 @@
                     "additionalProperties": false
                   }
                 },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "danbooru",
+                      "gelbooru",
+                      "e621",
+                      "yandere",
+                      "safebooru",
+                      "konachan"
+                    ]
+                  }
+                },
+                "lastAddedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time",
@@ -8478,6 +8680,8 @@
                 "name",
                 "itemCount",
                 "covers",
+                "sources",
+                "lastAddedAt",
                 "createdAt"
               ],
               "additionalProperties": false
@@ -8553,6 +8757,26 @@
               "additionalProperties": false
             }
           },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          },
+          "lastAddedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -8565,6 +8789,8 @@
           "name",
           "itemCount",
           "covers",
+          "sources",
+          "lastAddedAt",
           "createdAt"
         ],
         "additionalProperties": false
@@ -9019,6 +9245,62 @@
           "items",
           "nextCursor",
           "hidden"
+        ],
+        "additionalProperties": false
+      },
+      "CollectionBatchDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "copy",
+              "move"
+            ]
+          },
+          "postIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "favorites"
+                ]
+              },
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "postIds"
+        ]
+      },
+      "CollectionBatchResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "done"
         ],
         "additionalProperties": false
       },
@@ -11712,6 +11994,663 @@
               ],
               "additionalProperties": false
             }
+          },
+          "leaders": {
+            "type": "object",
+            "properties": {
+              "artist": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    },
+                    "affinity": {
+                      "type": "number"
+                    },
+                    "posts": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category",
+                    "affinity",
+                    "posts"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "voiceActor": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    },
+                    "affinity": {
+                      "type": "number"
+                    },
+                    "posts": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category",
+                    "affinity",
+                    "posts"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "character": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    },
+                    "affinity": {
+                      "type": "number"
+                    },
+                    "posts": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category",
+                    "affinity",
+                    "posts"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "copyright": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    },
+                    "affinity": {
+                      "type": "number"
+                    },
+                    "posts": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category",
+                    "affinity",
+                    "posts"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "general": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    },
+                    "affinity": {
+                      "type": "number"
+                    },
+                    "posts": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category",
+                    "affinity",
+                    "posts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "artist",
+              "voiceActor",
+              "character",
+              "copyright",
+              "general"
+            ],
+            "additionalProperties": false
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category"
+                  ],
+                  "additionalProperties": false
+                },
+                "b": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "artist",
+                        "character",
+                        "copyright",
+                        "meta",
+                        "general"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "category"
+                  ],
+                  "additionalProperties": false
+                },
+                "posts": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "a",
+                "b",
+                "posts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "favorites": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "upVotes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
+          "mix": {
+            "type": "object",
+            "properties": {
+              "artist": {
+                "type": "number"
+              },
+              "character": {
+                "type": "number"
+              },
+              "copyright": {
+                "type": "number"
+              },
+              "general": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "artist",
+              "character",
+              "copyright",
+              "general"
+            ],
+            "additionalProperties": false
+          },
+          "focus": {
+            "type": "number"
+          },
+          "rising": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "artist",
+                    "character",
+                    "copyright",
+                    "meta",
+                    "general"
+                  ]
+                },
+                "affinity": {
+                  "type": "number"
+                },
+                "posts": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "name",
+                "category",
+                "affinity",
+                "posts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "recentLiked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "shelf": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "danbooru",
+                    "gelbooru",
+                    "e621",
+                    "yandere",
+                    "safebooru",
+                    "konachan"
+                  ]
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "string",
+                  "enum": [
+                    "g",
+                    "s",
+                    "q",
+                    "e"
+                  ]
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "favCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "width": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                },
+                "height": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "gif",
+                    "video"
+                  ]
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "video": {
+                  "type": "object",
+                  "properties": {
+                    "mimeType": {
+                      "type": "string",
+                      "enum": [
+                        "video/mp4",
+                        "video/webm"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mimeType"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "blacklistedBy": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "artist": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "character": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "tagNames": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true
+                },
+                "renditions": {
+                  "type": "object",
+                  "properties": {
+                    "thumb": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "poster": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    },
+                    "placeholder": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "animated": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "thumb",
+                    "poster",
+                    "placeholder",
+                    "animated"
+                  ],
+                  "additionalProperties": false
+                },
+                "mine": {
+                  "type": "object",
+                  "properties": {
+                    "favorite": {
+                      "type": "boolean"
+                    },
+                    "vote": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            -1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            0
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "favorite",
+                    "vote"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "sourceId",
+                "rating",
+                "score",
+                "favCount",
+                "width",
+                "height",
+                "kind",
+                "duration",
+                "video",
+                "blacklistedBy",
+                "artist",
+                "character",
+                "tagNames",
+                "renditions",
+                "mine"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "covers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -11719,7 +12658,327 @@
           "disliked",
           "ready",
           "likes",
-          "dislikes"
+          "dislikes",
+          "leaders",
+          "pairs",
+          "favorites",
+          "upVotes",
+          "since",
+          "mix",
+          "focus",
+          "rising",
+          "recentLiked",
+          "shelf",
+          "covers",
+          "recent"
+        ],
+        "additionalProperties": false
+      },
+      "TastePostsDto_Output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+:[A-Za-z0-9_-]+$"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "danbooru",
+                    "gelbooru",
+                    "e621",
+                    "yandere",
+                    "safebooru",
+                    "konachan"
+                  ]
+                },
+                "sourceId": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "string",
+                  "enum": [
+                    "g",
+                    "s",
+                    "q",
+                    "e"
+                  ]
+                },
+                "score": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "favCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "width": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                },
+                "height": {
+                  "type": "integer",
+                  "exclusiveMinimum": true,
+                  "maximum": 9007199254740991,
+                  "minimum": 0
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "gif",
+                    "video"
+                  ]
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "video": {
+                  "type": "object",
+                  "properties": {
+                    "mimeType": {
+                      "type": "string",
+                      "enum": [
+                        "video/mp4",
+                        "video/webm"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mimeType"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "blacklistedBy": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "artist": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "character": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "tagNames": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true
+                },
+                "renditions": {
+                  "type": "object",
+                  "properties": {
+                    "thumb": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "poster": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    },
+                    "placeholder": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "animated": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991,
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "thumb",
+                    "poster",
+                    "placeholder",
+                    "animated"
+                  ],
+                  "additionalProperties": false
+                },
+                "mine": {
+                  "type": "object",
+                  "properties": {
+                    "favorite": {
+                      "type": "boolean"
+                    },
+                    "vote": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            -1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            0
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "favorite",
+                    "vote"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "sourceId",
+                "rating",
+                "score",
+                "favCount",
+                "width",
+                "height",
+                "kind",
+                "duration",
+                "video",
+                "blacklistedBy",
+                "artist",
+                "character",
+                "tagNames",
+                "renditions",
+                "mine"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "additionalProperties": false
       },

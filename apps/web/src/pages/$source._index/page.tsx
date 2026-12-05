@@ -60,7 +60,7 @@ function useRail() {
   );
   const open = stored ?? wide;
 
-  return { open, toggle: () => railPreference.write(!open) };
+  return { open, followsScreen: stored === null, toggle: () => railPreference.write(!open) };
 }
 
 /** The grid stays mounted while a post's detail route renders over it through the Outlet. */
@@ -92,12 +92,11 @@ export default function BrowsePage() {
     <div className="mx-auto max-w-[1800px] px-4">
       <AppHeader />
 
-      <div
-        className="-mx-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)]"
-      >
+      <div className="-mx-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
         <BrowseRail
           search={search}
           open={rail.open}
+          followsScreen={rail.followsScreen}
         />
         <main className="min-w-0 px-4 py-4 lg:px-6 lg:py-5">
           <MainHead

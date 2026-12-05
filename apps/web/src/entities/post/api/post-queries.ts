@@ -1,7 +1,15 @@
 import { zGetPostDetailResponse, zListPostsResponse } from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { http, request, type Post, type PostCard, type PostDetail, type PostPage, type SourceId } from "~/shared/api";
+import {
+  http,
+  request,
+  type Post,
+  type PostCard,
+  type PostDetail,
+  type PostPage,
+  type SourceId,
+} from "~/shared/api";
 import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
 export const PAGE_SIZE = GRID_PAGE_SIZE;
@@ -51,7 +59,14 @@ function findLoadedPost(client: QueryClient, id: string): PostCard | undefined {
  * The Post as far as the grid knew it. What only the detail answer holds (dates, addresses, tag counts, the large
  * renditions) is left empty, and the thumbnail already on screen stands in for the large image until it arrives.
  */
-function standIn({ mine: _mine, artist, character, tagNames: _names, renditions, ...card }: PostCard): Post {
+function standIn({
+  mine: _mine,
+  artist,
+  character,
+  tagNames: _names,
+  renditions,
+  ...card
+}: PostCard): Post {
   return {
     ...card,
     createdAt: "",

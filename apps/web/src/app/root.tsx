@@ -1,13 +1,12 @@
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
 
 import "~/app/styles/global.css";
 
-import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
+import { zGetMeResponse } from "@unibooru/api-client";
+import { HydrationBoundary, hashKey, QueryClientProvider, type DehydratedState } from "@tanstack/react-query";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches, useNavigation, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
-import { usePostHog } from "@posthog/react";
 
+import { useNonce } from "./nonce";
 import { withRequestContext } from "./request-context.server";
 import { dehydratedOf, getQueryClient, mergeDehydrated, prefetch } from "~/shared/api";
 import { meQuery, useAccount, usePreferences, usePreferencesSync } from "~/entities/account";
@@ -16,25 +15,17 @@ import { ImportLocalDialog } from "~/features/import-local";
 import { LiveUpdates } from "~/features/live-updates";
 import { ShortcutsHost } from "~/features/shortcuts";
 import { TopProgress } from "~/features/top-progress";
+import { useAnalyticsClient } from "~/shared/analytics";
 import { baseLocale, m } from "~/shared/i18n";
 import { pageTitle } from "~/shared/lib/page-title";
 import { canonicalUrl, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
 import { siteOrigin } from "~/shared/lib/sitemap";
 import { Toaster } from "~/shared/ui/primitives/sonner";
 import { TooltipProvider } from "~/shared/ui/primitives/tooltip";
-import { themeBootstrapScript } from "~/shared/storage";
+import { themeBootstrapScript, themeClass, type Theme } from "~/shared/storage";
 
-import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
-import jetbrainsMonoLatin from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
-
-// oxlint-disable-next-line react/only-export-components -- `links` is a React Router route module export
-export const links = () => [interLatin, jetbrainsMonoLatin].map((href) => ({
-  rel: "preload",
-  as: "font",
-  type: "font/woff2",
-  href,
-  crossOrigin: "anonymous" as const,
-}));
+import monoFontCss from "@fontsource-variable/jetbrains-mono/index.css?url";
+import interFontCss from "@fontsource-variable/inter/index.css?url";
 
 // oxlint-disable-next-line react/only-export-components -- `middleware` is a React Router route module export
 export const middleware: MiddlewareFunction<Response>[] = [
@@ -98,10 +89,22 @@ function SiteHead() {
   );
 }
 
+/** The theme the server already knows: a signed-in visitor's own. Anonymous visitors keep theirs in the browser, so the bootstrap script sets it. */
+function serverTheme(data: { dehydrated?: DehydratedState } | undefined): Theme | undefined {
+  const me = data?.dehydrated?.queries.find((query) => query.queryHash === hashKey(meQuery.queryKey));
+  const parsed = zGetMeResponse.safeParse(me?.state.data);
+
+  return parsed.success && parsed.data.account ? parsed.data.preferences?.preferences.theme : undefined;
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  const nonce = useNonce();
+  const theme = serverTheme(useRouteLoaderData<{ dehydrated?: DehydratedState }>("root"));
+
   return (
     <html
       lang={baseLocale}
+      className={theme ? themeClass(theme) : undefined}
       suppressHydrationWarning
     >
       <head>
@@ -125,11 +128,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <meta
           name="viewport"
-          content="width=device-width, initial-scale=1.0"
+          content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+        />
+
+        {/* The monospace face is for small labels: its stylesheet (and the font files it names) is added once the page has loaded, so the first screen's bytes go to what is on it. The labels use the system's monospace until then. */}
+        <meta
+          name="deferred-stylesheet"
+          content={monoFontCss}
+        />
+        <meta
+          name="deferred-stylesheet"
+          content={interFontCss}
         />
 
         {/* Before anything paints: the stored theme goes on the root element, so a reload never flashes dark. */}
         <script
+          nonce={nonce}
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
         />
@@ -157,7 +171,7 @@ function PreferencesSync() {
 /** Keeps the browser analytics identity aligned with the authenticated account session. */
 function PostHogIdentity() {
   const { account, isPending } = useAccount();
-  const posthog = usePostHog();
+  const posthog = useAnalyticsClient();
   const previousAccountId = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -199,7 +213,7 @@ function AppToaster() {
   return <Toaster theme={preferences.theme === "light" ? "light" : "dark"} />;
 }
 
-/** Every loader that prefetched hands over its cache; this puts them all in the page's own before it renders. */
+/** Every loader that prefetched hands over its cache; this puts them all in the page's own before anything reads it. It must wrap every reader: a query created first (even pending) is only filled in an effect, which the server never runs. */
 function HydrateLoaderData({ children }: { children: React.ReactNode }) {
   const matches = useMatches();
   const state = mergeDehydrated(matches.map((match) => dehydratedOf(match.loaderData)));
@@ -214,16 +228,16 @@ export default function Root() {
     <StrictMode>
       <QueryClientProvider client={client}>
         <TooltipProvider delay={250}>
-          <PreferencesSync />
-          <PostHogIdentity />
-          <NavigationProgress />
-          <LiveUpdates />
-          <ImportLocalDialog />
-          <ShortcutsHost />
           <HydrateLoaderData>
+            <PreferencesSync />
+            <PostHogIdentity />
+            <NavigationProgress />
+            <LiveUpdates />
+            <ImportLocalDialog />
+            <ShortcutsHost />
             <Outlet />
+            <AppToaster />
           </HydrateLoaderData>
-          <AppToaster />
         </TooltipProvider>
       </QueryClientProvider>
     </StrictMode>

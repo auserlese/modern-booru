@@ -61,6 +61,8 @@ export type AnalyticsEvents = {
   "collection:collection_create": undefined;
   "collection:item_add": { source_id: SourceId | null };
   "collection:item_remove": { source_id: SourceId | null };
+  "collection:batch_submit": { action: "remove" | "copy" | "move"; item_count: number };
+  "collection:sort_update": { sort: "recent" | "name" | "size" | "newest" | "oldest" };
   "collection:local_import_submit": { item_count: number };
 
   "blacklist:tag_add": { is_global: boolean };

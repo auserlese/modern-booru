@@ -46,7 +46,7 @@ export function UserMenu() {
           to="/about"
           aria-label={m.about_open()}
           title={m.about_open()}
-          className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-[720px]:hidden"
+          className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-[900px]:hidden"
         >
           <LuBadgeInfo size={16} />
         </AppLink>
@@ -58,7 +58,7 @@ export function UserMenu() {
         </AppLink>
         <AppLink
           to={withReturnTo("/register", location)}
-          className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50 max-[720px]:hidden"
+          className="inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50 max-[900px]:hidden"
         >
           {m.user_signup()}
         </AppLink>

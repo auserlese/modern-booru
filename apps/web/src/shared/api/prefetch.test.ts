@@ -4,7 +4,9 @@ import { dehydratedOf, mergeDehydrated, prefetch } from "./prefetch";
 
 describe("prefetch", () => {
   it("hands over what was fetched", async () => {
-    const result = await prefetch((client) => client.prefetchQuery({ queryKey: ["x"], queryFn: () => 1 }));
+    const result = await prefetch((client) =>
+      client.prefetchQuery({ queryKey: ["x"], queryFn: () => 1 })
+    );
 
     expect(result.dehydrated.queries.map((query) => query.queryKey)).toEqual([["x"]]);
   });
@@ -26,7 +28,9 @@ describe("prefetch", () => {
 
 describe("dehydratedOf and mergeDehydrated", () => {
   it("reads the cache out of a loader's answer and ignores any other answer", async () => {
-    const { dehydrated } = await prefetch((client) => client.prefetchQuery({ queryKey: ["y"], queryFn: () => 2 }));
+    const { dehydrated } = await prefetch((client) =>
+      client.prefetchQuery({ queryKey: ["y"], queryFn: () => 2 })
+    );
 
     expect(dehydratedOf({ dehydrated })).toBe(dehydrated);
     expect(dehydratedOf(null)).toBeUndefined();

@@ -108,7 +108,7 @@ try {
   const firstAsk = page.waitForRequest((request) => request.url().includes("/api/for-you"));
 
   await go(`${baseUrl}/danbooru/for-you`);
-  assert.match((await firstAsk).url(), /[?&]limit=50(&|$)/, "For You asks for as many Posts per request as Browse");
+  assert.match((await firstAsk).url(), /[?&]limit=30(&|$)/, "For You asks for as many Posts per request as Browse");
   await tiles().first().waitFor();
   const shown = await tiles().evaluateAll((links) => links.map((link) => link.getAttribute("href")));
 

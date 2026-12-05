@@ -14,6 +14,7 @@ import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { Spinner } from "~/shared/ui/components/Spinner";
 import { Skeleton } from "~/shared/ui/primitives/skeleton";
 import { usePostDetail } from "../model/use-post-detail";
+import { InfoSheet } from "./InfoSheet";
 import { PostActions } from "./PostActions";
 import { DetailsList, StatsStrip, TitleBlock } from "./PostInfo";
 import { PostStage, type Neighbors } from "./PostStage";
@@ -102,13 +103,14 @@ export function PostDetail({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/70" />
         <Dialog.Popup
           data-post-detail=""
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto outline-none lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_340px] lg:overflow-hidden"
+          className="fixed inset-0 z-50 flex flex-col overflow-hidden outline-none lg:grid lg:grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_340px] lg:overflow-hidden"
         >
           <Dialog.Title className="sr-only">
             {post ? m.post_alt({ id: post.sourceId }) : m.detail_loading()}
           </Dialog.Title>
 
-          <div className="flex h-[70vh] min-h-0 flex-none flex-col lg:col-start-1 lg:row-start-1 lg:h-auto lg:flex-1">
+          <div className="relative flex min-h-0 flex-1 flex-col lg:contents">
+          <div className="flex min-h-0 flex-1 flex-col lg:col-start-1 lg:row-start-1">
             {post ? (
               <ErrorBoundary
                 sourceName={sourceName}
@@ -139,7 +141,7 @@ export function PostDetail({
             )}
           </div>
 
-          <aside className="flex w-full flex-none flex-col gap-[22px] border-t bg-background px-[18px] pt-5 pb-[60px] lg:col-start-2 lg:row-start-1 lg:w-[340px] lg:overflow-y-auto lg:border-t-0 lg:border-l motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+          <InfoSheet>
             {post ? (
               <>
                 <ErrorBoundary
@@ -243,7 +245,8 @@ export function PostDetail({
                 </ErrorBoundary>
               </>
             ) : null}
-          </aside>
+          </InfoSheet>
+          </div>
 
           {footer ? (
             <div className="sticky bottom-0 z-10 bg-background lg:static lg:col-span-2 lg:row-start-2">

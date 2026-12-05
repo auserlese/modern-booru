@@ -46,6 +46,12 @@ export function SourceSwitch({ current }: { current: SourceId }) {
       capture("source:source_switch", { source_id: id });
     }
 
+    if (pathname.startsWith("/settings/taste")) {
+      // The taste page reads one Source at a time, so the menu changes which one it shows.
+      void navigate(`/settings/taste?source=${id}`);
+      return;
+    }
+
     if (!isSourcePath(pathname)) {
       void navigate(browseHref({ source: id }));
       return;
@@ -70,7 +76,7 @@ export function SourceSwitch({ current }: { current: SourceId }) {
           name={name}
           compact
         />
-        <span className="max-[720px]:hidden">{name}</span>
+        <span className="max-[900px]:hidden">{name}</span>
         {here?.status.kind === "required" ? (
           <span
             role="img"

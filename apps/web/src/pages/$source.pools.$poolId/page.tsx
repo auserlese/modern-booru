@@ -35,14 +35,18 @@ const PREFETCH_AHEAD = 4;
 const route = routePrefetch(async (client, { params }) => {
   const id = params.poolId ?? "";
 
-  await Promise.all([client.prefetchQuery(poolQuery(id)), client.prefetchInfiniteQuery({ ...poolPostsQuery(id), pages: 1 })]);
+  await Promise.all([
+    client.prefetchQuery(poolQuery(id)),
+    client.prefetchInfiniteQuery({ ...poolPostsQuery(id), pages: 1 }),
+  ]);
 });
 
 export const loader = route.loader;
 export const clientLoader = route.clientLoader;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta: MetaFunction = ({ params }) => pageMeta(m.meta_pool({ id: params.poolId ?? "" }));
+export const meta: MetaFunction = ({ params }) =>
+  pageMeta(m.meta_pool({ id: params.poolId ?? "" }));
 
 export default function PoolPage() {
   const { source: segment, poolId = "" } = useParams();
@@ -95,7 +99,7 @@ export default function PoolPage() {
           isVideo: post.kind === "video",
           blacklisted: post.blacklistedBy !== null,
         }))}
-        currentId={(currentId ?? items[0]?.id) ?? ""}
+        currentId={currentId ?? items[0]?.id ?? ""}
         hrefFor={hrefFor}
         total={pool.data?.postCount ?? items.length}
         index={Math.max(index, 0)}

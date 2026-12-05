@@ -98,6 +98,13 @@ export function followingPostHref(postId: string): string {
   return `/following/${source ?? DEFAULT_SOURCE}/posts/${nativeId}`;
 }
 
+/** The detail route of a Post opened from the taste page, over it. */
+export function tastePostHref(postId: string, source: SourceId): string {
+  const { source: named, nativeId } = splitPostId(postId);
+
+  return `/settings/taste/posts/${named ?? source}/${nativeId}?source=${source}`;
+}
+
 /** The Pools tab for a Source, keeping the name filter. */
 export function poolsHref(source: SourceId, name = ""): string {
   const params = new URLSearchParams();

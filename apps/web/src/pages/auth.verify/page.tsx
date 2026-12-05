@@ -53,7 +53,7 @@ function VerifyInbox({ email, username }: { email: string; username: string }) {
           }
         />
       </AuthIntro>
-      
+
       <FormError message={error} />
 
       {sent ? (

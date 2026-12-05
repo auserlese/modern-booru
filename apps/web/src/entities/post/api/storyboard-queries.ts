@@ -19,7 +19,10 @@ export const storyboardQuery = (postId: string) =>
     // No abort signal on purpose: cancelling on unmount would make StrictMode's remount send the POST a second time.
     queryFn: async (): Promise<Storyboard> => {
       try {
-        return await request(zEnsureStoryboardResponse, http.url(`/posts/${postId}/storyboard`).post());
+        return await request(
+          zEnsureStoryboardResponse,
+          http.url(`/posts/${postId}/storyboard`).post()
+        );
       } catch {
         return unavailable;
       }

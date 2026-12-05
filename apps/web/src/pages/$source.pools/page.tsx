@@ -1,11 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { Outlet, useSearchParams, type MetaFunction } from "react-router";
 
 import { poolsQuery } from "~/entities/pool";
 import { PostImage } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
-import { KeyRequired } from "~/features/source-keys";
 import { ApiError, type Pool } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { useBrowseParams } from "~/shared/lib/browse-params";
@@ -59,7 +58,9 @@ function PoolCard({ pool }: { pool: Pool }) {
           ) : null}
           {pool.category ? (
             <span className="absolute top-2 left-2 rounded-xs bg-black/66 px-1.5 py-0.5 font-mono text-[10.5px] tracking-wider text-[#e8e6e0] uppercase backdrop-blur-[6px]">
-              {pool.category === "series" ? m.pools_category_series() : m.pools_category_collection()}
+              {pool.category === "series"
+                ? m.pools_category_series()
+                : m.pools_category_collection()}
             </span>
           ) : null}
         </span>
@@ -67,7 +68,9 @@ function PoolCard({ pool }: { pool: Pool }) {
           <span className="truncate text-sm font-medium">{name}</span>
           <span className="flex gap-2 font-mono text-xs text-muted-foreground">
             <span>{m.pools_count({ count: pool.postCount })}</span>
-            {pool.creator ? <span className="truncate">{m.pools_curator({ name: pool.creator })}</span> : null}
+            {pool.creator ? (
+              <span className="truncate">{m.pools_curator({ name: pool.creator })}</span>
+            ) : null}
           </span>
         </span>
       </AppLink>
@@ -86,11 +89,18 @@ const route = routePrefetch(async (client, { params, request }) => {
   }
 });
 
+const KeyRequired = lazy(() =>
+  import("~/features/source-keys/key-required").then((module) => ({ default: module.KeyRequired }))
+);
+
 export const loader = route.loader;
 export const clientLoader = route.clientLoader;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta: MetaFunction = ({ params }) => pageMeta(m.nav_pools(), { description: m.seo_pools_description({ source: params.source ?? "" }) });
+export const meta: MetaFunction = ({ params }) =>
+  pageMeta(m.nav_pools(), {
+    description: m.seo_pools_description({ source: params.source ?? "" }),
+  });
 
 export default function PoolsPage() {
   const { source } = useBrowseParams();
@@ -156,7 +166,9 @@ export default function PoolsPage() {
         ) : pools.isPending ? (
           <Spinner label={m.pools_loading()} />
         ) : pools.error instanceof ApiError && pools.error.code === "credentials_required" ? (
-          <KeyRequired source={source} />
+          <Suspense fallback={null}>
+            <KeyRequired source={source} />
+          </Suspense>
         ) : pools.isError ? (
           <ErrorState
             error={pools.error}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { cardPageSchema, postSchema } from "./post";
+import { cardPageSchema, postCardSchema, postSchema } from "./post";
 import { tagCategorySchema } from "./tag";
 
 /** What the For You feed needs to know about a Tag of a rated Post: its name and category, no counts. */
@@ -18,6 +18,19 @@ export const tasteAffinitySchema = z.object({
 });
 export type TasteAffinity = z.infer<typeof tasteAffinitySchema>;
 
+/** The tag categories a taste is read in: who draws, who is drawn, what from, and everything else. */
+export const TASTE_GROUPS = ["artist", "character", "copyright", "general"] as const;
+export const tasteGroupSchema = z.enum(TASTE_GROUPS);
+export type TasteGroup = z.infer<typeof tasteGroupSchema>;
+
+/** Two tags the Account likes together more than each explains alone, with the Posts that carry both. */
+export const tastePairSchema = z.object({
+  a: tasteTagSchema,
+  b: tasteTagSchema,
+  posts: z.number().int().positive(),
+});
+export type TastePair = z.infer<typeof tastePairSchema>;
+
 /** The Account's taste as the For You feed reads it. */
 export const tasteProfileSchema = z.object({
   /** Posts the Account liked (a Favorite or an up Vote, net). */
@@ -28,6 +41,36 @@ export const tasteProfileSchema = z.object({
   ready: z.boolean(),
   likes: z.array(tasteAffinitySchema),
   dislikes: z.array(tasteAffinitySchema),
+  /** The most-liked tags of each category, strongest first. */
+  leaders: z.object({
+    artist: z.array(tasteAffinitySchema),
+    /** Voice actors, told apart from the artists by the `_(voice_actor)` ending of their tag. */
+    voiceActor: z.array(tasteAffinitySchema),
+    character: z.array(tasteAffinitySchema),
+    copyright: z.array(tasteAffinitySchema),
+    general: z.array(tasteAffinitySchema),
+  }),
+  /** Combinations the Account likes, strongest first. */
+  pairs: z.array(tastePairSchema),
+  /** Posts the Account favorited, and Posts it up-voted (a Post can be both). */
+  favorites: z.number().int().nonnegative(),
+  upVotes: z.number().int().nonnegative(),
+  /** When the Account first rated a Post here, or null with no ratings. */
+  since: z.iso.datetime().nullable(),
+  /** How the liking splits across categories, each 0 to 1, summing to 1 (all 0 with nothing liked). */
+  mix: z.object({ artist: z.number(), character: z.number(), copyright: z.number(), general: z.number() }),
+  /** How much of the liking the ten strongest tags carry, 0 to 1: high is a narrow taste, low a wide one. */
+  focus: z.number(),
+  /** Tags the Account has leaned into more in the last `RISING_DAYS` days than over its whole history. `affinity` is the recent one. */
+  rising: z.array(tasteAffinitySchema),
+  /** Posts liked in the last `RISING_DAYS` days. */
+  recentLiked: z.number().int().nonnegative(),
+  /** Favorites to show as pictures of the taste: the ones `covers` and `recent` name. */
+  shelf: z.array(postCardSchema),
+  /** For a tag name, or two names joined by `|` for a pair, the ids of the shelf Posts that carry it, newest first; the first is its picture. Absent when no Favorite carries it. */
+  covers: z.record(z.string(), z.array(z.string())),
+  /** The newest Favorites, newest first, by id. */
+  recent: z.array(z.string()),
 });
 export type TasteProfile = z.infer<typeof tasteProfileSchema>;
 
@@ -55,5 +98,15 @@ export const forYouPageSchema = cardPageSchema.extend({
 });
 export type ForYouPage = z.infer<typeof forYouPageSchema>;
 
+/** Posts the Account liked that carry every one of some tags, newest first, and how many it liked in all. */
+export const tastePostsSchema = z.object({
+  items: z.array(postCardSchema),
+  total: z.number().int().nonnegative(),
+});
+export type TastePosts = z.infer<typeof tastePostsSchema>;
+
 /** Favorites and Votes the feed needs before it ranks anything. */
 export const TASTE_MIN_LIKES = 5;
+
+/** The window "lately" looks at, in days. */
+export const RISING_DAYS = 30;

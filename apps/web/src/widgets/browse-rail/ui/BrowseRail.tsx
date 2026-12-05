@@ -1,24 +1,34 @@
-import { BlacklistEditor } from "~/features/blacklist";
-import { SavedSearches } from "~/features/saved-searches";
+import { lazy, Suspense } from "react";
+
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import type { BrowseParams } from "~/shared/lib/routes";
 
-import { TagFacets } from "./TagFacets";
+// The rail is secondary to the grid and, on a phone, not even shown: its own chunk, hydrated once the grid's is done.
+const RailBody = lazy(() => import("./RailBody"));
 
 /**
  * The sidebar of the browse page: the Account's saved searches and Blacklist, then the tags on screen.
  * It stays mounted when closed so it can slide and fade (the wrapper animates its width, because a grid column list with `minmax()` cannot be animated); closed, it is inert and hidden from assistive technology.
  * `overflow-x-clip` hides the width it is squeezed out of without making a scroll container, which would end its stickiness.
  */
-export function BrowseRail({ search, open }: { search: BrowseParams; open: boolean }) {
+export function BrowseRail({
+  search,
+  open,
+  followsScreen = false,
+}: {
+  search: BrowseParams;
+  open: boolean;
+  /** Nobody chose open or closed, so the screen does: the server cannot tell a phone, so CSS keeps it off a narrow one. */
+  followsScreen?: boolean;
+}) {
   return (
     <div
       inert={!open}
       aria-hidden={!open}
       className={cn(
         "min-w-0 lg:overflow-x-clip lg:transition-[width] lg:duration-300 lg:ease-out-expo motion-reduce:transition-none",
-        open ? "lg:w-[260px]" : "lg:w-0 max-lg:hidden"
+        open ? cn("lg:w-[260px]", followsScreen && "max-lg:hidden") : "lg:w-0 max-lg:hidden"
       )}
     >
       <aside
@@ -28,9 +38,9 @@ export function BrowseRail({ search, open }: { search: BrowseParams; open: boole
           !open && "opacity-0"
         )}
       >
-        <SavedSearches search={search} />
-        <BlacklistEditor source={search.source} />
-        {search.raw ? null : <TagFacets search={search} />}
+        <Suspense fallback={null}>
+          <RailBody search={search} />
+        </Suspense>
       </aside>
     </div>
   );

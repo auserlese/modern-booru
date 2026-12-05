@@ -10,7 +10,9 @@ export type Prefetched = { dehydrated: DehydratedState };
  * Runs the prefetches of one request in a cache of its own and returns what they stored. A call that fails stores
  * nothing, so the browser asks again and shows the real error there; the page is never lost to a slow Source.
  */
-export async function prefetch(run: (client: QueryClient) => Promise<unknown>): Promise<Prefetched> {
+export async function prefetch(
+  run: (client: QueryClient) => Promise<unknown>
+): Promise<Prefetched> {
   const client = getQueryClient();
 
   try {

@@ -27,6 +27,10 @@ export const collectionSchema = z.object({
   itemCount: z.number().int().nonnegative(),
   /** Up to four thumbnails (newest first) for a cover; the Posts are as the snapshot knew them. */
   covers: z.array(postSchema.shape.renditions.shape.thumb.element).max(4),
+  /** The Sources its items come from, the one with the most items first. */
+  sources: z.array(sourceIdSchema),
+  /** When a Post was last added; null while it is empty. Drives "recently updated". */
+  lastAddedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });
 export type Collection = z.infer<typeof collectionSchema>;
@@ -61,6 +65,28 @@ export const collectionItemPageSchema = pageSchema(collectionItemSchema).extend(
 export type CollectionItemPage = z.infer<typeof collectionItemPageSchema>;
 
 export const MEMBERSHIP_MAX_POSTS = 100;
+
+export const collectionItemSortSchema = z.enum(["newest", "oldest"]);
+export type CollectionItemSort = z.infer<typeof collectionItemSortSchema>;
+
+/** `copy` and `move` need a target Collection (`favorites` or a uuid); `remove` does not. */
+export const collectionBatchSchema = z
+  .object({
+    action: z.enum(["remove", "copy", "move"]),
+    postIds: z.array(z.string().min(1).max(60)).min(1).max(MEMBERSHIP_MAX_POSTS),
+    to: z.union([z.literal("favorites"), z.uuid()]).optional(),
+  })
+  .refine((batch) => batch.action === "remove" || batch.to !== undefined, {
+    message: "`to` is required to copy or move.",
+    path: ["to"],
+  });
+export type CollectionBatch = z.infer<typeof collectionBatchSchema>;
+
+export const collectionBatchResultSchema = z.object({
+  /** Posts the batch changed: removed, or newly put in the target. Posts already there do not count. */
+  done: z.number().int().nonnegative(),
+});
+export type CollectionBatchResult = z.infer<typeof collectionBatchResultSchema>;
 
 /** For each asked Post, the ids of the Account's Collections that hold it. Posts in none are absent. */
 export const membershipSchema = z.object({

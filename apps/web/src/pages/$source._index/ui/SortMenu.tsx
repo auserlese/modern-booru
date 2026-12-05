@@ -52,9 +52,10 @@ export function SortMenu({
     >
       <ComboboxInput
         aria-label={`${m.sort_menu_label()}: ${selected?.label ?? m.sort_custom()}`}
+        triggerLabel={m.sort_menu_label()}
         placeholder={m.sort_custom()}
         readOnly
-        className="h-[34px] w-[200px] **:data-[slot=input-group-control]:cursor-pointer **:data-[slot=input-group-control]:caret-transparent shrink-0 rounded-lg text-[12.5px] max-[720px]:w-[150px]"
+        className="h-[34px] w-[200px] **:data-[slot=input-group-control]:cursor-pointer **:data-[slot=input-group-control]:caret-transparent shrink-0 rounded-lg text-[12.5px] max-[720px]:w-auto max-[720px]:min-w-0 max-[720px]:flex-1"
       >
         <InputGroupAddon
           align="inline-start"

@@ -28,13 +28,13 @@ export function AppHeader() {
       <AppLink
         to={browseHref({ source: search.source })}
         aria-label={m.app_name()}
-        className="flex shrink-0 items-center gap-2.5 text-[15px] font-semibold tracking-[0.02em] text-foreground lowercase"
+        className="flex shrink-0 items-center gap-2.5 max-[360px]:hidden text-[15px] font-semibold tracking-[0.02em] text-foreground lowercase"
       >
         <span
           aria-hidden
           className="size-5 shrink-0 rounded-full border border-border-strong bg-[radial-gradient(circle_at_35%_35%,var(--foreground)_0%,var(--foreground)_35%,transparent_40%),conic-gradient(from_220deg,var(--primary),var(--secondary),var(--primary))]"
         />
-        <span className="max-[720px]:hidden">{m.app_name()}</span>
+        <span className="max-[900px]:hidden">{m.app_name()}</span>
       </AppLink>
       <nav
         aria-label={m.nav_main_label()}

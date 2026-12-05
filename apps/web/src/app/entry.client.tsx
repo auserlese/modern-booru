@@ -2,35 +2,16 @@ import { startTransition, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { isRouteErrorResponse, type ClientOnErrorFunction } from "react-router";
 import { HydratedRouter } from "react-router/dom";
-import { PostHogProvider } from "@posthog/react";
-import posthog from "posthog-js";
 
+import { startAnalytics, withAnalytics } from "~/shared/analytics";
 import { env } from "~/shared/config/env";
 
-const posthogEnabled =
-  env.PUBLIC_POSTHOG_PROJECT_TOKEN !== undefined && env.PUBLIC_POSTHOG_HOST !== undefined;
+const { PUBLIC_POSTHOG_PROJECT_TOKEN: token, PUBLIC_POSTHOG_HOST: host } = env;
+const posthogEnabled = token !== undefined && host !== undefined;
 
-if (env.PUBLIC_POSTHOG_PROJECT_TOKEN && env.PUBLIC_POSTHOG_HOST) {
-  posthog.init(env.PUBLIC_POSTHOG_PROJECT_TOKEN, {
-    api_host: env.PUBLIC_POSTHOG_HOST,
-    defaults: "2026-08-30",
-    capture_exceptions: true,
-    tracing_headers: [window.location.hostname],
-    // Autocapture and URLs: event text, element attributes and personal URL params (the verify
-    // page carries ?email=) never leave the browser. Replay below is separate and blocks media.
-    mask_all_text: true,
-    mask_all_element_attributes: true,
-    mask_personal_data_properties: true,
-    custom_personal_data_properties: ["email", "token", "code"],
-    session_recording: {
-      maskAllInputs: true,
-      maskTextSelector: ".ph-mask, [data-ph-mask]",
-      // Blocked elements render as placeholders and their `src` is never recorded.
-      blockSelector: "img, picture, video, canvas, svg image",
-      recordHeaders: false,
-      recordBody: false,
-    },
-  });
+// The SDK is large, so it loads after the page is interactive (see `startAnalytics`), never before hydration.
+if (token && host) {
+  startAnalytics(token, host);
 }
 
 // React Router catches route, loader, action, and fetcher errors before browser-level
@@ -45,18 +26,16 @@ const onError: ClientOnErrorFunction = (error) => {
     return;
   }
 
-  posthog.captureException(error);
+  withAnalytics((posthog) => {
+    posthog.captureException(error);
+  });
 };
-
-const app = (
-  <StrictMode>
-    <HydratedRouter onError={onError} />
-  </StrictMode>
-);
 
 startTransition(() => {
   hydrateRoot(
     document,
-    posthogEnabled ? <PostHogProvider client={posthog}>{app}</PostHogProvider> : app
+    <StrictMode>
+      <HydratedRouter onError={onError} />
+    </StrictMode>
   );
 });

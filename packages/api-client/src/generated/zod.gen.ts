@@ -1363,6 +1363,15 @@ export const zCollectionListDtoOutput = z.object({
             width: z.int().gt(0).lte(9007199254740991),
             height: z.int().gt(0).lte(9007199254740991)
         })).max(4),
+        sources: z.array(z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ])),
+        lastAddedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
         createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
     }))
 });
@@ -1381,6 +1390,15 @@ export const zCollectionDtoOutput = z.object({
         width: z.int().gt(0).lte(9007199254740991),
         height: z.int().gt(0).lte(9007199254740991)
     })).max(4),
+    sources: z.array(z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ])),
+    lastAddedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
     createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
 });
 
@@ -1506,6 +1524,23 @@ export const zCollectionItemPageDtoOutput = z.object({
     })),
     nextCursor: z.string().nullable(),
     hidden: z.int().gte(0).lte(9007199254740991)
+});
+
+export const zCollectionBatchDto = z.object({
+    action: z.enum([
+        'remove',
+        'copy',
+        'move'
+    ]),
+    postIds: z.array(z.string().min(1).max(60)).min(1).max(100),
+    to: z.union([
+        z.enum(['favorites']),
+        z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    ]).optional()
+});
+
+export const zCollectionBatchResultDtoOutput = z.object({
+    done: z.int().gte(0).lte(9007199254740991)
 });
 
 export const zCollectionItemDtoOutput = z.object({
@@ -2241,7 +2276,251 @@ export const zTasteProfileDtoOutput = z.object({
         ]),
         affinity: z.number(),
         posts: z.int().gt(0).lte(9007199254740991)
-    }))
+    })),
+    leaders: z.object({
+        artist: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            affinity: z.number(),
+            posts: z.int().gt(0).lte(9007199254740991)
+        })),
+        voiceActor: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            affinity: z.number(),
+            posts: z.int().gt(0).lte(9007199254740991)
+        })),
+        character: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            affinity: z.number(),
+            posts: z.int().gt(0).lte(9007199254740991)
+        })),
+        copyright: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            affinity: z.number(),
+            posts: z.int().gt(0).lte(9007199254740991)
+        })),
+        general: z.array(z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ]),
+            affinity: z.number(),
+            posts: z.int().gt(0).lte(9007199254740991)
+        }))
+    }),
+    pairs: z.array(z.object({
+        a: z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ])
+        }),
+        b: z.object({
+            name: z.string(),
+            category: z.enum([
+                'artist',
+                'character',
+                'copyright',
+                'meta',
+                'general'
+            ])
+        }),
+        posts: z.int().gt(0).lte(9007199254740991)
+    })),
+    favorites: z.int().gte(0).lte(9007199254740991),
+    upVotes: z.int().gte(0).lte(9007199254740991),
+    since: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+    mix: z.object({
+        artist: z.number(),
+        character: z.number(),
+        copyright: z.number(),
+        general: z.number()
+    }),
+    focus: z.number(),
+    rising: z.array(z.object({
+        name: z.string(),
+        category: z.enum([
+            'artist',
+            'character',
+            'copyright',
+            'meta',
+            'general'
+        ]),
+        affinity: z.number(),
+        posts: z.int().gt(0).lte(9007199254740991)
+    })),
+    recentLiked: z.int().gte(0).lte(9007199254740991),
+    shelf: z.array(z.object({
+        id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        sourceId: z.string(),
+        rating: z.enum([
+            'g',
+            's',
+            'q',
+            'e'
+        ]),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991),
+        favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        width: z.int().gt(0).lte(9007199254740991),
+        height: z.int().gt(0).lte(9007199254740991),
+        kind: z.enum([
+            'image',
+            'gif',
+            'video'
+        ]),
+        duration: z.number().gte(0).nullable(),
+        video: z.object({
+            mimeType: z.enum(['video/mp4', 'video/webm'])
+        }).nullable(),
+        blacklistedBy: z.string().nullable(),
+        artist: z.string().nullable(),
+        character: z.string().nullable(),
+        tagNames: z.array(z.string()).nullable(),
+        renditions: z.object({
+            thumb: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            poster: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            placeholder: z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            }),
+            animated: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable()
+        }),
+        mine: z.object({
+            favorite: z.boolean(),
+            vote: z.union([
+                z.literal(-1),
+                z.literal(0),
+                z.literal(1)
+            ])
+        }).nullable()
+    })),
+    covers: z.record(z.string(), z.array(z.string())),
+    recent: z.array(z.string())
+});
+
+export const zTastePostsDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string().regex(/^[a-z0-9]+:[A-Za-z0-9_-]+$/),
+        source: z.enum([
+            'danbooru',
+            'gelbooru',
+            'e621',
+            'yandere',
+            'safebooru',
+            'konachan'
+        ]),
+        sourceId: z.string(),
+        rating: z.enum([
+            'g',
+            's',
+            'q',
+            'e'
+        ]),
+        score: z.int().gte(-9007199254740991).lte(9007199254740991),
+        favCount: z.int().gte(0).lte(9007199254740991).nullable(),
+        width: z.int().gt(0).lte(9007199254740991),
+        height: z.int().gt(0).lte(9007199254740991),
+        kind: z.enum([
+            'image',
+            'gif',
+            'video'
+        ]),
+        duration: z.number().gte(0).nullable(),
+        video: z.object({
+            mimeType: z.enum(['video/mp4', 'video/webm'])
+        }).nullable(),
+        blacklistedBy: z.string().nullable(),
+        artist: z.string().nullable(),
+        character: z.string().nullable(),
+        tagNames: z.array(z.string()).nullable(),
+        renditions: z.object({
+            thumb: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1),
+            poster: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable(),
+            placeholder: z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            }),
+            animated: z.array(z.object({
+                url: z.string(),
+                width: z.int().gt(0).lte(9007199254740991),
+                height: z.int().gt(0).lte(9007199254740991)
+            })).min(1).nullable()
+        }),
+        mine: z.object({
+            favorite: z.boolean(),
+            vote: z.union([
+                z.literal(-1),
+                z.literal(0),
+                z.literal(1)
+            ])
+        }).nullable()
+    })),
+    total: z.int().gte(0).lte(9007199254740991)
 });
 
 export const zStoryboardDtoOutput = z.union([
@@ -2572,10 +2851,30 @@ export const zListCollectionItemsPath = z.object({
 
 export const zListCollectionItemsQuery = z.object({
     cursor: z.string().max(200).optional(),
-    limit: z.int().gte(1).lte(100).optional().default(30)
+    limit: z.int().gte(1).lte(100).optional().default(30),
+    sort: z.enum(['newest', 'oldest']).optional().default('newest'),
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]).optional()
 });
 
 export const zListCollectionItemsResponse = zCollectionItemPageDtoOutput;
+
+export const zBatchCollectionItemsBody = zCollectionBatchDto;
+
+export const zBatchCollectionItemsPath = z.object({
+    id: z.union([
+        z.enum(['favorites']),
+        z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    ])
+});
+
+export const zBatchCollectionItemsResponse = zCollectionBatchResultDtoOutput;
 
 export const zRemoveCollectionItemPath = z.object({
     id: z.union([
@@ -2706,6 +3005,21 @@ export const zGetTasteQuery = z.object({
 });
 
 export const zGetTasteResponse = zTasteProfileDtoOutput;
+
+export const zGetTastePostsQuery = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]).optional().default('danbooru'),
+    tags: z.string().regex(/^[^,\s]{1,200}(,[^,\s]{1,200})?$/),
+    limit: z.int().gte(1).lte(24).optional().default(12)
+});
+
+export const zGetTastePostsResponse = zTastePostsDtoOutput;
 
 export const zEnsureStoryboardPath = z.object({
     id: z.string().min(1).max(100)

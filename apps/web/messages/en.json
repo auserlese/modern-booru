@@ -82,6 +82,8 @@
     }
   ],
   "detail_close": "Close",
+  "detail_sheet_open": "Show details",
+  "detail_sheet_close": "Hide details",
   "detail_loading": "Loading post...",
   "detail_info_heading": "Details",
   "detail_info_source": "Source",
@@ -228,6 +230,39 @@
   "settings_cancel": "Cancel",
   "settings_tab_general": "General",
   "settings_tab_sources": "Sources and API keys",
+  "settings_tab_taste": "Your taste",
+  "taste_summary": "Learned from {liked} liked and {disliked} disliked Posts on {source}. Each Source keeps its own taste, so what you like here says nothing about the others.",
+  "taste_since": "Rating here since {month}.",
+  "taste_focus_narrow": "A focused taste: a few names carry most of it.",
+  "taste_focus_balanced": "A balanced taste: some names stand out, with room around them.",
+  "taste_focus_wide": "A wide-ranging taste: no few names dominate it.",
+  "taste_mix_label": "What your likes are made of",
+  "taste_recent_title": "Lately in your Favorites",
+  "taste_recent_open": "Open Post {id}",
+  "taste_rising_title": "Leaning into over the last {days} days",
+  "taste_group_artist": "Favorite artists",
+  "taste_group_voice_actor": "Favorite voice actors",
+  "taste_group_character": "Favorite characters",
+  "taste_group_copyright": "Series you come back to",
+  "taste_group_general": "Themes you lean toward",
+  "taste_pairs": "Combinations you like",
+  "taste_pairs_hint": "Tags you like more together than apart.",
+  "taste_dislikes": "You steer away from",
+  "taste_dislikes_hint": "For You ranks Posts with these lower.",
+  "taste_post_one": "1 Post",
+  "taste_posts": "{count} Posts",
+  "taste_cover_alt": "One of your Favorites tagged {tag}",
+  "taste_no_cover": "No Favorite with this tag yet",
+  "taste_info_label": "How this is ordered",
+  "taste_characters_info": "Ordered by how strongly your Favorites and votes pull For You toward each character, not by how many Posts you liked. A character on a few Posts you loved can outrank one on many you only liked.",
+  "taste_show_favorites": "Show the Posts you liked with {tag}",
+  "taste_carousel_prev_page": "Previous favorites",
+  "taste_carousel_next_page": "Next favorites",
+  "taste_carousel_prev": "Previous image",
+  "taste_carousel_next": "Next image",
+  "taste_liked_error": "Could not load these Posts.",
+  "taste_liked_retry": "Try again",
+  "taste_liked_shown": "Showing the latest {shown} of {total}",
   "settings_theme_label": "Theme",
   "settings_theme_dark": "Dark",
   "settings_theme_dim": "Dim",
@@ -340,7 +375,7 @@
       }
     }
   ],
-  "collection_back": "All collections",
+  "collection_back": "Collections",
   "collection_rename": "Rename",
   "collection_rename_label": "Collection name",
   "collection_save": "Save",
@@ -349,7 +384,7 @@
   "collection_delete_body": "The posts stay on their Sources. Only this list is removed.",
   "collection_delete_confirm": "Delete collection",
   "collection_empty_title": "Nothing here yet",
-  "collection_empty_body": "Add posts with the heart, or the collections button on a post.",
+  "collection_empty_body": "Add posts with the bookmark button on a tile or in the viewer, or press C on a tile.",
   "collection_gone": "Gone from {source}",
   "collection_gone_hint": "The Source removed this post. Showing what was saved.",
   "collection_remove_item": "Remove from this collection",
@@ -707,6 +742,7 @@
   "nav_main_label": "Main",
   "nav_tabs_label": "Sections",
   "saved_forget_current": "Remove from saved searches",
+  "top_progress_label": "Loading page",
   "sort_label": "Sort",
   "sort_menu_label": "Sort the posts",
   "sort_score": "Top score",
@@ -891,5 +927,130 @@
   "meta_pool": "Pool {id}",
   "meta_post": "Post {id}",
   "meta_post_by": "{subject} by {artist}",
-  "meta_post_description": "{title} on {source}, opened in Unibooru."
+  "meta_post_description": "{title} on {source}, opened in Unibooru.",
+  "collections_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} collection",
+        "countPlural=other": "{count} collections"
+      }
+    }
+  ],
+  "collections_new_button": "New collection",
+  "collections_card_empty": "Empty",
+  "collections_card_updated": "Updated {when}",
+  "collections_favorites_empty": "Heart a post to keep it here.",
+  "collections_favorites_note": "Updated {when}. Sent to each Source you have a key for.",
+  "collections_suggest_label": "Name ideas",
+  "collections_suggest_1": "Wallpapers",
+  "collections_suggest_2": "Reference",
+  "collections_suggest_3": "Read later",
+  "collections_first_title": "Make your first collection",
+  "collections_first_body": "A collection keeps posts together, from any Source. Name one, then add posts with the bookmark button on a tile, or press C.",
+  "collections_filter_label": "Filter collections",
+  "collections_filter_placeholder": "Filter by name",
+  "collections_filter_none": "No collection matches “{query}”.",
+  "collections_sort_label": "Sort collections",
+  "collections_sort_recent": "Recent",
+  "collections_sort_name": "Name",
+  "collections_sort_size": "Size",
+  "collection_updated": "Updated {when}",
+  "collection_favorites_note": "Favorites are also sent to their Source when you have a key there.",
+  "collection_select": "Select",
+  "collection_more": "More actions",
+  "collection_filter_label": "Filter by Source",
+  "collection_filter_all": "All",
+  "collection_filter_empty": "Nothing from {source} here",
+  "collection_filter_clear": "Show every Source",
+  "collection_sort_label": "Sort posts",
+  "collection_sort_newest": "Newest",
+  "collection_sort_oldest": "Oldest",
+  "collection_empty_favorites_body": "Heart a post, or press F on one in the grid. It is also sent to its Source when you have a key there.",
+  "collection_empty_cta": "Browse posts",
+  "collection_batch_failed": "Could not finish that. Nothing was lost; try again.",
+  "collection_moved": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Moved {count} post to {name}",
+        "countPlural=other": "Moved {count} posts to {name}"
+      }
+    }
+  ],
+  "collection_copied": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Copied {count} post to {name}",
+        "countPlural=other": "Copied {count} posts to {name}"
+      }
+    }
+  ],
+  "collection_removed": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Removed {count} post",
+        "countPlural=other": "Removed {count} posts"
+      }
+    }
+  ],
+  "selection_bar_label": "Selected posts",
+  "selection_none": "Pick posts",
+  "selection_count": "{count} selected",
+  "selection_clear": "Clear",
+  "selection_all": "Select all {count}",
+  "selection_copy": "Copy to",
+  "selection_move": "Move to",
+  "selection_remove": "Remove",
+  "selection_done": "Done selecting",
+  "targets_filter_label": "Filter collections",
+  "targets_filter_placeholder": "Filter",
+  "targets_label": "Collections",
+  "targets_none": "No collection matches.",
+  "targets_create": "Create",
+  "picker_empty": "You have no collections yet. Name one below and this post goes in it.",
+  "picker_manage": "Manage collections",
+  "shortcut_cursor_collect": "Open the collections of the post under the cursor",
+  "toast_undo": "Undo",
+  "collection_already_there": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} was already there.",
+        "countPlural=other": "{count} were already there."
+      }
+    }
+  ]
 }

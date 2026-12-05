@@ -249,7 +249,9 @@ export default function ForYouPage() {
                     >
                       <LuRefreshCw
                         size={14}
-                        className={feed.isFetching ? "animate-spin motion-reduce:animate-none" : undefined}
+                        className={
+                          feed.isFetching ? "animate-spin motion-reduce:animate-none" : undefined
+                        }
                       />
                       <span className="max-[720px]:hidden">{m.for_you_refresh()}</span>
                     </Button>

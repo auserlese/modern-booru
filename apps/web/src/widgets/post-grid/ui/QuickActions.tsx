@@ -1,6 +1,8 @@
-import { LuArrowUp, LuDownload, LuHeart } from "react-icons/lu";
+import { LuArrowUp, LuBookmark, LuDownload, LuHeart } from "react-icons/lu";
 
-import { QuickButton, downloadHref } from "~/entities/post";
+import { QuickButton, downloadHref, quickButtonClass } from "~/entities/post";
+import { CollectionPicker } from "~/features/collection-picker";
+import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/primitives/popover";
 import { useVote } from "~/entities/post-action";
 import type { PostTile, VoteValue } from "~/shared/api";
 import { m } from "~/shared/i18n";
@@ -17,6 +19,7 @@ export function QuickActions({
   canVote,
   canAct,
   vote,
+  signedIn,
 }: {
   post: PostTile;
   sourceName: string;
@@ -27,6 +30,8 @@ export function QuickActions({
   /** An Account (it keeps the vote even where the Source cannot take it) or a key for a Source that takes votes. */
   canAct: boolean;
   vote: VoteValue;
+  /** Collections belong to an Account; a visitor's button says so. */
+  signedIn: boolean;
 }) {
   const castVote = useVote(post.id, "grid");
   const whyNoVote = canAct
@@ -47,6 +52,33 @@ export function QuickActions({
           fill={favorite ? "currentColor" : "none"}
         />
       </QuickButton>
+      {signedIn ? (
+        <Popover>
+          <PopoverTrigger
+            aria-label={m.picker_title()}
+            title={`${m.picker_title()} (C)`}
+            data-collect-trigger=""
+            className={quickButtonClass}
+          >
+            <LuBookmark size={16} />
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            sideOffset={6}
+            aria-label={m.picker_menu_label()}
+            className="w-[264px] p-3"
+          >
+            <CollectionPicker postId={post.id} />
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <QuickButton
+          label={m.picker_title()}
+          why={m.picker_login()}
+        >
+          <LuBookmark size={16} />
+        </QuickButton>
+      )}
       <QuickButton
         label={m.quick_upvote()}
         pressed={whyNoVote === undefined ? vote === 1 : undefined}

@@ -60,8 +60,8 @@ export const DANBOORU_INFO: SourceInfo = {
   supports: ["favorite", "vote", "comment", "comment_read", "notes", "pools", "similar", "reverse_search"],
 };
 
-/** Danbooru allows bursts of 10 reads per second and asks for about 1 per second over a long session. */
-export const DANBOORU_BUCKET: BucketConfig = { capacity: 10, refillPerSecond: 1 };
+/** Danbooru allows bursts of 10 reads per second and asks for about 1 per second over a long session; 2 sustained keeps browsing from queueing behind itself while staying well under the burst limit. */
+export const DANBOORU_BUCKET: BucketConfig = { capacity: 10, refillPerSecond: 2 };
 
 const TAG_FIELDS = "name,category,post_count";
 const CATALOG_FIELDS = `id,${TAG_FIELDS}`;

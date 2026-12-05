@@ -67,10 +67,10 @@ describe("RateLimiter", () => {
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(
       10 + MAX_WAIT_MS / 1000
     );
-    expect(refused).toHaveLength(5);
+    expect(refused).toHaveLength(20 - (10 + MAX_WAIT_MS / 1000));
     expect(refused[0]?.status === "rejected" && refused[0].reason).toMatchObject({
       code: "upstream_rate_limited",
-      retryAfterSeconds: 6,
+      retryAfterSeconds: MAX_WAIT_MS / 1000 + 1,
     });
   });
 

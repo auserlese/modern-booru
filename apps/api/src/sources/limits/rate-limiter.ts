@@ -8,7 +8,7 @@ import type { BucketConfig } from "./token-bucket";
 import { inMilliseconds, inSeconds, TIME_UNIT } from "../../platform/duration";
 
 /** A caller never waits longer than this for a slot; past it the request fails as rate limited. */
-export const MAX_WAIT_MS = inMilliseconds(5, TIME_UNIT.SECOND);
+export const MAX_WAIT_MS = inMilliseconds(7, TIME_UNIT.SECOND);
 const WARN_EVERY_MS = inMilliseconds(30, TIME_UNIT.SECOND);
 
 /**

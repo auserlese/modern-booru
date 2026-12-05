@@ -15,6 +15,12 @@ COPY packages packages
 COPY apps/web apps/web
 # The browser calls its own origin: /api is proxied to the API by the nginx below.
 ENV VITE_API_BASE_URL=/api
+# Vite inlines VITE_ variables into the browser bundle at build time, so PostHog needs them here, not at runtime.
+# Blank leaves analytics off.
+ARG VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=
+ARG VITE_PUBLIC_POSTHOG_HOST=
+ENV VITE_PUBLIC_POSTHOG_PROJECT_TOKEN=$VITE_PUBLIC_POSTHOG_PROJECT_TOKEN \
+    VITE_PUBLIC_POSTHOG_HOST=$VITE_PUBLIC_POSTHOG_HOST
 RUN pnpm --filter @unibooru/web build \
  && pnpm --filter @unibooru/web deploy --prod --legacy /out
 

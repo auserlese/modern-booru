@@ -264,6 +264,9 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       target: server
+      args:
+        VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: ${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-}
+        VITE_PUBLIC_POSTHOG_HOST: ${VITE_PUBLIC_POSTHOG_HOST:-}
     environment:
       API_INTERNAL_URL: http://api:3000
       # The address sitemap.xml and robots.txt name; its origin is the one people open.
@@ -284,6 +287,9 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       target: web
+      args:
+        VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: ${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-}
+        VITE_PUBLIC_POSTHOG_HOST: ${VITE_PUBLIC_POSTHOG_HOST:-}
     environment:
       # The address of a reverse proxy in front of this container, whose X-Forwarded-For is trusted for the client address.
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-172.16.0.0/12}

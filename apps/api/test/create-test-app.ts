@@ -11,7 +11,9 @@ import { LOG_STREAM } from "../src/platform/logging/logging.module";
 import type { Env } from "../src/config/env";
 import { ENV } from "../src/config/tokens";
 import { configureApp, createAdapter } from "../src/configure-app";
-import { PG_POOL } from "../src/db/tokens";
+import type { Database } from "../src/db/db.module";
+import { instanceSetting } from "../src/db/schema";
+import { DB, PG_POOL } from "../src/db/tokens";
 import { MemoryCredentialStore } from "../src/credentials/credential-store";
 import { CREDENTIAL_STORE } from "../src/credentials/tokens";
 import { REDIS } from "../src/redis/tokens";
@@ -36,6 +38,8 @@ import type { StoryboardStore } from "../src/storyboard/store";
 import type { ToolRunner } from "../src/storyboard/builder";
 import { STORYBOARD_BUILDER, STORYBOARD_QUEUE, STORYBOARD_STORE, STORYBOARD_TOOLS } from "../src/storyboard/tokens";
 import type { StoryboardBuilder } from "../src/storyboard/builder";
+import { MemorySettingsBus, type SettingsBus } from "../src/settings/settings-bus";
+import { SETTINGS_BUS } from "../src/settings/tokens";
 import { MailBox } from "./mail-box";
 import { testEnv } from "./test-env";
 
@@ -51,6 +55,8 @@ export async function createTestApp(
     cacheStore,
     logStream,
     storyboard,
+    settingsBus,
+    safeModeLocked = false,
   }: {
     databaseUrl?: string;
     credentialNow?: () => number;
@@ -58,6 +64,10 @@ export async function createTestApp(
     logStream?: DestinationStream;
     /** Turns storyboards on with this store and these stand-ins for ffmpeg and ffprobe. */
     storyboard?: { store: StoryboardStore; tools: ToolRunner };
+    /** How instance setting changes reach other processes; in-memory (this app only) by default. */
+    settingsBus?: SettingsBus;
+    /** The instance ships locked; most tests exercise an unlocked one, so the database is seeded unlocked unless a test asks for the lock or for the setting left untouched ("shipped-default"). */
+    safeModeLocked?: boolean | "shipped-default";
   } = {}
 ): Promise<{
   app: NestFastifyApplication;
@@ -106,6 +116,8 @@ export async function createTestApp(
     .useValue(storyboard?.tools ?? (() => Promise.reject(new Error("no ffmpeg in tests"))))
     .overrideProvider(ACCOUNT_EVENTS)
     .useValue(events)
+    .overrideProvider(SETTINGS_BUS)
+    .useValue(settingsBus ?? new MemorySettingsBus())
     .overrideProvider(CREDENTIAL_STORE)
     .useValue(new MemoryCredentialStore(credentialNow))
     .overrideProvider(UPSTREAM_CACHE)
@@ -122,6 +134,15 @@ export async function createTestApp(
 
   app.useLogger(app.get(Logger));
   await configureApp(app, env);
+
+  if (databaseUrl && safeModeLocked !== "shipped-default") {
+    await app
+      .get<Database>(DB)
+      .insert(instanceSetting)
+      .values({ key: "safeMode.locked", value: safeModeLocked })
+      .onConflictDoUpdate({ target: instanceSetting.key, set: { value: safeModeLocked } });
+  }
+
   await app.init();
   queue.attach(app.get(WritebackRunner));
   follows.attach(app.get(FollowPoller));

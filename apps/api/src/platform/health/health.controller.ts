@@ -5,9 +5,11 @@ import { ZodResponse } from "nestjs-zod";
 
 import { HealthResponseDto } from "./health.dto";
 import { HealthService } from "./health.service";
+import { Public } from "../../authz/access";
 
 @ApiTags("health")
 @SkipRateLimit()
+@Public()
 @Controller("health")
 export class HealthController {
   constructor(@Inject(HealthService) private readonly health: HealthService) {}

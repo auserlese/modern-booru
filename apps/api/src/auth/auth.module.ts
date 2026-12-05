@@ -12,6 +12,7 @@ import { MeController } from "./me.controller";
 import { SessionGuard } from "./session.guard";
 import { AUTH, MAILER } from "./tokens";
 import { MemoryUserRateStore, USER_RATE_STORE, UserRateLimitGuard } from "./user-rate-limit";
+import { AuthzGuard } from "../authz/authz.guard";
 
 @Global()
 @Module({
@@ -28,9 +29,10 @@ import { MemoryUserRateStore, USER_RATE_STORE, UserRateLimitGuard } from "./user
       useFactory: (env: Env, db: Database, mailer: Mailer): Auth => createAuth(env, db, mailer),
     },
     { provide: USER_RATE_STORE, useFactory: () => new MemoryUserRateStore() },
-    // Order matters: the session is resolved before the per-Account limit reads it.
+    // Order matters: the session is resolved before the per-Account limit reads it, and a denied call still counts against the limit.
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: UserRateLimitGuard },
+    { provide: APP_GUARD, useClass: AuthzGuard },
   ],
   exports: [AUTH],
 })

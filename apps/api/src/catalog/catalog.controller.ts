@@ -4,7 +4,7 @@ import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { RequireSession } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { TrustedOriginGuard } from "../credentials/trusted-origin.guard";
 import { PersonalErrorDto } from "../personal/personal.dto";
 import { CatalogRefresher } from "./catalog-refresher";
@@ -37,9 +37,9 @@ export class CatalogController {
     @Inject(CatalogRefresher) private readonly refresher: CatalogRefresher
   ) {}
 
-  /** There is no admin role, so any signed-in Account may ask; the limit and the one-waiting-job rule keep it from hammering a Source. */
+  /** Every Account holds `catalog:refresh` through `member`; the limit and the one-waiting-job rule keep it from hammering a Source. */
   @Post("refresh")
-  @RequireSession()
+  @Authorize("refresh", "catalog")
   @HttpCode(202)
   @UseGuards(TrustedOriginGuard)
   @UserRateLimit({ name: "catalog-refresh", max: 3, windowSeconds: 3600 })

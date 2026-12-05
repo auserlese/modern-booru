@@ -12,7 +12,8 @@ import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { accountIdOf } from "../personal/account-id";
 import { PersonalErrorDto, UuidParamsDto } from "../personal/personal.dto";
 import { FeedService } from "./feed.service";
@@ -40,7 +41,7 @@ export class FollowsController {
   constructor(@Inject(FollowsService) private readonly follows: FollowsService) {}
 
   @Get()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({ operationId: "listFollows", summary: "The Account's Follows, with where each one's polling stands" })
   @ZodResponse({ status: 200, type: FollowListDto })
   list(@CurrentViewer() viewer: Viewer) {
@@ -48,7 +49,7 @@ export class FollowsController {
   }
 
   @Post()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "createFollow", summary: "Follow a tag or a Query on one Source" })
   @ZodResponse({ status: 201, type: FollowDto })
@@ -60,7 +61,7 @@ export class FollowsController {
 
   @Delete(":id")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "deleteFollow", summary: "Unfollow" })
   @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })
@@ -79,7 +80,7 @@ export class FeedController {
   ) {}
 
   @Get()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({ operationId: "getFeed", summary: "New Posts from everything the Account follows, newest first" })
   @ZodResponse({ status: 200, type: FeedPageDto })
   @ApiResponse({ status: 400, type: PersonalErrorDto, description: "invalid_cursor" })
@@ -88,7 +89,7 @@ export class FeedController {
   }
 
   @Get("summary")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({ operationId: "getFeedSummary", summary: "How many new Posts wait, for the nav badge" })
   @ZodResponse({ status: 200, type: FeedSummaryDto })
   async summary(@CurrentViewer() viewer: Viewer) {
@@ -99,7 +100,7 @@ export class FeedController {
 
   @Post("seen")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "markFeedSeen", summary: "Mark Posts of the feed as seen" })
   async seen(@CurrentViewer() viewer: Viewer, @Body() body: MarkSeenDto) {
@@ -108,7 +109,7 @@ export class FeedController {
 
   @Post("seen-all")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "markFeedSeenAll", summary: "Mark everything in the feed as seen" })
   async seenAll(@CurrentViewer() viewer: Viewer) {

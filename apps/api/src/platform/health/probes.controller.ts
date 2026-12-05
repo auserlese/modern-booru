@@ -5,6 +5,7 @@ import type { FastifyReply } from "fastify";
 import { SkipRateLimit } from "../../auth/user-rate-limit";
 import { ShutdownState } from "../shutdown";
 import { ReadinessService } from "./readiness.service";
+import { Public } from "../../authz/access";
 
 /**
  * `GET /health/live` answers 200 while the process runs; `GET /health/ready` answers 503 with the failing dependency named
@@ -13,6 +14,7 @@ import { ReadinessService } from "./readiness.service";
  */
 @ApiExcludeController()
 @SkipRateLimit()
+@Public()
 @Controller("health")
 export class ProbesController {
   constructor(

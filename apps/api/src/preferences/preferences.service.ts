@@ -7,11 +7,11 @@ import {
 } from "@unibooru/schemas";
 import { eq } from "drizzle-orm";
 
-import type { Env } from "../config/env";
-import { ENV } from "../config/tokens";
+import { Authorizer } from "../authz/authorizer";
 import type { Database } from "../db/db.module";
 import { preferences, user } from "../db/schema";
 import { DB } from "../db/tokens";
+import { InstanceSettings } from "../settings/instance-settings.service";
 import { SourceError } from "../sources/errors";
 
 /** Preferences per Account. Turning Safe mode off is the one change that is not a plain save. */
@@ -19,8 +19,17 @@ import { SourceError } from "../sources/errors";
 export class PreferencesService {
   constructor(
     @Inject(DB) private readonly db: Database,
-    @Inject(ENV) private readonly env: Pick<Env, "SAFE_MODE_LOCKED">
+    @Inject(InstanceSettings) private readonly settings: InstanceSettings,
+    @Inject(Authorizer) private readonly authorizer: Authorizer
   ) {}
+
+  /** The instance locks Safe mode on and this Account is not allowed past the lock. */
+  private async lockedFor(accountId: string): Promise<boolean> {
+    return (
+      (await this.settings.get("safeMode.locked")) &&
+      !(await this.authorizer.can({ kind: "account", id: accountId }, "view-unrestricted", "content"))
+    );
+  }
 
   async get(accountId: string): Promise<PreferencesState> {
     const [row] = await this.db
@@ -34,7 +43,7 @@ export class PreferencesService {
     return {
       preferences: parsed?.success ? parsed.data : defaultPreferences,
       initialized: row !== undefined,
-      safeModeLocked: this.env.SAFE_MODE_LOCKED,
+      safeModeLocked: await this.lockedFor(accountId),
     };
   }
 
@@ -54,7 +63,7 @@ export class PreferencesService {
 
   /** Needs an Account that confirmed adulthood at sign-up; the caller adds the explicit confirmation. */
   async disableSafeMode(accountId: string): Promise<PreferencesState> {
-    if (this.env.SAFE_MODE_LOCKED) {
+    if (await this.lockedFor(accountId)) {
       throw new SourceError("forbidden", "Safe mode is locked on for this server.");
     }
 
@@ -81,6 +90,6 @@ export class PreferencesService {
       .values({ userId: accountId, data })
       .onConflictDoUpdate({ target: preferences.userId, set: { data } });
 
-    return { preferences: data, initialized: true, safeModeLocked: this.env.SAFE_MODE_LOCKED };
+    return { preferences: data, initialized: true, safeModeLocked: await this.lockedFor(accountId) };
   }
 }

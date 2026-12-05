@@ -30,5 +30,5 @@ export const e621Query: QueryCapabilities = {
   or: true,
   orWildcards: false,
   wildcards: true,
-  rating: { values: { s: "s", q: "q", e: "e" }, list: false },
+  rating: { values: { g: "s", q: "q", e: "e" }, list: false },
 };

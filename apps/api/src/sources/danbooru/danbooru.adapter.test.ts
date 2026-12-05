@@ -214,7 +214,7 @@ describe("Danbooru adapter", () => {
     await adapter().listPosts({ query: "scenery", cursor: null, limit: 2, safe: true });
     await adapter().listPosts({ query: "scenery", cursor: null, limit: 2, safe: false });
 
-    expect(upstream.requests[0]).toContain("tags=rating%3Ag%2Cs+scenery");
+    expect(upstream.requests[0]).toContain("tags=rating%3Ag+scenery");
     expect(upstream.requests[1]).toContain("tags=scenery&");
   });
 

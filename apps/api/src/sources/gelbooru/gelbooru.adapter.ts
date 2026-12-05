@@ -44,7 +44,7 @@ export function createGelbooruAdapter(client: UpstreamClient, server: SourceCred
       query: gelbooruQuery,
       origin: GELBOORU_INFO.siteUrl,
       // Safe covers general and sensitive, so it is "not questionable, not explicit".
-      safeTerms: "-rating:questionable -rating:explicit",
+      safeTerms: "-rating:sensitive -rating:questionable -rating:explicit",
       tags: "json",
       // The API errors when `limit` times `pid` passes 20 000.
       depthLimit: 20_000,

@@ -12,7 +12,7 @@ export const RATING_LEVELS = ["all", "safe", "sensitive", "questionable", "expli
 
 export type RatingLevel = (typeof RATING_LEVELS)[number];
 
-/** Safe and Sensitive are "up to" levels; Questionable and Explicit pick only that rating. */
+/** Sensitive is an "up to" level; Safe, Questionable and Explicit pick only that rating. */
 const levelValues: Record<Exclude<RatingLevel, "all">, readonly string[]> = {
   safe: ["g"],
   sensitive: ["g", "s"],
@@ -22,9 +22,9 @@ const levelValues: Record<Exclude<RatingLevel, "all">, readonly string[]> = {
 
 export const isRatingLevel = (value: string): value is RatingLevel => RATING_LEVELS.some((level) => level === value);
 
-/** With Safe mode on the server never returns questionable or explicit posts, so those levels are not offered. */
+/** With Safe mode on the server returns only general posts, so no level beyond Safe is offered. */
 export const ratingLevelsFor = (safeMode: boolean): readonly RatingLevel[] =>
-  safeMode ? RATING_LEVELS.slice(0, 3) : RATING_LEVELS;
+  safeMode ? RATING_LEVELS.slice(0, 2) : RATING_LEVELS;
 
 const isRatingFilter = (term: Term) => term.kind === "set" && term.key === "rating";
 const isScoreFilter = (term: Term) => term.kind === "numeric" && term.key === "score";

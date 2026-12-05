@@ -20,14 +20,26 @@ export type MeDtoOutput = {
             visitedMarks: boolean;
             hoverPeek: boolean;
             animateGifsOnHover: boolean;
+            autoplayVideos: boolean;
         };
         initialized: boolean;
         safeModeLocked: boolean;
     } | null;
+    permissions: {
+        version: number;
+        rules: Array<{
+            action: 'use' | 'view-unrestricted' | 'refresh' | 'read' | 'write' | 'assign' | 'assign-owner' | 'grant';
+            subject: 'personal-data' | 'content' | 'catalog' | 'settings' | 'account' | 'role' | 'permission' | 'audit';
+            inverted?: boolean;
+            conditions?: {
+                [key: string]: string | number | boolean;
+            };
+        }>;
+    };
 };
 
 export type AccountErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -42,6 +54,7 @@ export type PreferencesDto = {
     visitedMarks?: boolean;
     hoverPeek?: boolean;
     animateGifsOnHover?: boolean;
+    autoplayVideos?: boolean;
 };
 
 export type PreferencesStateDtoOutput = {
@@ -54,6 +67,7 @@ export type PreferencesStateDtoOutput = {
         visitedMarks: boolean;
         hoverPeek: boolean;
         animateGifsOnHover: boolean;
+        autoplayVideos: boolean;
     };
     initialized: boolean;
     safeModeLocked: boolean;
@@ -64,7 +78,7 @@ export type ConfirmAdultDto = {
 };
 
 export type PersonalErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -136,7 +150,7 @@ export type NoteListDtoOutput = {
 };
 
 export type ApiErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -654,7 +668,7 @@ export type CredentialStatusDtoOutput = {
 };
 
 export type ErrorDto = {
-    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable';
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required';
     message: string;
     retryAfterSeconds?: number;
     terms?: Array<string>;
@@ -667,14 +681,14 @@ export type PostActionsMapDtoOutput = {
                 on: boolean;
                 sync: {
                     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
                 };
             } | null;
             vote: {
                 value: -1 | 0 | 1;
                 sync: {
                     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
                 };
             } | null;
         };
@@ -688,7 +702,7 @@ export type SetVoteDto = {
 
 export type SyncDtoOutput = {
     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
 };
 
 export type RetryDtoOutput = {
@@ -722,7 +736,7 @@ export type HistoryEventDto = {
         resumeAt: string | null;
         finishedAt: string | null;
         keepSynced: boolean;
-        error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+        error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
     };
 };
 
@@ -741,7 +755,7 @@ export type HistoryListDtoOutput = {
         resumeAt: string | null;
         finishedAt: string | null;
         keepSynced: boolean;
-        error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+        error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
     }>;
 };
 
@@ -755,7 +769,7 @@ export type HistoryStatusDtoOutput = {
     resumeAt: string | null;
     finishedAt: string | null;
     keepSynced: boolean;
-    error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+    error: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
 };
 
 export type HistorySettingsDto = {
@@ -867,7 +881,7 @@ export type CollectionItemPageDtoOutput = {
         };
         sync: {
             state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-            reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+            reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
         } | null;
     }>;
     nextCursor: string | null;
@@ -942,7 +956,7 @@ export type CollectionItemDtoOutput = {
     };
     sync: {
         state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-        reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+        reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
     } | null;
 };
 
@@ -1064,14 +1078,14 @@ export type PostDetailDtoOutput = {
                 on: boolean;
                 sync: {
                     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
                 };
             } | null;
             vote: {
                 value: -1 | 0 | 1;
                 sync: {
                     state: 'synced' | 'pending' | 'failed' | 'unsupported' | 'needs_credentials';
-                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | null;
+                    reason: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required' | null;
                 };
             } | null;
         };
@@ -1512,6 +1526,133 @@ export type StoryboardDtoOutput = {
     columns: number;
     count: number;
     interval: number;
+};
+
+export type AdminErrorDto = {
+    code: 'upstream_rate_limited' | 'upstream_unavailable' | 'upstream_timeout' | 'tag_limit_exceeded' | 'invalid_query' | 'unsupported_query' | 'not_found' | 'invalid_cursor' | 'unknown_source' | 'credentials_required' | 'credentials_unsupported' | 'forbidden' | 'unauthorized' | 'adult_confirmation_required' | 'too_many_requests' | 'conflict' | 'limit_reached' | 'unsupported_capability' | 'saving_unavailable' | 'upstream_rejected' | 'reverse_search_unavailable' | 'step_up_required';
+    message: string;
+    retryAfterSeconds?: number;
+    terms?: Array<string>;
+};
+
+export type AdminUserPageDtoOutput = {
+    items: Array<{
+        id: string;
+        username: string;
+        email: string;
+        emailVerified: boolean;
+        createdAt: string;
+        roles: Array<{
+            role: string;
+            expiresAt: string | null;
+            grantedBy: string | null;
+            reason: string | null;
+            grantedAt: string;
+        }>;
+        grants: Array<{
+            permission: 'personal-data:use' | 'content:view-unrestricted' | 'catalog:refresh' | 'settings:read' | 'settings:write' | 'account:read' | 'role:read' | 'role:assign' | 'role:assign-owner' | 'permission:grant' | 'audit:read';
+            effect: 'allow' | 'deny';
+            expiresAt: string | null;
+            grantedBy: string | null;
+            reason: string | null;
+            grantedAt: string;
+        }>;
+    }>;
+    page: number;
+    pageSize: number;
+    total: number;
+};
+
+export type AssignRoleDto = {
+    expiresAt?: string | null;
+    reason: string;
+};
+
+export type AdminUserDtoOutput = {
+    id: string;
+    username: string;
+    email: string;
+    emailVerified: boolean;
+    createdAt: string;
+    roles: Array<{
+        role: string;
+        expiresAt: string | null;
+        grantedBy: string | null;
+        reason: string | null;
+        grantedAt: string;
+    }>;
+    grants: Array<{
+        permission: 'personal-data:use' | 'content:view-unrestricted' | 'catalog:refresh' | 'settings:read' | 'settings:write' | 'account:read' | 'role:read' | 'role:assign' | 'role:assign-owner' | 'permission:grant' | 'audit:read';
+        effect: 'allow' | 'deny';
+        expiresAt: string | null;
+        grantedBy: string | null;
+        reason: string | null;
+        grantedAt: string;
+    }>;
+};
+
+export type GrantPermissionDto = {
+    effect: 'allow' | 'deny';
+    expiresAt?: string | null;
+    reason: string;
+};
+
+export type AdminRoleListDtoOutput = {
+    items: Array<{
+        key: string;
+        name: string;
+        system: boolean;
+        permissions: Array<{
+            permission: 'personal-data:use' | 'content:view-unrestricted' | 'catalog:refresh' | 'settings:read' | 'settings:write' | 'account:read' | 'role:read' | 'role:assign' | 'role:assign-owner' | 'permission:grant' | 'audit:read';
+            effect: 'allow' | 'deny';
+            conditions: {
+                [key: string]: string | number | boolean;
+            } | null;
+        }>;
+        holders: number | null;
+    }>;
+};
+
+export type AuditPageDtoOutput = {
+    items: Array<{
+        id: string;
+        at: string;
+        actorId: string | null;
+        actorUsername: string | null;
+        action: 'role.assign' | 'role.revoke' | 'permission.grant' | 'permission.revoke' | 'setting.write' | 'grant.expire' | 'owner.bootstrap' | 'access.denied';
+        target: string | null;
+        before: unknown;
+        after: unknown;
+        reason: string | null;
+        requestId: string | null;
+    }>;
+    nextCursor: string | null;
+};
+
+export type SettingListDtoOutput = {
+    items: Array<{
+        key: 'safeMode.locked';
+        value: unknown;
+        source: 'database' | 'env' | 'default';
+        version: number;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    }>;
+};
+
+export type PutSettingDto = {
+    value: unknown;
+    version: number;
+    reason?: string;
+};
+
+export type SettingStateDtoOutput = {
+    key: 'safeMode.locked';
+    value: unknown;
+    source: 'database' | 'env' | 'default';
+    version: number;
+    updatedAt: string | null;
+    updatedBy: string | null;
 };
 
 export type GetMeData = {
@@ -3382,3 +3523,332 @@ export type EnsureStoryboardResponses = {
 };
 
 export type EnsureStoryboardResponse = EnsureStoryboardResponses[keyof EnsureStoryboardResponses];
+
+export type AdminListUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        q?: string;
+        page?: number;
+        pageSize?: number;
+    };
+    url: '/admin/users';
+};
+
+export type AdminListUsersErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminListUsersError = AdminListUsersErrors[keyof AdminListUsersErrors];
+
+export type AdminListUsersResponses = {
+    200: AdminUserPageDtoOutput;
+};
+
+export type AdminListUsersResponse = AdminListUsersResponses[keyof AdminListUsersResponses];
+
+export type AdminRevokeRoleData = {
+    body?: never;
+    path: {
+        id: string;
+        role: string;
+    };
+    query?: {
+        reason?: string;
+    };
+    url: '/admin/users/{id}/roles/{role}';
+};
+
+export type AdminRevokeRoleErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * not_found: the Account does not hold it
+     */
+    404: AdminErrorDto;
+    /**
+     * conflict: would leave no permanent owner
+     */
+    409: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminRevokeRoleError = AdminRevokeRoleErrors[keyof AdminRevokeRoleErrors];
+
+export type AdminRevokeRoleResponses = {
+    200: AdminUserDtoOutput;
+};
+
+export type AdminRevokeRoleResponse = AdminRevokeRoleResponses[keyof AdminRevokeRoleResponses];
+
+export type AdminAssignRoleData = {
+    body: AssignRoleDto;
+    path: {
+        id: string;
+        role: string;
+    };
+    query?: never;
+    url: '/admin/users/{id}/roles/{role}';
+};
+
+export type AdminAssignRoleErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * not_found: no such Account or role
+     */
+    404: AdminErrorDto;
+    /**
+     * conflict: would leave no permanent owner
+     */
+    409: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminAssignRoleError = AdminAssignRoleErrors[keyof AdminAssignRoleErrors];
+
+export type AdminAssignRoleResponses = {
+    200: AdminUserDtoOutput;
+};
+
+export type AdminAssignRoleResponse = AdminAssignRoleResponses[keyof AdminAssignRoleResponses];
+
+export type AdminRevokePermissionData = {
+    body?: never;
+    path: {
+        id: string;
+        permission: 'personal-data:use' | 'content:view-unrestricted' | 'catalog:refresh' | 'settings:read' | 'settings:write' | 'account:read' | 'role:read' | 'role:assign' | 'role:assign-owner' | 'permission:grant' | 'audit:read';
+    };
+    query?: {
+        reason?: string;
+    };
+    url: '/admin/users/{id}/permissions/{permission}';
+};
+
+export type AdminRevokePermissionErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * not_found: no such grant
+     */
+    404: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminRevokePermissionError = AdminRevokePermissionErrors[keyof AdminRevokePermissionErrors];
+
+export type AdminRevokePermissionResponses = {
+    200: AdminUserDtoOutput;
+};
+
+export type AdminRevokePermissionResponse = AdminRevokePermissionResponses[keyof AdminRevokePermissionResponses];
+
+export type AdminGrantPermissionData = {
+    body: GrantPermissionDto;
+    path: {
+        id: string;
+        permission: 'personal-data:use' | 'content:view-unrestricted' | 'catalog:refresh' | 'settings:read' | 'settings:write' | 'account:read' | 'role:read' | 'role:assign' | 'role:assign-owner' | 'permission:grant' | 'audit:read';
+    };
+    query?: never;
+    url: '/admin/users/{id}/permissions/{permission}';
+};
+
+export type AdminGrantPermissionErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * not_found: no such Account
+     */
+    404: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminGrantPermissionError = AdminGrantPermissionErrors[keyof AdminGrantPermissionErrors];
+
+export type AdminGrantPermissionResponses = {
+    200: AdminUserDtoOutput;
+};
+
+export type AdminGrantPermissionResponse = AdminGrantPermissionResponses[keyof AdminGrantPermissionResponses];
+
+export type AdminListRolesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/admin/roles';
+};
+
+export type AdminListRolesErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminListRolesError = AdminListRolesErrors[keyof AdminListRolesErrors];
+
+export type AdminListRolesResponses = {
+    200: AdminRoleListDtoOutput;
+};
+
+export type AdminListRolesResponse = AdminListRolesResponses[keyof AdminListRolesResponses];
+
+export type AdminListAuditData = {
+    body?: never;
+    path?: never;
+    query?: {
+        actor?: string;
+        action?: 'role.assign' | 'role.revoke' | 'permission.grant' | 'permission.revoke' | 'setting.write' | 'grant.expire' | 'owner.bootstrap' | 'access.denied';
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/admin/audit';
+};
+
+export type AdminListAuditErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminListAuditError = AdminListAuditErrors[keyof AdminListAuditErrors];
+
+export type AdminListAuditResponses = {
+    200: AuditPageDtoOutput;
+};
+
+export type AdminListAuditResponse = AdminListAuditResponses[keyof AdminListAuditResponses];
+
+export type AdminListSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/admin/settings';
+};
+
+export type AdminListSettingsErrors = {
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminListSettingsError = AdminListSettingsErrors[keyof AdminListSettingsErrors];
+
+export type AdminListSettingsResponses = {
+    200: SettingListDtoOutput;
+};
+
+export type AdminListSettingsResponse = AdminListSettingsResponses[keyof AdminListSettingsResponses];
+
+export type AdminPutSettingData = {
+    body: PutSettingDto;
+    path: {
+        key: 'safeMode.locked';
+    };
+    query?: never;
+    url: '/admin/settings/{key}';
+};
+
+export type AdminPutSettingErrors = {
+    /**
+     * the value does not fit the setting
+     */
+    400: unknown;
+    /**
+     * unauthorized
+     */
+    401: AdminErrorDto;
+    /**
+     * forbidden, or step_up_required: sign in again first
+     */
+    403: AdminErrorDto;
+    /**
+     * conflict: changed since it was read
+     */
+    409: AdminErrorDto;
+    /**
+     * too_many_requests
+     */
+    429: AdminErrorDto;
+};
+
+export type AdminPutSettingError = AdminPutSettingErrors[keyof AdminPutSettingErrors];
+
+export type AdminPutSettingResponses = {
+    200: SettingStateDtoOutput;
+};
+
+export type AdminPutSettingResponse = AdminPutSettingResponses[keyof AdminPutSettingResponses];

@@ -350,7 +350,7 @@ export class DanbooruAdapter implements SourceAdapter {
     // rating metatags do not count against the anonymous two-tag limit, so Safe mode costs the user nothing.
     // A required rating already in the text is not doubled: two rating metatags are ambiguous upstream.
     const hasRating = /(^|\s)rating:/i.test(params.query);
-    const tags = [params.safe && !hasRating ? "rating:g,s" : "", params.query.trim()]
+    const tags = [params.safe && !hasRating ? "rating:g" : "", params.query.trim()]
       .filter(Boolean)
       .join(" ");
     const raw = await this.request("/posts.json", {

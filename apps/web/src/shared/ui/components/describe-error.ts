@@ -45,6 +45,8 @@ export function describeError(error: unknown, sourceName: string): string {
         return m.error_forbidden();
       case "unauthorized":
         return m.error_unauthorized();
+      case "step_up_required":
+        return m.error_step_up_required();
       case "adult_confirmation_required":
         return m.error_adult_confirmation_required();
       case "too_many_requests":

@@ -14,7 +14,8 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ZodResponse } from "nestjs-zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { accountIdOf } from "./account-id";
 import {
   CreateSavedSearchDto,
@@ -36,7 +37,7 @@ export class SavedSearchesController {
   constructor(@Inject(SavedSearchesService) private readonly searches: SavedSearchesService) {}
 
   @Get()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({ operationId: "listSavedSearches", summary: "The Account's saved searches, optionally for one Source" })
   @ZodResponse({ status: 200, type: SavedSearchListDto })
   list(@CurrentViewer() viewer: Viewer, @Query() query: SavedSearchQueryDto) {
@@ -44,7 +45,7 @@ export class SavedSearchesController {
   }
 
   @Post()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "createSavedSearch", summary: "Save a Query for one Source under a name" })
   @ZodResponse({ status: 201, type: SavedSearchDto })
@@ -55,7 +56,7 @@ export class SavedSearchesController {
   }
 
   @Patch(":id")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "renameSavedSearch", summary: "Rename a saved search" })
   @ZodResponse({ status: 200, type: SavedSearchDto })
@@ -71,7 +72,7 @@ export class SavedSearchesController {
 
   @Delete(":id")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "deleteSavedSearch", summary: "Delete a saved search" })
   @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })

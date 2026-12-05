@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Inject, Post, Put } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ZodResponse } from "nestjs-zod";
 
-import { RequireSession } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { CurrentViewer, type Viewer } from "../auth/viewer";
 import { UserRateLimit } from "../auth/user-rate-limit";
 import {
@@ -22,7 +22,7 @@ export class PreferencesController {
   constructor(@Inject(PreferencesService) private readonly preferences: PreferencesService) {}
 
   @Put()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(SAVE_LIMIT)
   @ApiOperation({
     operationId: "putPreferences",
@@ -37,7 +37,7 @@ export class PreferencesController {
 
   @Post("safe-mode/disable")
   @HttpCode(200)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(SAVE_LIMIT)
   @ApiOperation({
     operationId: "disableSafeMode",
@@ -56,7 +56,7 @@ export class PreferencesController {
 
 function accountId(viewer: Viewer): string {
   if (!viewer.account) {
-    throw new Error("RequireSession guarantees an Account.");
+    throw new Error("Authorize guarantees an Account.");
   }
 
   return viewer.account.id;

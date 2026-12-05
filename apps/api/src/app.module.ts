@@ -2,7 +2,9 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { ZodSerializerInterceptor, ZodValidationPipe } from "nestjs-zod";
 
+import { AdminModule } from "./admin/admin.module";
 import { AuthModule } from "./auth/auth.module";
+import { AuthzModule } from "./authz/authz.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ConfigModule } from "./config/config.module";
 import { CredentialsModule } from "./credentials/credentials.module";
@@ -22,6 +24,7 @@ import { MetricsModule } from "./platform/metrics/metrics.module";
 import { SecurityModule } from "./platform/security/security.module";
 import { PreferencesModule } from "./preferences/preferences.module";
 import { RedisModule } from "./redis/redis.module";
+import { SettingsModule } from "./settings/settings.module";
 import { SourcesModule } from "./sources/sources.module";
 import { StoryboardModule } from "./storyboard/storyboard.module";
 import { TasteModule } from "./taste/taste.module";
@@ -35,6 +38,8 @@ import { WritebackModule } from "./writeback/writeback.module";
     SecurityModule,
     DbModule,
     RedisModule,
+    AuthzModule,
+    SettingsModule,
     AuthModule,
     PreferencesModule,
     BlacklistModule,
@@ -52,6 +57,7 @@ import { WritebackModule } from "./writeback/writeback.module";
     CatalogModule,
     TasteModule,
     StoryboardModule,
+    AdminModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -4,12 +4,14 @@ import { ApiExcludeController } from "@nestjs/swagger";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { FollowPoller } from "./follow-poller";
+import { Public } from "../authz/access";
 
 /**
  * Polls every followed search now, for tests and the browser e2e that cannot wait an interval. It answers 404
  * unless `FOLLOW_TEST_ENDPOINT` is on, and the environment refuses that flag in production. Not in the OpenAPI.
  */
 @ApiExcludeController()
+@Public()
 @Controller("test/follows")
 export class TestPollController {
   constructor(

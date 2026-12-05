@@ -7,6 +7,7 @@ import { CurrentViewer, type Viewer } from "../auth/viewer";
 import { PostParamsDto } from "../sources/sources.dto";
 import { ApiSourceErrors, UPSTREAM_ERRORS } from "../sources/sources.controller";
 import { StoryboardService } from "./storyboard.service";
+import { Public } from "../authz/access";
 
 // A union cannot be extended into a named class, so the returned class is named by hand: OpenAPI names the schema after it.
 const StoryboardDto = createZodDto(storyboardSchema);
@@ -14,6 +15,7 @@ const StoryboardDto = createZodDto(storyboardSchema);
 Object.defineProperty(StoryboardDto, "name", { value: "StoryboardDto" });
 
 @ApiTags("posts")
+@Public()
 @Controller("posts")
 export class StoryboardController {
   constructor(@Inject(StoryboardService) private readonly storyboards: StoryboardService) {}

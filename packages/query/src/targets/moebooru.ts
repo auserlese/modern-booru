@@ -20,5 +20,5 @@ export const moebooruQuery: QueryCapabilities = {
   },
   or: false,
   wildcards: true,
-  rating: { values: { s: "safe", q: "questionable", e: "explicit" }, list: false },
+  rating: { values: { g: "safe", q: "questionable", e: "explicit" }, list: false },
 };

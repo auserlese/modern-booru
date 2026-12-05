@@ -265,7 +265,7 @@ describe("saved Credentials", () => {
 
     expect(await vault.credentialFor(id, sessionId, "danbooru")).toEqual(sessionKey);
     expect(await vault.credentialFor(null, sessionId, "danbooru")).toEqual(sessionKey);
-    expect(await vault.scopeFor({ account: { id, username: "x", email: "x@example.test" }, credentialSession: sessionId }, "danbooru")).toMatchObject({
+    expect(await vault.scopeFor({ account: { id, username: "x", email: "x@example.test" }, credentialSession: sessionId, signedInAt: null }, "danbooru")).toMatchObject({
       context: { credential: sessionKey },
     });
 

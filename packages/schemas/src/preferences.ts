@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { permissionsSchema } from "./authz/ability";
+
 export const themeSchema = z.enum(["dark", "dim", "mocha", "light"]);
 export type Theme = z.infer<typeof themeSchema>;
 export const themes = themeSchema.options;
@@ -27,10 +29,10 @@ export const preferencesSchema = z.object({
   hoverPeek: z.boolean().default(true),
   /** A gif tile moves while the pointer is over it. Off by default; a stored object without it parses to off. */
   animateGifsOnHover: z.boolean().default(false),
-});
-export type Preferences = z.infer<typeof preferencesSchema>;
   /** The detail view starts a video as soon as it opens. On by default, and a stored object without it parses to on. */
   autoplayVideos: z.boolean().default(true),
+});
+export type Preferences = z.infer<typeof preferencesSchema>;
 
 export const defaultPreferences: Preferences = preferencesSchema.parse({});
 
@@ -49,14 +51,18 @@ export const confirmAdultSchema = z.object({ confirmAdult: z.literal(true) });
 export const preferencesStateSchema = z.object({
   preferences: preferencesSchema,
   initialized: z.boolean(),
-  /** The instance forces Safe mode on for everyone (`SAFE_MODE_LOCKED`), so the setting cannot be turned off. */
+  /** The instance locks Safe mode on and this Account may not see past it, so the setting cannot be turned off. */
   safeModeLocked: z.boolean(),
 });
 export type PreferencesState = z.infer<typeof preferencesStateSchema>;
 
-/** Who the session belongs to and what is kept for them, in one answer: the Account and its Preferences, both null for a visitor. */
+/**
+ * Who the session belongs to and what is kept for them, in one answer: the Account and its Preferences, both null
+ * for a visitor, and what the viewer may do (no rules for a visitor).
+ */
 export const meSchema = z.object({
   account: accountSchema.nullable(),
   preferences: preferencesStateSchema.nullable(),
+  permissions: permissionsSchema,
 });
 export type Me = z.infer<typeof meSchema>;

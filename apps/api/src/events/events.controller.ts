@@ -4,7 +4,8 @@ import { historyEventSchema, tasteEventSchema } from "@unibooru/schemas";
 import { createZodDto } from "nestjs-zod";
 import { Observable, type Subscriber } from "rxjs";
 
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { accountIdOf } from "../personal/account-id";
 import { PersonalErrorDto } from "../personal/personal.dto";
 import { inMilliseconds, TIME_UNIT } from "../platform/duration";
@@ -32,7 +33,7 @@ export class EventsController implements OnModuleDestroy {
   constructor(@Inject(ACCOUNT_EVENTS) private readonly events: AccountEvents) {}
 
   @Sse()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiProduces("text/event-stream")
   @ApiOperation({
     operationId: "streamEvents",

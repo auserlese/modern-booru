@@ -5,6 +5,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
+import { PolicyStore } from "./authz/policy-store";
 import { ENV } from "./config/tokens";
 import { type Env, parseEnv } from "./config/env";
 import { configureApp, createAdapter } from "./configure-app";
@@ -34,6 +35,14 @@ async function bootstrap() {
   const env = app.get<Env>(ENV);
 
   await configureApp(app, env);
+
+  // A role or grant naming a permission the code no longer has would silently mean nothing; refuse to run with one.
+  const orphans = await app.get(PolicyStore).orphans();
+
+  if (orphans.length > 0) {
+    logger.error(`Policy rows name permissions outside the catalog: ${orphans.join(", ")}. Remove them or add a migration.`, "Bootstrap");
+    process.exit(1);
+  }
 
   // Their images are synthetic and their posts are not real: loud, so nobody mistakes this server for the real one.
   if (env.NODE_ENV !== "production") {

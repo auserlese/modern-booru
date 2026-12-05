@@ -7,6 +7,7 @@ import type { Env } from "../../config/env";
 import { ENV } from "../../config/tokens";
 import { SkipRateLimit } from "../../auth/user-rate-limit";
 import { MetricsService } from "./metrics.service";
+import { Public } from "../../authz/access";
 
 const same = (given: string, expected: string) => {
   const a = Buffer.from(given);
@@ -21,6 +22,7 @@ const same = (given: string, expected: string) => {
  */
 @ApiExcludeController()
 @SkipRateLimit()
+@Public()
 @Controller("metrics")
 export class MetricsController {
   constructor(

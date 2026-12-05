@@ -34,10 +34,10 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function boot(overrides: Partial<Env> = {}) {
+async function boot(overrides: Partial<Env> = {}, options: { safeModeLocked?: boolean } = {}) {
   const created = await createTestApp(
     { DANBOORU_BASE_URL: upstream.url, ...overrides },
-    { databaseUrl: database.url }
+    { databaseUrl: database.url, ...options }
   );
 
   app = created.app;
@@ -168,7 +168,7 @@ const preferencesOf = async (web: Browser): Promise<PreferencesState> => {
 
 const ratings = async (web: Browser, path = "/posts?limit=100") =>
   new Set(postPageSchema.parse((await web.call("GET", path)).json()).items.map((p) => p.rating));
-const unsafe = (set: Set<string>) => [...set].some((rating) => rating !== "g" && rating !== "s");
+const unsafe = (set: Set<string>) => [...set].some((rating) => rating !== "g");
 
 describe("sign up, verification and log in", () => {
   it("needs the 18+ confirmation to sign up", async () => {
@@ -361,7 +361,7 @@ describe("Preferences", () => {
     const instance = await boot();
     const response = await browser(instance).call("GET", "/me");
 
-    expect(response.json()).toEqual({ account: null, preferences: null });
+    expect(response.json()).toEqual({ account: null, preferences: null, permissions: { version: 0, rules: [] } });
     expect((await browser(instance).call("PUT", "/preferences", {})).statusCode).toBe(401);
   });
 
@@ -469,7 +469,7 @@ describe("Safe mode", () => {
     expect(unsafe(await ratings(web))).toBe(true);
     await app?.close();
 
-    const locked = await boot({ SAFE_MODE_LOCKED: true });
+    const locked = await boot({}, { safeModeLocked: true });
     const again = await logIn(locked, person, "email");
 
     expect(again.response.statusCode).toBe(200);

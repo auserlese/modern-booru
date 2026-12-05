@@ -26,7 +26,8 @@ import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize, Public } from "../authz/access";
 import { TrustedOriginGuard } from "../credentials/trusted-origin.guard";
 import { accountIdOf } from "../personal/account-id";
 import { ActionsService } from "./actions.service";
@@ -63,6 +64,7 @@ export class WritebackController {
   ) {}
 
   @Get("post-actions")
+  @Public()
   @ApiOperation({
     operationId: "getPostActions",
     summary: "The Account's Favorite and Vote, with their sync state, for up to 100 Posts (comma separated ids)",
@@ -78,6 +80,7 @@ export class WritebackController {
   }
 
   @Put("posts/:id/vote")
+  @Public()
   @UseGuards(TrustedOriginGuard)
   @UserRateLimit({ ...WRITE_LIMIT, by: "viewer" })
   @ApiOperation({
@@ -94,7 +97,7 @@ export class WritebackController {
 
   @Post("posts/:id/sync/retry")
   @HttpCode(200)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({
     operationId: "retrySync",
@@ -109,6 +112,7 @@ export class WritebackController {
   }
 
   @Get("posts/:id/comments")
+  @Public()
   @ApiOperation({ operationId: "listComments", summary: "A Post's comments as its Source shows them, oldest first" })
   @ZodResponse({ status: 200, type: CommentListDto })
   @ApiResponse({ status: 422, type: ErrorDto, description: "unsupported_capability" })
@@ -118,6 +122,7 @@ export class WritebackController {
   }
 
   @Post("posts/:id/comments")
+  @Public()
   @HttpCode(204)
   @UseGuards(TrustedOriginGuard)
   @UserRateLimit(COMMENT_LIMIT)

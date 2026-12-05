@@ -27,7 +27,7 @@ describe("sidebar filters as search terms", () => {
   });
 
   it("offers questionable and explicit only when Safe mode is off", () => {
-    expect(ratingLevelsFor(true)).toEqual(["all", "safe", "sensitive"]);
+    expect(ratingLevelsFor(true)).toEqual(["all", "safe"]);
     expect(ratingLevelsFor(false)).toEqual(["all", "safe", "sensitive", "questionable", "explicit"]);
 
     for (const level of ["questionable", "explicit"] as const) {

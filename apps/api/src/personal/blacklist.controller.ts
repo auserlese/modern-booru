@@ -3,7 +3,8 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ZodResponse } from "nestjs-zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { accountIdOf } from "./account-id";
 import { BlacklistService } from "./blacklist.service";
 import {
@@ -23,7 +24,7 @@ export class BlacklistController {
   constructor(@Inject(BlacklistService) private readonly blacklist: BlacklistService) {}
 
   @Get()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({ operationId: "listBlacklist", summary: "The Account's Blacklist entries" })
   @ZodResponse({ status: 200, type: BlacklistDto })
   list(@CurrentViewer() viewer: Viewer) {
@@ -31,7 +32,7 @@ export class BlacklistController {
   }
 
   @Post()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({
     operationId: "addBlacklistEntry",
@@ -46,7 +47,7 @@ export class BlacklistController {
 
   @Delete(":id")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "removeBlacklistEntry", summary: "Remove one entry" })
   @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })

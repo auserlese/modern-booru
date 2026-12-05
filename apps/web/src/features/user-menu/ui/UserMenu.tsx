@@ -4,9 +4,11 @@ import {
   LuLibrary,
   LuLogOut,
   LuSettings,
+  LuShieldCheck,
   LuSlidersHorizontal,
 } from "react-icons/lu";
 import { Avatar, useAccount, useAuthActions } from "~/entities/account";
+import { permittedSections, useAdminAbility } from "~/entities/admin";
 import { useLocation } from "react-router";
 import { useCapture } from "~/shared/analytics";
 import { withReturnTo } from "~/shared/lib/return-to";
@@ -26,6 +28,7 @@ export function UserMenu() {
   const capture = useCapture();
   const { logOut } = useAuthActions();
   const location = useLocation();
+  const adminHome = permittedSections(useAdminAbility({ enabled: account !== null }).ability)[0];
 
   if (isPending) {
     return <span className="size-8" />;
@@ -96,6 +99,12 @@ export function UserMenu() {
           <LuSettings />
           {m.user_settings()}
         </DropdownMenuItem>
+        {adminHome ? (
+          <DropdownMenuItem render={<AppLink to={adminHome.href} />}>
+            <LuShieldCheck />
+            {m.admin_open()}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem render={<AppLink to="/about" />}>
           <LuBadgeInfo />
           {m.about_user_menu()}

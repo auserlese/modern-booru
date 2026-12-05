@@ -135,7 +135,7 @@ export function normalizePost(post: E621Post): SourcePost | null {
     id: makePostId("e621", post.id),
     source: "e621",
     sourceId: String(post.id),
-    rating: post.rating,
+    rating: post.rating === "s" ? "g" : post.rating,
     createdAt: new Date(post.created_at).toISOString(),
     score: post.score.total,
     favCount: post.fav_count,

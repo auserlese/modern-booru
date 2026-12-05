@@ -352,7 +352,7 @@ export class MoebooruAdapter implements SourceAdapter {
       id: makePostId(this.info.id, post.id),
       source: this.info.id,
       sourceId: String(post.id),
-      rating: post.rating,
+      rating: post.rating === "s" ? "g" : post.rating,
       createdAt: isoOf(post.created_at) ?? new Date(0).toISOString(),
       score: post.score,
       // A post carries no favorites count.

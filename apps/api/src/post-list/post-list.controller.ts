@@ -6,8 +6,10 @@ import { CurrentViewer, type Viewer } from "../auth/viewer";
 import { ListPostsQueryDto, PostPageDto } from "../sources/sources.dto";
 import { ApiSourceErrors, UPSTREAM_ERRORS } from "../sources/sources.controller";
 import { PostListService } from "./post-list.service";
+import { Public } from "../authz/access";
 
 @ApiTags("posts")
+@Public()
 @Controller("posts")
 export class PostListController {
   constructor(@Inject(PostListService) private readonly list: PostListService) {}

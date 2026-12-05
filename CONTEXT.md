@@ -98,7 +98,7 @@ A named Query for one Source.
 Tags hidden or blurred, per Source, with an optional "all Sources" flag.
 
 **Safe mode**:
-Backend-enforced: restricts every Query to safe ratings unless the Account turned it off after confirming adulthood.
+Backend-enforced: restricts every Query to the general rating (`g`) unless the Account turned it off after confirming adulthood.
 
 ### Media
 

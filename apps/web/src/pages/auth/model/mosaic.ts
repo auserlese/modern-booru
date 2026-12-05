@@ -1,3 +1,5 @@
+import { safeRatings } from "@unibooru/schemas";
+
 import type { Post } from "~/shared/api";
 
 /** The design's art panel shows 18 thumbnails. */
@@ -16,7 +18,7 @@ const distance = (post: Post, ratio: number) =>
 
 /** What the collage may show: still images only, since a gif or video thumbnail would not sit still behind a form. */
 export const isArtPost = (post: Post) =>
-  post.kind === "image" && (post.rating === "g" || post.rating === "s");
+  post.kind === "image" && safeRatings.includes(post.rating);
 
 /**
  * Puts each post in the free slot whose shape fits it best, in list order, so the first (featured) post is always

@@ -1,0 +1,12 @@
+                           owner     admin     moderator member
+personal-data:use          allow     allow     allow     allow
+content:view-unrestricted  allow     allow     -         -
+catalog:refresh            allow     allow     allow     allow
+settings:read              allow     allow     -         -
+settings:write             allow     allow     -         -
+account:read               allow     allow     allow     -
+role:read                  allow     allow     allow     -
+role:assign                allow     allow     -         -
+role:assign-owner          allow     -         -         -
+permission:grant           allow     allow     -         -
+audit:read                 allow     allow     -         -

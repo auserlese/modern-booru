@@ -37,6 +37,7 @@ import { credentialOf } from "./credential-input";
 import { CredentialVault } from "./credential-vault";
 import { SavedCredentials } from "./saved-credentials";
 import { TrustedOriginGuard } from "./trusted-origin.guard";
+import { Public } from "../authz/access";
 
 class CredentialStatusDto extends createZodDto(credentialStatusSchema) {}
 class CredentialInputDto extends createZodDto(credentialInputSchema) {}
@@ -50,6 +51,7 @@ class ForgetQueryDto extends createZodDto(
  * Redis behind an opaque cookie, and is never sent back: every answer here carries the user label and times only.
  */
 @ApiTags("credentials")
+@Public()
 @Controller("credentials")
 export class CredentialsController {
   private readonly cookie: CookieScope;

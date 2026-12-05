@@ -33,7 +33,7 @@ x-api-env: &api-env
   IMAGOR_HEALTH_URL: http://imagor:8000/healthcheck
   # Optional settings, listed so a platform that only forwards variables the file names (Coolify) can set them. Blank means
   # unset. A self-hoster passes them with --env-file, which feeds this interpolation (docs/self-hosting.md).
-  SAFE_MODE_LOCKED: ${SAFE_MODE_LOCKED:-}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
   METRICS_TOKEN: ${METRICS_TOKEN:-}
   SAUCENAO_API_KEY: ${SAUCENAO_API_KEY:-}
   GELBOORU_USER_ID: ${GELBOORU_USER_ID:-}

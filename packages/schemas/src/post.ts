@@ -8,8 +8,11 @@ import { tagCountSchema, tagSchema } from "./tag";
 export const ratingSchema = z.enum(["g", "s", "q", "e"]);
 export type Rating = z.infer<typeof ratingSchema>;
 
-/** Ratings that Safe mode lets through. */
-export const safeRatings: readonly Rating[] = ["g", "s"];
+/**
+ * Ratings that Safe mode lets through: general only. `g` is the safest tier a Source has, so a Source with three tiers
+ * (e621, Moebooru) reports its `safe` as `g`, and `s` (sensitive) exists only on Danbooru and Gelbooru-family Sources.
+ */
+export const safeRatings: readonly Rating[] = ["g"];
 
 export const mediaKindSchema = z.enum(["image", "gif", "video"]);
 export type MediaKind = z.infer<typeof mediaKindSchema>;

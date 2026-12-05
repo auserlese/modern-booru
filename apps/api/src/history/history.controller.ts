@@ -5,7 +5,8 @@ import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { TrustedOriginGuard } from "../credentials/trusted-origin.guard";
 import { accountIdOf } from "../personal/account-id";
 import { PersonalErrorDto } from "../personal/personal.dto";
@@ -30,7 +31,7 @@ export class HistoryController {
   ) {}
 
   @Get()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({ operationId: "listHistory", summary: "Where the import of the Account's own history stands, per Source" })
   @ZodResponse({ status: 200, type: HistoryListDto })
   async list(@CurrentViewer() viewer: Viewer) {
@@ -38,7 +39,7 @@ export class HistoryController {
   }
 
   @Post(":source")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @HttpCode(200)
   @UseGuards(TrustedOriginGuard)
   @UserRateLimit(WRITE_LIMIT)
@@ -57,7 +58,7 @@ export class HistoryController {
   }
 
   @Delete(":source")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UseGuards(TrustedOriginGuard)
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({
@@ -70,7 +71,7 @@ export class HistoryController {
   }
 
   @Patch(":source")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UseGuards(TrustedOriginGuard)
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "setHistorySettings", summary: "Whether the import keeps reading the Source every few hours" })

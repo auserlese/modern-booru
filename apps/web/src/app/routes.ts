@@ -32,6 +32,12 @@ export default [
     ]),
     route("sources/:source/setup", "../pages/settings.sources.$source.setup/page.tsx"),
   ]),
+  route("admin", "../pages/admin/page.tsx", [
+    index("../pages/admin._index/page.tsx"),
+    route("users", "../pages/admin.users/page.tsx", [route(":username", "../pages/admin.users.$username/page.tsx")]),
+    route("roles", "../pages/admin.roles/page.tsx", [route(":key", "../pages/admin.roles.$key/page.tsx")]),
+    route("audit", "../pages/admin.audit/page.tsx"),
+  ]),
   route("collections", "../pages/collections/page.tsx"),
   route("collections/:id", "../pages/collections.$id/page.tsx", [
     route("posts/:source/:postId", "../pages/collections.$id.posts.$source.$postId/page.tsx"),

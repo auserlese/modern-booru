@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { CurrentViewer, type Viewer } from "../auth/viewer";
 import type { MediaReply } from "./media.service";
 import { MediaService } from "./media.service";
+import { Public } from "../authz/access";
 
 export type Handler = (signal: AbortSignal, method: "GET" | "HEAD") => Promise<MediaReply>;
 
@@ -60,6 +61,7 @@ export async function serve(req: FastifyRequest, reply: FastifyReply, handler: H
 @ApiTags("posts")
 @NoRequestTimeout()
 @SkipRateLimit()
+@Public()
 @Controller("posts")
 export class PostDownloadController {
   constructor(@Inject(MediaService) private readonly media: MediaService) {}
@@ -90,6 +92,7 @@ export class PostDownloadController {
 @ApiTags("media")
 @NoRequestTimeout()
 @SkipRateLimit()
+@Public()
 @Controller("media")
 export class MediaController {
   constructor(@Inject(MediaService) private readonly media: MediaService) {}

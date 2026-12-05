@@ -209,7 +209,7 @@ describe("Gelbooru adapter", () => {
     const tags = upstream.requests.map((path) => new URL(path, "http://x").searchParams.get("tags"));
 
     expect(tags).toEqual([
-      "-rating:questionable -rating:explicit scenery",
+      "-rating:sensitive -rating:questionable -rating:explicit scenery",
       "scenery rating:questionable",
     ]);
   });

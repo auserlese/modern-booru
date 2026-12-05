@@ -61,7 +61,7 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `SMTP_URL`, `MAIL_FROM` | yes | Real SMTP server and a sender it accepts. The development Mailpit values are refused |
 | `WEB_BIND`, `WEB_PORT` | no | Host address and port of the web container. `127.0.0.1:8080` by default |
 | `TRUSTED_PROXY_CIDR` | no | See above |
-| `SAFE_MODE_LOCKED`, `MEDIA_ORIGIN_SOURCES`, `CREDENTIAL_TTL_SECONDS`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
+| `MEDIA_ORIGIN_SOURCES`, `CREDENTIAL_TTL_SECONDS`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
 | `SOURCE_GLOBAL_RATE_FACTOR` | no | Ceiling over every per-Credential bucket, as a multiple of the Source's own budget (default 2, 0 = off) |
 | `UPSTREAM_USER_AGENT`, `E621_USER_AGENT`, `DANBOORU_USER_AGENT` | no | Name a contact |
 | `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |

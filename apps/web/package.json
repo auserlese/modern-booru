@@ -36,6 +36,7 @@
     "@tanstack/react-virtual": "3.14.26",
     "@unibooru/api-client": "workspace:*",
     "@unibooru/query": "workspace:*",
+    "@unibooru/schemas": "workspace:*",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "es-toolkit": "^1.53.2",

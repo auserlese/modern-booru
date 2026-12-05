@@ -494,7 +494,7 @@ describe("GET /posts with a Query", () => {
     const sent = upstream.requests.find((request) => request.startsWith("/posts.json")) ?? "";
 
     expect(new URL(sent, "http://fake").searchParams.get("tags")).toBe(
-      "rating:g,s scenery  -moss  order:score"
+      "rating:g scenery  -moss  order:score"
     );
   });
 

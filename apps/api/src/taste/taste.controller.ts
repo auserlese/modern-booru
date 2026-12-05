@@ -10,7 +10,8 @@ import { createZodDto, ZodResponse } from "nestjs-zod";
 import { z } from "zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { accountIdOf } from "../personal/account-id";
 import { PersonalErrorDto } from "../personal/personal.dto";
 import { PostCards } from "../post-list/post-cards.service";
@@ -56,7 +57,7 @@ export class TasteController {
   ) {}
 
   @Get("for-you")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(READ_LIMIT)
   @ApiOperation({
     operationId: "getForYou",
@@ -76,7 +77,7 @@ export class TasteController {
   }
 
   @Get("taste")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(READ_LIMIT)
   @ApiOperation({
     operationId: "getTaste",
@@ -94,7 +95,7 @@ export class TasteController {
   }
 
   @Get("taste/posts")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(READ_LIMIT)
   @ApiOperation({
     operationId: "getTastePosts",

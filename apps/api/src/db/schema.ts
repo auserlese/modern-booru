@@ -2,11 +2,14 @@ import type {
   ActionKind,
   ActionOrigin,
   ApiErrorCode,
+  AuditAction,
   CollectionItemStatus,
   CollectionKind,
   FollowKind,
   FollowState,
   HistoryImportState,
+  PermissionConditions,
+  PermissionEffect,
   Preferences,
   SyncState,
   TagCategory,
@@ -18,6 +21,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   customType,
   index,
   integer,
@@ -459,4 +463,116 @@ export const catalogSweeps = pgTable("catalog_sweeps", {
   /** When the next burst may run; a trigger before then changes nothing. */
   nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull().defaultNow(),
   lastError: text("last_error").$type<ApiErrorCode>(),
+});
+
+/** A named bundle of permissions. System roles are seeded by migration and never edited at runtime. */
+export const role = pgTable("role", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  system: boolean("system").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What a role allows or denies. `action` and `resource` must name a permission catalog entry. */
+export const rolePermission = pgTable(
+  "role_permission",
+  {
+    roleKey: text("role_key")
+      .notNull()
+      .references(() => role.key, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    resource: text("resource").notNull(),
+    effect: text("effect").$type<PermissionEffect>().notNull(),
+    conditions: jsonb("conditions").$type<PermissionConditions>(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.roleKey, table.action, table.resource, table.effect] }),
+    check("role_permission_effect_check", sql`${table.effect} in ('allow', 'deny')`),
+  ]
+);
+
+/** A role held by an Account, until `expiresAt` when set. `member` is implicit and never has a row. */
+export const accountRole = pgTable(
+  "account_role",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    roleKey: text("role_key")
+      .notNull()
+      .references(() => role.key, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    grantedBy: text("granted_by").references(() => user.id, { onDelete: "set null" }),
+    reason: text("reason"),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.roleKey] }), index("account_role_role_idx").on(table.roleKey)]
+);
+
+/** A permission allowed or denied to one Account directly, on top of its roles. */
+export const accountPermission = pgTable(
+  "account_permission",
+  {
+    accountId: text("account_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    resource: text("resource").notNull(),
+    effect: text("effect").$type<PermissionEffect>().notNull(),
+    conditions: jsonb("conditions").$type<PermissionConditions>(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    grantedBy: text("granted_by").references(() => user.id, { onDelete: "set null" }),
+    reason: text("reason"),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.action, table.resource] }),
+    check("account_permission_effect_check", sql`${table.effect} in ('allow', 'deny')`),
+  ]
+);
+
+/**
+ * One row, bumped in the same transaction as every policy write. Compiled abilities are cached per version, so a
+ * bump revokes on the next request; locking the row also serializes policy writes.
+ */
+export const authzVersion = pgTable(
+  "authz_version",
+  {
+    id: smallint("id").primaryKey().default(1),
+    version: bigint("version", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [check("authz_version_single_row", sql`${table.id} = 1`)]
+);
+
+/**
+ * Append-only: a trigger refuses UPDATE, DELETE and TRUNCATE. No foreign keys, so deleting an Account keeps the
+ * trail of what it did and what was done to it. A null actor is the system (bootstrap, expiry sweep).
+ */
+export const adminAudit = pgTable(
+  "admin_audit",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    actorId: text("actor_id"),
+    action: text("action").$type<AuditAction>().notNull(),
+    target: text("target"),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    reason: text("reason"),
+    requestId: text("request_id"),
+  },
+  (table) => [
+    index("admin_audit_at_idx").on(table.at),
+    index("admin_audit_actor_idx").on(table.actorId, table.at),
+    index("admin_audit_action_idx").on(table.action, table.at),
+  ]
+);
+
+/** An instance setting changed at runtime. A missing row means the env seed or the code default applies. */
+export const instanceSetting = pgTable("instance_setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  version: integer("version").notNull().default(1),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

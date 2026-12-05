@@ -120,7 +120,7 @@ export function runMoebooruSuite(site: Site) {
       expect(post).toMatchObject({
         id: `${site.id}:5000`,
         kind: "image",
-        rating: "s",
+        rating: "g",
         favCount: null,
         duration: null,
         width: 1200,

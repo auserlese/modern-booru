@@ -33,6 +33,7 @@ import {
 } from "./sources.dto";
 import { ExtrasService } from "./extras.service";
 import { SourcesService } from "./sources.service";
+import { Public } from "../authz/access";
 
 /** Documents each typed failure, so the generated client knows the status and body the UI will see. */
 export function ApiSourceErrors(...codes: ApiErrorCode[]) {
@@ -59,6 +60,7 @@ export const UPSTREAM_ERRORS: ApiErrorCode[] = [
 const REVERSE_SEARCH_LIMIT = { name: "reverse-search", max: 12, windowSeconds: 60, by: "viewer" } as const;
 
 @ApiTags("sources")
+@Public()
 @Controller("sources")
 export class SourcesController {
   constructor(@Inject(SourcesService) private readonly sources: SourcesService) {}
@@ -76,6 +78,7 @@ export class SourcesController {
  * siblings are never read as a bare id.
  */
 @ApiTags("posts")
+@Public()
 @Controller("posts")
 export class PostExtrasController {
   constructor(@Inject(ExtrasService) private readonly extras: ExtrasService) {}
@@ -124,6 +127,7 @@ export class PostExtrasController {
 }
 
 @ApiTags("pools")
+@Public()
 @Controller("pools")
 export class PoolsController {
   constructor(@Inject(ExtrasService) private readonly extras: ExtrasService) {}
@@ -158,6 +162,7 @@ export class PoolsController {
 }
 
 @ApiTags("posts")
+@Public()
 @Controller("posts")
 export class PostsController {
   constructor(@Inject(SourcesService) private readonly sources: SourcesService) {}
@@ -187,6 +192,7 @@ export class PostsController {
 }
 
 @ApiTags("tags")
+@Public()
 @Controller("tags")
 export class TagsController {
   constructor(@Inject(SourcesService) private readonly sources: SourcesService) {}

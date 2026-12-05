@@ -39,7 +39,7 @@ export function createSafebooruAdapter(client: UpstreamClient, origin: string) {
       info,
       query: safebooruQuery,
       origin,
-      safeTerms: "-rating:questionable -rating:explicit",
+      safeTerms: "-rating:sensitive -rating:questionable -rating:explicit",
       // Gelbooru 0.2 answers tags in XML only; its help lists `json` for posts.
       tags: "xml",
       depthLimit: null,

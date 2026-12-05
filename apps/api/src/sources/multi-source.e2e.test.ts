@@ -221,14 +221,14 @@ for (const entry of CASES) {
         (
           await server.inject({
             method: "GET",
-            url: `/posts?source=${entry.id}&q=${encodeURIComponent("scenery -tree rating:s order:score")}&limit=20`,
+            url: `/posts?source=${entry.id}&q=${encodeURIComponent("scenery -tree rating:g order:score")}&limit=20`,
           })
         ).json()
       );
 
       expect(page.applied.raw).toBe(false);
       expect(page.applied.upstream).not.toBe("");
-      expect(page.items.every((post) => post.rating === "s")).toBe(true);
+      expect(page.items.every((post) => post.rating === "g")).toBe(true);
       expect(page.tagCounts.some((tag) => tag.name === "tree")).toBe(false);
     });
 

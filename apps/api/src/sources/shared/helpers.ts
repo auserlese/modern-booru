@@ -55,14 +55,15 @@ export function decodeEntities(text: string): string {
   );
 }
 
-/** A rating word as a Source spells it, in our four letters. An unknown word counts as explicit, so Safe mode never lets it through. */
+/** A rating word as a Source spells it, in our four letters. A Source's `safe` is its general tier.  An unknown word counts as explicit, so Safe mode never lets it through. */
 export function ratingOf(word: string): Rating {
   switch (word.trim().toLowerCase()) {
     case "g":
     case "general":
       return "g";
-    case "s":
     case "safe":
+      return "g";
+    case "s":
     case "sensitive":
       return "s";
     case "q":

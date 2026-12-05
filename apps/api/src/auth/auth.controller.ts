@@ -7,6 +7,7 @@ import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
 import { type Auth, authLocation } from "./auth";
 import { AUTH } from "./tokens";
+import { Public } from "../authz/access";
 
 /**
  * Better Auth's own routes (`/auth/*`: sign-up, sign-in, sign-out, verify-email, reset-password...). Better Auth
@@ -14,6 +15,7 @@ import { AUTH } from "./tokens";
  * cookies and redirects included, is copied back. These routes are documented by Better Auth, not in our OpenAPI.
  */
 @ApiExcludeController()
+@Public()
 @Controller("auth")
 export class AuthController {
   private readonly location: ReturnType<typeof authLocation>;

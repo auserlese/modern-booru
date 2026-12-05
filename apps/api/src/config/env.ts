@@ -66,11 +66,8 @@ const envSchema = z.object({
   MEDIA_EXTRA_HOSTS: csv,
   /** Base URL, as imagor sees it, of the internal origin route. */
   MEDIA_ORIGIN_BASE_URL: z.string().min(1).default("http://host.docker.internal:3000/media/origin"),
-  /** Forces Safe mode for everyone, Accounts included. Off by default: an adult-confirmed Account may turn Safe mode off. */
-  SAFE_MODE_LOCKED: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
+  /** Verified Accounts with one of these addresses become owner on their next request, but only while the instance has no owner. */
+  ADMIN_EMAILS: csv.transform((emails) => emails.map((email) => email.toLowerCase())),
   /** Signs and encrypts Better Auth's tokens (ADR 0004). Generate with `openssl rand -base64 32`. */
   AUTH_SECRET: z.string().min(32),
   /** The API as the browser reaches it, scheme and path included. Emails link here, and an https URL makes cookies Secure. */

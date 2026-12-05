@@ -172,7 +172,7 @@ describe("e621 spelling", () => {
     expect(e621Text("~cat ~dog favs:>10 type:png order:favs")).toBe("~cat ~dog favcount:>10 filetype:png order:favcount");
     expect(e621Text("cat order:id")).toBe("cat order:id");
     expect(e621Text("cat order:score_asc")).toBe("cat order:score_asc");
-    expect(e621Text("rating:s,q cat")).toBe("-rating:e cat");
+    expect(e621Text("rating:g,q cat")).toBe("-rating:e cat");
     expect(e621Text("-rating:e cat")).toBe("-rating:e cat");
   });
 
@@ -191,11 +191,11 @@ describe("e621 spelling", () => {
     expect(result.ok && result.plan.local.length).toBe(2);
   });
 
-  it("has no general rating, so asking for it can only be answered here and matches nothing", () => {
-    const result = compile(q("cat rating:g"), e621Query);
+  it("has no sensitive rating, so asking for it can only be answered here and matches nothing", () => {
+    const result = compile(q("cat rating:s"), e621Query);
 
     expect(result.ok && result.plan.upstreamText).toBe("cat");
-    expect(result.ok && serialize({ terms: result.plan.local })).toBe("rating:g");
+    expect(result.ok && serialize({ terms: result.plan.local })).toBe("rating:s");
   });
 });
 
@@ -211,11 +211,11 @@ describe("Moebooru spelling", () => {
     expect(moebooruText("cat order:score_asc")).toBe("cat order:score_asc");
     expect(moebooruText("cat order:id")).toBe("cat order:id");
     expect(moebooruText("cat order:id_desc")).toBe("cat order:id_desc");
-    expect(moebooruText("rating:s,q cat")).toBe("-rating:explicit cat");
+    expect(moebooruText("rating:g,q cat")).toBe("-rating:explicit cat");
     expect(moebooruText("-rating:e,q")).toBe("-rating:questionable -rating:explicit");
   });
 
-  it("decides ~, favorites and general ratings here, and refuses an order nobody can do", () => {
+  it("decides ~, favorites and sensitive ratings here, and refuses an order nobody can do", () => {
     expect(moebooruText("~cat ~dog scenery")).toBe("scenery");
     expect(moebooruText("scenery favs:>3")).toBe("scenery");
     expect(compile(q("cat order:favs"), moebooruQuery)).toMatchObject({ ok: false });

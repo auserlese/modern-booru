@@ -15,7 +15,8 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ZodResponse } from "nestjs-zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { accountIdOf } from "./account-id";
 import { CollectionsService } from "./collections.service";
 import {
@@ -44,7 +45,7 @@ export class CollectionsController {
   constructor(@Inject(CollectionsService) private readonly collections: CollectionsService) {}
 
   @Get()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({
     operationId: "listCollections",
     summary: "The Account's Collections, Favorites first (made on first use)",
@@ -55,7 +56,7 @@ export class CollectionsController {
   }
 
   @Post()
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "createCollection", summary: "Create a Collection" })
   @ZodResponse({ status: 201, type: CollectionDto })
@@ -67,7 +68,7 @@ export class CollectionsController {
 
   // Declared before `:id`, which would otherwise swallow "membership".
   @Get("membership")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({
     operationId: "getMembership",
     summary:
@@ -79,7 +80,7 @@ export class CollectionsController {
   }
 
   @Patch(":id")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "renameCollection", summary: "Rename a Collection (not Favorites)" })
   @ZodResponse({ status: 200, type: CollectionDto })
@@ -96,7 +97,7 @@ export class CollectionsController {
 
   @Delete(":id")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({
     operationId: "deleteCollection",
@@ -109,7 +110,7 @@ export class CollectionsController {
   }
 
   @Get(":id/items")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @ApiOperation({
     operationId: "listCollectionItems",
     summary:
@@ -128,7 +129,7 @@ export class CollectionsController {
 
   @Post(":id/items/batch")
   @HttpCode(200)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({
     operationId: "batchCollectionItems",
@@ -147,7 +148,7 @@ export class CollectionsController {
   }
 
   @Put(":id/items/:postId")
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({
     operationId: "addCollectionItem",
@@ -162,7 +163,7 @@ export class CollectionsController {
 
   @Delete(":id/items/:postId")
   @HttpCode(204)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit(WRITE_LIMIT)
   @ApiOperation({ operationId: "removeCollectionItem", summary: "Remove a Post from a Collection" })
   @ApiResponse({ status: 404, type: PersonalErrorDto, description: "not_found" })

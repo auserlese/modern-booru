@@ -14,3 +14,5 @@ export * from "./taste";
 export * from "./history";
 export * from "./events";
 export * from "./storyboard";
+export * from "./authz";
+export * from "./instance-settings";

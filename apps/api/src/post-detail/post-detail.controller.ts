@@ -7,10 +7,12 @@ import { CurrentViewer, type Viewer } from "../auth/viewer";
 import { PostParamsDto } from "../sources/sources.dto";
 import { ApiSourceErrors, UPSTREAM_ERRORS } from "../sources/sources.controller";
 import { PostDetailService } from "./post-detail.service";
+import { Public } from "../authz/access";
 
 class PostDetailDto extends createZodDto(postDetailSchema) {}
 
 @ApiTags("posts")
+@Public()
 @Controller("posts")
 export class PostDetailController {
   constructor(@Inject(PostDetailService) private readonly detail: PostDetailService) {}

@@ -6,6 +6,7 @@ import {
   type Post,
   type SourceId,
   TASTE_MIN_LIKES,
+  safeRatings,
   type TasteProfile,
   type TasteTag,
   forYouItemSchema,
@@ -374,7 +375,7 @@ export class TasteService {
           eq(collections.kind, "favorites"),
           eq(collectionItems.status, "live"),
           sql`${collectionItems.snapshot}->>'source' = ${source}`,
-          safe ? sql`${collectionItems.snapshot}->>'rating' in ('g', 's')` : sql`true`
+          safe ? sql`${collectionItems.snapshot}->>'rating' in (${sql.join(safeRatings.map((rating) => sql`${rating}`), sql`, `)})` : sql`true`
         )
       )
       .orderBy(desc(collectionItems.addedAt))
@@ -416,7 +417,7 @@ export class TasteService {
       .orderBy(desc(max(postActions.updatedAt)));
     const safe = await this.sources.isSafe(viewer);
     const visible = (post: Post | null): post is Post =>
-      post?.blacklistedBy === null && (!safe || post.rating === "g" || post.rating === "s");
+      post?.blacklistedBy === null && (!safe || safeRatings.includes(post.rating));
     const posts: Post[] = [];
     const ids = rows.slice(0, limit).map((row) => row.postId);
 

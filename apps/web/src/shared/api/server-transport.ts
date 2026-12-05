@@ -7,6 +7,9 @@ export function registerServerRequestContext(read: () => ServerRequestContext | 
   context = read;
 }
 
+/** The visitor whose request the server is answering, or undefined in the browser. */
+export const serverRequestContext = (): ServerRequestContext | undefined => context?.();
+
 const API_PREFIX = "/api";
 
 /**

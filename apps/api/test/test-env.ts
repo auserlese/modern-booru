@@ -23,7 +23,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     MEDIA_ORIGIN_SOURCES: [],
     MEDIA_EXTRA_HOSTS: [],
     MEDIA_ORIGIN_BASE_URL: "http://api.internal/media/origin",
-    SAFE_MODE_LOCKED: false,
+    ADMIN_EMAILS: [],
     AUTH_SECRET: "test-auth-secret-0123456789abcdef0123456789",
     AUTH_PUBLIC_URL: "http://localhost:5173/api",
     AUTH_RATE_LIMIT: false,

@@ -1,22 +1,18 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
 import { fromNodeHeaders } from "better-auth/node";
 
+import { OwnerBootstrap } from "../authz/owner-bootstrap";
 import { sessionIdOf } from "../credentials/credential-cookie";
-import { SourceError } from "../sources/errors";
 import type { Auth } from "./auth";
 import { AUTH } from "./tokens";
-import { REQUIRE_SESSION, type ViewerRequest } from "./viewer";
+import type { ViewerRequest } from "./viewer";
 
-/**
- * Resolves the Better Auth session cookie into `request.viewer` on every request. A route is anonymous-friendly
- * unless it carries `@RequireSession()`.
- */
+/** Resolves the Better Auth session cookie into `request.viewer` on every request. What the viewer may do is the AuthzGuard's call. */
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
     @Inject(AUTH) private readonly auth: Auth,
-    @Inject(Reflector) private readonly reflector: Reflector
+    @Inject(OwnerBootstrap) private readonly bootstrap: OwnerBootstrap
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -25,24 +21,22 @@ export class SessionGuard implements CanActivate {
     const credentialSession = sessionIdOf(request.headers.cookie);
 
     if (credentialSession) {
-      request.viewer = { account: null, credentialSession };
+      request.viewer = { account: null, credentialSession, signedInAt: null };
     }
 
     if (request.headers.cookie) {
       const session = await this.auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
 
       if (session) {
-        const { id, email, username } = session.user;
+        const { id, email, username, emailVerified } = session.user;
 
+        await this.bootstrap.consider({ id, email, emailVerified });
         request.viewer = {
           account: { id, email, username: username ?? email },
           credentialSession,
+          signedInAt: session.session.createdAt,
         };
       }
-    }
-
-    if (!request.viewer?.account && this.reflector.get<boolean>(REQUIRE_SESSION, context.getHandler())) {
-      throw new SourceError("unauthorized", "Log in to do this.");
     }
 
     return true;

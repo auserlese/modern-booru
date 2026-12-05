@@ -3,7 +3,8 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ZodResponse } from "nestjs-zod";
 
 import { UserRateLimit } from "../auth/user-rate-limit";
-import { CurrentViewer, RequireSession, type Viewer } from "../auth/viewer";
+import { CurrentViewer, type Viewer } from "../auth/viewer";
+import { Authorize } from "../authz/access";
 import { SourceError } from "../sources/errors";
 import { accountIdOf } from "./account-id";
 import { BlacklistService } from "./blacklist.service";
@@ -21,7 +22,7 @@ export class ImportController {
 
   @Post("local")
   @HttpCode(200)
-  @RequireSession()
+  @Authorize("use", "personal-data")
   @UserRateLimit({ name: "import", max: 30, windowSeconds: 60 })
   @ApiOperation({
     operationId: "importLocalData",

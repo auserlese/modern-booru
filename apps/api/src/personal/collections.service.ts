@@ -614,7 +614,7 @@ export class CollectionsService {
           ids.map((id) => sql`${id}::uuid`),
           sql`, `
         )})
-          ${safe ? sql`and snapshot->>'rating' in ('g', 's')` : sql``}
+          ${safe ? sql`and snapshot->>'rating' in (${sql.join(safeRatings.map((rating) => sql`${rating}`), sql`, `)})` : sql``}
       ) ranked where rn <= 4 order by collection_id, rn`);
 
     for (const row of rows.rows) {

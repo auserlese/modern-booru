@@ -26,11 +26,43 @@ export const zMeDtoOutput = z.object({
             translationNotes: z.boolean().default(true),
             visitedMarks: z.boolean().default(true),
             hoverPeek: z.boolean().default(true),
-            animateGifsOnHover: z.boolean().default(false)
+            animateGifsOnHover: z.boolean().default(false),
+            autoplayVideos: z.boolean().default(true)
         }),
         initialized: z.boolean(),
         safeModeLocked: z.boolean()
-    }).nullable()
+    }).nullable(),
+    permissions: z.object({
+        version: z.int().gte(0).lte(9007199254740991),
+        rules: z.array(z.object({
+            action: z.enum([
+                'use',
+                'view-unrestricted',
+                'refresh',
+                'read',
+                'write',
+                'assign',
+                'assign-owner',
+                'grant'
+            ]),
+            subject: z.enum([
+                'personal-data',
+                'content',
+                'catalog',
+                'settings',
+                'account',
+                'role',
+                'permission',
+                'audit'
+            ]),
+            inverted: z.boolean().optional(),
+            conditions: z.record(z.string(), z.union([
+                z.string(),
+                z.number(),
+                z.boolean()
+            ])).optional()
+        }))
+    })
 });
 
 export const zAccountErrorDto = z.object({
@@ -55,7 +87,8 @@ export const zAccountErrorDto = z.object({
         'unsupported_capability',
         'saving_unavailable',
         'upstream_rejected',
-        'reverse_search_unavailable'
+        'reverse_search_unavailable',
+        'step_up_required'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -79,7 +112,8 @@ export const zPreferencesDto = z.object({
     translationNotes: z.boolean().optional().default(true),
     visitedMarks: z.boolean().optional().default(true),
     hoverPeek: z.boolean().optional().default(true),
-    animateGifsOnHover: z.boolean().optional().default(false)
+    animateGifsOnHover: z.boolean().optional().default(false),
+    autoplayVideos: z.boolean().optional().default(true)
 });
 
 export const zPreferencesStateDtoOutput = z.object({
@@ -100,7 +134,8 @@ export const zPreferencesStateDtoOutput = z.object({
         translationNotes: z.boolean().default(true),
         visitedMarks: z.boolean().default(true),
         hoverPeek: z.boolean().default(true),
-        animateGifsOnHover: z.boolean().default(false)
+        animateGifsOnHover: z.boolean().default(false),
+        autoplayVideos: z.boolean().default(true)
     }),
     initialized: z.boolean(),
     safeModeLocked: z.boolean()
@@ -132,7 +167,8 @@ export const zPersonalErrorDto = z.object({
         'unsupported_capability',
         'saving_unavailable',
         'upstream_rejected',
-        'reverse_search_unavailable'
+        'reverse_search_unavailable',
+        'step_up_required'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -274,7 +310,8 @@ export const zApiErrorDto = z.object({
         'unsupported_capability',
         'saving_unavailable',
         'upstream_rejected',
-        'reverse_search_unavailable'
+        'reverse_search_unavailable',
+        'step_up_required'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -1030,7 +1067,8 @@ export const zErrorDto = z.object({
         'unsupported_capability',
         'saving_unavailable',
         'upstream_rejected',
-        'reverse_search_unavailable'
+        'reverse_search_unavailable',
+        'step_up_required'
     ]),
     message: z.string(),
     retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
@@ -1070,7 +1108,8 @@ export const zPostActionsMapDtoOutput = z.object({
                     'unsupported_capability',
                     'saving_unavailable',
                     'upstream_rejected',
-                    'reverse_search_unavailable'
+                    'reverse_search_unavailable',
+                    'step_up_required'
                 ]).nullable()
             })
         }).nullable(),
@@ -1109,7 +1148,8 @@ export const zPostActionsMapDtoOutput = z.object({
                     'unsupported_capability',
                     'saving_unavailable',
                     'upstream_rejected',
-                    'reverse_search_unavailable'
+                    'reverse_search_unavailable',
+                    'step_up_required'
                 ]).nullable()
             })
         }).nullable()
@@ -1154,7 +1194,8 @@ export const zSyncDtoOutput = z.object({
         'unsupported_capability',
         'saving_unavailable',
         'upstream_rejected',
-        'reverse_search_unavailable'
+        'reverse_search_unavailable',
+        'step_up_required'
     ]).nullable()
 });
 
@@ -1229,7 +1270,8 @@ export const zHistoryEventDto = z.object({
             'unsupported_capability',
             'saving_unavailable',
             'upstream_rejected',
-            'reverse_search_unavailable'
+            'reverse_search_unavailable',
+            'step_up_required'
         ]).nullable()
     })
 });
@@ -1289,7 +1331,8 @@ export const zHistoryListDtoOutput = z.object({
             'unsupported_capability',
             'saving_unavailable',
             'upstream_rejected',
-            'reverse_search_unavailable'
+            'reverse_search_unavailable',
+            'step_up_required'
         ]).nullable()
     }))
 });
@@ -1344,7 +1387,8 @@ export const zHistoryStatusDtoOutput = z.object({
         'unsupported_capability',
         'saving_unavailable',
         'upstream_rejected',
-        'reverse_search_unavailable'
+        'reverse_search_unavailable',
+        'step_up_required'
     ]).nullable()
 });
 
@@ -1518,7 +1562,8 @@ export const zCollectionItemPageDtoOutput = z.object({
                 'unsupported_capability',
                 'saving_unavailable',
                 'upstream_rejected',
-                'reverse_search_unavailable'
+                'reverse_search_unavailable',
+                'step_up_required'
             ]).nullable()
         }).nullable()
     })),
@@ -1650,7 +1695,8 @@ export const zCollectionItemDtoOutput = z.object({
             'unsupported_capability',
             'saving_unavailable',
             'upstream_rejected',
-            'reverse_search_unavailable'
+            'reverse_search_unavailable',
+            'step_up_required'
         ]).nullable()
     }).nullable()
 });
@@ -1859,7 +1905,8 @@ export const zPostDetailDtoOutput = z.object({
                         'unsupported_capability',
                         'saving_unavailable',
                         'upstream_rejected',
-                        'reverse_search_unavailable'
+                        'reverse_search_unavailable',
+                        'step_up_required'
                     ]).nullable()
                 })
             }).nullable(),
@@ -1898,7 +1945,8 @@ export const zPostDetailDtoOutput = z.object({
                         'unsupported_capability',
                         'saving_unavailable',
                         'upstream_rejected',
-                        'reverse_search_unavailable'
+                        'reverse_search_unavailable',
+                        'step_up_required'
                     ]).nullable()
                 })
             }).nullable()
@@ -2547,6 +2595,211 @@ export const zStoryboardDtoOutput = z.union([
     })
 ]);
 
+export const zAdminErrorDto = z.object({
+    code: z.enum([
+        'upstream_rate_limited',
+        'upstream_unavailable',
+        'upstream_timeout',
+        'tag_limit_exceeded',
+        'invalid_query',
+        'unsupported_query',
+        'not_found',
+        'invalid_cursor',
+        'unknown_source',
+        'credentials_required',
+        'credentials_unsupported',
+        'forbidden',
+        'unauthorized',
+        'adult_confirmation_required',
+        'too_many_requests',
+        'conflict',
+        'limit_reached',
+        'unsupported_capability',
+        'saving_unavailable',
+        'upstream_rejected',
+        'reverse_search_unavailable',
+        'step_up_required'
+    ]),
+    message: z.string(),
+    retryAfterSeconds: z.int().gt(0).lte(9007199254740991).optional(),
+    terms: z.array(z.string()).optional()
+});
+
+export const zAdminUserPageDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string(),
+        username: z.string(),
+        email: z.string(),
+        emailVerified: z.boolean(),
+        createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        roles: z.array(z.object({
+            role: z.string(),
+            expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+            grantedBy: z.string().nullable(),
+            reason: z.string().nullable(),
+            grantedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+        })),
+        grants: z.array(z.object({
+            permission: z.enum([
+                'personal-data:use',
+                'content:view-unrestricted',
+                'catalog:refresh',
+                'settings:read',
+                'settings:write',
+                'account:read',
+                'role:read',
+                'role:assign',
+                'role:assign-owner',
+                'permission:grant',
+                'audit:read'
+            ]),
+            effect: z.enum(['allow', 'deny']),
+            expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+            grantedBy: z.string().nullable(),
+            reason: z.string().nullable(),
+            grantedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+        }))
+    })),
+    page: z.int().gte(-9007199254740991).lte(9007199254740991),
+    pageSize: z.int().gte(-9007199254740991).lte(9007199254740991),
+    total: z.int().gte(-9007199254740991).lte(9007199254740991)
+});
+
+export const zAssignRoleDto = z.object({
+    expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/).nullish().default(null),
+    reason: z.string().min(1).max(500)
+});
+
+export const zAdminUserDtoOutput = z.object({
+    id: z.string(),
+    username: z.string(),
+    email: z.string(),
+    emailVerified: z.boolean(),
+    createdAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+    roles: z.array(z.object({
+        role: z.string(),
+        expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        grantedBy: z.string().nullable(),
+        reason: z.string().nullable(),
+        grantedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+    })),
+    grants: z.array(z.object({
+        permission: z.enum([
+            'personal-data:use',
+            'content:view-unrestricted',
+            'catalog:refresh',
+            'settings:read',
+            'settings:write',
+            'account:read',
+            'role:read',
+            'role:assign',
+            'role:assign-owner',
+            'permission:grant',
+            'audit:read'
+        ]),
+        effect: z.enum(['allow', 'deny']),
+        expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        grantedBy: z.string().nullable(),
+        reason: z.string().nullable(),
+        grantedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/)
+    }))
+});
+
+export const zGrantPermissionDto = z.object({
+    effect: z.enum(['allow', 'deny']),
+    expiresAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/).nullish().default(null),
+    reason: z.string().min(1).max(500)
+});
+
+export const zAdminRoleListDtoOutput = z.object({
+    items: z.array(z.object({
+        key: z.string(),
+        name: z.string(),
+        system: z.boolean(),
+        permissions: z.array(z.object({
+            permission: z.enum([
+                'personal-data:use',
+                'content:view-unrestricted',
+                'catalog:refresh',
+                'settings:read',
+                'settings:write',
+                'account:read',
+                'role:read',
+                'role:assign',
+                'role:assign-owner',
+                'permission:grant',
+                'audit:read'
+            ]),
+            effect: z.enum(['allow', 'deny']),
+            conditions: z.record(z.string(), z.union([
+                z.string().max(200),
+                z.number(),
+                z.boolean()
+            ])).nullable()
+        })),
+        holders: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+    }))
+});
+
+export const zAuditPageDtoOutput = z.object({
+    items: z.array(z.object({
+        id: z.string(),
+        at: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
+        actorId: z.string().nullable(),
+        actorUsername: z.string().nullable(),
+        action: z.enum([
+            'role.assign',
+            'role.revoke',
+            'permission.grant',
+            'permission.revoke',
+            'setting.write',
+            'grant.expire',
+            'owner.bootstrap',
+            'access.denied'
+        ]),
+        target: z.string().nullable(),
+        before: z.unknown(),
+        after: z.unknown(),
+        reason: z.string().nullable(),
+        requestId: z.string().nullable()
+    })),
+    nextCursor: z.string().nullable()
+});
+
+export const zSettingListDtoOutput = z.object({
+    items: z.array(z.object({
+        key: z.enum(['safeMode.locked']),
+        value: z.unknown(),
+        source: z.enum([
+            'database',
+            'env',
+            'default'
+        ]),
+        version: z.int().gte(0).lte(9007199254740991),
+        updatedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+        updatedBy: z.string().nullable()
+    }))
+});
+
+export const zPutSettingDto = z.object({
+    value: z.unknown(),
+    version: z.int().gte(0).lte(9007199254740991),
+    reason: z.string().min(1).max(500).optional()
+});
+
+export const zSettingStateDtoOutput = z.object({
+    key: z.enum(['safeMode.locked']),
+    value: z.unknown(),
+    source: z.enum([
+        'database',
+        'env',
+        'default'
+    ]),
+    version: z.int().gte(0).lte(9007199254740991),
+    updatedAt: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/).nullable(),
+    updatedBy: z.string().nullable()
+});
+
 export const zGetMeResponse = zMeDtoOutput;
 
 export const zPutPreferencesBody = zPreferencesDto;
@@ -3026,3 +3279,105 @@ export const zEnsureStoryboardPath = z.object({
 });
 
 export const zEnsureStoryboardResponse = zStoryboardDtoOutput;
+
+export const zAdminListUsersQuery = z.object({
+    q: z.string().max(100).optional(),
+    page: z.int().gte(1).lte(9007199254740991).optional().default(1),
+    pageSize: z.int().gte(1).lte(100).optional().default(25)
+});
+
+export const zAdminListUsersResponse = zAdminUserPageDtoOutput;
+
+export const zAdminRevokeRolePath = z.object({
+    id: z.string().min(1).max(100),
+    role: z.string().min(1).max(64)
+});
+
+export const zAdminRevokeRoleQuery = z.object({
+    reason: z.string().min(1).max(500).optional()
+});
+
+export const zAdminRevokeRoleResponse = zAdminUserDtoOutput;
+
+export const zAdminAssignRoleBody = zAssignRoleDto;
+
+export const zAdminAssignRolePath = z.object({
+    id: z.string().min(1).max(100),
+    role: z.string().min(1).max(64)
+});
+
+export const zAdminAssignRoleResponse = zAdminUserDtoOutput;
+
+export const zAdminRevokePermissionPath = z.object({
+    id: z.string().min(1).max(100),
+    permission: z.enum([
+        'personal-data:use',
+        'content:view-unrestricted',
+        'catalog:refresh',
+        'settings:read',
+        'settings:write',
+        'account:read',
+        'role:read',
+        'role:assign',
+        'role:assign-owner',
+        'permission:grant',
+        'audit:read'
+    ])
+});
+
+export const zAdminRevokePermissionQuery = z.object({
+    reason: z.string().min(1).max(500).optional()
+});
+
+export const zAdminRevokePermissionResponse = zAdminUserDtoOutput;
+
+export const zAdminGrantPermissionBody = zGrantPermissionDto;
+
+export const zAdminGrantPermissionPath = z.object({
+    id: z.string().min(1).max(100),
+    permission: z.enum([
+        'personal-data:use',
+        'content:view-unrestricted',
+        'catalog:refresh',
+        'settings:read',
+        'settings:write',
+        'account:read',
+        'role:read',
+        'role:assign',
+        'role:assign-owner',
+        'permission:grant',
+        'audit:read'
+    ])
+});
+
+export const zAdminGrantPermissionResponse = zAdminUserDtoOutput;
+
+export const zAdminListRolesResponse = zAdminRoleListDtoOutput;
+
+export const zAdminListAuditQuery = z.object({
+    actor: z.string().max(100).optional(),
+    action: z.enum([
+        'role.assign',
+        'role.revoke',
+        'permission.grant',
+        'permission.revoke',
+        'setting.write',
+        'grant.expire',
+        'owner.bootstrap',
+        'access.denied'
+    ]).optional(),
+    cursor: z.string().regex(/^\d+$/).optional(),
+    limit: z.int().gte(1).lte(100).optional().default(50)
+});
+
+export const zAdminListAuditResponse = zAuditPageDtoOutput;
+
+export const zAdminListSettingsResponse = zSettingListDtoOutput;
+
+export const zAdminPutSettingBody = zPutSettingDto;
+
+export const zAdminPutSettingPath = z.object({
+    key: z.enum(['safeMode.locked'])
+});
+
+export const zAdminPutSettingResponse = zSettingStateDtoOutput;

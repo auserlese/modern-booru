@@ -143,12 +143,12 @@ describe("e621 adapter", () => {
     expect(await adapter().getTag("felid")).toMatchObject({ category: "general" });
   });
 
-  it("has no general rating: the Source's safe is ours s, and a post carries sizes, score and favorites", async () => {
+  it("has no general rating: the Source's safe is ours g, and a post carries sizes, score and favorites", async () => {
     const [post] = (await adapter().listPosts({ query: "id:5000", cursor: null, limit: 1, safe: false })).items;
 
     expect(post).toMatchObject({
       id: "e621:5000",
-      rating: "s",
+      rating: "g",
       score: 0,
       favCount: 1,
       width: 1200,

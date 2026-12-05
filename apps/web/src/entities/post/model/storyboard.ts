@@ -2,20 +2,12 @@ import type { Storyboard } from "~/shared/api";
 
 export type StoryboardReady = Extract<Storyboard, { status: "ready" }>;
 
-/** Where the scrub preview gets its picture: the prebuilt sprite, or the live second video that is always there to fall back on. */
-export type PreviewSource =
-  | { kind: "sprite"; storyboard: StoryboardReady }
-  | { kind: "video"; src: string; aspect: number };
-
 /** The sprite is used only once it is ready and has finished loading, so a hover never paints an empty frame. */
-export function previewSource(
+export function readyStoryboard(
   answer: Storyboard | undefined,
-  loadedSprite: string | null,
-  video: { src: string; aspect: number }
-): PreviewSource {
-  return answer?.status === "ready" && answer.sprite.url === loadedSprite
-    ? { kind: "sprite", storyboard: answer }
-    : { kind: "video", ...video };
+  loadedSprite: string | null
+): StoryboardReady | null {
+  return answer?.status === "ready" && answer.sprite.url === loadedSprite ? answer : null;
 }
 
 /** The frame for second `at` is tile `min(count - 1, floor(at / interval))`. */

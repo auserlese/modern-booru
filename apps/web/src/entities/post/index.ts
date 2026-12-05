@@ -7,7 +7,8 @@ export {
   similarQuery,
 } from "./api/post-extras-queries";
 export { postTitle } from "./model/title";
-export { fallbackOf, srcSetOf } from "./model/srcset";
+export { preloadPostMedia } from "./model/preload";
+export { fallbackOf, previewOf, srcSetOf } from "./model/srcset";
 export { KindMark } from "./ui/KindMark";
 export { PostThumb } from "./ui/PostThumb";
 export { PostImage } from "./ui/PostImage";

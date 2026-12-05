@@ -1,8 +1,9 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { usePreferences } from "~/entities/account";
+import { postDetailQuery, preloadPostMedia } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
 import { Comments } from "~/features/comments";
 import { useFavorites } from "~/features/favorites";
@@ -44,6 +45,7 @@ export function PostDetail({
   /** Extra content in a full-width row at the bottom of the dialog (the Pool strip). */
   footer?: React.ReactNode;
 }) {
+  const client = useQueryClient();
   const postResult = usePostDetail(postId);
   const sources = useQuery(sourcesQuery);
   const post = postResult.data?.post;
@@ -55,12 +57,63 @@ export function PostDetail({
   const capture = useCapture();
   const viewedId = post?.id;
   const viewedSource = post?.source;
+  const [settledId, setSettledId] = useState<string | null>(null);
+  const imageReady =
+    post !== undefined &&
+    !postResult.isPlaceholderData &&
+    (post.kind !== "image" || settledId === post.id);
 
   useEffect(() => {
     if (viewedId !== undefined && viewedSource !== undefined) {
       capture("post:post_view", { source_id: viewedSource });
     }
   }, [capture, viewedId, viewedSource]);
+
+  useEffect(() => {
+    if (!imageReady) {
+      return undefined;
+    }
+
+    const targets = [neighbors.next, neighbors.previous].filter((id): id is string => id !== null);
+
+    if (targets.length === 0) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      for (const neighborId of targets) {
+        if (cancelled) {
+          return;
+        }
+
+        const query = postDetailQuery(client, neighborId);
+
+        try {
+          // Sequential: warm `next` before `previous` so stepping forward is never slowed down.
+          // oxlint-disable-next-line no-await-in-loop
+          await client.prefetchQuery(query);
+        } catch {
+          continue;
+        }
+
+        if (cancelled) {
+          return;
+        }
+
+        const detail = client.getQueryData(query.queryKey);
+
+        if (detail) {
+          preloadPostMedia(detail.post);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client, imageReady, neighbors.next, neighbors.previous]);
   const notesSupported = capabilities.includes("notes");
   const [notesOn, setNotesOn] = useState(preferences.translationNotes);
   const [reverseOpen, setReverseOpen] = useState(false);
@@ -110,142 +163,147 @@ export function PostDetail({
           </Dialog.Title>
 
           <div className="relative flex min-h-0 flex-1 flex-col lg:contents">
-          <div className="flex min-h-0 flex-1 flex-col lg:col-start-1 lg:row-start-1">
-            {post ? (
-              <ErrorBoundary
-                sourceName={sourceName}
-                resetKey={post.id}
-                className="m-auto"
-              >
-                <PostStage
-                  post={post}
-                  notes={notes}
-                  notesSupported={notesSupported}
-                  sourceName={sourceName}
-                  notesOn={notesOn}
-                  onToggleNotes={() => {
-                    setNotesOn(!notesOn);
-                  }}
-                  neighbors={neighbors}
-                  onNavigate={onNavigate}
-                />
-              </ErrorBoundary>
-            ) : postResult.isError ? (
-              <ErrorState
-                error={postResult.error}
-                sourceName={sourceName}
-                onRetry={() => void postResult.refetch()}
-              />
-            ) : (
-              <Spinner label={m.detail_loading()} />
-            )}
-          </div>
-
-          <InfoSheet>
-            {post ? (
-              <>
+            <div className="flex min-h-0 flex-1 flex-col lg:col-start-1 lg:row-start-1">
+              {post ? (
                 <ErrorBoundary
                   sourceName={sourceName}
                   resetKey={post.id}
+                  className="m-auto"
                 >
-                  <TitleBlock post={post} />
-                  <StatsStrip
+                  <PostStage
                     post={post}
-                    notes={notesSupported ? notes : null}
-                  />
-                </ErrorBoundary>
-                <ErrorBoundary
-                  sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  <PostActions
-                    post={post}
-                    supported={capabilities}
+                    notes={notes}
+                    notesSupported={notesSupported}
                     sourceName={sourceName}
-                    ready={!postResult.isPlaceholderData}
-                    reverseOpen={reverseOpen}
-                    onToggleReverse={() => {
-                      setReverseOpen(!reverseOpen);
+                    notesOn={notesOn}
+                    onToggleNotes={() => {
+                      setNotesOn(!notesOn);
+                    }}
+                    neighbors={neighbors}
+                    onNavigate={onNavigate}
+                    onImageLoad={() => {
+                      if (!postResult.isPlaceholderData) {
+                        setSettledId(post.id);
+                      }
                     }}
                   />
                 </ErrorBoundary>
-                <ErrorBoundary
+              ) : postResult.isError ? (
+                <ErrorState
+                  error={postResult.error}
                   sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  {reverseOpen ? <ReversePanel postId={post.id} /> : null}
-                </ErrorBoundary>
-                <ErrorBoundary
-                  sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  {postResult.isPlaceholderData ? (
-                    <Skeleton
-                      aria-hidden
-                      className="h-32 w-full rounded-md"
+                  onRetry={() => void postResult.refetch()}
+                />
+              ) : (
+                <Spinner label={m.detail_loading()} />
+              )}
+            </div>
+
+            <InfoSheet>
+              {post ? (
+                <>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    <TitleBlock post={post} />
+                    <StatsStrip
+                      post={post}
+                      notes={notesSupported ? notes : null}
                     />
-                  ) : post.tags.length === 0 ? (
-                    <p className="text-muted-foreground">{m.detail_tags_none()}</p>
-                  ) : (
-                    <TagRail
-                      source={post.source}
+                  </ErrorBoundary>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    <PostActions
+                      post={post}
+                      supported={capabilities}
                       sourceName={sourceName}
-                      tags={post.tags}
+                      ready={!postResult.isPlaceholderData}
+                      reverseOpen={reverseOpen}
+                      onToggleReverse={() => {
+                        setReverseOpen(!reverseOpen);
+                      }}
                     />
-                  )}
-                </ErrorBoundary>
-                <ErrorBoundary
-                  sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  {postResult.isPlaceholderData ? (
-                    <Skeleton
-                      aria-hidden
-                      className="h-44 w-full rounded-md"
+                  </ErrorBoundary>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    {reverseOpen ? <ReversePanel postId={post.id} /> : null}
+                  </ErrorBoundary>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    {postResult.isPlaceholderData ? (
+                      <Skeleton
+                        aria-hidden
+                        className="h-32 w-full rounded-md"
+                      />
+                    ) : post.tags.length === 0 ? (
+                      <p className="text-muted-foreground">{m.detail_tags_none()}</p>
+                    ) : (
+                      <TagRail
+                        source={post.source}
+                        sourceName={sourceName}
+                        tags={post.tags}
+                      />
+                    )}
+                  </ErrorBoundary>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    {postResult.isPlaceholderData ? (
+                      <Skeleton
+                        aria-hidden
+                        className="h-44 w-full rounded-md"
+                      />
+                    ) : (
+                      <DetailsList
+                        post={post}
+                        sourceName={sourceName}
+                      />
+                    )}
+                  </ErrorBoundary>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    <SimilarPosts
+                      post={post}
+                      supported={capabilities.includes("similar")}
+                      sourceName={sourceName}
+                      hrefFor={hrefFor}
                     />
-                  ) : (
-                    <DetailsList
+                  </ErrorBoundary>
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={post.id}
+                  >
+                    <MoreFromArtist
                       post={post}
                       sourceName={sourceName}
+                      hrefFor={hrefFor}
                     />
-                  )}
-                </ErrorBoundary>
-                <ErrorBoundary
-                  sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  <SimilarPosts
-                    post={post}
-                    supported={capabilities.includes("similar")}
+                  </ErrorBoundary>
+                  <ErrorBoundary
                     sourceName={sourceName}
-                    hrefFor={hrefFor}
-                  />
-                </ErrorBoundary>
-                <ErrorBoundary
-                  sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  <MoreFromArtist
-                    post={post}
-                    sourceName={sourceName}
-                    hrefFor={hrefFor}
-                  />
-                </ErrorBoundary>
-                <ErrorBoundary
-                  sourceName={sourceName}
-                  resetKey={post.id}
-                >
-                  {source ? (
-                    <Comments
-                      key={post.id}
-                      postId={post.id}
-                      source={source}
-                    />
-                  ) : null}
-                </ErrorBoundary>
-              </>
-            ) : null}
-          </InfoSheet>
+                    resetKey={post.id}
+                  >
+                    {source ? (
+                      <Comments
+                        key={post.id}
+                        postId={post.id}
+                        source={source}
+                      />
+                    ) : null}
+                  </ErrorBoundary>
+                </>
+              ) : null}
+            </InfoSheet>
           </div>
 
           {footer ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { previewSource, tileIndex, tileStyle, type StoryboardReady } from "./storyboard";
+import { readyStoryboard, tileIndex, tileStyle, type StoryboardReady } from "./storyboard";
 
 const ready: StoryboardReady = {
   status: "ready",
@@ -31,14 +31,12 @@ describe("tileStyle", () => {
   });
 });
 
-describe("previewSource", () => {
-  const video = { src: "/v", aspect: 1.5 };
-
-  it("uses the sprite only when ready and loaded", () => {
-    expect(previewSource(ready, "/s.webp", video).kind).toBe("sprite");
-    expect(previewSource(ready, null, video).kind).toBe("video");
-    expect(previewSource({ status: "pending" }, null, video).kind).toBe("video");
-    expect(previewSource({ status: "unavailable" }, null, video).kind).toBe("video");
-    expect(previewSource(undefined, null, video).kind).toBe("video");
+describe("readyStoryboard", () => {
+  it("returns the storyboard only when ready and its sprite has loaded", () => {
+    expect(readyStoryboard(ready, "/s.webp")).toBe(ready);
+    expect(readyStoryboard(ready, null)).toBeNull();
+    expect(readyStoryboard({ status: "pending" }, null)).toBeNull();
+    expect(readyStoryboard({ status: "unavailable" }, null)).toBeNull();
+    expect(readyStoryboard(undefined, null)).toBeNull();
   });
 });

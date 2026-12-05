@@ -3,7 +3,7 @@ import { LuChevronLeft, LuChevronRight, LuX } from "react-icons/lu";
 
 import { usePreferences } from "~/entities/account";
 import { NoteOverlay } from "~/entities/note";
-import { BlurCover, PostImage, PostMedia } from "~/entities/post";
+import { BlurCover, PostImage, PostMedia, previewOf } from "~/entities/post";
 import { ZoomStage } from "~/features/zoom-stage";
 import type { Note, Post } from "~/shared/api";
 import { m } from "~/shared/i18n";
@@ -64,6 +64,7 @@ export function PostStage({
   onToggleNotes,
   neighbors,
   onNavigate,
+  onImageLoad,
 }: {
   post: Post;
   notes: readonly Note[];
@@ -73,10 +74,11 @@ export function PostStage({
   onToggleNotes: () => void;
   neighbors: Neighbors;
   onNavigate: (id: string) => void;
+  onImageLoad?: () => void;
 }) {
+  const { preferences } = usePreferences();
   const notesTitle = !notesSupported
     ? m.capability_unsupported({ source: sourceName })
-  const { preferences } = usePreferences();
     : notes.length === 0
       ? m.notes_none()
       : undefined;
@@ -148,9 +150,11 @@ export function PostStage({
                   alt={m.post_alt({ id: post.sourceId })}
                   renditions={post.renditions.display}
                   avif={post.renditions.displayAvif}
+                  preview={previewOf(post)}
                   placeholder={post.renditions.placeholder}
                   sizes={scale > 1.5 ? "100vw" : `${Math.round(box.width)}px`}
                   eager
+                  onLoad={onImageLoad}
                   className="size-full"
                   imgClassName="size-full object-contain"
                   morph

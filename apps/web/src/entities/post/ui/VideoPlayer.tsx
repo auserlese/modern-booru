@@ -21,7 +21,7 @@ import { Tip } from "~/shared/ui/components/Tip";
 
 import { storyboardQuery } from "../api/storyboard-queries";
 import { fallbackOf } from "../model/srcset";
-import { previewSource, tileStyle, type PreviewSource } from "../model/storyboard";
+import { readyStoryboard, tileStyle, type StoryboardReady } from "../model/storyboard";
 import { videoSrc } from "../model/video-src";
 
 const PREVIEW_WIDTH = 168;
@@ -62,52 +62,14 @@ function Control({
   );
 }
 
-/** The preview as a second, silent video parked on the second under the pointer. The fallback when no sprite is ready. */
-function LiveFrame({ src, at, aspect }: { src: string; at: number; aspect: number }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const seeking = useRef(false);
-  const wanted = useRef(at);
-
-  const seekToWanted = () => {
-    const element = video.current;
-
-    if (element && !seeking.current && Math.abs(element.currentTime - wanted.current) > 0.05) {
-      seeking.current = true;
-      element.currentTime = wanted.current;
-    }
-  };
-
-  useEffect(() => {
-    wanted.current = at;
-    seekToWanted();
-  });
-
-  return (
-    <video
-      ref={video}
-      src={src}
-      muted
-      playsInline
-      preload="auto"
-      width={PREVIEW_WIDTH}
-      onSeeked={() => {
-        seeking.current = false;
-        seekToWanted();
-      }}
-      className="w-full rounded-md border border-white/30 bg-black object-cover shadow-lg"
-      style={{ aspectRatio: aspect }}
-    />
-  );
-}
-
-/** What the scrub preview shows: one tile of the prebuilt sprite when there is one, else the live video. */
+/** What the scrub preview shows: one tile of the prebuilt sprite once ready, plus the hovered timestamp. */
 function ScrubPreview({
-  source,
+  storyboard,
   at,
   duration,
   x,
 }: {
-  source: PreviewSource;
+  storyboard: StoryboardReady | null;
   at: number;
   duration: number;
   x: number;
@@ -118,19 +80,13 @@ function ScrubPreview({
       className="pointer-events-none absolute bottom-full mb-3 flex -translate-x-1/2 flex-col items-center gap-1"
       style={{ left: x, width: PREVIEW_WIDTH }}
     >
-      {source.kind === "sprite" ? (
+      {storyboard ? (
         <div
           data-testid="scrub-sprite"
           className="rounded-md border border-white/30 bg-black bg-no-repeat shadow-lg"
-          style={tileStyle(source.storyboard, at, PREVIEW_WIDTH)}
+          style={tileStyle(storyboard, at, PREVIEW_WIDTH)}
         />
-      ) : (
-        <LiveFrame
-          src={source.src}
-          at={at}
-          aspect={source.aspect}
-        />
-      )}
+      ) : null}
       <span className="rounded bg-black/80 px-1.5 py-0.5 font-mono text-[11px] text-white">
         {formatDuration(Math.min(at, duration))}
       </span>
@@ -143,25 +99,24 @@ function useLoadedImage(url: string | undefined): string | null {
   const [loaded, setLoaded] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!url) {
+      return undefined;
+    }
+
     const image = new Image();
     const done = () => {
-      if (url) {
-        setLoaded(url);
-      }
+      setLoaded(url);
     };
 
     image.addEventListener("load", done);
-
-    if (url) {
-      image.src = url;
-    }
+    image.src = url;
 
     return () => {
       image.removeEventListener("load", done);
     };
   }, [url]);
 
-  return loaded;
+  return url && loaded === url ? loaded : null;
 }
 
 /**
@@ -202,7 +157,7 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
   const loadedSprite = useLoadedImage(
     storyboard?.status === "ready" ? storyboard.sprite.url : undefined
   );
-  const previewFrom = previewSource(storyboard, loadedSprite, { src, aspect });
+  const readySprite = readyStoryboard(storyboard, loadedSprite);
 
   const toggle = () => {
     const element = video.current;
@@ -255,11 +210,6 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
       <div
         ref={frame}
         role="group"
-
-            // The browser refuses sound before any interaction (a direct load of the page); the poster and Play stay.
-            if (autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-              event.currentTarget.play().catch(() => undefined);
-            }
         aria-label={m.detail_video_label({ id: post.sourceId })}
         className="group/player relative rounded-lg bg-black"
         style={{
@@ -305,6 +255,11 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
           }}
           onLoadedMetadata={(event) => {
             setDuration(event.currentTarget.duration);
+
+            // The browser refuses sound before any interaction (a direct load of the page); the poster and Play stay.
+            if (autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              event.currentTarget.play().catch(() => undefined);
+            }
           }}
           className="size-full rounded-lg object-contain outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -358,7 +313,7 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
             />
             {hover && duration > 0 ? (
               <ScrubPreview
-                source={previewFrom}
+                storyboard={readySprite}
                 at={hover.fraction * duration}
                 duration={duration}
                 x={hover.x}

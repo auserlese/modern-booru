@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 
+import { previewOf } from "../model/srcset";
 import { videoSrc } from "../model/video-src";
 import { PostImage } from "./PostImage";
 // The detail view's player is large and a grid never shows one.
@@ -77,6 +78,7 @@ export function PostMedia({ post, autoplay = false }: { post: Post; autoplay?: b
       alt={m.post_alt({ id: post.sourceId })}
       renditions={display}
       avif={displayAvif}
+      preview={previewOf(post)}
       placeholder={placeholder}
       sizes={DETAIL_SIZES}
       eager

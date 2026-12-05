@@ -44,7 +44,11 @@ export default function AuthLayout() {
 
   // The first field autofocuses; on a touch screen that raises the keyboard over the form, so let it go.
   useEffect(() => {
-    if (window.matchMedia("(pointer: coarse)").matches && document.activeElement instanceof HTMLElement) {
+    if (
+      pathname &&
+      window.matchMedia("(pointer: coarse)").matches &&
+      document.activeElement instanceof HTMLElement
+    ) {
       document.activeElement.blur();
     }
   }, [pathname]);

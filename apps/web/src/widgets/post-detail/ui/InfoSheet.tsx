@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -18,20 +18,21 @@ export function InfoSheet({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
   const sheet = useRef<HTMLElement>(null);
-  const start = useRef({ y: 0, at: 0, moved: false });
+  const start = useRef({ y: 0, at: 0, moved: false, origin: 0 });
 
   const travel = () => Math.max(1, (sheet.current?.offsetHeight ?? 1) - 28);
-  const offset = drag === null ? (open ? 0 : travel()) : drag;
-  const y = drag === null ? (open ? "0px" : `calc(100% - ${PEEK})`) : `${drag}px`;
+  const y = drag !== null ? `${drag}px` : open ? "0px" : `calc(100% - ${PEEK})`;
+  const sheetStyle: CSSProperties & { "--sheet-y": string } = { "--sheet-y": y };
 
   return (
     <aside
       ref={sheet}
       data-open={open || drag !== null}
-      style={{ "--sheet-y": y } as React.CSSProperties}
+      style={sheetStyle}
       className={cn(
         "group/sheet absolute inset-x-0 bottom-0 z-20 flex h-[88dvh] translate-y-(--sheet-y) flex-col rounded-t-2xl border-t bg-background shadow-[0_-12px_40px_rgba(0,0,0,0.45)]",
-        drag === null && "motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out-expo",
+        drag === null &&
+          "motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out-expo",
         "lg:static lg:h-auto lg:w-[340px] lg:translate-y-0 lg:rounded-none lg:border-t-0 lg:border-l lg:shadow-none lg:col-start-2 lg:row-start-1 lg:overflow-y-auto"
       )}
     >
@@ -45,9 +46,11 @@ export function InfoSheet({ children }: { children: React.ReactNode }) {
           }
         }}
         onPointerDown={(event) => {
+          const origin = drag ?? (open ? 0 : travel());
+
           event.currentTarget.setPointerCapture(event.pointerId);
-          start.current = { y: event.clientY - offset, at: event.timeStamp, moved: false };
-          setDrag(offset);
+          start.current = { y: event.clientY - origin, at: event.timeStamp, moved: false, origin };
+          setDrag(origin);
         }}
         onPointerMove={(event) => {
           if (drag === null) {
@@ -56,7 +59,7 @@ export function InfoSheet({ children }: { children: React.ReactNode }) {
 
           const next = Math.min(travel(), Math.max(0, event.clientY - start.current.y));
 
-          if (Math.abs(next - offset) > 4) {
+          if (Math.abs(next - start.current.origin) > 4) {
             start.current.moved = true;
           }
 
@@ -91,9 +94,7 @@ export function InfoSheet({ children }: { children: React.ReactNode }) {
           className="h-1 w-10 rounded-full bg-border-strong"
         />
       </button>
-      <div
-        className="max-lg:group-data-[open=false]/sheet:invisible motion-safe:transition-[visibility] motion-safe:duration-300 flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto overscroll-contain px-[18px] pt-2 pb-[calc(60px+env(safe-area-inset-bottom))] lg:px-[18px] lg:pt-5 lg:pb-[60px]"
-      >
+      <div className="max-lg:group-data-[open=false]/sheet:invisible motion-safe:transition-[visibility] motion-safe:duration-300 flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto overscroll-contain px-[18px] pt-2 pb-[calc(60px+env(safe-area-inset-bottom))] lg:px-[18px] lg:pt-5 lg:pb-[60px]">
         {children}
       </div>
     </aside>

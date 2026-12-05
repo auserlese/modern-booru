@@ -168,7 +168,7 @@ function useLoadedImage(url: string | undefined): string | null {
  * The detail view's video: our own controls instead of the browser's, because only these can show a preview of
  * the frame under the pointer on the seek bar. It loops until the person turns that off, and remembers the choice.
  */
-export function VideoPlayer({ post }: { post: Post }) {
+export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?: boolean }) {
   const poster = post.renditions.poster ? fallbackOf(post.renditions.poster) : null;
   const loop = useSyncExternalStore(videoLoop.subscribe, videoLoop.read, () => true);
   const frame = useRef<HTMLDivElement>(null);
@@ -255,6 +255,11 @@ export function VideoPlayer({ post }: { post: Post }) {
       <div
         ref={frame}
         role="group"
+
+            // The browser refuses sound before any interaction (a direct load of the page); the poster and Play stay.
+            if (autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              event.currentTarget.play().catch(() => undefined);
+            }
         aria-label={m.detail_video_label({ id: post.sourceId })}
         className="group/player relative rounded-lg bg-black"
         style={{

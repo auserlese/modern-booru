@@ -29,6 +29,8 @@ export const preferencesSchema = z.object({
   animateGifsOnHover: z.boolean().default(false),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
+  /** The detail view starts a video as soon as it opens. On by default, and a stored object without it parses to on. */
+  autoplayVideos: z.boolean().default(true),
 
 export const defaultPreferences: Preferences = preferencesSchema.parse({});
 

@@ -310,6 +310,16 @@ export default function GeneralSettings() {
           }}
         />
       </SettingsSection>
+      <SettingsSection title={m.settings_group_detail()}>
+        <ToggleRow
+          label={m.settings_autoplay_label()}
+          hint={m.settings_autoplay_hint()}
+          checked={preferences.autoplayVideos}
+          onChange={(autoplayVideos) => {
+            update({ autoplayVideos });
+          }}
+        />
+      </SettingsSection>
       <SettingsSection title={m.settings_group_appearance()}>
         <ThemePicker />
       </SettingsSection>

@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { LuChevronLeft, LuChevronRight, LuX } from "react-icons/lu";
 
+import { usePreferences } from "~/entities/account";
 import { NoteOverlay } from "~/entities/note";
 import { BlurCover, PostImage, PostMedia } from "~/entities/post";
 import { ZoomStage } from "~/features/zoom-stage";
@@ -75,6 +76,7 @@ export function PostStage({
 }) {
   const notesTitle = !notesSupported
     ? m.capability_unsupported({ source: sourceName })
+  const { preferences } = usePreferences();
     : notes.length === 0
       ? m.notes_none()
       : undefined;
@@ -157,7 +159,7 @@ export function PostStage({
             </ZoomStage>
           ) : (
             <div className="flex size-full items-center justify-center p-4">
-              <PostMedia post={post} />
+              <PostMedia post={post} autoplay={preferences.autoplayVideos} />
             </div>
           )}
         </BlurCover>

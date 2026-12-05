@@ -22,6 +22,11 @@ describe("preferencesSchema", () => {
     );
   });
 
+  it("parses a stored object from before autoplayVideos to on, and keeps an explicit off", () => {
+    expect(preferencesSchema.parse({ theme: "light" }).autoplayVideos).toBe(true);
+    expect(preferencesSchema.parse({ autoplayVideos: false }).autoplayVideos).toBe(false);
+  });
+
   it("rejects a density outside 1 to 10 and an unknown theme", () => {
     expect(preferencesSchema.safeParse({ density: 11 }).success).toBe(false);
     expect(preferencesSchema.safeParse({ density: 0 }).success).toBe(false);

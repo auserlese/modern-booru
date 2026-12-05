@@ -57,13 +57,13 @@ function AnimatedGif({ post }: { post: Post }) {
 /**
  * One Post's media in the detail view: it plays a gif and streams a video.
  */
-export function PostMedia({ post }: { post: Post }) {
+export function PostMedia({ post, autoplay = false }: { post: Post; autoplay?: boolean }) {
   const { display, displayAvif, placeholder } = post.renditions;
 
   if (post.kind === "video" && post.video) {
     return (
       <Suspense fallback={null}>
-        <VideoPlayer post={post} />
+        <VideoPlayer post={post} autoplay={autoplay} />
       </Suspense>
     );
   }

@@ -11,6 +11,7 @@ import { ZodValidationPipe } from "nestjs-zod";
 import type { Env } from "../src/config/env";
 import { ENV } from "../src/config/tokens";
 import { configureApp, createAdapter } from "../src/configure-app";
+import { PostHogModule } from "../src/platform/analytics/posthog.module";
 import { AllExceptionsFilter } from "../src/platform/errors/all-exceptions.filter";
 import { LOG_STREAM, LoggingModule } from "../src/platform/logging/logging.module";
 import { MetricsModule } from "../src/platform/metrics/metrics.module";
@@ -34,7 +35,7 @@ export async function createPlatformApp(
   class EnvModule {}
 
   @Module({
-    imports: [EnvModule, LoggingModule, MetricsModule, SecurityModule],
+    imports: [EnvModule, PostHogModule, LoggingModule, MetricsModule, SecurityModule],
     controllers,
     providers: [
       { provide: APP_FILTER, useClass: AllExceptionsFilter },

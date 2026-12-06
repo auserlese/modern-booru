@@ -32,6 +32,9 @@ x-api-env: &api-env
   # unset. A self-hoster passes them with --env-file, which feeds this interpolation (docs/self-hosting.md).
   ADMIN_EMAILS: ${ADMIN_EMAILS:-}
   METRICS_TOKEN: ${METRICS_TOKEN:-}
+  # Error tracking: unhandled 5xx and crashes go to PostHog. Defaults to the project the browser build uses.
+  POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-}}
+  POSTHOG_HOST: ${POSTHOG_HOST:-${VITE_PUBLIC_POSTHOG_HOST:-}}
   # The API reference at /api/docs/ and the document at /api/openapi.json are public (it describes the same routes the web app calls). Set false to close it.
   OPENAPI_ENABLED: ${OPENAPI_ENABLED:-true}
   SAUCENAO_API_KEY: ${SAUCENAO_API_KEY:-}

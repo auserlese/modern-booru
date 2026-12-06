@@ -35,14 +35,16 @@ export function shutDownOnSignal(app: { close(): Promise<void> }, seconds: numbe
   }
 }
 
-/** A crash is logged as one structured line before the process dies, instead of a raw stack on stderr. */
-export function logProcessFailures(log: LoggerService) {
+/** A crash is logged as one structured line before the process dies, instead of a raw stack on stderr, and reported to `reportFatal` (error tracking) first. */
+export function logProcessFailures(log: LoggerService, reportFatal: (error: unknown) => Promise<void> = () => Promise.resolve()) {
   process.on("unhandledRejection", (reason) => {
     log.error({ err: reason, msg: "unhandled promise rejection" });
+    void reportFatal(reason);
   });
   process.on("uncaughtException", (error) => {
     log.error({ err: error, msg: "uncaught exception" });
-    process.exit(1);
+    // The report gets a moment to leave before the process dies; exiting at once would drop it.
+    void reportFatal(error).finally(() => process.exit(1));
   });
 }
 

@@ -1,11 +1,12 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Post } from "@nestjs/common";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createZodDto } from "nestjs-zod";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { createPlatformApp } from "../../../test/platform-app";
 import { LogSink } from "../../../test/log-sink";
+import { PostHogService } from "../analytics/posthog.service";
 import { SourceError } from "../../sources/errors";
 import { NoRequestTimeout } from "../security/request-timeout";
 
@@ -69,6 +70,31 @@ beforeEach(() => {
 afterEach(async () => {
   await app?.close();
   app = undefined;
+});
+
+describe("error tracking", () => {
+  it("reports an unhandled 5xx with the caller's ids and leaves 4xx alone", async () => {
+    app = await createPlatformApp([BoomController], { LOG_LEVEL: "info" }, sink);
+
+    const report = vi.spyOn(app.get(PostHogService), "captureFailure").mockImplementation(() => undefined);
+
+    await app.inject({ method: "GET", url: "/boom/forbidden" });
+    await app.inject({ method: "GET", url: "/boom/bad" });
+    expect(report).not.toHaveBeenCalled();
+
+    await app.inject({
+      method: "GET",
+      url: "/boom/crash",
+      headers: { "x-request-id": "req-ph", "x-posthog-distinct-id": "browser-1", "x-posthog-session-id": "session-1" },
+    });
+
+    expect(report).toHaveBeenCalledOnce();
+    expect(report.mock.calls[0]?.[1]).toMatchObject({
+      browserId: "browser-1",
+      sessionId: "session-1",
+      properties: { $request_method: "GET", $current_url: "/boom/crash", $response_status_code: 500, requestId: "req-ph" },
+    });
+  });
 });
 
 describe("error answers", () => {

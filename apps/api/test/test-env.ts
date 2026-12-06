@@ -12,6 +12,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     SHUTDOWN_TIMEOUT_SECONDS: 25,
     GLOBAL_RATE_LIMIT_PER_MINUTE: 0,
     OPENAPI_ENABLED: true,
+    POSTHOG_HOST: "https://us.i.posthog.com",
     API_HOST: "127.0.0.1",
     API_PORT: 0,
     SAUCENAO_BASE_URL: "https://saucenao.com",

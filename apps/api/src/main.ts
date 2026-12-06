@@ -10,6 +10,7 @@ import { ENV } from "./config/tokens";
 import { type Env, parseEnv } from "./config/env";
 import { configureApp, createAdapter } from "./configure-app";
 import { quietFramework } from "./platform/logging/quiet-framework";
+import { PostHogService } from "./platform/analytics/posthog.service";
 import { logProcessFailures, shutDownOnSignal } from "./platform/shutdown";
 import { nonDefaultUpstreams } from "./sources/server-config";
 
@@ -29,7 +30,7 @@ async function bootstrap() {
   const logger = app.get(Logger);
 
   app.useLogger(quietFramework(logger));
-  logProcessFailures(logger);
+  logProcessFailures(logger, (error) => app.get(PostHogService).captureFatal(error));
   shutDownOnSignal(app, early.SHUTDOWN_TIMEOUT_SECONDS, logger);
 
   const env = app.get<Env>(ENV);

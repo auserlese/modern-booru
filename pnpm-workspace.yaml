@@ -28,3 +28,4 @@ allowBuilds:
   core-js: true
 minimumReleaseAgeExclude:
   - univerto@0.4.6
+  - posthog-node@6.7.0

@@ -25,7 +25,7 @@ Verdicts: had (already there, kept), added, skipped (reason given).
 | Metrics | none | added | `/metrics` (Prometheus client): HTTP duration by route pattern, upstream calls by Source and status, cache hits by resource, queue depth, Node defaults. Off until `METRICS_TOKEN` is set, bearer auth, nginx answers 404 |
 | Tracing (OpenTelemetry) | none | skipped | See ADR 0011 |
 | Compression | nginx gzip | skipped | The API is only reached through nginx; `@fastify/compress` would compress twice |
-| OpenAPI | `ui:false`, JSON at `/openapi.json`, public through `/api/openapi.json` | closed in production | Off in production unless `OPENAPI_ENABLED=true`; always on in development and in `pnpm gen:api` |
+| OpenAPI | Swagger UI at `/docs/` (public as `/api/docs/`, `/docs` redirects there), JSON at `/openapi.json` (`/api/openapi.json`). The UI route gets its own CSP, the rest of the API stays `default-src 'none'` | open in production | The API code is off in production unless `OPENAPI_ENABLED=true`; `docker-compose.prod.yml` sets it true by default (`OPENAPI_ENABLED=false` closes it); always on in development and in `pnpm gen:api` |
 | Validation | `ZodValidationPipe` global, `ZodSerializerInterceptor` | kept | |
 | Request timeout | none | added | Interceptor, a fixed 30 s limit answers 504; `@NoRequestTimeout()` on video, origin and download routes |
 | Redis-backed limiter store | `MemoryUserRateStore` | skipped | One API process per deployment; a restart forgetting counters is acceptable. Move it behind `USER_RATE_STORE` if the API is ever replicated |

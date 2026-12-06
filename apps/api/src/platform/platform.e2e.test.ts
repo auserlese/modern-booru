@@ -226,4 +226,22 @@ describe("hardening", () => {
 
     expect((await on.app.inject({ method: "GET", url: "/openapi.json" })).statusCode).toBe(200);
   });
+
+  it("serves the docs UI with a CSP that lets its own scripts run, and only in production when the document is on", async () => {
+    const off = await start({ NODE_ENV: "production", OPENAPI_ENABLED: undefined });
+
+    expect((await off.app.inject({ method: "GET", url: "/docs" })).statusCode).toBe(404);
+    await app?.close();
+
+    const on = await start({ NODE_ENV: "production", OPENAPI_ENABLED: true });
+    const page = await on.app.inject({ method: "GET", url: "/docs/" });
+
+    expect(page.statusCode).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
+    const redirect = await on.app.inject({ method: "GET", url: "/docs" });
+
+    expect(redirect.statusCode).toBe(301);
+    expect(redirect.headers.location).toBe("docs/");
+  });
 });

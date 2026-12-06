@@ -32,6 +32,8 @@ x-api-env: &api-env
   # unset. A self-hoster passes them with --env-file, which feeds this interpolation (docs/self-hosting.md).
   ADMIN_EMAILS: ${ADMIN_EMAILS:-}
   METRICS_TOKEN: ${METRICS_TOKEN:-}
+  # The API reference at /api/docs/ and the document at /api/openapi.json are public (it describes the same routes the web app calls). Set false to close it.
+  OPENAPI_ENABLED: ${OPENAPI_ENABLED:-true}
   SAUCENAO_API_KEY: ${SAUCENAO_API_KEY:-}
   GELBOORU_USER_ID: ${GELBOORU_USER_ID:-}
   GELBOORU_API_KEY: ${GELBOORU_API_KEY:-}
@@ -218,6 +220,8 @@ services:
     command: ["node", "dist/migrate.cjs"]
     networks: [data]
     restart: "no"
+    healthcheck:
+      disable: true
     depends_on:
       postgres:
         condition: service_healthy
@@ -235,6 +239,13 @@ services:
         condition: service_healthy
       s3:
         condition: service_healthy
+    # Liveness only: restarting the API because Postgres is down fixes nothing (/health/ready is for whatever routes traffic).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/live').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     mem_limit: 768m
 
   # Optional: the queue workers on their own (profile `worker`). Set FOLLOW_WORKER=false,
@@ -275,6 +286,12 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
     mem_limit: 384m
     restart: unless-stopped
 
@@ -303,6 +320,12 @@ services:
     tmpfs:
       - /tmp
       - /etc/nginx/conf.d:uid=101,gid=101
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
     mem_limit: 128m
     restart: unless-stopped
 

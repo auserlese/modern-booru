@@ -21,6 +21,6 @@ Readiness is a different question from liveness. The container healthcheck is `/
 
 Shutdown is our handler, not Nest's `enableShutdownHooks`, which closes the app and then re-raises the signal, so every clean stop looked like exit 143. The handler closes the app and exits 0; a timer exits 1 after 25 seconds. Answers sent while closing carry `Connection: close`: without it a keep-alive connection that served a request in flight kept the listener open until the 72 s idle timeout.
 
-`/metrics` is off until `METRICS_TOKEN` is set, needs the bearer token, is excluded from the OpenAPI document, and nginx answers 404 for `/api/metrics`. The token is the second lock; the first is that nginx never forwards the path. The OpenAPI document is off in production unless `OPENAPI_ENABLED=true`, since it lists every route.
+`/metrics` is off until `METRICS_TOKEN` is set, needs the bearer token, is excluded from the OpenAPI document, and nginx answers 404 for `/api/metrics`. The token is the second lock; the first is that nginx never forwards the path. The API code keeps the OpenAPI document off in production unless `OPENAPI_ENABLED=true`, since it lists every route; the production compose file turns it on by default so users can read it at `/api/openapi.json`.
 
 nestjs-pino keeps one root logger per process (the first app's options win). That is right for the server and means tests that need a log stream share one sink per test file.

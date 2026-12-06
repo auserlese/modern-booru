@@ -288,8 +288,17 @@ try {
   assert.equal(hidden.status, 404);
   step("/api/metrics is not reachable through the proxy");
 
-  assert.equal((await call("GET", "/api/openapi.json")).status, 404);
-  step("/api/openapi.json is not served in production (OPENAPI_ENABLED is off)");
+  const spec = await call("GET", "/api/openapi.json");
+
+  assert.equal(spec.status, 200);
+  assert.ok((await json(spec)).paths);
+  step("/api/openapi.json is served through the proxy");
+
+  const docs = await call("GET", "/api/docs/");
+
+  assert.equal(docs.status, 200);
+  assert.match(await docs.text(), /swagger-ui/);
+  step("/api/docs/ serves the API reference UI");
 
   const ready = await call("GET", "/api/health/ready");
 

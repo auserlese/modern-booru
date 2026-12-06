@@ -23,6 +23,9 @@ export const createAdapter = (env: Pick<Env, "TRUST_PROXY" | "BODY_LIMIT_BYTES">
   });
 
 export const OPENAPI_PATH = "openapi.json";
+export const DOCS_PATH = "docs";
+const DOCS_CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'";
 
 /** Everything the served app and the OpenAPI dump must share, so the spec on disk is the spec on the wire. */
 export async function configureApp(
@@ -45,9 +48,29 @@ export async function configureApp(
     { operationIdFactory: (_controller, method) => method }
   );
 
-  // ui:false serves only the JSON; the docs UI needs @fastify/static and is not needed yet.
-  SwaggerModule.setup("docs", app, cleanupOpenApiDoc(document), {
-    ui: false,
+  // The UI's scripts and styles are served from the same origin; the JSON-only CSP set by registerPlatform would block them.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onRequest", (request, reply, done) => {
+      const path = request.url.split("?")[0] ?? "";
+
+      if (path === `/${DOCS_PATH}`) {
+        // Relative, so it lands on /api/docs/ behind nginx (the UI loads its assets relative to the trailing slash).
+        void reply.redirect(`${DOCS_PATH}/`, 301);
+
+        return;
+      }
+
+      if (path.startsWith(`/${DOCS_PATH}/`)) {
+        void reply.header("content-security-policy", DOCS_CSP);
+      }
+
+      done();
+    });
+
+  SwaggerModule.setup(DOCS_PATH, app, cleanupOpenApiDoc(document), {
     jsonDocumentUrl: OPENAPI_PATH,
+    customSiteTitle: "Unibooru API",
   });
 }

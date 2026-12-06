@@ -1,8 +1,9 @@
+import { LuGithub } from "react-icons/lu";
 import { useMatch } from "react-router";
 
 import { ForYouNavLink } from "~/features/for-you-nav";
 import { FollowingNavLink } from "~/features/following-nav";
-import { SavedMenu, SaveSearchButton } from "~/features/saved-searches";
+import { SaveSearchButton } from "~/features/saved-searches";
 import { SearchBox } from "~/features/search-box";
 import { SourceSwitch } from "~/features/source-keys";
 import { UserMenu } from "~/features/user-menu";
@@ -14,7 +15,7 @@ import { navPill } from "~/shared/ui/components/nav-pill";
 import { MobileTabs } from "./MobileTabs";
 import { AppLink, AppNavLink } from "~/shared/ui/components/app-link";
 
-/** The top bar: brand, the tabs, the search with its Source, saved searches, settings and the account. */
+/** The top bar: brand, the tabs, the search with its Source, the GitHub link and the account. */
 export function AppHeader() {
   const search = useBrowseParams();
   const browseMatch = useMatch("/:source");
@@ -60,9 +61,16 @@ export function AppHeader() {
         trailing={<SaveSearchButton search={search} />}
       />
       <div className="flex shrink-0 items-center gap-1.5">
-        <span className="max-[720px]:hidden">
-          <SavedMenu search={search} />
-        </span>
+        <a
+          href="https://github.com/auserlese/modern-booru"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={m.nav_github()}
+          title={m.nav_github()}
+          className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-[720px]:hidden"
+        >
+          <LuGithub aria-hidden />
+        </a>
         <UserMenu />
       </div>
       <MobileTabs search={search} />

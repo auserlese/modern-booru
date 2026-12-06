@@ -2,12 +2,7 @@
 
 What is cached, where, for how long, and how to measure it. Two surfaces: the requests the API makes to a Source (ADR 0002, ADR 0003) and the images (ADR 0007).
 
-Run the measurements yourself (Docker, `.env`, built API; each uses its own ports, Postgres database and Redis db 7, never the dev stack):
-
-```
-pnpm prove:cache         # upstream requests against a counting fake Danbooru
-pnpm prove:media-cache   # imagor (shipped compose config), prod nginx template, video Range
-```
+The results below were measured with `prove:cache`, `prove:media-cache` and `prove:media`, one-off scripts since removed; see git history before the removal to rerun them.
 
 ## Upstream requests
 

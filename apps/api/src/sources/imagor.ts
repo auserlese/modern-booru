@@ -5,7 +5,7 @@ import type { Rendition, SourceId } from "@unibooru/schemas";
 import { originPath } from "../media/origin-signature";
 import type { UpstreamImage } from "./adapter";
 
-/** HMAC-SHA256 over the path, url-safe base64 WITH padding, as `scripts/imagor-sign.mjs` and imagor (IMAGOR_SIGNER_TYPE=sha256) expect. */
+/** HMAC-SHA256 over the path, url-safe base64 WITH padding, as imagor expects (IMAGOR_SIGNER_TYPE=sha256). */
 export function signImagorPath(path: string, secret: string): string {
   const hash = createHmac("sha256", secret)
     .update(path)

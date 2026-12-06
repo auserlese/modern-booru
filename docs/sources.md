@@ -99,7 +99,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 A visitor can give a Source their own key, for this session or, when logged in and the server has `CREDENTIAL_MASTER_KEY`, saved encrypted on the Account (README, "Credentials and write-back").
 
 - `POST /credentials/:source` with `{ user, key, save? }` ("Save & test") makes one authenticated read through the adapter, uncached. A key the Source refuses is `403 forbidden` and nothing is kept; a Source without keys (Danbooru, Safebooru) answers `422 credentials_unsupported`. For yande.re and Konachan the password is hashed on arrival and only the hash is kept.
-- An accepted Credential goes to Redis (`credentials:<session id>`, one hash per session with a field per Source) with a sliding TTL, `CREDENTIAL_TTL_SECONDS` (default 3600). Every request that uses it pushes the expiry back; a read of `GET /sources` does not.
+- An accepted Credential goes to Redis (`credentials:<session id>`, one hash per session with a field per Source) with a sliding TTL of one hour. Every request that uses it pushes the expiry back; a read of `GET /sources` does not.
 - The browser holds one cookie, `unibooru_cred`: a random 256 bit id, `HttpOnly`, `SameSite=Strict`, `Path` the API's public path (`/api`), `Secure` when `AUTH_PUBLIC_URL` is https, no `Max-Age`. The API is only ever called from our own pages on the same site, so Strict costs nothing; Lax would be needed only to call the API from another site, which is not supported.
 - `GET /sources` carries, on each Source, the visitor's key as `credential: { source, user, storage, expiresAt } | null` (`storage` is `session` or `saved`, the session's first; `expiresAt` is null for a saved key) and, once, `savingEnabled`. It is a private, revalidated answer, since it depends on the cookie. The key is never in any response and `DELETE /credentials/:source` forgets it (`?storage=session|saved|all`). Writes need an `Origin` in the trusted list (the public URL's origin and `CORS_ORIGINS`), the same list Better Auth checks.
 - Cache entries and rate limit buckets of a request that carries the visitor's Credential are filed under a hash of it, so what a key unlocks never reaches an anonymous reader, and two keys never share a bucket. Anonymous requests and requests using the server's key share one scope. The "Save & test" call itself uses the shared bucket, since the key is not trusted yet.
@@ -126,7 +126,7 @@ Posts are polled with Safe mode off and filtered per Account when the feed is re
 
 ## Rate limits and User-Agent
 
-Only e621 publishes numbers. Every other bucket is a deliberately slow guess and lives next to its adapter (`*_BUCKET`); `UPSTREAM_RATE_SCALE` multiplies all of them for a local fake upstream only. The `User-Agent` is the same for every Source except e621 (`E621_USER_AGENT`) and Danbooru (`DANBOORU_USER_AGENT`).
+Only e621 publishes numbers. Every other bucket is a deliberately slow guess and lives next to its adapter (`*_BUCKET`); `ALLOW_FAKE_UPSTREAM` multiplies all of them by 100 for a local fake upstream only. The `User-Agent` is the same for every Source except e621 (`E621_USER_AGENT`) and Danbooru (`DANBOORU_USER_AGENT`).
 
 ## Local fakes
 

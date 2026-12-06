@@ -6,13 +6,15 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 
 import { AppModule } from "../src/app.module";
+import { settingOverrides } from "../src/config/env";
 import { OPENAPI_PATH, configureApp } from "../src/configure-app";
 
 // The connections are lazy, so the spec can be read without Postgres or Redis running.
 process.env.DATABASE_URL ??= "postgres://unused";
 process.env.REDIS_URL ??= "redis://unused";
 process.env.IMAGOR_SECRET ??= "unused-by-the-dump-0000";
-process.env.WRITEBACK_WORKER ??= "false";
+settingOverrides.WRITEBACK_WORKER = false;
+settingOverrides.STORYBOARD_WORKER = false;
 process.env.FOLLOW_WORKER ??= "false";
 process.env.HISTORY_WORKER ??= "false";
 process.env.CATALOG_WORKER ??= "false";

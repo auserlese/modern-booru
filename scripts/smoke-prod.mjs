@@ -108,7 +108,6 @@ writeFileSync(
     `DANBOORU_BASE_URL=http://host.docker.internal:${FAKE_PORT}`,
     `MEDIA_EXTRA_HOSTS=host.docker.internal:${FAKE_PORT}`,
     `IMAGOR_ALLOWED_SOURCES=*.donmai.us,host.docker.internal:${FAKE_PORT},api:3000`,
-    "UPSTREAM_RATE_SCALE=100",
     "",
   ].join("\n")
 );

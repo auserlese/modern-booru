@@ -14,20 +14,20 @@ Verdicts: had (already there, kept), added, skipped (reason given).
 | Context in jobs | none | added | `nestjs-cls` holds the id; write-back and follow jobs carry `requestId`, the worker re-enters it, its lines log `reqId` |
 | Upstream calls | none | added | One debug line per call (source, host, method, status, ms; no URL) and the same event feeds metrics |
 | Error answers | Nest defaults plus `SourceErrorFilter` | added | One global filter, `application/problem+json`, request id, validation `errors`; 5xx never carries its own message in production; 5xx logged at error with stack, 4xx at info without |
-| Health | `GET /health`, always 200, Postgres and Redis | added | `@nestjs/terminus`: `/health/live` and `/health/ready` (Postgres, Redis, imagor when `IMAGOR_HEALTH_URL` is set, queues). `/health` unchanged (the web panel) |
+| Health | `GET /health`, always 200, Postgres and Redis | added | `@nestjs/terminus`: `/health/live` and `/health/ready` (Postgres, Redis, imagor in production, queues). `/health` unchanged (the web panel) |
 | Graceful shutdown | `enableShutdownHooks` (exit 143, keep-alive held the listener) | fixed | SIGTERM closes the listener, finishes requests in flight, closes workers, Redis, pool, exits 0; a deadline exits 1; answers sent while closing carry `Connection: close` |
 | Security headers | none | added | `@fastify/helmet` for JSON (CSP `default-src 'none'`, `frame-ancestors 'none'`, `nosniff`, no HSTS: nginx owns it) |
 | CORS | `enableCors({ origin: CORS_ORIGINS })` | kept, tested | Empty list sends no CORS header; a listed origin is echoed, nothing else. One origin in production, so none is needed |
-| Rate limiting | Better Auth per-address limits on sign-in, sign-up, recovery; `UserRateLimit` per route; per-Source token buckets in Redis | kept, one gap closed | `@nestjs/throttler` skipped (duplicate). Routes with no limit now share a per-address baseline (`GLOBAL_RATE_LIMIT_PER_MINUTE`); health, metrics and media are exempt |
-| Body size | Fastify's 1 MiB, nginx 5 MB | made explicit | `BODY_LIMIT_BYTES` (1 MiB), answered 413 in the problem shape |
-| Trust proxy | `AUTH_IP_HEADER` read by hand | added | `TRUST_PROXY` for Fastify's `request.ip` (logs); compose sets the Docker ranges. Rate limits still use the header named by `AUTH_IP_HEADER` |
+| Rate limiting | Better Auth per-address limits on sign-in, sign-up, recovery; `UserRateLimit` per route; per-Source token buckets in Redis | kept, one gap closed | `@nestjs/throttler` skipped (duplicate). Routes with no limit now share a per-address baseline (1200 a minute); health, metrics and media are exempt |
+| Body size | Fastify's 1 MiB, nginx 5 MB | made explicit | a fixed 1 MiB limit, answered 413 in the problem shape |
+| Trust proxy | `x-forwarded-for` read by hand | added | `TRUST_PROXY` for Fastify's `request.ip` (logs); compose sets the Docker ranges. Rate limits still use `x-forwarded-for` |
 | Config | zod `env.ts`, fails with one line per bad variable | kept | `@nestjs/config` skipped. `main.ts` parses before Nest starts, prints the message, exits 1 (no stack) |
 | Metrics | none | added | `/metrics` (Prometheus client): HTTP duration by route pattern, upstream calls by Source and status, cache hits by resource, queue depth, Node defaults. Off until `METRICS_TOKEN` is set, bearer auth, nginx answers 404 |
 | Tracing (OpenTelemetry) | none | skipped | See ADR 0011 |
 | Compression | nginx gzip | skipped | The API is only reached through nginx; `@fastify/compress` would compress twice |
 | OpenAPI | `ui:false`, JSON at `/openapi.json`, public through `/api/openapi.json` | closed in production | Off in production unless `OPENAPI_ENABLED=true`; always on in development and in `pnpm gen:api` |
 | Validation | `ZodValidationPipe` global, `ZodSerializerInterceptor` | kept | |
-| Request timeout | none | added | Interceptor, `REQUEST_TIMEOUT_MS` (30 s) answers 504; `@NoRequestTimeout()` on video, origin and download routes |
+| Request timeout | none | added | Interceptor, a fixed 30 s limit answers 504; `@NoRequestTimeout()` on video, origin and download routes |
 | Redis-backed limiter store | `MemoryUserRateStore` | skipped | One API process per deployment; a restart forgetting counters is acceptable. Move it behind `USER_RATE_STORE` if the API is ever replicated |
 
 ## Environment variables
@@ -39,15 +39,9 @@ All optional. Parsed by `apps/api/src/config/env.ts`; the same list with comment
 | `NODE_ENV` | `development` | `production` refuses development secrets and pretty logs |
 | `LOG_LEVEL` | `info` | `fatal` to `trace`, or `silent`. `debug` adds the upstream call lines |
 | `LOG_FORMAT` | `auto` | `auto` is pretty in a terminal outside production, JSON otherwise; `json`; `pretty` (refused in production) |
-| `SLOW_REQUEST_MS` | `1000` | Slower requests log at warn as `slow request`. 0 is off |
-| `REQUEST_TIMEOUT_MS` | `30000` | 504 after this long. 0 is off |
-| `BODY_LIMIT_BYTES` | `1048576` | 413 above this |
-| `GLOBAL_RATE_LIMIT_PER_MINUTE` | `1200` | Per address, for routes with no limit of their own. 0 is off |
-| `SHUTDOWN_TIMEOUT_SECONDS` | `25` | Time given to requests in flight after SIGTERM before exit 1 |
 | `TRUST_PROXY` | `false` | `true`, a hop count, or CIDRs. Compose sets the private ranges |
 | `OPENAPI_ENABLED` | on outside production | Serve `/openapi.json` |
 | `METRICS_TOKEN` | unset | 16+ characters. Unset means `/metrics` answers 404 |
-| `IMAGOR_HEALTH_URL` | unset | Where `/health/ready` reaches imagor. Compose sets `http://imagor:8000/healthcheck` |
 
 ## Watching logs
 
@@ -65,7 +59,7 @@ docker compose -f docker-compose.prod.yml logs api | jq -c 'select(.level == "er
 docker compose -f docker-compose.prod.yml logs api | jq -c 'select(.reqId == "<id from the error body or X-Request-Id>")'
 ```
 
-A request line has `reqId`, `req.method`, `req.url` (query values that can hold a key are `[redacted]`), `res.statusCode` and `durationMs`. Level is info below 400, warn for 4xx and for a request over `SLOW_REQUEST_MS` (`msg: "slow request"`), error for 5xx. Probes (`/health/live`, `/health/ready`) and `/metrics` are not logged. A line from a write-back or follow job has `reqId` of the request that queued it, so one id follows a favorite from the browser to the push to the Source.
+A request line has `reqId`, `req.method`, `req.url` (query values that can hold a key are `[redacted]`), `res.statusCode` and `durationMs`. Level is info below 400, warn for 4xx and for a request over one second (`msg: "slow request"`), error for 5xx. Probes (`/health/live`, `/health/ready`) and `/metrics` are not logged. A line from a write-back or follow job has `reqId` of the request that queued it, so one id follows a favorite from the browser to the push to the Source.
 
 Never logged: request or response bodies, headers, cookies, `Authorization`, `unibooru_cred`, passwords, API keys, Source URLs with their query. Error text and stacks go through the same masking, including the password in a connection string and the parameters of a failed SQL statement.
 
@@ -115,7 +109,7 @@ scrape_configs:
 
 ## Shutdown
 
-SIGTERM or SIGINT: log the signal, stop listening, answer what is in flight (`Connection: close`, readiness 503), close the BullMQ workers, Redis and the Postgres pool, log `closed cleanly`, exit 0. A request still running after `SHUTDOWN_TIMEOUT_SECONDS` is cut and the process exits 1. Compose gives the container 30 s (`stop_grace_period`). The standalone worker (`dist/worker.cjs`) does the same without a listener.
+SIGTERM or SIGINT: log the signal, stop listening, answer what is in flight (`Connection: close`, readiness 503), close the BullMQ workers, Redis and the Postgres pool, log `closed cleanly`, exit 0. A request still running after 25 seconds is cut and the process exits 1. Compose gives the container 30 s (`stop_grace_period`). The standalone worker (`dist/worker.cjs`) does the same without a listener.
 
 ## Tests
 

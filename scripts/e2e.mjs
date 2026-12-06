@@ -156,15 +156,14 @@ const apiEnv = {
   KONACHAN_BASE_URL: UNFAKED,
   SAFEBOORU_BASE_URL: UNFAKED,
   MEDIA_ORIGIN_BASE_URL: `http://host.docker.internal:${API_PORT}/media/origin`,
-  CREDENTIAL_TTL_SECONDS: "600",
   // A fixed throwaway key so "Remember on this account" works; the fake write routes want short retries.
   CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
   WRITEBACK_MAX_ATTEMPTS: "3",
   WRITEBACK_BACKOFF_MS: "200",
   // Polling is driven by the test-only endpoint, not by waiting an interval.
   FOLLOW_TEST_ENDPOINT: "true",
-  UPSTREAM_RATE_SCALE: "100",
-  AUTH_RATE_LIMIT: "false",
+  // A fake upstream gets a 100x rate limit; the test endpoint also turns the sign-in limits off.
+  ALLOW_FAKE_UPSTREAM: "true",
   MEDIA_EXTRA_HOSTS: `${CDN_HOST},${GELBOORU_CDN_HOST}`,
 };
 

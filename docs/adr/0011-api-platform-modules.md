@@ -19,7 +19,7 @@ Nothing logs a body or a header. The request serializer keeps method, path and t
 
 Readiness is a different question from liveness. The container healthcheck is `/health/live` (restarting a container because Postgres is down fixes nothing); `/health/ready` is for whatever decides to send traffic, and it flips to 503 as soon as shutdown starts. `/health` keeps its shape and always answers 200, because the web app's panel reads it.
 
-Shutdown is our handler, not Nest's `enableShutdownHooks`, which closes the app and then re-raises the signal, so every clean stop looked like exit 143. The handler closes the app and exits 0; a timer exits 1 after `SHUTDOWN_TIMEOUT_SECONDS`. Answers sent while closing carry `Connection: close`: without it a keep-alive connection that served a request in flight kept the listener open until the 72 s idle timeout.
+Shutdown is our handler, not Nest's `enableShutdownHooks`, which closes the app and then re-raises the signal, so every clean stop looked like exit 143. The handler closes the app and exits 0; a timer exits 1 after 25 seconds. Answers sent while closing carry `Connection: close`: without it a keep-alive connection that served a request in flight kept the listener open until the 72 s idle timeout.
 
 `/metrics` is off until `METRICS_TOKEN` is set, needs the bearer token, is excluded from the OpenAPI document, and nginx answers 404 for `/api/metrics`. The token is the second lock; the first is that nginx never forwards the path. The OpenAPI document is off in production unless `OPENAPI_ENABLED=true`, since it lists every route.
 

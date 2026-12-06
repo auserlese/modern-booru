@@ -3,10 +3,12 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "../app.module";
+import { settingOverrides } from "../config/env";
 import { SavedCredentials } from "./saved-credentials";
 
 // Re-seals every saved Credential under the current CREDENTIAL_MASTER_KEY (see docs/how-it-works.md, "Rotating the master key").
-process.env.WRITEBACK_WORKER = "false";
+settingOverrides.WRITEBACK_WORKER = false;
+settingOverrides.STORYBOARD_WORKER = false;
 
 async function rotate() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });

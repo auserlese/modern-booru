@@ -76,12 +76,13 @@ describe("parseEnv", () => {
       const fake = {
         ...production,
         MEDIA_EXTRA_HOSTS: "fake:8897",
-        UPSTREAM_RATE_SCALE: "100",
         DANBOORU_BASE_URL: "http://fake:8897",
       };
 
-      expect(() => parseEnv(fake)).toThrow(/MEDIA_EXTRA_HOSTS[\s\S]*UPSTREAM_RATE_SCALE[\s\S]*DANBOORU_BASE_URL/);
+      expect(() => parseEnv(fake)).toThrow(/MEDIA_EXTRA_HOSTS[\s\S]*DANBOORU_BASE_URL/);
       expect(parseEnv({ ...fake, ALLOW_FAKE_UPSTREAM: "true" }).MEDIA_EXTRA_HOSTS).toEqual(["fake:8897"]);
+      expect(parseEnv({ ...fake, ALLOW_FAKE_UPSTREAM: "true" }).UPSTREAM_RATE_SCALE).toBe(100);
+      expect(parseEnv(valid).UPSTREAM_RATE_SCALE).toBe(1);
     });
 
     it("refuses a localhost address, except in the smoke test", () => {
@@ -116,8 +117,8 @@ describe("platform variables", () => {
   });
 
   it("names every bad value in one readable message", () => {
-    expect(() => parseEnv({ ...valid, LOG_LEVEL: "loud", METRICS_TOKEN: "short", REQUEST_TIMEOUT_MS: "-1" })).toThrow(
-      /Invalid environment variables:\n(?=[\s\S]*LOG_LEVEL)(?=[\s\S]*METRICS_TOKEN)(?=[\s\S]*REQUEST_TIMEOUT_MS)/
+    expect(() => parseEnv({ ...valid, LOG_LEVEL: "loud", METRICS_TOKEN: "short", API_PORT: "0" })).toThrow(
+      /Invalid environment variables:\n(?=[\s\S]*LOG_LEVEL)(?=[\s\S]*METRICS_TOKEN)(?=[\s\S]*API_PORT)/
     );
   });
 

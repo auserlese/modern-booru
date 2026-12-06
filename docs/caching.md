@@ -18,8 +18,8 @@ Every Source read goes through `UpstreamCache.remember` (Redis, key prefix `cach
 | Notes | 600 s | |
 | Comments | 60 s | dropped for the writer and for `shared` when a comment is posted |
 | Reverse search | 86400 s | |
-| Not found (any of the above) | `UPSTREAM_NEGATIVE_TTL_SECONDS` (30 s) | remembered as the same typed error |
-| Past TTL | `UPSTREAM_CACHE_STALE_SECONDS` (600 s) | served at once, refreshed behind the reader, also while the Source fails |
+| Not found (any of the above) | 30 s | remembered as the same typed error |
+| Past TTL | 600 s | served at once, refreshed behind the reader, also while the Source fails |
 
 Not cached on purpose: the credential check ("Save & test"), the snapshot refresh of a Collection item, Follow polling (needs fresh data, paced by its scheduler), writes. Post actions and the Source list read Postgres and static config, not a Source.
 
@@ -71,8 +71,6 @@ Verdicts: ok (already right), fixed (gap closed on this branch), open (left, rea
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `UPSTREAM_CACHE_STALE_SECONDS` | 600 | stale window of the upstream cache; 0 turns it off |
-| `UPSTREAM_NEGATIVE_TTL_SECONDS` | 30 | how long a not found is remembered; 0 turns it off |
 | `IMAGOR_ORIGINAL_MAX_AGE_HOURS` | 24 | how long imagor keeps an original it fetched; `imagor-prune` frees the disk every six hours |
 | `IMAGOR_BROWSER_CACHE_HOURS` | 168 dev, 720 prod | `max-age` of a Rendition |
 | `IMAGOR_RESULT_MAX_AGE_HOURS` | 720 (prod) | result cache age, existing |

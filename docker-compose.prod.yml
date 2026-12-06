@@ -25,12 +25,9 @@ x-api-env: &api-env
   # The browser reaches imagor and the API on our own origin (nginx in the web container).
   IMAGOR_PUBLIC_BASE_URL: /img
   MEDIA_ORIGIN_BASE_URL: http://api:3000/media/origin
-  AUTH_IP_HEADER: x-forwarded-for
   # nginx is the only thing that reaches the API, and it overwrites X-Forwarded-For with the real client address, so the
   # private ranges Docker networks are drawn from may be believed. Never publish the API's port with this set.
   TRUST_PROXY: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
-  # Lets /health/ready say whether imagor answers. The healthcheck of the container itself is /health/live.
-  IMAGOR_HEALTH_URL: http://imagor:8000/healthcheck
   # Optional settings, listed so a platform that only forwards variables the file names (Coolify) can set them. Blank means
   # unset. A self-hoster passes them with --env-file, which feeds this interpolation (docs/self-hosting.md).
   ADMIN_EMAILS: ${ADMIN_EMAILS:-}
@@ -54,7 +51,6 @@ x-api-env: &api-env
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (node scripts/gen-secrets.mjs)}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY (node scripts/gen-secrets.mjs)}
   S3_FORCE_PATH_STYLE: "true"
-  STORYBOARD_WORKER: ${STORYBOARD_WORKER:-}
   STORYBOARD_MAX_BYTES: ${STORYBOARD_MAX_BYTES:-}
 
 x-api: &api
@@ -70,7 +66,7 @@ x-api: &api
   environment: *api-env
   networks: [edge, data, storage]
   restart: unless-stopped
-  # SIGTERM drains the API for up to SHUTDOWN_TIMEOUT_SECONDS (25), so give Docker longer than that before SIGKILL.
+  # SIGTERM drains the API for up to 25 seconds, so give Docker longer than that before SIGKILL.
   stop_grace_period: 30s
   # JSON lines on stdout; keep the files Docker writes from growing without bound.
   logging:
@@ -241,7 +237,7 @@ services:
         condition: service_healthy
     mem_limit: 768m
 
-  # Optional: the queue workers on their own (profile `worker`). Set WRITEBACK_WORKER=false, FOLLOW_WORKER=false,
+  # Optional: the queue workers on their own (profile `worker`). Set FOLLOW_WORKER=false,
   # HISTORY_WORKER=false and CATALOG_WORKER=false in .env.production so the API does not also run them, then `--profile worker`.
   worker:
     <<: *api

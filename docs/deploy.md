@@ -61,23 +61,22 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `SMTP_URL`, `MAIL_FROM` | yes | Real SMTP server and a sender it accepts. The development Mailpit values are refused |
 | `WEB_BIND`, `WEB_PORT` | no | Host address and port of the web container. `127.0.0.1:8080` by default |
 | `TRUSTED_PROXY_CIDR` | no | See above |
-| `MEDIA_ORIGIN_SOURCES`, `CREDENTIAL_TTL_SECONDS`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
+| `MEDIA_ORIGIN_SOURCES`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
 | `SOURCE_GLOBAL_RATE_FACTOR` | no | Ceiling over every per-Credential bucket, as a multiple of the Source's own budget (default 2, 0 = off) |
 | `UPSTREAM_USER_AGENT`, `E621_USER_AGENT`, `DANBOORU_USER_AGENT` | no | Name a contact |
 | `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |
 | `S3_BUCKET`, `S3_REGION` | no | Bucket the API creates for storyboards (`unibooru`) and its region name (`us-east-1`) |
-| `STORYBOARD_WORKER`, `STORYBOARD_MAX_BYTES` | no | Build sprites in the API process (default; false with `--profile worker`), and the largest video that gets one (256 MiB). Longer ones keep the live preview |
+| `STORYBOARD_MAX_BYTES` | no | The largest video that gets a storyboard (256 MiB). Longer ones keep the live preview |
 | `SAUCENAO_API_KEY` | no | Turns on SauceNAO reverse search |
 | `IMAGOR_RESULT_MAX_AGE_HOURS` | no | Result cache age limit, default 720 |
 | `IMAGOR_ORIGINAL_MAX_AGE_HOURS` | no | How long imagor keeps the originals it fetched from a Source (so a second Rendition does not fetch again), default 24 |
 | `IMAGOR_BROWSER_CACHE_HOURS` | no | `max-age` imagor puts on a Rendition, default 720 |
-| `UPSTREAM_CACHE_STALE_SECONDS`, `UPSTREAM_NEGATIVE_TTL_SECONDS` | no | Stale window of the upstream cache (600) and how long a not-found is remembered (30). See `docs/caching.md` |
 
 A blank `NAME=` counts as unset everywhere.
 
 ### What a production start refuses
 
-Compose stops with a message when any required value is missing or empty (`${VAR:?}`). The API repeats and extends that when `NODE_ENV=production` (the image sets it): it exits at boot, naming every problem, if `AUTH_SECRET`, `IMAGOR_SECRET` or `DATABASE_URL` contain a development placeholder (`dev-only`, `change-me`, `unibooru-dev`), if `AUTH_PUBLIC_URL` is not https or names localhost, if `SMTP_URL` is the development Mailpit or `MAIL_FROM` the development sender, if `FOLLOW_TEST_ENDPOINT` is on, or if a development switch is set (`MEDIA_EXTRA_HOSTS`, `UPSTREAM_RATE_SCALE` other than 1, a Source base URL that is not https). `migrate` runs the same parser, so a bad configuration fails before anything touches the database.
+Compose stops with a message when any required value is missing or empty (`${VAR:?}`). The API repeats and extends that when `NODE_ENV=production` (the image sets it): it exits at boot, naming every problem, if `AUTH_SECRET`, `IMAGOR_SECRET` or `DATABASE_URL` contain a development placeholder (`dev-only`, `change-me`, `unibooru-dev`), if `AUTH_PUBLIC_URL` is not https or names localhost, if `SMTP_URL` is the development Mailpit or `MAIL_FROM` the development sender, if `FOLLOW_TEST_ENDPOINT` is on, or if a development switch is set (`MEDIA_EXTRA_HOSTS`, a scaled rate limit, a Source base URL that is not https). `migrate` runs the same parser, so a bad configuration fails before anything touches the database.
 
 ### Pointing the production API at a fake upstream
 

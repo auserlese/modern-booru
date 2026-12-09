@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Outlet, type MetaFunction } from "react-router";
 
 import { postsQuery } from "~/entities/post";
@@ -50,17 +50,28 @@ function subscribeWide(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
-/** Open on a wide screen unless it was closed on purpose; closed on a narrow one unless it was opened on purpose. */
-function useRail() {
+/**
+ * A wide screen opens the rail unless it was closed on purpose. A narrow one always starts closed, whatever was chosen
+ * on a wide one, because an open rail there pushes the grid below the sidebar's lists.
+ */
+function useRail(searchKey: string) {
   const stored = useSyncExternalStore(railPreference.subscribe, railPreference.read, () => null);
   const wide = useSyncExternalStore(
     subscribeWide,
     () => matchMedia(WIDE).matches,
     () => true
   );
-  const open = stored ?? wide;
+  // Open for the search it was opened on, so a new search closes it without an effect.
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const open = wide ? (stored ?? true) : openedOn === searchKey;
 
-  return { open, followsScreen: stored === null, toggle: () => railPreference.write(!open) };
+  return {
+    open,
+    wide,
+    close: () => setOpenedOn(null),
+    followsScreen: wide && stored === null,
+    toggle: () => (wide ? railPreference.write(!open) : setOpenedOn(open ? null : searchKey)),
+  };
 }
 
 /** The grid stays mounted while a post's detail route renders over it through the Outlet. */
@@ -69,7 +80,7 @@ export default function BrowsePage() {
 
   const sources = useQuery(sourcesQuery);
   const posts = useInfiniteQuery(postsQuery(search));
-  const rail = useRail();
+  const rail = useRail(`${search.source}:${search.raw}:${search.q}`);
   // The same filter the grid applies, so a neighbor is a tile that is actually on screen.
   const { posts: visible } = useBlacklistFilter(posts.data?.pages, search.source);
   const list: PostListContext = {
@@ -97,6 +108,8 @@ export default function BrowsePage() {
           search={search}
           open={rail.open}
           followsScreen={rail.followsScreen}
+          drawer={!rail.wide}
+          onClose={rail.close}
         />
         <main className="min-w-0 px-4 py-4 lg:px-6 lg:py-5">
           <MainHead

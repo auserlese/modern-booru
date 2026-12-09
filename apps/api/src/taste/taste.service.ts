@@ -11,7 +11,7 @@ import {
   type TasteTag,
   forYouItemSchema,
 } from "@unibooru/schemas";
-import { and, count, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Viewer } from "../auth/viewer";
@@ -25,8 +25,21 @@ import { UPSTREAM_CACHE } from "../sources/tokens";
 import { sourcePostSchema } from "../sources/adapter";
 import { SourcesService } from "../sources/sources.service";
 import {
+  BASELINE_FILL_MAX,
+  BASELINE_SAMPLE,
+  BASELINE_TTL_SECONDS,
+  baselineKey,
+  contextTagsOf,
+  storedBaselineSchema,
+  toBaseline,
+  toStored,
+} from "./baselines";
+import {
+  type Baselines,
   buildModel,
   type Candidate,
+  contextPairs,
+  DEFAULT_CONFIG,
   insightsOf,
   leaders,
   MAX_QUERY_TAGS,
@@ -34,6 +47,7 @@ import {
   planQueries,
   rank,
   type Rated,
+  type Skipped,
   withCatalogCategories as catalogCategories,
   shapeOf,
   signaturePairs,
@@ -59,6 +73,9 @@ const SEEN_MAX = 3000;
 const PROFILE_TAGS = 12;
 const LEADERS_PER_GROUP = 8;
 const PROFILE_PAIRS = 6;
+/** Skipped Posts read per model build, and how long a Post must have been on screen before not rating it counts as a skip. */
+const SKIPPED_MAX = 2000;
+const SKIPPED_AFTER_MS = inMilliseconds(1, TIME_UNIT.HOUR);
 /** Favorites read to find a picture for each name on the profile, and how many of the newest show on their own. */
 const SHELF_FAVORITES = 400;
 const SHELF_RECENT = 18;
@@ -166,6 +183,11 @@ export class TasteService {
       insights: TasteInsights;
     }
   >();
+
+  /** One baseline fill in flight per Account, Source and safe flag. */
+  private readonly fills = new Map<string, Promise<void>>();
+  /** Bumped when a fill stored baselines, so the model kept for that key is rebuilt with them. */
+  private readonly baselineEpochs = new Map<string, number>();
 
   constructor(
     @Inject(DB) private readonly db: Database,
@@ -319,10 +341,13 @@ export class TasteService {
   private async modelOf(
     viewer: Viewer,
     accountId: string,
-    source: SourceId
+    source: SourceId,
+    safe: boolean
   ): Promise<{ model: TasteModel; acted: ReadonlySet<string>; insights: TasteInsights }> {
-    const key = `${accountId}:${source}`;
-    const version = await this.ratingsVersion(accountId, source);
+    // Baselines differ for a safe reader: the same search returns other Posts.
+    const key = `${accountId}:${source}:${safe ? "safe" : "all"}`;
+    const epoch = this.baselineEpochs.get(key) ?? 0;
+    const version = `${await this.ratingsVersion(accountId, source)}:${epoch}`;
     const kept = this.models.get(key);
 
     if (kept?.version === version && kept.expiresAt > Date.now()) {
@@ -335,7 +360,13 @@ export class TasteService {
     const rating = await this.rating(viewer, accountId, source);
     const { acted } = rating;
     const rated = await this.withCatalogCategories(source, rating.rated);
-    const model = buildModel(rated);
+    const baselines = await this.cachedBaselines(source, safe, contextTagsOf(rated), {
+      viewer,
+      key,
+    });
+    const skipped =
+      DEFAULT_CONFIG.skipWeight === 0 ? [] : await this.skippedPosts(accountId, source, acted);
+    const model = buildModel(rated, { baselines, skipped });
     const entry = {
       version,
       expiresAt: Date.now() + MODEL_TTL_MS,
@@ -358,6 +389,109 @@ export class TasteService {
     return entry;
   }
 
+  /**
+   * The baselines of these context tags that are already cached. The missing ones are read in the background, never
+   * here: a baseline is a search on the shared upstream budget, and the feed must not wait for it.
+   */
+  private async cachedBaselines(
+    source: SourceId,
+    safe: boolean,
+    tags: readonly string[],
+    fill: { viewer: Viewer; key: string }
+  ): Promise<Baselines> {
+    const read = await Promise.all(
+      tags.map(async (tag) => ({
+        tag,
+        stored: await this.cache.peek(baselineKey(source, safe, tag), storedBaselineSchema),
+      }))
+    );
+    const missing = read.filter((entry) => !entry.stored).map((entry) => entry.tag);
+
+    if (missing.length > 0 && !this.fills.has(fill.key)) {
+      const flight = this.fillBaselines(
+        fill.viewer,
+        source,
+        safe,
+        missing.slice(0, BASELINE_FILL_MAX)
+      )
+        .then((stored) => {
+          if (stored > 0) {
+            this.baselineEpochs.set(fill.key, (this.baselineEpochs.get(fill.key) ?? 0) + 1);
+          }
+        })
+        .catch((error: unknown) => {
+          this.log.debug(`baseline fill failed: ${String(error)}`);
+        })
+        .finally(() => {
+          this.fills.delete(fill.key);
+        });
+
+      this.fills.set(fill.key, flight);
+    }
+
+    return new Map(
+      read.flatMap(({ tag, stored }) => (stored ? [[tag, toBaseline(stored)] as const] : []))
+    );
+  }
+
+  /** Reads each tag's own Posts one search at a time and keeps what they carry. Returns how many were kept. */
+  private async fillBaselines(
+    viewer: Viewer,
+    source: SourceId,
+    safe: boolean,
+    tags: readonly string[]
+  ): Promise<number> {
+    let stored = 0;
+
+    for (const tag of tags) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop
+        const page = await this.sources.listPosts(
+          { source, q: tag, raw: false, cursor: null, limit: BASELINE_SAMPLE },
+          viewer
+        );
+
+        // oxlint-disable-next-line no-await-in-loop
+        await this.cache.put(
+          baselineKey(source, safe, tag),
+          BASELINE_TTL_SECONDS,
+          toStored(page.items)
+        );
+        stored += 1;
+      } catch (error) {
+        this.log.debug(`baseline of ${tag} not read: ${String(error)}`);
+      }
+    }
+
+    return stored;
+  }
+
+  /** Posts the page showed that the Account looked at for a while and did not rate, newest first. */
+  private async skippedPosts(
+    accountId: string,
+    source: SourceId,
+    acted: ReadonlySet<string>
+  ): Promise<Skipped[]> {
+    const rows = await this.db
+      .select({ postId: forYouPicks.postId, at: forYouPicks.seenAt, tags: forYouPicks.tags })
+      .from(forYouPicks)
+      .where(
+        and(
+          eq(forYouPicks.accountId, accountId),
+          eq(forYouPicks.source, source),
+          isNotNull(forYouPicks.seenAt),
+          isNotNull(forYouPicks.tags),
+          lt(forYouPicks.seenAt, new Date(Date.now() - SKIPPED_AFTER_MS))
+        )
+      )
+      .orderBy(desc(forYouPicks.seenAt))
+      .limit(SKIPPED_MAX);
+
+    return rows.flatMap((row) =>
+      row.tags && !acted.has(row.postId) ? [{ postId: row.postId, at: row.at, tags: row.tags }] : []
+    );
+  }
+
   /** The newest Favorites on a Source as whole Posts, for the pictures a profile shows. Rows that no longer parse are left out. */
   private async favoritePosts(
     viewer: Viewer,
@@ -375,7 +509,12 @@ export class TasteService {
           eq(collections.kind, "favorites"),
           eq(collectionItems.status, "live"),
           sql`${collectionItems.snapshot}->>'source' = ${source}`,
-          safe ? sql`${collectionItems.snapshot}->>'rating' in (${sql.join(safeRatings.map((rating) => sql`${rating}`), sql`, `)})` : sql`true`
+          safe
+            ? sql`${collectionItems.snapshot}->>'rating' in (${sql.join(
+                safeRatings.map((rating) => sql`${rating}`),
+                sql`, `
+              )})`
+            : sql`true`
         )
       )
       .orderBy(desc(collectionItems.addedAt))
@@ -440,11 +579,12 @@ export class TasteService {
     accountId: string,
     source: SourceId
   ): Promise<Omit<TasteProfile, "shelf"> & { shelf: Post[] }> {
-    const kept = await this.modelOf(viewer, accountId, source);
+    const kept = await this.modelOf(viewer, accountId, source, await this.sources.isSafe(viewer));
     const model = await this.withSourceRarity(viewer, source, kept.model);
     const { likes, dislikes } = summarize(model, PROFILE_TAGS);
     const leading = leaders(model, LEADERS_PER_GROUP);
-    const pairs = signaturePairs(model, PROFILE_PAIRS);
+    const contextual = contextPairs(model, PROFILE_PAIRS);
+    const pairs = contextual.length > 0 ? contextual : signaturePairs(model, PROFILE_PAIRS);
     const { rising } = kept.insights;
     const favorites = await this.favoritePosts(viewer, accountId, source);
     const wanted = [
@@ -521,13 +661,13 @@ export class TasteService {
     }: { cursor: string | null; limit: number; seed: string; source: SourceId }
   ): Promise<ForYouListing> {
     const start = parseCursor(cursor);
-    const { model, acted } = await this.modelOf(viewer, accountId, source);
+    const safe = await this.sources.isSafe(viewer);
+    const { model, acted } = await this.modelOf(viewer, accountId, source, safe);
 
     if (model.liked < TASTE_MIN_LIKES) {
       return { items: [], nextCursor: null, ready: false, hidden: 0, why: {} };
     }
 
-    const safe = await this.sources.isSafe(viewer);
     const taken: ForYouItem[] = [];
     let generation = start.generation;
     let offset = start.offset;
@@ -655,7 +795,10 @@ export class TasteService {
   private async recordPicks(
     accountId: string,
     source: SourceId,
-    items: readonly { post: { id: string }; explore: boolean }[]
+    items: readonly {
+      post: { id: string; tags: readonly { name: string; category: TasteTag["category"] }[] };
+      explore: boolean;
+    }[]
   ): Promise<void> {
     if (items.length === 0) {
       return;
@@ -664,9 +807,30 @@ export class TasteService {
     await this.db
       .insert(forYouPicks)
       .values(
-        items.map((item) => ({ accountId, postId: item.post.id, source, explore: item.explore }))
+        items.map((item) => ({
+          accountId,
+          postId: item.post.id,
+          source,
+          explore: item.explore,
+          tags: toTasteTags(item.post.tags),
+        }))
       )
       .onConflictDoNothing();
+  }
+
+  /** Notes that the Account's page showed these served Posts. The first report is kept; ids never served are ignored. */
+  async markSeen(accountId: string, source: SourceId, postIds: readonly string[]): Promise<void> {
+    await this.db
+      .update(forYouPicks)
+      .set({ seenAt: sql`now()` })
+      .where(
+        and(
+          eq(forYouPicks.accountId, accountId),
+          eq(forYouPicks.source, source),
+          inArray(forYouPicks.postId, [...postIds]),
+          isNull(forYouPicks.seenAt)
+        )
+      );
   }
 
   /**

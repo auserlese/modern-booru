@@ -376,6 +376,10 @@ export const forYouPicks = pgTable(
     source: text("source").notNull(),
     explore: boolean("explore").notNull(),
     servedAt: timestamp("served_at").notNull().defaultNow(),
+    /** The Post's tags when it was served, so a Post that was shown and never rated can still be learned from. */
+    tags: jsonb("tags").$type<TasteTag[]>(),
+    /** When the Account's page first reported the Post on screen. Served is not seen: null means it may never have been looked at. */
+    seenAt: timestamp("seen_at"),
   },
   (table) => [primaryKey({ columns: [table.accountId, table.postId] })]
 );

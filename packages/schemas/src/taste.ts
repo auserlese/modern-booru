@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { cardPageSchema, postCardSchema, postSchema } from "./post";
+import { sourceIdSchema } from "./source";
 import { tagCategorySchema } from "./tag";
 
 /** What the For You feed needs to know about a Tag of a rated Post: its name and category, no counts. */
@@ -97,6 +98,16 @@ export const forYouPageSchema = cardPageSchema.extend({
   hidden: z.number().int().nonnegative(),
 });
 export type ForYouPage = z.infer<typeof forYouPageSchema>;
+
+/** The most Posts one report of seen Posts may name. */
+export const FOR_YOU_SEEN_MAX = 100;
+
+/** Served Posts the Account's page showed on screen, as it reports them. */
+export const forYouSeenBodySchema = z.object({
+  source: sourceIdSchema,
+  postIds: z.array(z.string().min(1).max(200)).min(1).max(FOR_YOU_SEEN_MAX),
+});
+export type ForYouSeenBody = z.infer<typeof forYouSeenBodySchema>;
 
 /** Posts the Account liked that carry every one of some tags, newest first, and how many it liked in all. */
 export const tastePostsSchema = z.object({

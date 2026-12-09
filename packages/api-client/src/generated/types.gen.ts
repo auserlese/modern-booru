@@ -1332,6 +1332,11 @@ export type ForYouPageDtoOutput = {
     hidden: number;
 };
 
+export type ForYouSeenDto = {
+    source: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    postIds: Array<string>;
+};
+
 export type TasteProfileDtoOutput = {
     liked: number;
     disliked: number;
@@ -3429,6 +3434,28 @@ export type GetForYouResponses = {
 };
 
 export type GetForYouResponse = GetForYouResponses[keyof GetForYouResponses];
+
+export type MarkForYouSeenData = {
+    body: ForYouSeenDto;
+    path?: never;
+    query?: never;
+    url: '/for-you/seen';
+};
+
+export type MarkForYouSeenErrors = {
+    /**
+     * unauthorized
+     */
+    401: PersonalErrorDto;
+};
+
+export type MarkForYouSeenError = MarkForYouSeenErrors[keyof MarkForYouSeenErrors];
+
+export type MarkForYouSeenResponses = {
+    204: void;
+};
+
+export type MarkForYouSeenResponse = MarkForYouSeenResponses[keyof MarkForYouSeenResponses];
 
 export type GetTasteData = {
     body?: never;

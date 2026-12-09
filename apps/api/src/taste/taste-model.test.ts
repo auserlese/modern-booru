@@ -5,6 +5,7 @@ import {
   pickCovers,
   withCatalogCategories,
   buildModel,
+  contextPairs,
   decayOf,
   DEFAULT_CONFIG,
   pairKey,
@@ -18,7 +19,10 @@ import {
   summarize,
   weightOf,
   withRarity,
+  type Baselines,
   type Rated,
+  type TasteConfig,
+  type Skipped,
 } from "./taste-model";
 
 const tag = (name: string, category: TasteTag["category"] = "general"): TasteTag => ({
@@ -647,5 +651,211 @@ describe("withCatalogCategories", () => {
 
     expect(first?.tags.find((t) => t.name === "maid")?.category).toBe("general");
     expect(first?.tags.find((t) => t.name === "unknown_tag")?.category).toBe("character");
+  });
+});
+
+const off: TasteConfig = {
+  ...DEFAULT_CONFIG,
+  contextWeight: 0,
+  skipWeight: 0,
+};
+
+const kobeni = tag("kobeni", "character");
+
+/** A character's baseline: 100 Posts, `hairclip` on all, `indoors` on 60, `outdoors` on 10, `ponytail` on 40. */
+const baselines: Baselines = new Map([
+  [
+    "kobeni",
+    {
+      posts: 100,
+      share: new Map([
+        ["hairclip", 1],
+        ["indoors", 0.6],
+        ["outdoors", 0.1],
+        ["ponytail", 0.4],
+        ["extra", 0.5],
+      ]),
+    },
+  ],
+]);
+
+/** Ten liked Kobeni Posts: all with the hairclip, eight outdoors, none indoors, `extra` on every second one. */
+const kobeniLikes = Array.from({ length: 10 }, (_, i) =>
+  rated(`k${i}`, 3, [
+    kobeni,
+    tag("hairclip"),
+    ...(i < 8 ? [tag("outdoors")] : []),
+    ...(i % 2 === 0 ? [tag("extra")] : []),
+  ])
+);
+
+const withContext = (config: Partial<TasteConfig> = {}) =>
+  buildModel(kobeniLikes, { baselines, config: { ...DEFAULT_CONFIG, ...config } });
+
+describe("contexts", () => {
+  it("learns no design from a tag on every Post of the character", () => {
+    const context = withContext().contexts.get("kobeni");
+
+    expect(context?.present.get("hairclip")).toBeCloseTo(0, 1);
+  });
+
+  it("gives a design tag no credit beyond a tag liked on a few Posts", () => {
+    const context = withContext().contexts.get("kobeni");
+
+    expect(context?.present.get("hairclip") ?? 1).toBeLessThan(0.05);
+    expect(context?.present.get("hairclip") ?? 1).toBeLessThan(
+      (context?.present.get("outdoors") ?? 0) / 10
+    );
+  });
+
+  it("rewards a tag liked far beyond its baseline, and ranks the Post that has it higher", () => {
+    const model = withContext();
+    const outdoors = scorePost(model, post([kobeni, tag("hairclip"), tag("outdoors")]));
+    const plain = scorePost(model, post([kobeni, tag("hairclip")]));
+
+    expect(model.contexts.get("kobeni")?.present.get("outdoors") ?? 0).toBeGreaterThan(0.5);
+    expect(outdoors.score).toBeGreaterThan(plain.score);
+  });
+
+  it("lowers a context Post with a tag the baseline carries often and no liked Post has", () => {
+    const model = withContext();
+    const indoors = scorePost(model, post([kobeni, tag("hairclip"), tag("indoors")]));
+    const plain = scorePost(model, post([kobeni, tag("hairclip")]));
+
+    expect(model.contexts.get("kobeni")?.present.get("indoors") ?? 0).toBeLessThan(0);
+    expect(indoors.score).toBeLessThan(plain.score);
+  });
+
+  it("makes no context from too few liked Posts or too small a baseline", () => {
+    expect(buildModel(kobeniLikes.slice(0, 4), { baselines }).contexts.size).toBe(0);
+
+    const small: Baselines = new Map([["kobeni", { posts: 19, share: new Map() }]]);
+
+    expect(buildModel(kobeniLikes, { baselines: small }).contexts.size).toBe(0);
+    expect(buildModel(kobeniLikes).contexts.size).toBe(0);
+  });
+
+  it("scores a Post of a character by the character liked on most Posts, else its copyright", () => {
+    const model = withContext();
+    const own = post([kobeni, tag("outdoors")]);
+    const other = post([tag("someone_else", "character"), tag("outdoors")]);
+
+    expect(scorePost(model, own).score).toBeGreaterThan(scorePost(model, other).score);
+  });
+});
+
+describe("skipped Posts", () => {
+  const history = [rated("1", 3, [tag("alice", "artist")])];
+  const skipped: Skipped[] = Array.from({ length: 30 }, (_, i) => ({
+    postId: `s${i}`,
+    at: null,
+    tags: [tag("bored", "artist"), tag("dull")],
+  }));
+
+  it("lowers the tags only on skipped Posts and never vetoes", () => {
+    const model = buildModel(history, { skipped, config: { ...DEFAULT_CONFIG, skipWeight: -0.5 } });
+    const bored = model.affinities.get("bored");
+
+    expect(bored?.affinity ?? 0).toBeLessThan(0);
+    expect(model.affinities.get("dull")?.affinity ?? 0).toBeLessThan(0);
+    expect(model.liked).toBe(1);
+    expect(model.disliked).toBe(0);
+    expect(model.seeds).toHaveLength(1);
+    expect(scorePost(model, post([tag("bored", "artist")])).vetoed).toBe(false);
+  });
+
+  it("changes nothing with a weight of 0", () => {
+    const plain = buildModel(history);
+    const same = buildModel(history, { skipped });
+
+    expect([...same.affinities]).toEqual([...plain.affinities]);
+  });
+});
+
+describe("equivalence with the context term and skipped Posts off", () => {
+  const history = [
+    ...kobeniLikes,
+    rated("d1", -1, [tag("gore"), kobeni]),
+    ...Array.from({ length: 4 }, (_, i) => rated(`a${i}`, 3, [tag("alice", "artist"), tag("tea")])),
+  ];
+  const skipped: Skipped[] = [{ postId: "s", at: null, tags: [tag("boring"), kobeni] }];
+  const control = buildModel(history, { config: off });
+  const treated = buildModel(history, { config: off, baselines, skipped });
+  const candidates = [
+    post([kobeni, tag("outdoors"), tag("hairclip")]),
+    post([kobeni, tag("indoors")]),
+    post([tag("alice", "artist"), tag("tea")]),
+    post([tag("gore")]),
+  ];
+
+  it("scores and learns the same", () => {
+    expect([...treated.affinities]).toEqual([...control.affinities]);
+    expect([...treated.pairs]).toEqual([...control.pairs]);
+    expect(treated.seeds).toEqual(control.seeds);
+
+    for (const candidate of candidates) {
+      expect(scorePost(treated, candidate)).toEqual(scorePost(control, candidate));
+    }
+  });
+
+  it("plans the same searches from the same random stream", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      for (const width of [1, 2, 4]) {
+        expect(planQueries(treated, width, seeded(seed))).toEqual(
+          planQueries(control, width, seeded(seed))
+        );
+      }
+    }
+  });
+});
+
+describe("planQueries with baselines", () => {
+  it("does not depend on baselines", () => {
+    const names = ["ann", "bea", "cy"];
+    const likes = names.flatMap((name) =>
+      Array.from({ length: 8 }, (_, i) =>
+        rated(`${name}${i}`, 3, [
+          tag(name, "character"),
+          tag(`${name}_hat`),
+          tag(`${name}_tea`),
+          tag(`${name}_x${i % 3}`),
+        ])
+      )
+    );
+    const many: Baselines = new Map(
+      names.map((name) => [
+        name,
+        {
+          posts: 50,
+          share: new Map([
+            [`${name}_hat`, 0.2],
+            [`${name}_tea`, 0.1],
+          ]),
+        },
+      ])
+    );
+    const without = buildModel(likes);
+    const withBaselines = buildModel(likes, { baselines: many });
+
+    expect(withBaselines.contexts.size).toBe(3);
+
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      for (const width of [1, 2, 4]) {
+        expect(planQueries(withBaselines, width, seeded(seed))).toEqual(
+          planQueries(without, width, seeded(seed))
+        );
+      }
+    }
+  });
+});
+
+describe("contextPairs", () => {
+  it("lists the context with each tag liked beyond its baseline on at least two Posts", () => {
+    const pairs = contextPairs(withContext(), 5);
+
+    expect(pairs[0]).toEqual({ a: kobeni, b: tag("outdoors"), posts: 8 });
+    expect(pairs.map((p) => p.b.name)).not.toContain("indoors");
+    expect(pairs.map((p) => p.b.name)).not.toContain("hairclip");
+    expect(contextPairs(withContext(), 1)).toHaveLength(1);
   });
 });

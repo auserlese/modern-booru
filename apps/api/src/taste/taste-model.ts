@@ -45,6 +45,18 @@ export type TasteConfig = {
   halfLifeDays: number | null;
   /** Ratings never fall below this share of their weight, so old taste fades but does not vanish. */
   decayFloor: number;
+  /** Liked Posts a character or copyright needs before the model learns what the Account likes about it. */
+  contextMinPosts: number;
+  /** A baseline read from fewer Posts than this is ignored: its shares are too coarse to compare against. */
+  minBaselinePosts: number;
+  /** Pseudo-Posts pulling a context's liked share of a tag toward the tag's baseline share, so few likes claim little. */
+  contextPrior: number;
+  /** General tags kept per context, the ones whose liked share differs most from the baseline. */
+  contextTags: number;
+  /** Weight of the context term in a Post's score. 0 turns contexts off for scoring. */
+  contextWeight: number;
+  /** Weight of a Post the feed showed and the Account did not rate, usually negative. 0 ignores skipped Posts. */
+  skipWeight: number;
 };
 
 export const DEFAULT_CONFIG: TasteConfig = {
@@ -57,7 +69,13 @@ export const DEFAULT_CONFIG: TasteConfig = {
   minPairPosts: 3,
   // Six, so a tag takes about ten ratings to reach full strength: three likes in a new theme do not outrank years of another.
   shrink: 6,
-  categoryWeight: { artist: 1.5, character: 1.2, copyright: 1, general: 0.8, meta: 0.1 },
+  categoryWeight: {
+    artist: 1.5,
+    character: 1.2,
+    copyright: 1,
+    general: 0.8,
+    meta: 0.1,
+  },
   // Five down Votes on a tag nobody liked reach about -0.23 and four about -0.2, so this takes five.
   vetoAffinity: -0.22,
   repeatPenalty: 0.3,
@@ -65,6 +83,12 @@ export const DEFAULT_CONFIG: TasteConfig = {
   exploreEvery: 10,
   halfLifeDays: 180,
   decayFloor: 0.25,
+  contextMinPosts: 5,
+  minBaselinePosts: 20,
+  contextPrior: 8,
+  contextTags: 40,
+  contextWeight: 0.4,
+  skipWeight: 0,
 };
 
 /** Tags on nearly every Post: they would top every list and rank nothing. */
@@ -99,6 +123,36 @@ export type Rated = {
 
 export type Affinity = TasteAffinity;
 
+/** How often each tag is on a context's Posts on the Source, read from a plain search for the context's tag. */
+export type Baseline = {
+  /** Posts the sample held. */
+  posts: number;
+  /** Share of those Posts carrying each tag, 0 to 1. A tag absent here was on none of them. */
+  share: ReadonlyMap<string, number>;
+};
+
+/** Keyed by the context tag's name. */
+export type Baselines = ReadonlyMap<string, Baseline>;
+
+/** A Post the feed showed the Account, which it looked at and did not rate. */
+export type Skipped = {
+  postId: string;
+  at: Date | null;
+  tags: readonly TasteTag[];
+};
+
+/** What the Account likes about one character or copyright beyond what that tag's Posts usually carry. */
+export type Context = {
+  tag: TasteTag;
+  /** Liked Posts carrying the tag. */
+  posts: number;
+  /** Per general tag kept: log-likelihood ratio of the liked share against the baseline when the tag is present on a Post, and when it is absent. */
+  present: ReadonlyMap<string, number>;
+  absent: ReadonlyMap<string, number>;
+  /** Liked Posts of this context carrying each kept tag, for the profile's combinations. */
+  count: ReadonlyMap<string, number>;
+};
+
 /** `strength` is the pair's affinity, like a tag's, less `pairBaseline` of its two tags' average. */
 export type Pair = { a: string; b: string; strength: number; posts: number };
 
@@ -118,6 +172,8 @@ export type TasteModel = {
   pairs: ReadonlyMap<string, Pair>;
   /** How informative a tag is, 0 to 1, from how many Posts carry it on the Source. A tag absent here counts 1. */
   rarity: ReadonlyMap<string, number>;
+  /** Characters and copyrights liked on enough Posts, with a baseline, by tag name. */
+  contexts: ReadonlyMap<string, Context>;
   config: TasteConfig;
 };
 
@@ -166,7 +222,10 @@ export function withCatalogCategories(
     tags: post.tags.map(({ name, category }) => {
       const stated = categories[name];
 
-      return { name, category: stated && stated !== "general" ? stated : category };
+      return {
+        name,
+        category: stated && stated !== "general" ? stated : category,
+      };
     }),
   }));
 }
@@ -200,7 +259,10 @@ export function withUnifiedCategories(rated: readonly Rated[]): Rated[] {
 
   return rated.map((post) => ({
     ...post,
-    tags: post.tags.map(({ name }) => ({ name, category: resolved.get(name) ?? "general" })),
+    tags: post.tags.map(({ name }) => ({
+      name,
+      category: resolved.get(name) ?? "general",
+    })),
   }));
 }
 
@@ -210,12 +272,23 @@ export function withUnifiedCategories(rated: readonly Rated[]): Rated[] {
  */
 export function buildModel(
   unified: readonly Rated[],
-  { config = DEFAULT_CONFIG, now = new Date() }: { config?: TasteConfig; now?: Date } = {}
+  {
+    config = DEFAULT_CONFIG,
+    now = new Date(),
+    baselines = new Map(),
+    skipped = [],
+  }: {
+    config?: TasteConfig;
+    now?: Date;
+    baselines?: Baselines;
+    skipped?: readonly Skipped[];
+  } = {}
 ): TasteModel {
   const rated = withUnifiedCategories(unified);
   const sums = new Map<string, { tag: TasteTag; sum: number; posts: number }>();
   const seeds: { tags: readonly TasteTag[]; weight: number }[] = [];
   const weighed: { tags: TasteTag[]; weight: number }[] = [];
+  const likedTags: (readonly TasteTag[])[] = [];
   let liked = 0;
   let disliked = 0;
 
@@ -224,8 +297,11 @@ export function buildModel(
 
     for (const name of new Set(usable.map((t) => t.name))) {
       const category = usable.find((t) => t.name === name)?.category ?? "general";
-      const entry = sums.get(name) ?? { tag: { name, category }, sum: 0, posts: 0 };
-
+      const entry = sums.get(name) ?? {
+        tag: { name, category },
+        sum: 0,
+        posts: 0,
+      };
       entry.sum += weight * blame(name);
       entry.posts += 1;
       sums.set(name, entry);
@@ -249,6 +325,7 @@ export function buildModel(
     if (raw > 0) {
       liked += 1;
       seeds.push({ tags: post.tags, weight });
+      likedTags.push(post.tags);
       add(post, weight, () => 1);
     } else {
       disliked += 1;
@@ -267,15 +344,44 @@ export function buildModel(
     }
   }
 
+  // What each tag had from rated Posts alone, so skipped Posts can lower it but never alone push it into a veto.
+  const ratedOnly = new Map<string, number>();
+
+  if (config.skipWeight !== 0) {
+    for (const [name, { sum, posts }] of sums) {
+      ratedOnly.set(name, affinityOf(sum, posts, config));
+    }
+
+    for (const { at, tags } of skipped) {
+      const usable = tags.filter(isUsableTag);
+      const credit = config.skipWeight * decayOf(at, now, config);
+
+      for (const name of new Set(usable.map((t) => t.name))) {
+        const category = usable.find((t) => t.name === name)?.category ?? "general";
+        const entry = sums.get(name) ?? {
+          tag: { name, category },
+          sum: 0,
+          posts: 0,
+        };
+
+        entry.sum += credit;
+        entry.posts += 1;
+        sums.set(name, entry);
+      }
+    }
+  }
+
   const affinities = new Map<string, Affinity>();
 
   for (const [name, { tag, sum, posts }] of sums) {
-    affinities.set(name, {
-      name,
-      category: tag.category,
-      affinity: affinityOf(sum, posts, config),
-      posts,
-    });
+    let affinity = affinityOf(sum, posts, config);
+    const before = ratedOnly.get(name) ?? 0;
+
+    if (config.skipWeight !== 0 && VETO_CATEGORIES.has(tag.category)) {
+      affinity = Math.max(affinity, Math.min(before, config.vetoAffinity + VETO_MARGIN));
+    }
+
+    affinities.set(name, { name, category: tag.category, affinity, posts });
   }
 
   for (const { post, weight } of counted) {
@@ -289,9 +395,148 @@ export function buildModel(
     seeds,
     pairs: learnPairs(weighed, sums, config),
     rarity: new Map(),
+    contexts: buildContexts(likedTags, baselines, config),
     config,
   };
 }
+
+/** Skipped Posts may lower a disliked-by-skipping tag to just above the veto line, never past it. */
+const VETO_MARGIN = 1e-6;
+
+const isContextCategory = (category: TagCategory): boolean =>
+  category === "character" || category === "copyright";
+
+/** Tags with a baseline share at least this common are candidates even when no liked Post carries them, so their absence can be learned. */
+const COMMON_SHARE = 0.1;
+
+/**
+ * Per character or copyright liked on enough Posts and with a baseline: for each general tag, how far the share of
+ * liked Posts carrying it sits from the share the context's Posts carry on the Source (a log ratio, present and absent),
+ * pulled toward the baseline by `contextPrior` pseudo-Posts. The `contextTags` with the largest change are kept.
+ */
+function buildContexts(
+  likedTags: readonly (readonly TasteTag[])[],
+  baselines: Baselines,
+  config: TasteConfig
+): Map<string, Context> {
+  const carried = new Map<string, { tag: TasteTag; posts: Set<string>[] }>();
+  const notGeneral = new Set<string>();
+
+  for (const tags of likedTags) {
+    const general = new Set<string>();
+
+    for (const t of tags) {
+      if (t.category !== "general") {
+        notGeneral.add(t.name);
+      } else if (isUsableTag(t)) {
+        general.add(t.name);
+      }
+    }
+
+    for (const t of tags) {
+      if (isContextCategory(t.category) && isUsableTag(t)) {
+        const entry = carried.get(t.name) ?? { tag: t, posts: [] };
+
+        entry.posts.push(general);
+        carried.set(t.name, entry);
+      }
+    }
+  }
+
+  const contexts = new Map<string, Context>();
+
+  for (const [name, { tag, posts }] of carried) {
+    const baseline = baselines.get(name);
+
+    if (
+      !baseline ||
+      baseline.posts < config.minBaselinePosts ||
+      posts.length < config.contextMinPosts
+    ) {
+      continue;
+    }
+
+    const floor = 0.5 / baseline.posts;
+    const clamp = (x: number) => Math.min(1 - floor, Math.max(floor, x));
+    const counts = new Map<string, number>();
+
+    for (const general of posts) {
+      for (const t of general) {
+        counts.set(t, (counts.get(t) ?? 0) + 1);
+      }
+    }
+
+    for (const [t, share] of baseline.share) {
+      if (share >= COMMON_SHARE && !counts.has(t) && !notGeneral.has(t) && !GENERIC_TAGS.has(t)) {
+        counts.set(t, 0);
+      }
+    }
+
+    const scored: {
+      name: string;
+      count: number;
+      present: number;
+      absent: number;
+    }[] = [];
+
+    for (const [t, count] of counts) {
+      const b = clamp(baseline.share.get(t) ?? 0);
+      const o = clamp((count + config.contextPrior * b) / (posts.length + config.contextPrior));
+      const present = Math.log(o / b);
+      const absent = Math.log((1 - o) / (1 - b));
+
+      if (Number.isFinite(present) && Number.isFinite(absent)) {
+        scored.push({ name: t, count, present, absent });
+      }
+    }
+
+    const kept = scored
+      .toSorted((x, y) => Math.abs(y.present) - Math.abs(x.present) || (x.name < y.name ? -1 : 1))
+      .slice(0, config.contextTags);
+
+    contexts.set(name, {
+      tag,
+      posts: posts.length,
+      present: new Map(kept.map((k) => [k.name, k.present])),
+      absent: new Map(kept.map((k) => [k.name, k.absent])),
+      count: new Map(kept.map((k) => [k.name, k.count])),
+    });
+  }
+
+  return contexts;
+}
+
+/** The context a Post belongs to: its character liked on most Posts, else its copyright liked on most. Null when it has none. */
+function contextOf(model: TasteModel, tags: readonly TasteTag[]): Context | null {
+  let best: Context | null = null;
+
+  for (const group of ["character", "copyright"] as const) {
+    for (const { name, category } of tags) {
+      const context = category === group ? model.contexts.get(name) : undefined;
+
+      if (context && (best === null || context.posts > best.posts)) {
+        best = context;
+      }
+    }
+
+    if (best) {
+      return best;
+    }
+  }
+
+  return best;
+}
+
+/** The context's tags liked more than its Posts usually carry them, on at least two liked Posts, strongest first. */
+const likedIn = (context: Context) =>
+  [...context.present]
+    .filter(([name, present]) => present > 0 && (context.count.get(name) ?? 0) >= 2)
+    .map(([name, present]) => ({
+      name,
+      present,
+      count: context.count.get(name) ?? 0,
+    }))
+    .toSorted((a, b) => b.present - a.present);
 
 /** A tag's affinity from its summed, aged weight over `posts` rated Posts. Scaled so a tag on every Post a Favorite and an up Vote rated sits near 1.5. */
 const affinityOf = (sum: number, posts: number, config: TasteConfig): number =>
@@ -331,7 +576,12 @@ function learnPairs(
     for (const [i, first] of names.entries()) {
       for (const second of names.slice(i + 1)) {
         const key = pairKey(first, second);
-        const entry = sums.get(key) ?? { a: first, b: second, sum: 0, posts: 0 };
+        const entry = sums.get(key) ?? {
+          a: first,
+          b: second,
+          sum: 0,
+          posts: 0,
+        };
 
         entry.sum += weight;
         entry.posts += 1;
@@ -408,6 +658,24 @@ const contribution = (model: TasteModel, affinity: Affinity) =>
   affinity.affinity *
   (model.rarity.get(affinity.name) ?? 1);
 
+/** What the Post's context says about its tags: each kept tag's log ratio when the Post has it, when not, over the square root of how many. */
+function contextTerm(model: TasteModel, tags: readonly TasteTag[]): number {
+  const context = contextOf(model, tags);
+
+  if (!context || context.present.size === 0) {
+    return 0;
+  }
+
+  const on = new Set(tags.map((t) => t.name));
+  let sum = 0;
+
+  for (const [name, present] of context.present) {
+    sum += on.has(name) ? present : (context.absent.get(name) ?? 0);
+  }
+
+  return sum / Math.sqrt(context.present.size);
+}
+
 export type Scored = { score: number; vetoed: boolean; because: string[] };
 
 /** How well a Post fits the model. Evidence from many tags is damped (square root) so a long tag list does not win by length. */
@@ -450,7 +718,12 @@ export function scorePost(model: TasteModel, post: Pick<Post, "tags" | "score">)
     }
   }
 
-  const fit = known === 0 ? 0 : total / Math.sqrt(known);
+  let fit = known === 0 ? 0 : total / Math.sqrt(known);
+
+  if (model.config.contextWeight !== 0 && model.contexts.size > 0) {
+    fit += model.config.contextWeight * contextTerm(model, post.tags);
+  }
+
   const quality = Math.log10(1 + Math.max(0, post.score)) * 0.08;
 
   return {
@@ -611,7 +884,10 @@ function sampleWeighted<T>(
   count: number,
   random: () => number
 ): T[] {
-  const pool = items.map((item) => ({ item, weight: Math.max(weight(item), 1e-6) }));
+  const pool = items.map((item) => ({
+    item,
+    weight: Math.max(weight(item), 1e-6),
+  }));
   const picked: T[] = [];
 
   while (picked.length < count && pool.length > 0) {
@@ -786,6 +1062,24 @@ export function signaturePairs(model: TasteModel, take: number): TastePair[] {
     .slice(0, take);
 }
 
+/** What the Account likes about a character or copyright beyond what its Posts usually carry: (context, tag) pairs, strongest first. */
+export function contextPairs(model: TasteModel, take: number): TastePair[] {
+  return [...model.contexts.values()]
+    .flatMap((context) =>
+      likedIn(context).map(({ name, present, count }) => ({
+        pair: {
+          a: context.tag,
+          b: { name, category: "general" as const },
+          posts: count,
+        },
+        strength: present * Math.sqrt(count),
+      }))
+    )
+    .toSorted((x, y) => y.strength - x.strength)
+    .slice(0, take)
+    .map(({ pair }) => pair);
+}
+
 export type TasteInsights = {
   favorites: number;
   upVotes: number;
@@ -831,7 +1125,10 @@ export function insightsOf(
 const FOCUS_TAGS = 10;
 
 /** How the liking splits across the four groups, and how much the ten strongest tags carry of it. */
-export function shapeOf(model: TasteModel): { mix: Record<TasteGroup, number>; focus: number } {
+export function shapeOf(model: TasteModel): {
+  mix: Record<TasteGroup, number>;
+  focus: number;
+} {
   const liked = [...model.affinities.values()]
     .filter((a) => a.affinity > 0.05 && a.category !== "meta")
     .map((a) => ({ category: a.category, value: contribution(model, a) }));

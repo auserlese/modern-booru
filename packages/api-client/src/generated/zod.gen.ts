@@ -2297,6 +2297,18 @@ export const zForYouPageDtoOutput = z.object({
     hidden: z.int().gte(0).lte(9007199254740991)
 });
 
+export const zForYouSeenDto = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]),
+    postIds: z.array(z.string().min(1).max(200)).min(1).max(100)
+});
+
 export const zTasteProfileDtoOutput = z.object({
     liked: z.int().gte(0).lte(9007199254740991),
     disliked: z.int().gte(0).lte(9007199254740991),
@@ -3245,6 +3257,10 @@ export const zGetForYouQuery = z.object({
 });
 
 export const zGetForYouResponse = zForYouPageDtoOutput;
+
+export const zMarkForYouSeenBody = zForYouSeenDto;
+
+export const zMarkForYouSeenResponse = z.void();
 
 export const zGetTasteQuery = z.object({
     source: z.enum([

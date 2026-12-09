@@ -1,7 +1,8 @@
-import { Controller, Get, Inject, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Post, Query } from "@nestjs/common";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import {
   forYouPageSchema,
+  forYouSeenBodySchema,
   sourceIdSchema,
   tastePostsSchema,
   tasteProfileSchema,
@@ -18,6 +19,7 @@ import { PostCards } from "../post-list/post-cards.service";
 import { TasteService } from "./taste.service";
 
 class ForYouPageDto extends createZodDto(forYouPageSchema) {}
+class ForYouSeenDto extends createZodDto(forYouSeenBodySchema) {}
 class TasteProfileDto extends createZodDto(tasteProfileSchema) {}
 class TastePostsDto extends createZodDto(tastePostsSchema) {}
 class TastePostsQueryDto extends createZodDto(
@@ -47,6 +49,9 @@ class ForYouQueryDto extends createZodDto(
 /** A page may ask up to 10 searches of the Source, so this is tighter than a plain read. */
 const READ_LIMIT = { name: "for-you", max: 30, windowSeconds: 60 };
 
+/** The page reports at most every few seconds, so this leaves room for several tabs. */
+const SEEN_LIMIT = { name: "for-you-seen", max: 60, windowSeconds: 60 };
+
 @ApiTags("taste")
 @Controller()
 @ApiResponse({ status: 401, type: PersonalErrorDto, description: "unauthorized" })
@@ -74,6 +79,19 @@ export class TasteController {
     });
 
     return { ...page, ...(await this.cards.page(items, viewer)) };
+  }
+
+  @Post("for-you/seen")
+  @HttpCode(204)
+  @Authorize("use", "personal-data")
+  @UserRateLimit(SEEN_LIMIT)
+  @ApiOperation({
+    operationId: "markForYouSeen",
+    summary:
+      "Report which served For You Posts the Account actually looked at; ids never served are ignored",
+  })
+  async seen(@CurrentViewer() viewer: Viewer, @Body() body: ForYouSeenDto) {
+    await this.taste.markSeen(accountIdOf(viewer), body.source, body.postIds);
   }
 
   @Get("taste")

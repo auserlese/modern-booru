@@ -84,6 +84,17 @@ _Avoid_: Recommendation profile, preferences (that word is display settings)
 A feed of Posts from every Source ranked by Taste, each with the tags that put it there. A few slots are exploration picks outside the Account's strongest tags. Needs an Account and at least five liked Posts on the Source being read.
 _Avoid_: Recommendations, discover
 
+**Taste context**:
+A character, or else a copyright, the Account liked on at least five Posts on one Source and that has a Baseline. Taste scores a Post against its context's own Posts. A tag counts for what the Account likes beyond what that character or copyright usually carries, so a design (`dog_ears` on a character who has them) is not read as a taste. A Post's context is the character on it with the most liked Posts, or else the copyright with the most.
+_Avoid_: Context (alone, it also means a request's context in the code), theme
+
+**Baseline**:
+How common each tag is on a Taste context's own Posts on one Source, taken as the share of the first 100 Posts of a plain search for the tag. Cached for 7 days per Source and Safe mode, and read by a background fill that For You never waits for. A Taste context has none until the fill has read it.
+
+**Seen**:
+A served For You Post of which the reader had at least half in view for one second. The web reports it in batches. It is not the same as served, and not the same as rated. It is recorded for later use, since a seen and unrated Post can lower its tags, which is off for now.
+_Avoid_: Viewed, impression
+
 **History import**:
 Bringing an Account's own Favorites and Votes in from a Source with its saved Credential, so For You knows its taste from the start. It runs in the background, paced under the Source's rate limit, and keeps in sync every 6 hours unless turned off. What it brings in is marked as imported: a later pass removes what the Source no longer has, and cancelling it or forgetting the saved Credential removes all of it, since the Account is no longer synced with that Source. It never changes what the Account did here, and nothing is written to the Source.
 _Avoid_: Sync (alone), backfill

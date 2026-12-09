@@ -18,6 +18,7 @@ const header = (request: ViewerRequest, name: string) => {
  * The one place an error becomes an answer. Every failure gets the same body (`application/problem+json`, with the request
  * id), a 5xx tells the caller nothing internal in production, and the log keeps what the caller is not told: a 5xx with its
  * stack at error (and in PostHog error tracking, when configured), a 4xx without one at info (the request line already carries its status).
+ * A Source that took too long is the Source's trouble, not ours: it is a warn line without a stack, and the upstream metrics count it.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -36,7 +37,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const { problem, headers, cause } = classify(error, this.env.NODE_ENV === "production");
     const requestId = request.id;
 
-    if (problem.status >= 500) {
+    if (problem.code === "upstream_timeout") {
+      this.logger.warn({ status: problem.status, code: problem.code }, problem.detail);
+    } else if (problem.status >= 500) {
       this.logger.error({ err: cause, status: problem.status }, "unhandled error");
       this.posthog.captureFailure(cause, {
         accountId: request.viewer?.account?.id,

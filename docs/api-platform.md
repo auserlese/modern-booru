@@ -13,7 +13,7 @@ Verdicts: had (already there, kept), added, skipped (reason given).
 | Request id | none | added | `X-Request-Id` in (when well formed) or a UUID, echoed on every answer, on every log line and in error bodies; one id shared by Fastify, pino and the CLS context |
 | Context in jobs | none | added | `nestjs-cls` holds the id; write-back and follow jobs carry `requestId`, the worker re-enters it, its lines log `reqId` |
 | Upstream calls | none | added | One debug line per call (source, host, method, status, ms; no URL) and the same event feeds metrics |
-| Error answers | Nest defaults plus `SourceErrorFilter` | added | One global filter, `application/problem+json`, request id, validation `errors`; 5xx never carries its own message in production; 5xx logged at error with stack, 4xx at info without |
+| Error answers | Nest defaults plus `SourceErrorFilter` | added | One global filter, `application/problem+json`, request id, validation `errors`; 5xx never carries its own message in production; 5xx logged at error with stack, 4xx at info without, a Source timeout (`upstream_timeout`) at warn without |
 | Health | `GET /health`, always 200, Postgres and Redis | added | `@nestjs/terminus`: `/health/live` and `/health/ready` (Postgres, Redis, imagor in production, queues). `/health` unchanged (the web panel) |
 | Graceful shutdown | `enableShutdownHooks` (exit 143, keep-alive held the listener) | fixed | SIGTERM closes the listener, finishes requests in flight, closes workers, Redis, pool, exits 0; a deadline exits 1; answers sent while closing carry `Connection: close` |
 | Security headers | none | added | `@fastify/helmet` for JSON (CSP `default-src 'none'`, `frame-ancestors 'none'`, `nosniff`, no HSTS: nginx owns it) |
@@ -42,7 +42,7 @@ All optional. Parsed by `apps/api/src/config/env.ts`; the same list with comment
 | `TRUST_PROXY` | `false` | `true`, a hop count, or CIDRs. Compose sets the private ranges |
 | `OPENAPI_ENABLED` | on outside production | Serve `/openapi.json` |
 | `METRICS_TOKEN` | unset | 16+ characters. Unset means `/metrics` answers 404 |
-| `POSTHOG_PROJECT_TOKEN` | unset | The PostHog project token. Unset sends nothing. Every unhandled 5xx and every crash of the API and worker becomes an `$exception` (message and stack masked like the logs, 4xx never sent), under the Account id, or the browser's `X-POSTHOG-DISTINCT-ID` for an anonymous caller. The queue is flushed on shutdown. The production compose file defaults it to `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` |
+| `POSTHOG_PROJECT_TOKEN` | unset | The PostHog project token. Unset sends nothing. Every unhandled 5xx and every crash of the API and worker becomes an `$exception` (message and stack masked like the logs, 4xx and a Source timeout never sent: `upstream_requests_total` counts those), under the Account id, or the browser's `X-POSTHOG-DISTINCT-ID` for an anonymous caller. The queue is flushed on shutdown. The production compose file defaults it to `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` |
 | `POSTHOG_HOST` | `https://us.i.posthog.com` | `https://eu.i.posthog.com` for an EU project. Defaults to `VITE_PUBLIC_POSTHOG_HOST` in the production compose file |
 
 ## Watching logs

@@ -5,7 +5,7 @@ import {
 } from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
-import { http, request, type SourceId } from "~/shared/api";
+import { http, request, requestNoContent, type SourceId } from "~/shared/api";
 import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
@@ -67,3 +67,7 @@ export const tasteLikedQuery = (source: SourceId, tags: readonly string[]) =>
       ),
     staleTime: inMilliseconds(5, TIME_UNIT.MINUTE),
   });
+
+/** `keepalive` lets the last report outlive a page that is closing or navigating away. */
+export const markForYouSeen = (body: { source: SourceId; postIds: string[] }) =>
+  requestNoContent(http.options({ keepalive: true }).url("/for-you/seen").json(body).post());

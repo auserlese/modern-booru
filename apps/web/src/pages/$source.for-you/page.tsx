@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { LuRefreshCw, LuThumbsDown } from "react-icons/lu";
 import { Outlet } from "react-router";
 
@@ -6,7 +7,13 @@ import { useAccount } from "~/entities/account";
 import { quickButtonClass } from "~/entities/post";
 import { useVote } from "~/entities/post-action";
 import { sourcesQuery } from "~/entities/source";
-import { forYouQuery, tasteKey, tasteQuery, useForYouSession } from "~/entities/taste";
+import {
+  forYouQuery,
+  tasteKey,
+  tasteQuery,
+  useForYouSession,
+  useSeenReporting,
+} from "~/entities/taste";
 import type { PostTile, TasteProfile, VoteReason } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { tagLabel } from "~/shared/lib/format";
@@ -174,6 +181,7 @@ export default function ForYouPage() {
   const search = useBrowseParams();
   const [style, setStyle] = useGridStyle();
   const signedIn = account !== null;
+  const gridRef = useRef<HTMLDivElement>(null);
   const { seed, dismissed, dismiss, restart } = useForYouSession(search.source);
   const sources = useQuery(sourcesQuery);
   const taste = useQuery({ ...tasteQuery(search.source), enabled: signedIn });
@@ -188,6 +196,10 @@ export default function ForYouPage() {
       })),
     }),
   });
+  const feedShown = signedIn && (feed.data?.pages[0]?.ready ?? false);
+
+  useSeenReporting(gridRef, search.source, feedShown);
+
   const sourceName =
     sources.data?.items.find((item) => item.id === search.source)?.name ?? search.source;
   const why: Why = {};
@@ -291,22 +303,27 @@ export default function ForYouPage() {
                   </div>
                 </div>
               ) : (
-                <PostGrid
-                  key={`${search.source}:${seed}`}
-                  search={{ source: search.source, q: "", raw: false }}
-                  sourceName={sourceName}
-                  query={feed}
-                  hrefFor={(post) => forYouPostHref(search.source, post.id)}
-                  detailPattern="/:source/for-you/posts/:postId"
-                  empty={
-                    <EmptyState
-                      title={m.for_you_empty_title()}
-                      body={m.for_you_empty_body()}
-                    />
-                  }
-                  corner={(post) => reasonBadge(why, post)}
-                  quickExtra={(post) => dislikeButton(post, dismiss)}
-                />
+                <div
+                  ref={gridRef}
+                  className="contents"
+                >
+                  <PostGrid
+                    key={`${search.source}:${seed}`}
+                    search={{ source: search.source, q: "", raw: false }}
+                    sourceName={sourceName}
+                    query={feed}
+                    hrefFor={(post) => forYouPostHref(search.source, post.id)}
+                    detailPattern="/:source/for-you/posts/:postId"
+                    empty={
+                      <EmptyState
+                        title={m.for_you_empty_title()}
+                        body={m.for_you_empty_body()}
+                      />
+                    }
+                    corner={(post) => reasonBadge(why, post)}
+                    quickExtra={(post) => dislikeButton(post, dismiss)}
+                  />
+                </div>
               )}
             </>
           )}

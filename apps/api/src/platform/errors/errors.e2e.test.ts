@@ -38,6 +38,11 @@ class BoomController {
     throw new SourceError("upstream_rate_limited", "The Source is rate limiting us; try again shortly.", { retryAfterSeconds: 7 });
   }
 
+  @Get("slow-source")
+  slowSource() {
+    throw new SourceError("upstream_timeout", "The Source took too long to answer.");
+  }
+
   @Post("validate")
   validate(@Body() body: NameDto) {
     return body;
@@ -94,6 +99,18 @@ describe("error tracking", () => {
       sessionId: "session-1",
       properties: { $request_method: "GET", $current_url: "/boom/crash", $response_status_code: 500, requestId: "req-ph" },
     });
+  });
+
+  it("does not report a Source that took too long, and logs it at warn", async () => {
+    app = await createPlatformApp([BoomController], { LOG_LEVEL: "info" }, sink);
+
+    const report = vi.spyOn(app.get(PostHogService), "captureFailure").mockImplementation(() => undefined);
+    const response = await app.inject({ method: "GET", url: "/boom/slow-source" });
+
+    expect(response.statusCode).toBe(504);
+    expect(response.json()).toMatchObject({ code: "upstream_timeout", message: "The Source took too long to answer." });
+    expect(report).not.toHaveBeenCalled();
+    expect(sink.lines.filter((line) => line.context === "Http")).toMatchObject([{ level: "warn", code: "upstream_timeout" }]);
   });
 });
 

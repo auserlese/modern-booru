@@ -1,7 +1,8 @@
 import { sumBy } from "es-toolkit";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
-import { Outlet } from "react-router";
+import { LuLayers, LuTag } from "react-icons/lu";
+import { Outlet, useLocation } from "react-router";
 
 import { useAccount, usePreferences } from "~/entities/account";
 import {
@@ -18,10 +19,13 @@ import { PostThumb } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
 import type { FeedItem, FeedPage, Follow } from "~/shared/api";
 import { m } from "~/shared/i18n";
-import { DEFAULT_SOURCE, followingPostHref } from "~/shared/lib/routes";
+import { useBrowseParams } from "~/shared/lib/browse-params";
+import { withReturnTo } from "~/shared/lib/return-to";
+import { browseHref, DEFAULT_SOURCE, followingPostHref } from "~/shared/lib/routes";
 import { visitedPosts } from "~/shared/storage";
 import { describeError } from "~/shared/ui/components/describe-error";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
+import { FeatureIntro, type IntroPoint } from "~/shared/ui/components/FeatureIntro";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { Spinner } from "~/shared/ui/components/Spinner";
 import { Button, buttonVariants } from "~/shared/ui/primitives/button";
@@ -115,18 +119,60 @@ function Manage({
   );
 }
 
-function LoginNeeded() {
+const points = (): IntroPoint[] => [
+  { icon: LuTag, text: m.following_point_what() },
+  { icon: LuLayers, text: m.following_point_boards() },
+];
+
+function SignedOutIntro() {
+  const location = useLocation();
+
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-      <p className="text-base font-medium">{m.following_login_title()}</p>
-      <p className="text-muted-foreground">{m.following_login_body()}</p>
-      <AppLink
-        to="/login"
-        className={buttonVariants()}
-      >
-        {m.user_login()}
-      </AppLink>
-    </div>
+    <FeatureIntro
+      showcase="following"
+      alt={m.following_intro_alt()}
+      title={m.following_intro_title()}
+      body={m.following_intro_body()}
+      points={points()}
+    >
+      <div className="flex flex-wrap gap-2">
+        <AppLink
+          to={withReturnTo("/register", location)}
+          className={buttonVariants({ size: "lg", className: "px-4" })}
+        >
+          {m.intro_create_account()}
+        </AppLink>
+        <AppLink
+          to={withReturnTo("/login", location)}
+          className={buttonVariants({ size: "lg", variant: "ghost", className: "px-4" })}
+        >
+          {m.user_login()}
+        </AppLink>
+      </div>
+    </FeatureIntro>
+  );
+}
+
+function NoFollowsIntro({ sourceName }: { sourceName: (id: string) => string }) {
+  const { source } = useBrowseParams();
+
+  return (
+    <FeatureIntro
+      showcase="following"
+      alt={m.following_intro_alt()}
+      title={m.following_none_title()}
+      body={m.following_none_body()}
+      points={points()}
+    >
+      <div className="flex flex-wrap gap-2">
+        <AppLink
+          to={browseHref({ source })}
+          className={buttonVariants({ size: "lg", className: "px-4" })}
+        >
+          {m.following_none_browse({ source: sourceName(source) })}
+        </AppLink>
+      </div>
+    </FeatureIntro>
   );
 }
 
@@ -202,7 +248,9 @@ export default function FollowingPage() {
         {isPending ? (
           <Spinner label={m.following_loading()} />
         ) : !signedIn ? (
-          <LoginNeeded />
+          <SignedOutIntro />
+        ) : follows.isSuccess && followCount === 0 ? (
+          <NoFollowsIntro sourceName={sourceName} />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-3">
@@ -254,11 +302,6 @@ export default function FollowingPage() {
                 error={feed.error}
                 sourceName="Unibooru"
                 onRetry={() => void feed.refetch()}
-              />
-            ) : followCount === 0 ? (
-              <EmptyState
-                title={m.following_none_title()}
-                body={m.following_none_body()}
               />
             ) : (
               <>

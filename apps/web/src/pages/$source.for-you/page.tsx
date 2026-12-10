@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
-import { LuRefreshCw, LuThumbsDown } from "react-icons/lu";
-import { Outlet } from "react-router";
+import { useRef, useSyncExternalStore } from "react";
+import { LuHeart, LuRefreshCw, LuTags, LuThumbsDown } from "react-icons/lu";
+import { Outlet, useLocation } from "react-router";
 
 import { useAccount } from "~/entities/account";
 import { quickButtonClass } from "~/entities/post";
@@ -14,12 +14,15 @@ import {
   useForYouSession,
   useSeenReporting,
 } from "~/entities/taste";
-import type { PostTile, TasteProfile, VoteReason } from "~/shared/api";
+import type { PostTile, SourceId, TasteProfile, VoteReason } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { tagLabel } from "~/shared/lib/format";
 import { useBrowseParams } from "~/shared/lib/browse-params";
+import { withReturnTo } from "~/shared/lib/return-to";
 import { browseHref, forYouHref, forYouPostHref, historySetupHref } from "~/shared/lib/routes";
+import { localFavorites } from "~/shared/storage";
 import { AppLink } from "~/shared/ui/components/app-link";
+import { FeatureIntro, type IntroPoint } from "~/shared/ui/components/FeatureIntro";
 import { ViewSwitch } from "~/shared/ui/components/ViewSwitch";
 import { GridDensityControl } from "~/features/grid-density";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
@@ -38,18 +41,109 @@ import { pageMeta } from "~/shared/lib/page-meta";
 import { routePrefetch } from "~/shared/api";
 import { isSourceId } from "~/shared/lib/routes";
 
-function LoginNeeded() {
+/** Hearts it takes before For You ranks anything on a Source. */
+const HEARTS_TO_START = 5;
+
+const points = (): IntroPoint[] => [
+  { icon: LuHeart, text: m.for_you_point_learn() },
+  { icon: LuTags, text: m.for_you_point_why() },
+  { icon: LuThumbsDown, text: m.for_you_point_steer() },
+];
+
+function SignedOutIntro() {
+  const location = useLocation();
+  const hearted = useSyncExternalStore(
+    localFavorites.subscribe,
+    localFavorites.read,
+    () => localFavorites.empty
+  ).length;
+
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-      <p className="text-base font-medium">{m.for_you_login_title()}</p>
-      <p className="text-muted-foreground">{m.for_you_login_body()}</p>
-      <AppLink
-        to="/login"
-        className={buttonVariants()}
-      >
-        {m.user_login()}
-      </AppLink>
+    <FeatureIntro
+      showcase="for-you"
+      alt={m.for_you_intro_alt()}
+      title={m.for_you_intro_title()}
+      body={m.for_you_intro_body()}
+      points={points()}
+    >
+      <div className="flex flex-wrap gap-2">
+        <AppLink
+          to={withReturnTo("/register", location)}
+          className={buttonVariants({ size: "lg", className: "px-4" })}
+        >
+          {m.intro_create_account()}
+        </AppLink>
+        <AppLink
+          to={withReturnTo("/login", location)}
+          className={buttonVariants({ size: "lg", variant: "ghost", className: "px-4" })}
+        >
+          {m.user_login()}
+        </AppLink>
+      </div>
+      {hearted > 0 ? (
+        <p className="text-[13px] text-subtle">{m.for_you_intro_local({ count: hearted })}</p>
+      ) : null}
+    </FeatureIntro>
+  );
+}
+
+/** The hearts given so far against the ones For You needs, drawn as the hearts themselves. */
+function HeartProgress({ have }: { have: number }) {
+  const label = m.for_you_start_progress({ have, count: HEARTS_TO_START });
+
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={HEARTS_TO_START}
+      aria-valuenow={have}
+      className="flex items-center gap-3"
+    >
+      <span className="flex gap-1.5">
+        {Array.from({ length: HEARTS_TO_START }, (_, index) => (
+          <LuHeart
+            key={index}
+            aria-hidden
+            className={index < have ? "size-5 fill-primary text-primary" : "size-5 text-border-strong"}
+          />
+        ))}
+      </span>
+      <span className="font-mono text-[12.5px] text-muted-foreground">{label}</span>
     </div>
+  );
+}
+
+function StartIntro({ have, source, sourceName }: { have: number; source: SourceId; sourceName: string }) {
+  const left = Math.max(HEARTS_TO_START - have, 1);
+
+  return (
+    <FeatureIntro
+      showcase="for-you"
+      alt={m.for_you_intro_alt()}
+      title={
+        have === 0
+          ? m.for_you_start_title({ count: left, source: sourceName })
+          : m.for_you_start_more_title({ count: left, source: sourceName })
+      }
+      body={m.for_you_start_body({ source: sourceName })}
+    >
+      <HeartProgress have={Math.min(have, HEARTS_TO_START)} />
+      <div className="flex flex-wrap gap-2">
+        <AppLink
+          to={browseHref({ source })}
+          className={buttonVariants({ size: "lg", className: "px-4" })}
+        >
+          {m.for_you_start_browse({ source: sourceName })}
+        </AppLink>
+        <AppLink
+          to={historySetupHref(source)}
+          className={buttonVariants({ size: "lg", variant: "ghost", className: "px-4" })}
+        >
+          {m.for_you_start_import({ source: sourceName })}
+        </AppLink>
+      </div>
+    </FeatureIntro>
   );
 }
 
@@ -232,7 +326,13 @@ export default function ForYouPage() {
           {isPending ? (
             <Spinner label={m.for_you_loading()} />
           ) : !signedIn ? (
-            <LoginNeeded />
+            <SignedOutIntro />
+          ) : !ready ? (
+            <StartIntro
+              have={taste.data?.liked ?? 0}
+              source={search.source}
+              sourceName={sourceName}
+            />
           ) : (
             <>
               <div className="mb-4 flex items-center gap-3">
@@ -240,7 +340,7 @@ export default function ForYouPage() {
                   <h1 className="min-w-0 truncate text-[22px] leading-[1.2] font-semibold tracking-[-0.01em] text-foreground">
                     {m.for_you_title()}
                   </h1>
-                  {feed.isSuccess && ready ? (
+                  {feed.isSuccess ? (
                     <p className="text-[12.5px] text-subtle">
                       <span className="font-mono text-muted-foreground">
                         {loaded}
@@ -250,81 +350,52 @@ export default function ForYouPage() {
                     </p>
                   ) : null}
                 </div>
-                {ready ? (
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <Button
-                      variant="outline"
-                      aria-label={m.for_you_refresh()}
-                      disabled={feed.isFetching}
-                      onClick={refresh}
-                      className="h-[34px] gap-1.5 rounded-lg bg-card px-3 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                      <LuRefreshCw
-                        size={14}
-                        className={
-                          feed.isFetching ? "animate-spin motion-reduce:animate-none" : undefined
-                        }
-                      />
-                      <span className="max-[720px]:hidden">{m.for_you_refresh()}</span>
-                    </Button>
-                    <ViewSwitch
-                      value={style}
-                      onChange={setStyle}
-                    >
-                      <GridDensityControl />
-                    </ViewSwitch>
-                  </div>
-                ) : null}
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <Button
+                    variant="outline"
+                    aria-label={m.for_you_refresh()}
+                    disabled={feed.isFetching}
+                    onClick={refresh}
+                    className="h-[34px] gap-1.5 rounded-lg bg-card px-3 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <LuRefreshCw
+                      size={14}
+                      className={
+                        feed.isFetching ? "animate-spin motion-reduce:animate-none" : undefined
+                      }
+                    />
+                    <span className="max-[720px]:hidden">{m.for_you_refresh()}</span>
+                  </Button>
+                  <ViewSwitch
+                    value={style}
+                    onChange={setStyle}
+                  >
+                    <GridDensityControl />
+                  </ViewSwitch>
+                </div>
               </div>
               {taste.data?.ready ? <Leanings taste={taste.data} /> : null}
-              {!ready ? (
-                <div className="flex flex-col items-center gap-2">
-                  <EmptyState
-                    title={m.for_you_cold_title()}
-                    body={m.for_you_cold_body({
-                      count: 5,
-                      source: sourceName,
-                      have: taste.data?.liked ?? 0,
-                    })}
-                  />
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <AppLink
-                      to={historySetupHref(search.source)}
-                      className={buttonVariants()}
-                    >
-                      {m.for_you_cold_history({ source: sourceName })}
-                    </AppLink>
-                    <AppLink
-                      to={browseHref({ source: search.source })}
-                      className={buttonVariants({ variant: "outline" })}
-                    >
-                      {m.for_you_cold_browse()}
-                    </AppLink>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  ref={gridRef}
-                  className="contents"
-                >
-                  <PostGrid
-                    key={`${search.source}:${seed}`}
-                    search={{ source: search.source, q: "", raw: false }}
-                    sourceName={sourceName}
-                    query={feed}
-                    hrefFor={(post) => forYouPostHref(search.source, post.id)}
-                    detailPattern="/:source/for-you/posts/:postId"
-                    empty={
-                      <EmptyState
-                        title={m.for_you_empty_title()}
-                        body={m.for_you_empty_body()}
-                      />
-                    }
-                    corner={(post) => reasonBadge(why, post)}
-                    quickExtra={(post) => dislikeButton(post, dismiss)}
-                  />
-                </div>
-              )}
+              <div
+                ref={gridRef}
+                className="contents"
+              >
+                <PostGrid
+                  key={`${search.source}:${seed}`}
+                  search={{ source: search.source, q: "", raw: false }}
+                  sourceName={sourceName}
+                  query={feed}
+                  hrefFor={(post) => forYouPostHref(search.source, post.id)}
+                  detailPattern="/:source/for-you/posts/:postId"
+                  empty={
+                    <EmptyState
+                      title={m.for_you_empty_title()}
+                      body={m.for_you_empty_body()}
+                    />
+                  }
+                  corner={(post) => reasonBadge(why, post)}
+                  quickExtra={(post) => dislikeButton(post, dismiss)}
+                />
+              </div>
             </>
           )}
         </main>

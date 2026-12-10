@@ -4,7 +4,7 @@ import type { Post } from "~/shared/api";
 
 import { creditedExamples } from "./credited";
 
-const post = (id: number, artist: string | null, kind: Post["kind"] = "image"): Post => ({
+const post = (id: number, artist: string | null, kind: Post["kind"] = "image", size = 100): Post => ({
   id: `danbooru:${id}`,
   source: "danbooru",
   sourceId: String(id),
@@ -12,8 +12,8 @@ const post = (id: number, artist: string | null, kind: Post["kind"] = "image"): 
   createdAt: "2026-01-01T00:00:00.000Z",
   score: 1,
   favCount: 0,
-  width: 100,
-  height: 100,
+  width: size,
+  height: size,
   kind,
   tags: artist ? [{ name: artist, category: "artist", postCount: null }] : [],
   originUrl: null,
@@ -31,13 +31,27 @@ const post = (id: number, artist: string | null, kind: Post["kind"] = "image"): 
 });
 
 describe("credited examples", () => {
-  it("keeps the first still image of each named artist and drops what cannot be credited", () => {
-    const posts = [post(1, "a"), post(2, "a"), post(3, null), post(4, "b", "video"), post(5, "b"), post(6, "c")];
+  it("keeps the first still image of each named artist, and Posts whose board names no artist", () => {
+    const posts = [
+      post(1, "a"),
+      post(2, "a"),
+      post(3, null, "image", 300),
+      post(4, "b", "video"),
+      post(5, "b"),
+      post(6, null, "image", 600),
+    ];
 
     expect(creditedExamples(posts).map((item) => item.id)).toEqual([
       "danbooru:1",
+      "danbooru:3",
       "danbooru:5",
       "danbooru:6",
     ]);
+  });
+
+  it("takes an unnamed Post of the same size on the same board for a repost of the same piece", () => {
+    const posts = [post(1, null, "image", 300), post(2, null, "image", 300), post(3, null, "image", 400)];
+
+    expect(creditedExamples(posts).map((item) => item.id)).toEqual(["danbooru:1", "danbooru:3"]);
   });
 });

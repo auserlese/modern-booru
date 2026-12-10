@@ -59,12 +59,20 @@ export type PostQuery = {
 };
 
 /**
- * What the login art shows: general-rated, well liked and at least `absurdres` (3200 px on a side), so the
+ * What the showcase shows: general-rated, well liked and at least `absurdres` (3200 px on a side), so the
  * thumbnails are cut from large originals. Checked live against Danbooru as an anonymous reader: with `order:random`
  * the query times out (HTTP 500), and so does any page above about 24 posts. Without a random order the Source answers
  * newest first, so the art is the latest well liked large images and changes as new ones earn their score.
  */
 const SHOWCASE_QUERY = "rating:g score:>150 absurdres";
+
+/**
+ * Sources whose scores run lower ask for less. Safebooru's newest large images rarely pass 150 (none in its latest
+ * 24 when checked); above 20 fills the page.
+ */
+const SHOWCASE_QUERY_FOR: Partial<Record<SourceId, string>> = {
+  safebooru: "rating:g score:>20 absurdres",
+};
 
 /** The most the query answers reliably; the art uses 18 and gifs and videos are dropped. */
 const SHOWCASE_SIZE = 24;
@@ -249,13 +257,15 @@ export class SourcesService {
    * refused rather than kept: an hour of blank art would outlast the upstream hiccup that caused it.
    */
   showcase(source: SourceId): Promise<Showcase> {
+    const q = SHOWCASE_QUERY_FOR[source] ?? SHOWCASE_QUERY;
+
     return this.cache.remember(
-      `showcase:${this.registry.upstreamId(source)}:${keyOf([SHOWCASE_QUERY, SHOWCASE_SIZE])}`,
+      `showcase:${this.registry.upstreamId(source)}:${keyOf([q, SHOWCASE_SIZE])}`,
       TTL.showcase,
       showcaseSchema,
       async () => {
         const page = await this.listPosts(
-          { source, q: SHOWCASE_QUERY, raw: false, cursor: null, limit: SHOWCASE_SIZE },
+          { source, q, raw: false, cursor: null, limit: SHOWCASE_SIZE },
           ANONYMOUS
         );
         const items = page.items.filter((post) => post.kind === "image");

@@ -123,8 +123,11 @@ function Manage({
   );
 }
 
-/** The boards the example mixes, to show one list across several. Both answer the showcase search. */
-const EXAMPLE_SOURCES: readonly SourceId[] = [DEFAULT_SOURCE, "gelbooru"];
+/**
+ * The boards the example mixes, to show one list across several: the two whose general rating is strict enough to
+ * show anyone (Safebooru takes nothing else), unlike Gelbooru's or the safe rating of yande.re and Konachan.
+ */
+const EXAMPLE_SOURCES: readonly SourceId[] = [DEFAULT_SOURCE, "safebooru"];
 const EXAMPLE_SIZE = 9;
 
 /** The page in use, for those who cannot see their own yet: recent well liked Posts from two boards. */
@@ -133,8 +136,8 @@ function useExample(sourceName: (id: SourceId) => string) {
     queries: EXAMPLE_SOURCES.map((source) => showcaseQuery(source)),
   });
   const settled = showcases.every((showcase) => !showcase.isPending);
-  // Each board is narrowed to what can be credited before they are mixed, so a board that tags few artists still
-  // shows; the second pass keeps an artist on both boards to one tile.
+  // Each board is narrowed before they are mixed, so one board's repeats cannot crowd the other out; the second pass
+  // keeps an artist on both boards to one tile.
   const posts = creditedExamples(
     interleave(showcases.map((showcase) => creditedExamples(showcase.data ?? [])))
   ).slice(0, EXAMPLE_SIZE);

@@ -1,4 +1,4 @@
-import { zGetPostDetailResponse, zListPostsResponse } from "@unibooru/api-client";
+import { zGetPostDetailResponse, zGetPostNeighborsResponse, zListPostsResponse } from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import {
@@ -10,6 +10,7 @@ import {
   type PostPage,
   type SourceId,
 } from "~/shared/api";
+import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
 import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
 export const PAGE_SIZE = GRID_PAGE_SIZE;
@@ -36,6 +37,27 @@ export const postsQuery = ({ source, q, raw }: { source: SourceId; q: string; ra
           .get("/posts")
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+
+const NEIGHBORS_STALE_MS = inMilliseconds(5, TIME_UNIT.MINUTE);
+
+/**
+ * The Posts before and after one Post in a search, as the server walks that search. It is the search that answers,
+ * not the pages a grid happened to load, so Next keeps going past the end of what is on screen.
+ */
+export const postNeighborsQuery = (id: string, { q, raw }: { q: string; raw: boolean }) =>
+  queryOptions({
+    queryKey: ["post", id, "neighbors", q, raw],
+    // The server keeps the walk for half an hour; the answer for one Post does not change while the reader steps.
+    staleTime: NEIGHBORS_STALE_MS,
+    queryFn: ({ signal }) =>
+      request(
+        zGetPostNeighborsResponse,
+        http
+          .query({ q, ...(raw ? { raw: "true" } : {}) })
+          .options({ signal })
+          .get(`/posts/${id}/neighbors`)
+      ),
   });
 
 /** A post the grid already loaded, so the detail view can paint before its own request returns. */

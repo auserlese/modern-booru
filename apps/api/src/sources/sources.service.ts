@@ -231,6 +231,19 @@ export class SourcesService {
   }
 
   /**
+   * What makes one viewer's results for a search differ from another's: the Source, the Credential it is read with,
+   * Safe mode and, for an Account, its Blacklist. Two viewers with the same scope see the same `listPosts` pages.
+   */
+  async listingScope(source: SourceId, viewer: Viewer): Promise<string> {
+    const [credential, safe] = await Promise.all([
+      this.vault.scopeFor(viewer, source),
+      this.safeMode.isSafe(viewer),
+    ]);
+
+    return keyOf([this.registry.upstreamId(source), credential.scope, safe, viewer.account?.id ?? null]);
+  }
+
+  /**
    * The login art, one list for everyone. It is read as an anonymous visitor whoever asks, so no Account's key,
    * Blacklist or Safe mode setting can reach the shared entry, and it is kept for an hour. An empty answer is
    * refused rather than kept: an hour of blank art would outlast the upstream hiccup that caused it.

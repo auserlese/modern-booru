@@ -1157,6 +1157,11 @@ export type PostPageDtoOutput = {
     } | null;
 };
 
+export type PostNeighborsDtoOutput = {
+    previous: string | null;
+    next: string | null;
+};
+
 export type FollowListDtoOutput = {
     items: Array<{
         id: string;
@@ -3216,6 +3221,57 @@ export type ListPostsResponses = {
 };
 
 export type ListPostsResponse = ListPostsResponses[keyof ListPostsResponses];
+
+export type GetPostNeighborsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        q?: string;
+        raw?: string;
+    };
+    url: '/posts/{id}/neighbors';
+};
+
+export type GetPostNeighborsErrors = {
+    /**
+     * forbidden
+     */
+    403: ApiErrorDto;
+    /**
+     * not_found
+     */
+    404: ApiErrorDto;
+    /**
+     * tag_limit_exceeded
+     */
+    422: ApiErrorDto;
+    /**
+     * credentials_required
+     */
+    428: ApiErrorDto;
+    /**
+     * upstream_rate_limited
+     */
+    429: ApiErrorDto;
+    /**
+     * upstream_unavailable
+     */
+    502: ApiErrorDto;
+    /**
+     * upstream_timeout
+     */
+    504: ApiErrorDto;
+};
+
+export type GetPostNeighborsError = GetPostNeighborsErrors[keyof GetPostNeighborsErrors];
+
+export type GetPostNeighborsResponses = {
+    200: PostNeighborsDtoOutput;
+};
+
+export type GetPostNeighborsResponse = GetPostNeighborsResponses[keyof GetPostNeighborsResponses];
 
 export type ListFollowsData = {
     body?: never;

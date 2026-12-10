@@ -40,6 +40,14 @@ export class ListPostsQueryDto extends createZodDto(
   })
 ) {}
 
+export class PostNeighborsQueryDto extends createZodDto(
+  z.object({
+    q: z.string().max(500).default(""),
+    /** Send `q` to the Source untouched, in its own syntax. */
+    raw: z.stringbool().default(false),
+  })
+) {}
+
 export class ShowcaseQueryDto extends createZodDto(
   z.object({ source: sourceIdSchema.default("danbooru") })
 ) {}

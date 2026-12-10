@@ -1,4 +1,4 @@
-export { PAGE_SIZE, postDetailQuery, postsQuery } from "./api/post-queries";
+export { PAGE_SIZE, postDetailQuery, postNeighborsQuery, postsQuery } from "./api/post-queries";
 export {
   SIMILAR_LIMIT,
   downloadHref,

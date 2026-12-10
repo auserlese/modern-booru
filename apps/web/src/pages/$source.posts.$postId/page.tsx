@@ -1,8 +1,8 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useParams, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 
-import { postDetailQuery, postsQuery, postTitle } from "~/entities/post";
+import { postDetailQuery, postNeighborsQuery, postTitle } from "~/entities/post";
 import { getQueryClient, prefetch, type Prefetched } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { pageMeta } from "~/shared/lib/page-meta";
@@ -83,30 +83,29 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, params }) => {
   ];
 };
 
-/** Posts of the grid are close enough to the end of what is loaded that the next page is worth fetching. */
-const PREFETCH_AHEAD = 3;
+const NO_NEIGHBORS = { previous: null, next: null };
 
-/** A Post opened from Browse: the detail route of the grid, whose own list is the grid's. */
+/**
+ * A Post opened from Browse. Its neighbors come from the server walking the search, not from the grid behind it, so
+ * Next keeps going past the last tile the grid loaded and works on a shared link too.
+ */
 export default function PostPage() {
   const { source, postId = "" } = useParams();
-  const list = usePostList();
+  const {
+    search: { q, raw },
+  } = usePostList();
+  const client = useQueryClient();
   const id = postIdFromRoute(source, postId);
-  // The grid behind this route owns the list; this only reads what it already loaded (and asks for more).
-  const pages = useInfiniteQuery({ ...postsQuery(list.search), enabled: false });
-  const position = list.ids.indexOf(id);
-  const loaded = list.ids.length;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  const { data: neighbors = NO_NEIGHBORS } = useQuery(postNeighborsQuery(id, { q, raw }));
 
+  // One step ahead in both directions, so the arrows are ready when the reader gets there.
   useEffect(() => {
-    if (
-      position !== -1 &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      position >= loaded - PREFETCH_AHEAD
-    ) {
-      void fetchNextPage();
+    for (const neighbor of [neighbors.next, neighbors.previous]) {
+      if (neighbor !== null) {
+        void client.prefetchQuery(postNeighborsQuery(neighbor, { q, raw }));
+      }
     }
-  }, [position, loaded, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [client, neighbors.next, neighbors.previous, q, raw]);
 
-  return <PostDetailRoute postId={id} />;
+  return <PostDetailRoute postId={id} neighbors={neighbors} />;
 }

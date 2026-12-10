@@ -2045,6 +2045,11 @@ export const zPostPageDtoOutput = z.object({
     }).nullish()
 });
 
+export const zPostNeighborsDtoOutput = z.object({
+    previous: z.string().nullable(),
+    next: z.string().nullable()
+});
+
 export const zFollowListDtoOutput = z.object({
     items: z.array(z.object({
         id: z.string(),
@@ -3214,6 +3219,17 @@ export const zListPostsQuery = z.object({
 });
 
 export const zListPostsResponse = zPostPageDtoOutput;
+
+export const zGetPostNeighborsPath = z.object({
+    id: z.string().min(1).max(100)
+});
+
+export const zGetPostNeighborsQuery = z.object({
+    q: z.string().max(500).optional().default(''),
+    raw: z.string().optional()
+});
+
+export const zGetPostNeighborsResponse = zPostNeighborsDtoOutput;
 
 export const zListFollowsResponse = zFollowListDtoOutput;
 

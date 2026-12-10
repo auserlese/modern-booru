@@ -24,3 +24,13 @@ export const postDetailSchema = z.object({
   mine: postMineSchema.nullable(),
 });
 export type PostDetail = z.infer<typeof postDetailSchema>;
+
+/**
+ * The Posts before and after one Post in a search, as the server walks that search for the viewer. Null at either
+ * end, and on both sides when the Post is not among the results it was willing to read.
+ */
+export const postNeighborsSchema = z.object({
+  previous: z.string().nullable(),
+  next: z.string().nullable(),
+});
+export type PostNeighbors = z.infer<typeof postNeighborsSchema>;

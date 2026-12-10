@@ -17,6 +17,7 @@ import type {
   VoteReason,
 } from "@unibooru/schemas";
 import type { SourcePost } from "../sources/adapter";
+import type { FeedArm } from "../taste/taste.service";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -375,6 +376,8 @@ export const forYouPicks = pgTable(
     postId: text("post_id").notNull(),
     source: text("source").notNull(),
     explore: boolean("explore").notNull(),
+    /** Which ranking the feed used (see `FOR_YOU_CONTROL_SHARE`). Null for Posts served before arms existed. */
+    arm: text("arm").$type<FeedArm>(),
     servedAt: timestamp("served_at").notNull().defaultNow(),
     /** The Post's tags when it was served, so a Post that was shown and never rated can still be learned from. */
     tags: jsonb("tags").$type<TasteTag[]>(),

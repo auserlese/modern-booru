@@ -1,0 +1,1 @@
+ALTER TABLE "for_you_picks" ADD COLUMN "arm" text;

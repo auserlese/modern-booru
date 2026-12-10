@@ -157,6 +157,24 @@ function randomFrom(seed: string): () => number {
   };
 }
 
+export type FeedArm = "control" | "context";
+
+/**
+ * The share of feeds ranked without the context term, so the live hit rates of both rankings can be compared
+ * (`scripts/for-you-live.ts`). Set it to 0 and delete the arm code once the comparison is decided.
+ */
+export const FOR_YOU_CONTROL_SHARE = 0.5;
+
+/** A feed's arm is a pure function of its seed, so every generation and page of one feed is ranked the same way. */
+export function armOf(seed: string, controlShare = FOR_YOU_CONTROL_SHARE): FeedArm {
+  const fraction = createHash("sha1").update(seed).digest().readUInt32LE(0) / 4294967296;
+
+  return fraction < controlShare ? "control" : "context";
+}
+
+export const rankedFor = (model: TasteModel, arm: FeedArm): TasteModel =>
+  arm === "control" ? { ...model, config: { ...model.config, contextWeight: 0 } } : model;
+
 const toTasteTags = (
   tags: readonly { name: string; category: TasteTag["category"] }[]
 ): TasteTag[] => tags.map(({ name, category }) => ({ name, category }));
@@ -668,6 +686,8 @@ export class TasteService {
       return { items: [], nextCursor: null, ready: false, hidden: 0, why: {} };
     }
 
+    const arm = armOf(seed);
+
     const taken: ForYouItem[] = [];
     let generation = start.generation;
     let offset = start.offset;
@@ -681,7 +701,7 @@ export class TasteService {
         viewer,
         model,
         acted,
-        { accountId, source, safe, seed, generation },
+        { accountId, source, safe, seed, arm, generation },
         builds < MAX_BUILDS_PER_PAGE
       );
 
@@ -707,7 +727,7 @@ export class TasteService {
       builds += 1;
     }
 
-    await this.recordPicks(accountId, source, taken);
+    await this.recordPicks(accountId, source, arm, taken);
 
     const more = pool !== null && (offset < pool.items.length || !exhausted(pool));
     const next =
@@ -736,7 +756,14 @@ export class TasteService {
     viewer: Viewer,
     model: TasteModel,
     acted: ReadonlySet<string>,
-    at: { accountId: string; source: SourceId; safe: boolean; seed: string; generation: number },
+    at: {
+      accountId: string;
+      source: SourceId;
+      safe: boolean;
+      seed: string;
+      arm: FeedArm;
+      generation: number;
+    },
     build: boolean
   ): Promise<Pool | null> {
     const key = (generation: number) =>
@@ -767,6 +794,7 @@ export class TasteService {
       at.source,
       at.safe,
       `${at.accountId}:${at.seed}`,
+      at.arm,
       previous
     )
       .then(async (pool) => {
@@ -791,10 +819,11 @@ export class TasteService {
     return flight;
   }
 
-  /** Notes that these Posts were served, and whether each was an exploration pick, so likes can be counted per kind of pick later. */
+  /** Notes that these Posts were served, whether each was an exploration pick, and which arm ranked the feed, so likes can be counted per kind of pick and per arm later. */
   private async recordPicks(
     accountId: string,
     source: SourceId,
+    arm: FeedArm,
     items: readonly {
       post: { id: string; tags: readonly { name: string; category: TasteTag["category"] }[] };
       explore: boolean;
@@ -812,6 +841,7 @@ export class TasteService {
           postId: item.post.id,
           source,
           explore: item.explore,
+          arm,
           tags: toTasteTags(item.post.tags),
         }))
       )
@@ -874,6 +904,7 @@ export class TasteService {
     source: SourceId,
     safe: boolean,
     seed: string,
+    arm: FeedArm,
     previous: Pool | null
   ): Promise<Pool> {
     const caps = await this.sources.queryCapabilitiesFor(source, viewer);
@@ -944,7 +975,7 @@ export class TasteService {
       }
     }
 
-    const items: ForYouItem[] = rank(ranked, candidates).slice(0, POOL_SIZE);
+    const items: ForYouItem[] = rank(rankedFor(ranked, arm), candidates).slice(0, POOL_SIZE);
 
     if (items.length === 0 && answered === 0 && live.length > 0) {
       throw new SourceError(

@@ -16,6 +16,7 @@ import { type FakeDanbooru, startFakeDanbooru } from "../../test/fake-danbooru";
 import type { MailBox } from "../../test/mail-box";
 import { createTestDatabase, type TestDatabase } from "../../test/test-database";
 import { CatalogRefresher } from "../catalog/catalog-refresher";
+import { armOf, type FeedArm } from "./taste.service";
 import { DEFAULT_CONFIG } from "./taste-model";
 
 const WEB = "http://localhost:5173";
@@ -264,6 +265,42 @@ const baselineSearches = () =>
 
 const profileOf = async (call: Call) =>
   tasteProfileSchema.parse((await call("GET", "/taste")).json());
+
+async function servedOnArm(call: Call, arm: FeedArm) {
+  const everything = postPageSchema.parse(
+    (await call("GET", "/posts?source=danbooru&q=scenery&limit=100")).json()
+  );
+
+  for (const post of (await carrying(call, everything.items, "outdoors")).slice(0, 5)) {
+    expect((await call("PUT", `/collections/favorites/items/${post.id}`)).statusCode).toBe(200);
+  }
+
+  for (let index = 0; index < 200; index += 1) {
+    const seed = `arm-${index}`;
+
+    if (armOf(seed) !== arm) {
+      continue;
+    }
+
+    // oxlint-disable-next-line no-await-in-loop
+    const first = forYouPageSchema.parse(
+      (await call("GET", `/for-you?limit=2&seed=${seed}`)).json()
+    );
+
+    if (first.items.length < 2 || first.nextCursor === null) {
+      continue;
+    }
+
+    // oxlint-disable-next-line no-await-in-loop
+    const second = forYouPageSchema.parse(
+      (await call("GET", `/for-you?limit=2&seed=${seed}&cursor=${first.nextCursor}`)).json()
+    );
+
+    return [...first.items, ...second.items].length;
+  }
+
+  return 0;
+}
 
 describe("For You", () => {
   it("is for Accounts only", async () => {
@@ -650,6 +687,27 @@ describe("For You", () => {
     expect(after.filter((row) => row.seen).map((row) => row.post_id)).toEqual([first]);
     expect(after.some((row) => row.post_id === "danbooru:999999")).toBe(false);
     expect(after.find((row) => row.post_id === second)?.seen).toBe(false);
+  });
+
+  it("records the arm of the feed on every pick, the same for every page of one seed", async () => {
+    const instance = await boot();
+    const controlCall = await signedIn(instance);
+    const controlServed = await servedOnArm(controlCall, "control");
+    const controlRows = await rows(
+      `select p.arm from for_you_picks p join "user" u on u.id = p.account_id where u.email = 'taster${counter}@example.test'`
+    );
+    const contextCall = await signedIn(instance);
+    const contextServed = await servedOnArm(contextCall, "context");
+    const contextRows = await rows(
+      `select p.arm from for_you_picks p join "user" u on u.id = p.account_id where u.email = 'taster${counter}@example.test'`
+    );
+
+    expect(controlServed).toBeGreaterThanOrEqual(3);
+    expect(contextServed).toBeGreaterThanOrEqual(3);
+    expect(controlRows.length).toBe(controlServed);
+    expect(contextRows.length).toBe(contextServed);
+    expect(controlRows.every((row) => row.arm === "control")).toBe(true);
+    expect(contextRows.every((row) => row.arm === "context")).toBe(true);
   });
 
   it("keeps the first time a Post was reported seen", async () => {

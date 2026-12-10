@@ -305,7 +305,7 @@
   "settings_autoplay_hint": "A video starts playing when you open its post. Your system's reduced motion setting still wins.",
   "settings_group_privacy": "Privacy",
   "settings_replay_label": "Session replays",
-  "settings_replay_hint": "Record visits on this browser so bugs can be found and fixed. Replays are not tied to your account, and passwords and anything that names you are hidden.",
+  "settings_replay_hint": "Record your visits in this browser to help fix bugs. Replays are never linked to your account and don't show sensitive information.",
   "settings_group_grid": "Grid",
   "settings_group_appearance": "Appearance",
   "settings_safe_off_hint": "Off. All ratings your sources allow are shown.",

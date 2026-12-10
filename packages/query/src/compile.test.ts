@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Query, Term } from "./ast";
-import { compile, normalize } from "./compile";
+import { type Plan, compile, normalize } from "./compile";
 import { type MatchablePost, canDecideLocally, matches } from "./match";
 import { parse } from "./parse";
 import { applyRelations } from "./relations";
@@ -25,6 +25,9 @@ function plan(
   return result.plan;
 }
 
+/** Danbooru's table with its limit treated as our guess, the way Gelbooru's and Moebooru's are. */
+const guessed: QueryCapabilities = { ...danbooruQuery, overLimit: "local" };
+
 describe("compile for Danbooru", () => {
   it("sends a short query untouched", () => {
     expect(plan("scenery -moss")).toMatchObject({ upstreamText: "scenery -moss", local: [] });
@@ -44,54 +47,64 @@ describe("compile for Danbooru", () => {
     expect(plan("cat dog rating:g type:png score:>5 order:score").local).toEqual([]);
   });
 
-  it("moves overflow required tags to local filtering, keeping the rarest upstream", () => {
+  it("sends every term past the two-tag limit and lets Danbooru decide, never filtering around it", () => {
+    const result = plan("a b c d -moss ~cat ~dog favs:>5");
+
+    expect(result.upstreamText).toBe("a b c d -moss ~cat ~dog favcount:>5");
+    expect(result.local).toEqual([]);
+    expect(result.overLimit).toBe(true);
+  });
+
+  it("flags only a Query past the limit, free metatags not counted", () => {
+    expect(plan("cat dog rating:g score:>5 order:score").overLimit).toBe(false);
+    expect(plan("cat dog -moss").overLimit).toBe(true);
+  });
+
+  it("past a guessed limit, keeps the rarest tags upstream and filters the rest here", () => {
     const counts = new Map([
       ["scenery", 900_000],
       ["moss", 5_000],
       ["highres", 6_000_000],
     ]);
-    const result = plan("scenery moss highres", danbooruQuery, counts);
+    const result = plan("scenery moss highres", guessed, counts);
 
     expect(result.upstreamText).toBe("scenery moss");
     expect(result.local).toEqual(q("highres").terms);
+    expect(result.overLimit).toBe(false);
   });
 
-  it("without counts, keeps the first written tags upstream", () => {
-    const result = plan("a b c d");
+  it("past a guessed limit without counts, keeps the first written tags upstream", () => {
+    const result = plan("a b c d", guessed);
 
     expect(result.upstreamText).toBe("a b");
     expect(serialize({ terms: result.local })).toBe("c d");
   });
 
-  it("sends exclusions local before it spends a slot on them", () => {
-    const result = plan("cat dog -moss");
+  it("past a guessed limit, sends exclusions local before it spends a slot on them", () => {
+    const result = plan("cat dog -moss", guessed);
 
     expect(result.upstreamText).toBe("cat dog");
     expect(serialize({ terms: result.local })).toBe("-moss");
   });
 
   it("moves a whole ~ group together or not at all", () => {
-    expect(plan("~cat ~dog").upstreamText).toBe("~cat ~dog");
+    expect(plan("~cat ~dog", guessed).upstreamText).toBe("~cat ~dog");
 
-    const result = plan("rare ~cat ~dog");
+    const result = plan("rare ~cat ~dog", guessed);
 
     expect(result.upstreamText).toBe("rare");
     expect(serialize({ terms: result.local })).toBe("~cat ~dog");
   });
 
-  it("treats a lone ~ as required", () => {
-    expect(plan("~cat").upstreamText).toBe("cat");
-  });
-
-  it("applies favs, width, height and id locally when the limit forces it", () => {
-    const result = plan("a b favs:>5 width:>=1000");
+  it("past a guessed limit, applies favs, width, height and id locally", () => {
+    const result = plan("a b favs:>5 width:>=1000", guessed);
 
     expect(result.upstreamText).toBe("a b");
     expect(serialize({ terms: result.local })).toBe("favs:>5 width:>=1000");
   });
 
-  it("returns a typed error when the overflow can only be decided by the Source", () => {
-    const result = compile(q("a comments:>2 comments:<9 pool:5"), danbooruQuery);
+  it("past a guessed limit, returns a typed error when the overflow can only be decided by the Source", () => {
+    const result = compile(q("a comments:>2 comments:<9 pool:5"), guessed);
 
     expect(result).toMatchObject({
       ok: false,
@@ -102,9 +115,9 @@ describe("compile for Danbooru", () => {
     ).toBe("pool:5");
   });
 
-  it("gives pinned metatags their slot before anything flexible", () => {
-    expect(plan("a b pool:5").upstreamText).toBe("a pool:5");
-    expect(plan("a b pool:5").local.length).toBe(1);
+  it("past a guessed limit, gives pinned metatags their slot before anything flexible", () => {
+    expect(plan("a b pool:5", guessed).upstreamText).toBe("a pool:5");
+    expect(plan("a b pool:5", guessed).local.length).toBe(1);
   });
 
   it("errors for an order the Source cannot do", () => {
@@ -199,14 +212,17 @@ function corpus(size: number): MatchablePost[] {
 
 const posts = corpus(600);
 
-/** A Source that evaluates exactly the terms it is sent, refuses more than its tag limit, and keeps feed order. */
-function source(upstream: readonly Term[], caps: QueryCapabilities): MatchablePost[] {
-  const counted = upstream.filter((term) => {
+/** The terms the Source counts against its tag limit. */
+function counted(upstream: readonly Term[], caps: QueryCapabilities): number {
+  return upstream.filter((term) => {
     const key = term.kind === "numeric" || term.kind === "set" ? term.key : null;
     return term.kind !== "order" && !(key !== null && caps.freeMetatags.includes(key));
-  });
+  }).length;
+}
 
-  if (caps.tagLimit !== null && counted.length > caps.tagLimit) {
+/** A Source that evaluates exactly the terms it is sent, refuses more than its tag limit, and keeps feed order. */
+function source(upstream: readonly Term[], caps: QueryCapabilities): MatchablePost[] {
+  if (caps.tagLimit !== null && counted(upstream, caps) > caps.tagLimit) {
     throw new Error("the Source refused: too many tags");
   }
 
@@ -230,79 +246,108 @@ const QUERIES = [
   "cat dog bird moss sky night scenery",
 ];
 
-describe("local filtering plus upstream equals the full query", () => {
-  const caps = danbooruQuery;
+/** The plan the Query gets with no limit at all: what goes local there is all a limit may leave local. */
+const unlimited = (text: string, caps: QueryCapabilities) =>
+  plan(text, { ...caps, tagLimit: null });
 
-  for (const text of QUERIES) {
-    it(text, () => {
-      const result = plan(text);
-      const full = posts.filter((post) => matches(post, normalize(q(text))));
-      const viaPlan = source(result.upstream, caps).filter((post) => matches(post, result.local));
+/**
+ * Where the Source enforces its own limit, the limit never moves a term local: the plan is the unlimited one,
+ * flagged when the Source will count more than `tagLimit`. Returns false when the Source would refuse it.
+ */
+function expectSentWhole(text: string, caps: QueryCapabilities, result: Plan): boolean {
+  expect(result.local).toEqual(unlimited(text, caps).local);
+  expect(result.overLimit).toBe(counted(result.upstream, caps) > (caps.tagLimit ?? Infinity));
 
-      expect(viaPlan.map((post) => post.id)).toEqual(full.map((post) => post.id));
-      expect(full.length).toBeGreaterThan(0);
+  return !result.overLimit;
+}
 
-      // Every term is placed exactly once, in the order written.
-      expect(
-        [...result.upstream, ...result.local].map((t) => serialize({ terms: [t] })).toSorted()
-      ).toEqual(
-        normalize(q(text))
-          .map((t) => serialize({ terms: [t] }))
-          .toSorted()
-      );
-      // The text sent upstream reads back as the upstream terms, so the translation lost nothing.
-      expect(
-        parse(result.upstreamText).query.terms.filter((term) => term.kind !== "order")
-      ).toEqual(result.upstream.filter((term) => term.kind !== "order"));
-      expect(result.local.every(canDecideLocally)).toBe(true);
-    });
-  }
+const MODES = [
+  { name: "Danbooru, which enforces its own limit", caps: danbooruQuery },
+  { name: "a guessed limit, which overflows here", caps: guessed },
+];
 
-  it("holds for generated queries too, under tighter and looser limits", () => {
-    const limits = [1, 2, 3, null];
-    const pieces = [
-      "cat",
-      "dog",
-      "-bird",
-      "-moss",
-      "~sky",
-      "~night",
-      "score:>30",
-      "width:>1500",
-      "rating:g,s",
-      "blue_*",
-      "favs:>=20",
-      "-scenery",
-    ];
-    let state = 99;
-    const next = () => {
-      state = (Math.imul(state, 1103515245) + 12345) >>> 0;
-      return state / 4294967296;
-    };
+for (const { name, caps } of MODES) {
+  describe(`local filtering plus upstream equals the full query: ${name}`, () => {
+    for (const text of QUERIES) {
+      it(text, () => {
+        const result = plan(text, caps);
 
-    for (let round = 0; round < 300; round++) {
-      const text = pieces.filter(() => next() < 0.4).join(" ");
-      const tagLimit = limits[Math.floor(next() * limits.length)] ?? null;
-      const limited: QueryCapabilities = { ...danbooruQuery, tagLimit };
-      const result = compile(q(text), limited);
+        if (caps.overLimit === "source" && !expectSentWhole(text, caps, result)) {
+          return;
+        }
 
-      if (!result.ok) {
-        throw new Error(`${text} with limit ${tagLimit}: ${JSON.stringify(result.error)}`);
-      }
+        const full = posts.filter((post) => matches(post, normalize(q(text))));
+        const viaPlan = source(result.upstream, caps).filter((post) => matches(post, result.local));
 
-      const full = posts.filter((post) => matches(post, normalize(q(text))));
-      const viaPlan = source(result.plan.upstream, limited).filter((post) =>
-        matches(post, result.plan.local)
-      );
+        expect(viaPlan.map((post) => post.id)).toEqual(full.map((post) => post.id));
+        expect(full.length).toBeGreaterThan(0);
 
-      expect({ text, tagLimit, ids: viaPlan.map((post) => post.id) }).toEqual({
-        text,
-        tagLimit,
-        ids: full.map((post) => post.id),
+        // Every term is placed exactly once, in the order written.
+        expect(
+          [...result.upstream, ...result.local].map((t) => serialize({ terms: [t] })).toSorted()
+        ).toEqual(
+          normalize(q(text))
+            .map((t) => serialize({ terms: [t] }))
+            .toSorted()
+        );
+        // The text sent upstream reads back as the upstream terms, so the translation lost nothing.
+        expect(
+          parse(result.upstreamText).query.terms.filter((term) => term.kind !== "order")
+        ).toEqual(result.upstream.filter((term) => term.kind !== "order"));
+        expect(result.local.every(canDecideLocally)).toBe(true);
       });
     }
+
+    it("holds for generated queries too, under tighter and looser limits", () => {
+      const limits = [1, 2, 3, null];
+      const pieces = [
+        "cat",
+        "dog",
+        "-bird",
+        "-moss",
+        "~sky",
+        "~night",
+        "score:>30",
+        "width:>1500",
+        "rating:g,s",
+        "blue_*",
+        "favs:>=20",
+        "-scenery",
+      ];
+      let state = 99;
+      const next = () => {
+        state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+        return state / 4294967296;
+      };
+
+      for (let round = 0; round < 300; round++) {
+        const text = pieces.filter(() => next() < 0.4).join(" ");
+        const tagLimit = limits[Math.floor(next() * limits.length)] ?? null;
+        const limited: QueryCapabilities = { ...caps, tagLimit };
+        const result = compile(q(text), limited);
+
+        if (!result.ok) {
+          throw new Error(`${text} with limit ${tagLimit}: ${JSON.stringify(result.error)}`);
+        }
+
+        if (caps.overLimit === "source" && !expectSentWhole(text, limited, result.plan)) {
+          continue;
+        }
+
+        const full = posts.filter((post) => matches(post, normalize(q(text))));
+        const viaPlan = source(result.plan.upstream, limited).filter((post) =>
+          matches(post, result.plan.local)
+        );
+
+        expect({ text, tagLimit, ids: viaPlan.map((post) => post.id) }).toEqual({
+          text,
+          tagLimit,
+          ids: full.map((post) => post.id),
+        });
+      }
+    });
   });
-});
+}
 
 describe("rating spellings of a Source", () => {
   const names: QueryCapabilities = {
@@ -331,13 +376,18 @@ describe("rating spellings of a Source", () => {
   });
 
   it("charges every exclusion against the tag limit", () => {
-    const limited = { ...names, tagLimit: 2 };
+    const assumed: QueryCapabilities = { ...names, tagLimit: 2, overLimit: "local" };
 
-    expect(plan("cat rating:g,s", limited).upstreamText).toBe("cat");
+    expect(plan("cat rating:g,s", assumed).upstreamText).toBe("cat");
     expect(plan("cat rating:g,s", { ...names, tagLimit: 3 }).upstreamText).toBe(
       "cat -rating:questionable -rating:explicit"
     );
-    expect(serialize({ terms: plan("cat rating:g,s", limited).local })).toBe("rating:g,s");
+    expect(serialize({ terms: plan("cat rating:g,s", assumed).local })).toBe("rating:g,s");
+    // Where the Source decides, the exclusions are sent and counted toward the limit it will apply.
+    expect(plan("cat rating:g,s", { ...names, tagLimit: 2 })).toMatchObject({
+      upstreamText: "cat -rating:questionable -rating:explicit",
+      overLimit: true,
+    });
   });
 
   it("decides a rating the Source lacks here, and never sends it", () => {
@@ -351,7 +401,13 @@ describe("rating spellings of a Source", () => {
 
   it("keeps ~ ratings local, and uses the Source's order prefix and ~ wildcard rule", () => {
     expect(serialize({ terms: plan("~rating:s ~cat dog", names).local })).toBe("~rating:s ~cat");
-    expect(upstream("order:score", { ...names, orderPrefix: "sort:", orders: { score: { desc: "score:desc" } } })).toBe("sort:score:desc");
+    expect(
+      upstream("order:score", {
+        ...names,
+        orderPrefix: "sort:",
+        orders: { score: { desc: "score:desc" } },
+      })
+    ).toBe("sort:score:desc");
     expect(upstream("~cat* ~dog", { ...names, orWildcards: false })).toBe("");
   });
 });

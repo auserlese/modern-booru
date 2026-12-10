@@ -10,6 +10,7 @@ import type { QueryCapabilities } from "../capabilities";
  */
 export const e621Query: QueryCapabilities = {
   tagLimit: 38,
+  overLimit: "source",
   freeMetatags: [],
   metatags: {
     score: "score",

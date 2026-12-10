@@ -12,6 +12,7 @@ import type { QueryCapabilities } from "../capabilities";
  */
 export const moebooruQuery: QueryCapabilities = {
   tagLimit: 4,
+  overLimit: "local",
   freeMetatags: [],
   metatags: { score: "score", width: "width", height: "height", id: "id" },
   orders: {

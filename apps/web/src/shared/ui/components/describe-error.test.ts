@@ -15,13 +15,13 @@ describe("describeError", () => {
     );
   });
 
-  it("explains the anonymous tag limit", () => {
+  it("explains the tag limit", () => {
     expect(describeError(typed({ code: "tag_limit_exceeded", message: "x" }), "Danbooru")).toMatch(
-      /two tags/
+      /Too many tags for one Danbooru search/
     );
   });
 
-  it("names the terms the Source alone could decide", () => {
+  it("names the terms over the limit", () => {
     const error = typed({ code: "tag_limit_exceeded", message: "x", terms: ["pool:5"] });
 
     expect(describeError(error, "Danbooru")).toMatch(/pool:5/);

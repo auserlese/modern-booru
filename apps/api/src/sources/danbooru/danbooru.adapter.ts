@@ -636,7 +636,7 @@ export class DanbooruAdapter implements SourceAdapter {
       ) {
         throw new SourceError(
           "tag_limit_exceeded",
-          "Danbooru only lets anonymous readers search two tags at a time.",
+          "Danbooru allows fewer tags in one search at this account level (two without Gold).",
           {
             cause: error,
           }

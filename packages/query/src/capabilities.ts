@@ -11,6 +11,14 @@ export type QueryCapabilities = {
   tagLimit: number | null;
   /** The limit once the reader has a Credential, when it differs: `null` for none. Absent means the same as `tagLimit`. */
   credentialTagLimit?: number | null;
+  /**
+   * Who handles terms past `tagLimit`. `source`: the Source enforces its own limit, which depends on the account
+   * level and exempts some metatags, so every term it can take is sent and its refusal comes back as
+   * `tag_limit_exceeded`; we never filter around it (that would hand a reader what Danbooru keeps for Gold).
+   * `local`: the Source documents no limit and `tagLimit` is our guess, so terms past it are filtered here and a
+   * wrong guess costs requests, not searches. Either way `tagLimit` is the budget for searches we write ourselves.
+   */
+  overLimit: "source" | "local";
   /** Metatags that do not count against `tagLimit`. Every tag, wildcard, `-` and `~` term counts. */
   freeMetatags: readonly MetaKey[];
   /** The Source's own spelling of each metatag it can evaluate. A missing key means it cannot. */

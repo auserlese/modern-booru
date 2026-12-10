@@ -26,7 +26,8 @@ import { REDIS } from "../redis/tokens";
 import { MemoryCacheStore, UpstreamCache } from "./cache";
 import { MemoryBucketStore } from "./limits/bucket-store";
 import { RateLimiter } from "./limits/rate-limiter";
-import { RATE_LIMITER, UPSTREAM_CACHE } from "./tokens";
+import type { SourceRegistry } from "./registry";
+import { RATE_LIMITER, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
 
 const rawPost = z.looseObject({
   id: z.number(),
@@ -54,6 +55,19 @@ beforeEach(() => {
 afterEach(async () => {
   await app?.close();
 });
+
+/**
+ * Danbooru enforces its own tag limit, so a Query past it is sent whole and Danbooru's refusal is shown.
+ * Gelbooru's and Moebooru's limits are guesses that overflow to local filtering; this treats Danbooru's the same
+ * way, so the filter and its paging still have a Source with a full fake to run against.
+ */
+function withAssumedLimit(instance: NestFastifyApplication) {
+  const adapter = instance.get<SourceRegistry>(SOURCE_REGISTRY).get("danbooru");
+
+  Object.defineProperty(adapter, "query", { value: { ...adapter.query, overLimit: "local" } });
+
+  return instance;
+}
 
 async function createApp(overrides: Partial<Env> = {}) {
   const env = testEnv({ DANBOORU_BASE_URL: upstream.url, ...overrides });
@@ -361,32 +375,38 @@ describe("GET /posts with a Query", () => {
   it("compiles the Query and reports what the Source did and what we did", async () => {
     const response = await (
       await createApp()
-    ).inject({ method: "GET", url: "/posts?q=1girl+solo+highres+-sky&limit=100" });
+    ).inject({ method: "GET", url: "/posts?q=1girl+-sky+order:score&limit=100" });
     const page = postPageSchema.parse(response.json());
 
-    expect(page.applied).toMatchObject({ raw: false, safe: true });
-    expect(page.applied.upstream.split(" ")).toHaveLength(2);
-    expect([...page.applied.upstream.split(" "), ...page.applied.local].toSorted()).toEqual([
-      "-sky",
-      "1girl",
-      "highres",
-      "solo",
-    ]);
-    expect(page.items.map((post) => post.id)).toEqual(
-      expectedIds(
-        (post) =>
-          hasTag(post, "1girl") &&
-          hasTag(post, "solo") &&
-          hasTag(post, "highres") &&
-          !hasTag(post, "sky") &&
-          post.rating !== "e" &&
-          post.rating !== "q"
-      )
+    expect(page.applied).toMatchObject({ raw: false, safe: true, local: [] });
+    expect(page.applied.upstream).toBe("1girl -sky order:score");
+    expect(page.items.map((post) => post.id).toSorted()).toEqual(
+      expectedIds((post) => hasTag(post, "1girl") && !hasTag(post, "sky") && post.rating === "g").toSorted()
     );
   });
 
-  it("returns the same posts however the terms are split between the Source and us", async () => {
-    const instance = await createApp();
+  it("sends a search past the two-tag limit to Danbooru whole and shows its refusal, never filtering around it", async () => {
+    const response = await (
+      await createApp()
+    ).inject({ method: "GET", url: "/posts?q=1girl+solo+highres+-sky&limit=100" });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: "tag_limit_exceeded" });
+
+    const sent = upstream.requests.filter((request) => request.startsWith("/posts.json"));
+
+    expect(sent).toHaveLength(1);
+    expect(new URL(sent[0] ?? "", "http://fake").searchParams.get("tags")?.split(" ").toSorted()).toEqual([
+      "-sky",
+      "1girl",
+      "highres",
+      "rating:g",
+      "solo",
+    ]);
+  });
+
+  it("returns the same posts however the terms are split between the Source and us, past an assumed limit", async () => {
+    const instance = withAssumedLimit(await createApp());
     const wanted = expectedIds(
       (post) => hasTag(post, "scenery") && hasTag(post, "highres") && hasTag(post, "1girl")
     );
@@ -396,18 +416,18 @@ describe("GET /posts with a Query", () => {
     expect(await walk(instance, "q=1girl+scenery+highres", 100)).toEqual(wanted);
   });
 
-  it("evaluates a metatag the limit pushed to us", async () => {
+  it("evaluates a metatag an assumed limit pushed to us", async () => {
     const wanted = expectedIds(
       (post) => hasTag(post, "scenery") && hasTag(post, "highres") && post.fav_count >= 2
     );
-    const ids = await walk(await createApp(), "q=scenery+highres+favs:>=2", 100);
+    const ids = await walk(withAssumedLimit(await createApp()), "q=scenery+highres+favs:>=2", 100);
 
     expect(wanted.length).toBeGreaterThan(0);
     expect(ids).toEqual(wanted);
   });
 
   it("keeps the cursor honest when local filtering thins every page: nothing skipped, nothing repeated", async () => {
-    const instance = await createApp();
+    const instance = withAssumedLimit(await createApp());
     const wanted = expectedIds(
       (post) => hasTag(post, "1girl") && hasTag(post, "solo") && hasTag(post, "highres")
     );
@@ -420,7 +440,7 @@ describe("GET /posts with a Query", () => {
   });
 
   it("can return a short page with a cursor when the filter drops a whole upstream page", async () => {
-    const instance = await createApp();
+    const instance = withAssumedLimit(await createApp());
     const response = await instance.inject({
       method: "GET",
       url: "/posts?q=1girl+solo+highres+ahoge&limit=1",
@@ -435,7 +455,7 @@ describe("GET /posts with a Query", () => {
       (post) => hasTag(post, "scenery") && hasTag(post, "highres") && hasTag(post, "1girl")
     );
 
-    expect(await walk(await createApp(), "q=landscape+highres+1girl", 100)).toEqual(wanted);
+    expect(await walk(withAssumedLimit(await createApp()), "q=landscape+highres+1girl", 100)).toEqual(wanted);
   });
 
   it("drops a required tag that another implies, so it does not cost a slot", async () => {
@@ -459,10 +479,11 @@ describe("GET /posts with a Query", () => {
     expect(response.json()).toMatchObject({ code: "invalid_query", terms: ["score:x", "-"] });
   });
 
-  it("answers a Query the Source alone can decide and cannot hold with a typed 422 naming the terms", async () => {
-    const response = await (
-      await createApp()
-    ).inject({ method: "GET", url: "/posts?q=comments:>1+comments:<9+pool:5" });
+  it("answers a Query the Source alone can decide and cannot hold under a guessed limit with a typed 422 naming the terms", async () => {
+    const response = await withAssumedLimit(await createApp()).inject({
+      method: "GET",
+      url: "/posts?q=comments:>1+comments:<9+pool:5",
+    });
 
     expect(response.statusCode).toBe(422);
     expect(response.json()).toMatchObject({ code: "tag_limit_exceeded", terms: ["pool:5"] });

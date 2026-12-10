@@ -11,6 +11,11 @@ export type Plan = {
   readonly local: readonly Term[];
   /** `upstream` in the Source's own syntax. */
   readonly upstreamText: string;
+  /**
+   * More is sent than `tagLimit` allows a reader without a Credential. Only with `overLimit: "source"`: the Source
+   * may refuse it, so relations that could shorten the Query are worth looking up.
+   */
+  readonly overLimit: boolean;
 };
 
 export type PlanError =
@@ -201,9 +206,13 @@ function unitsOf(terms: readonly Term[], caps: QueryCapabilities, hints: Compile
 
 /**
  * Splits a Query for one Source. Every term lands upstream or local, never both and never lost:
- * what the Source cannot take goes local when the fetched Post can decide it, and the rest is a typed error
+ * what the Source cannot express goes local when the fetched Post can decide it, and the rest is a typed error
  * naming the terms, because dropping them would return Posts that do not match what was asked.
  * `~` terms move as one group, since half a group means a different Query.
+ *
+ * A Source that enforces its own tag limit (`overLimit: "source"`) gets every term it can take and decides; its
+ * limit is never worked around by filtering here. Only a limit we had to guess (`overLimit: "local"`) overflows
+ * to local filtering.
  */
 export function compile(
   query: Query,
@@ -234,7 +243,8 @@ export function compile(
 
   const limit = caps.tagLimit ?? Number.POSITIVE_INFINITY;
   const byRank = (a: Unit, b: Unit) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1];
-  // Units only the Source can decide claim their slots first, then the most selective of the rest.
+  // Under a guessed limit, units only the Source can decide claim their slots first, then the most selective of the rest.
+  const sendAll = caps.overLimit === "source";
   const wanted = units
     .filter((unit) => unit.upstreamOk)
     .toSorted((a, b) => Number(a.localOk) - Number(b.localOk) || byRank(a, b));
@@ -243,7 +253,7 @@ export function compile(
   let used = 0;
 
   for (const unit of wanted) {
-    if (used + unit.cost <= limit) {
+    if (sendAll || used + unit.cost <= limit) {
       upstreamUnits.add(unit);
       used += unit.cost;
     } else if (!unit.localOk) {
@@ -268,5 +278,5 @@ export function compile(
   const local = terms.filter((term) => !inUpstream(term));
   const upstreamText = upstream.flatMap((term) => toUpstream(term, caps) ?? []).join(" ");
 
-  return { ok: true, plan: { upstream, local, upstreamText } };
+  return { ok: true, plan: { upstream, local, upstreamText, overLimit: used > limit } };
 }

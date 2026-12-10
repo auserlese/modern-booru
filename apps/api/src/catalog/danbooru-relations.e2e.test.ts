@@ -148,14 +148,16 @@ describe("compressing a Danbooru search with the catalog's relations", () => {
     expect(liveLookups().filter((path) => path.startsWith("/tag_aliases"))).toHaveLength(1);
   });
 
-  it("does not ask the Source when no young implication touches the search", async () => {
+  it("does not ask the Source for relations when no young implication touches the search", async () => {
     upstream.setRelations({ implications: [{ antecedent: "c4_other", consequent: "c4_elsewhere", created_at: daysAgo(2) }] });
     await sweep();
     upstream.requests.length = 0;
 
-    const applied = await search("c4_x c4_y c4_z");
+    const response = await app.inject({ method: "GET", url: "/posts?source=danbooru&q=c4_x+c4_y+c4_z&limit=4" });
 
-    expect(applied.local).toHaveLength(1);
+    // No relation shrinks it to two tags, so Danbooru gets all three and refuses them; nothing is filtered around.
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: "tag_limit_exceeded" });
     expect(relationRequests()).toEqual([]);
   });
 

@@ -90,13 +90,19 @@ export class FollowsService {
 
     if (!raw) {
       // The same compile a search runs, so a Query the Source cannot take is refused now and not on every poll.
-      await planQuery({
+      const plan = await planQuery({
         q: input.q,
         raw,
         safe: false,
         capabilities: adapter.query,
         knowledge: (names) => adapter.tagKnowledge(names),
       });
+
+      // Polls read without a key, so past the keyless limit only the Source can say whether it takes the Query:
+      // it is asked once now, and its refusal (`tag_limit_exceeded`) is the answer, not a follow that never updates.
+      if (plan.overLimit && !plan.empty) {
+        await adapter.listPosts({ query: plan.upstream, cursor: null, limit: 1, safe: false });
+      }
     }
 
     const key = followKey(input.q, raw);

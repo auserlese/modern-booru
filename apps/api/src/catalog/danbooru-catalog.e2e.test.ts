@@ -1,7 +1,6 @@
 import "reflect-metadata";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { postPageSchema } from "@unibooru/schemas";
 import { Pool } from "pg";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -297,16 +296,20 @@ describe("reading counts from the Danbooru catalog", () => {
     expect(lookups()).toEqual(["/tags.json?search[name_comma]=no_humans&only=name,category,post_count&limit=1"]);
   });
 
-  it("chooses the terms to send from catalog counts, with tag lookups refused", async () => {
+  it("looks up relations for a search past the limit from the catalog, with tag lookups refused", async () => {
     await refresher().refresh("danbooru");
     upstream.reset();
     upstream.refuseTagLookups(true);
 
-    // Three terms against Danbooru's two-tag limit: the Query is split, and the split needs counts.
-    const response = await app.inject({ method: "GET", url: "/posts?source=danbooru&q=scenery+no_humans+moss&limit=4" });
+    // Three tags against Danbooru's two-tag limit: the catalog is asked whether relations shorten the search,
+    // and with none that do, the whole search goes to Danbooru, which refuses it.
+    const response = await app.inject({
+      method: "GET",
+      url: "/posts?source=danbooru&q=no_humans+scenery+hatsune_miku&limit=4",
+    });
 
-    expect(response.statusCode).toBe(200);
-    expect(postPageSchema.parse(response.json()).applied.local.length).toBeGreaterThan(0);
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ code: "tag_limit_exceeded" });
     expect(lookups()).toEqual([]);
   });
 });

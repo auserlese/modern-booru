@@ -42,7 +42,10 @@ function counted(text: string, caps: QueryCapabilities): number {
       const key = token.replace(/^[-~]/, "").split(":")[0] ?? "";
       const orderPrefix = (caps.orderPrefix ?? "order:").replace(":", "");
 
-      return key !== orderPrefix && !(token.includes(":") && caps.freeMetatags.some((free) => caps.metatags[free] === key));
+      return (
+        key !== orderPrefix &&
+        !(token.includes(":") && caps.freeMetatags.some((free) => caps.metatags[free] === key))
+      );
     }).length;
 }
 
@@ -73,7 +76,9 @@ const SOURCES: { name: string; caps: QueryCapabilities }[] = [
 ];
 
 for (const { name, caps } of SOURCES) {
-  const ratings = (["g", "s", "q", "e"] as const).filter((letter) => caps.rating?.values[letter] !== undefined);
+  const ratings = (["g", "s", "q", "e"] as const).filter(
+    (letter) => caps.rating?.values[letter] !== undefined
+  );
   const posts = corpus(ratings, 600);
 
   describe(`${name}: local filtering plus upstream equals the full query`, () => {
@@ -100,12 +105,29 @@ for (const { name, caps } of SOURCES) {
         expect(plan.local.every(canDecideLocally)).toBe(true);
         expect(
           [...plan.upstream, ...plan.local].map((t) => serialize({ terms: [t] })).toSorted()
-        ).toEqual(normalize(q(text)).map((t) => serialize({ terms: [t] })).toSorted());
+        ).toEqual(
+          normalize(q(text))
+            .map((t) => serialize({ terms: [t] }))
+            .toSorted()
+        );
       });
     }
 
     it("holds for generated queries under tighter and looser limits", () => {
-      const pieces = ["cat", "dog", "-bird", "-moss", "~sky", "~night", "score:>30", "width:>1500", "rating:s,q", "-rating:e", "blue_*", "-scenery"];
+      const pieces = [
+        "cat",
+        "dog",
+        "-bird",
+        "-moss",
+        "~sky",
+        "~night",
+        "score:>30",
+        "width:>1500",
+        "rating:s,q",
+        "-rating:e",
+        "blue_*",
+        "-scenery",
+      ];
       let state = 7;
       const next = () => {
         state = (Math.imul(state, 1103515245) + 12345) >>> 0;
@@ -114,11 +136,27 @@ for (const { name, caps } of SOURCES) {
 
       for (let round = 0; round < 300; round++) {
         const text = pieces.filter(() => next() < 0.4).join(" ");
-        const limited: QueryCapabilities = { ...caps, tagLimit: [1, 2, 3, null][Math.floor(next() * 4)] ?? null };
+        const limited: QueryCapabilities = {
+          ...caps,
+          tagLimit: [1, 2, 3, null][Math.floor(next() * 4)] ?? null,
+        };
         const result = compile(q(text), limited);
 
         if (!result.ok) {
-          throw new Error(`${text} with limit ${limited.tagLimit}: ${JSON.stringify(result.error)}`);
+          throw new Error(
+            `${text} with limit ${limited.tagLimit}: ${JSON.stringify(result.error)}`
+          );
+        }
+
+        // A Source that enforces its own limit gets the whole Query, never a part filtered around the limit.
+        if (caps.overLimit === "source") {
+          const unlimited = compile(q(text), { ...limited, tagLimit: null });
+
+          expect(unlimited.ok && result.plan.local).toEqual(unlimited.ok && unlimited.plan.local);
+
+          if (result.plan.overLimit) {
+            continue;
+          }
         }
 
         const full = posts.filter((post) => matches(post, normalize(q(text))));
@@ -126,7 +164,10 @@ for (const { name, caps } of SOURCES) {
           .filter((post) => matches(post, result.plan.upstream))
           .filter((post) => matches(post, result.plan.local));
 
-        expect({ text, ids: viaPlan.map((post) => post.id) }).toEqual({ text, ids: full.map((post) => post.id) });
+        expect({ text, ids: viaPlan.map((post) => post.id) }).toEqual({
+          text,
+          ids: full.map((post) => post.id),
+        });
 
         if (limited.tagLimit !== null) {
           expect(counted(result.plan.upstreamText, limited)).toBeLessThanOrEqual(limited.tagLimit);
@@ -156,10 +197,12 @@ describe("Gelbooru spelling", () => {
   it("refuses what neither side can decide", () => {
     const result = compile(q("cat order:favs"), gelbooruQuery);
 
-    expect(result).toMatchObject({ ok: false, error: { kind: "unplaceable", reason: "unsupported" } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: "unplaceable", reason: "unsupported" },
+    });
   });
 });
-
 
 const e621Text = (text: string) => {
   const result = compile(q(text), e621Query);
@@ -167,9 +210,15 @@ const e621Text = (text: string) => {
   return result.ok ? result.plan.upstreamText : "error";
 };
 
+/** A Query of `count` distinct plain tags. */
+const tags = (count: number) =>
+  Array.from({ length: count }, (_, index) => `tag${index}`).join(" ");
+
 describe("e621 spelling", () => {
   it("keeps ~, wildcards and metatags in e621's words, and orders with _asc", () => {
-    expect(e621Text("~cat ~dog favs:>10 type:png order:favs")).toBe("~cat ~dog favcount:>10 filetype:png order:favcount");
+    expect(e621Text("~cat ~dog favs:>10 type:png order:favs")).toBe(
+      "~cat ~dog favcount:>10 filetype:png order:favcount"
+    );
     expect(e621Text("cat order:id")).toBe("cat order:id");
     expect(e621Text("cat order:score_asc")).toBe("cat order:score_asc");
     expect(e621Text("rating:g,q cat")).toBe("-rating:e cat");
@@ -183,12 +232,15 @@ describe("e621 spelling", () => {
     expect(result.ok && serialize({ terms: result.plan.local })).toBe("~blue_* ~cat");
   });
 
-  it("allows 38 searched tags and moves the rest here, leaving room for Safe mode and an order", () => {
-    const tags = Array.from({ length: 40 }, (_, index) => `tag${index}`).join(" ");
-    const result = compile(q(tags), e621Query);
-
-    expect(result.ok && result.plan.upstream.length).toBe(38);
-    expect(result.ok && result.plan.local.length).toBe(2);
+  it("sends every tag and lets e621 refuse past its limit, flagging what is over 38", () => {
+    expect(compile(q(tags(38)), e621Query)).toMatchObject({
+      ok: true,
+      plan: { local: [], overLimit: false },
+    });
+    expect(compile(q(tags(40)), e621Query)).toMatchObject({
+      ok: true,
+      plan: { local: [], overLimit: true },
+    });
   });
 
   it("has no sensitive rating, so asking for it can only be answered here and matches nothing", () => {
@@ -207,7 +259,9 @@ const moebooruText = (text: string) => {
 
 describe("Moebooru spelling", () => {
   it("spells ratings in full and orders by Moebooru's names", () => {
-    expect(moebooruText("cat rating:q score:>5 order:score")).toBe("cat rating:questionable score:>5 order:score");
+    expect(moebooruText("cat rating:q score:>5 order:score")).toBe(
+      "cat rating:questionable score:>5 order:score"
+    );
     expect(moebooruText("cat order:score_asc")).toBe("cat order:score_asc");
     expect(moebooruText("cat order:id")).toBe("cat order:id");
     expect(moebooruText("cat order:id_desc")).toBe("cat order:id_desc");
@@ -239,7 +293,9 @@ describe("Safebooru spelling", () => {
   const upstream = safebooruText;
 
   it("is Gelbooru's syntax", () => {
-    expect(upstream("cat rating:q order:score width:>1000")).toBe("cat rating:questionable sort:score:desc width:>1000");
+    expect(upstream("cat rating:q order:score width:>1000")).toBe(
+      "cat rating:questionable sort:score:desc width:>1000"
+    );
     expect(upstream("rating:s,q")).toBe("-rating:general -rating:explicit");
     expect(upstream("~cat ~dog scenery")).toBe("scenery");
   });

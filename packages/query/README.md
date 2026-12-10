@@ -35,14 +35,16 @@ applyRelations(query, { aliases, implications });                   // aliases a
 
 `compile` reads a `QueryCapabilities` table per Source (`targets/danbooru.ts`), so the algorithm is the same for every Source. Every term ends up in exactly one place.
 
-- **Upstream** if the Source can evaluate it and a slot is free. Danbooru allows two tags for anonymous readers, and `rating:`, `type:` and `order:` are free.
-- **Local** if it does not fit or the Source cannot do it, and a fetched Post carries the data to decide it: tags (wildcards too), `-` and `~` terms, `score`, `favs`, `width`, `height`, `id`, `rating`. The Source returns a superset in the same order, so dropping the Posts that fail gives the exact result of the full Query.
-- **Typed error** otherwise. `comments`, `pool` and `type` can only be decided by the Source, and `order` cannot be applied after a page is fetched, so when they do not fit the limit or the Source lacks them, the error names the terms. Silently ignoring them would show Posts that do not match.
+- **Upstream** if the Source can evaluate it and a slot is free. Danbooru allows two tags without Gold, and `rating:`, `type:` and `order:` are free.
+- **Local** if the Source cannot express it and a fetched Post carries the data to decide it: tags with wildcards, `~` groups, `favs`, `id`, a rating the Source has no word for. The Source returns a superset in the same order, so dropping the Posts that fail gives the exact result of the full Query.
+- **Typed error** otherwise, naming the terms: a term the Source lacks and a Post cannot decide, or one only the Source can decide that does not fit a guessed limit. Silently ignoring them would show Posts that do not match.
 
-When the limit forces a choice, terms only the Source can decide get slots first, then the rarest tags (pass `tagCounts`; without them, the order written), then metatags, then `~` groups, then exclusions. A `~` group moves as one: half a group is a different Query.
+`overLimit` says who handles terms past `tagLimit`. Danbooru and e621 enforce their own limits (`"source"`): Danbooru's depends on the account level and exempts some metatags, so every term is sent, the Source decides, and its refusal comes back as `tag_limit_exceeded`. Nothing is filtered around it: that would hand a reader what Danbooru keeps for Gold, which its terms forbid, and cost it several pages per page shown. The plan sets `overLimit` when it sends more than `tagLimit` allows a reader without a key, so callers can look up relations that shorten it first. Gelbooru, Safebooru and Moebooru document no limit, so theirs is our guess (`"local"`): terms past it are filtered here, and a wrong guess costs requests, not searches. For every Source, `tagLimit` is also the budget for searches we write ourselves (For You, similar Posts).
+
+When a guessed limit forces a choice, terms only the Source can decide get slots first, then the rarest tags (pass `tagCounts`; without them, the order written), then metatags, then `~` groups, then exclusions. A `~` group moves as one: half a group is a different Query.
 
 `applyRelations` renames aliased tags to the name Posts carry and drops required tags that another required tag implies (and excluded tags whose implied tag is excluded too), which saves slots without changing results.
 
 ## Tests
 
-`pnpm --filter @unibooru/query test` runs the golden fixtures (`src/fixtures.ts`, one per syntax form plus invalid input with positions), seeded round-trip property tests, and a corpus test proving that upstream evaluation plus the local filter equals evaluating the whole Query, for fixed and generated queries under several tag limits.
+`pnpm --filter @unibooru/query test` runs the golden fixtures (`src/fixtures.ts`, one per syntax form plus invalid input with positions), seeded round-trip property tests, and a corpus test proving that upstream evaluation plus the local filter equals evaluating the whole Query, and that a limit the Source enforces never moves terms local, for fixed and generated queries under several tag limits.

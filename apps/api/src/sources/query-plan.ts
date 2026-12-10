@@ -22,6 +22,8 @@ export type RequestPlan = {
   local: readonly Term[];
   /** Safe mode left no rating a required `rating:` term could match, so nothing can be returned. */
   empty: boolean;
+  /** Longer than the Source takes from a reader without a key: a Source that enforces its own limit may refuse it. */
+  overLimit: boolean;
 };
 
 export type PlanInput = {
@@ -47,7 +49,7 @@ function failure(result: Extract<CompileResult, { ok: false }>): SourceError {
   if (error.reason === "tag_limit") {
     return new SourceError(
       "tag_limit_exceeded",
-      `This search needs terms only the Source can decide, and it allows ${error.limit ?? "no"} at a time.`,
+      `This search has more terms than the Source allows at a time (${error.limit ?? "none"}).`,
       { terms: texts(error.terms) }
     );
   }
@@ -57,25 +59,29 @@ function failure(result: Extract<CompileResult, { ok: false }>): SourceError {
   });
 }
 
+/** Filtered here, refused, or longer than the Source's limit for a reader without a key: relations might shorten it. */
 const isSplit = (candidate: CompileResult) =>
-  candidate.ok ? candidate.plan.local.length > 0 : candidate.error.kind === "unplaceable";
+  candidate.ok
+    ? candidate.plan.local.length > 0 || candidate.plan.overLimit
+    : candidate.error.kind === "unplaceable";
 
 /** Compiles the request's Query for the Source, or passes the text through untouched in raw mode. */
 export async function planQuery(input: PlanInput): Promise<RequestPlan> {
   if (input.raw) {
-    return { raw: true, upstream: input.q.trim(), local: [], empty: false };
+    return { raw: true, upstream: input.q.trim(), local: [], empty: false, overLimit: false };
   }
 
   const { query } = parse(input.q);
   const narrowed = input.safe ? restrictRatings(query, safeRatings) : query;
 
   if (!narrowed) {
-    return { raw: false, upstream: "", local: [], empty: true };
+    return { raw: false, upstream: "", local: [], empty: true, overLimit: false };
   }
 
   let result = compile(narrowed, input.capabilities);
 
-  // Only a split Query benefits from what the Source knows about its tags, so the lookups are not paid otherwise.
+  // Only a split or over-long Query benefits from what the Source knows about its tags, so the lookups are not paid
+  // otherwise. An alias or an implication can bring a search under Danbooru's limit before Danbooru counts it.
   if (isSplit(result)) {
     const names = relationNames(narrowed);
     const lookup = (live: boolean) =>
@@ -112,6 +118,7 @@ export async function planQuery(input: PlanInput): Promise<RequestPlan> {
     upstream: result.plan.upstreamText,
     local: result.plan.local,
     empty: false,
+    overLimit: result.plan.overLimit,
   };
 }
 

@@ -470,6 +470,17 @@ describe("follows and the feed", () => {
     expect((await follow(web, "two words", "tag")).response.statusCode).toBe(400);
   });
 
+  it("asks Danbooru once about a search past its keyless limit, and refuses the follow when Danbooru does", async () => {
+    const web = await account(await boot());
+
+    const over = await follow(web, "1girl solo highres", "search");
+
+    // Polls read without a key, so Danbooru's own refusal is the answer now rather than a follow that never updates.
+    expect(over.response.statusCode).toBe(422);
+    expect(over.response.json()).toMatchObject({ code: "tag_limit_exceeded" });
+    expect(followListSchema.parse((await web.call("GET", "/follows")).json()).items).toEqual([]);
+  });
+
   it("stops polling and drops the feed rows when the last follower leaves", async () => {
     const instance = await boot();
     const [one, two] = [await account(instance), await account(instance)];

@@ -11,6 +11,7 @@ import type { QueryCapabilities } from "../capabilities";
 export const gelbooruQuery: QueryCapabilities = {
   tagLimit: 4,
   credentialTagLimit: null,
+  overLimit: "local",
   freeMetatags: [],
   metatags: { score: "score", width: "width", height: "height", rating: "rating" },
   orderPrefix: "sort:",

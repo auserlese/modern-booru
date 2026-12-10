@@ -1,7 +1,13 @@
 import { m } from "~/shared/i18n";
 
-/** Short addresses that open the same page as a longer one; search engines get the longer. */
-const SHORT_ALIASES: Record<string, string> = { "/login": "/auth/login", "/register": "/auth/register" };
+import { DEFAULT_SOURCE } from "./routes";
+
+/** Addresses that open the same page as another; search engines get the other. `/` shows the default Source's grid. */
+const SHORT_ALIASES: Record<string, string> = {
+  "/login": "/auth/login",
+  "/register": "/auth/register",
+  [`/${DEFAULT_SOURCE}`]: "/",
+};
 
 /** The address a page answers to for search engines: its path on the public origin, without the query, so one search or filter is not a page of its own. */
 export function canonicalUrl(origin: string, pathname: string): string {

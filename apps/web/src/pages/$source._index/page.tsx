@@ -1,17 +1,18 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
-import { Outlet, type MetaFunction } from "react-router";
+import { Outlet, redirect, type ClientLoaderFunctionArgs, type LoaderFunctionArgs, type MetaFunction, type Params } from "react-router";
 
 import { postsQuery } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
 import { useBlacklistFilter } from "~/features/blacklist";
-import { routePrefetch } from "~/shared/api";
+import { routePrefetch, type SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { browseParamsFromUrl, useBrowseParams } from "~/shared/lib/browse-params";
 import { pageMeta } from "~/shared/lib/page-meta";
-import { browseHref, postHref } from "~/shared/lib/routes";
+import { browseHref, DEFAULT_SOURCE, postHref } from "~/shared/lib/routes";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
-import { railPreference } from "~/shared/storage";
+import { readSourceCookie } from "~/shared/lib/source-cookie";
+import { lastSource, railPreference } from "~/shared/storage";
 import { AppHeader } from "~/widgets/app-header";
 import { BrowseRail } from "~/widgets/browse-rail";
 import { PostGrid } from "~/widgets/post-grid";
@@ -19,24 +20,43 @@ import type { PostListContext } from "~/widgets/post-detail";
 
 import { MainHead } from "./ui/MainHead";
 
-/** The first page of the search, so the address answers with real posts instead of a spinner. */
+/** The first page of the search, so the address answers with real posts instead of a spinner. `/` has no Source in its path and browses the default one. */
 const route = routePrefetch(async (client, { params, request }) => {
-  const search = browseParamsFromUrl(request.url, params.source);
+  const search = browseParamsFromUrl(request.url, params.source ?? DEFAULT_SOURCE);
 
   if (search) {
     await client.prefetchInfiniteQuery({ ...postsQuery(search), pages: 1 });
   }
 });
 
-export const loader = route.loader;
-export const clientLoader = route.clientLoader;
+/**
+ * `/` answers with the default Source's grid instead of a redirect, so search engines can index the home page. A visitor
+ * who last browsed another Source is still sent there; a crawler carries no memory of one and always gets the page.
+ */
+function toRememberedSource(params: Params, url: string, remembered: SourceId | null) {
+  if (params.source !== undefined || remembered === null || remembered === DEFAULT_SOURCE) {
+    return null;
+  }
+
+  return redirect(`${browseHref({ source: remembered })}${new URL(url).search}`);
+}
+
+// oxlint-disable-next-line react/only-export-components -- `loader` is a React Router route module export
+export const loader = (args: LoaderFunctionArgs) =>
+  toRememberedSource(args.params, args.request.url, readSourceCookie(args.request.headers.get("cookie"))) ??
+  route.loader(args);
+
+// oxlint-disable-next-line react/only-export-components -- `clientLoader` is a React Router route module export
+export const clientLoader = (args: ClientLoaderFunctionArgs) =>
+  toRememberedSource(args.params, args.request.url, lastSource.read()) ?? route.clientLoader(args);
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
 export const meta: MetaFunction = ({ location, params }) => {
   const q = new URLSearchParams(location.search).get("q");
+  const home = params.source === undefined && !q;
 
-  return pageMeta(q ? `${q} | ${m.nav_browse()}` : m.nav_browse(), {
-    description: m.seo_browse_description({ source: params.source ?? "" }),
+  return pageMeta(home ? null : q ? `${q} | ${m.nav_browse()}` : m.nav_browse(), {
+    description: m.seo_browse_description({ source: params.source ?? DEFAULT_SOURCE }),
   });
 };
 

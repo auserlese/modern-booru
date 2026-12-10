@@ -11,6 +11,12 @@ describe("canonicalUrl", () => {
   it("points a short alias at the page it opens", () => {
     expect(canonicalUrl("https://unibooru.com", "/login")).toBe("https://unibooru.com/auth/login");
   });
+
+  it("points the default Source's browse page at the home page, which shows the same grid", () => {
+    expect(canonicalUrl("https://unibooru.com", "/danbooru")).toBe("https://unibooru.com/");
+    expect(canonicalUrl("https://unibooru.com", "/danbooru/")).toBe("https://unibooru.com/");
+    expect(canonicalUrl("https://unibooru.com", "/gelbooru")).toBe("https://unibooru.com/gelbooru");
+  });
 });
 
 describe("siteStructuredData", () => {

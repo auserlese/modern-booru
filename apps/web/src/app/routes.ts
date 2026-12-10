@@ -17,7 +17,8 @@ export default [
     route("login", "../pages/auth.login/page.tsx", { id: "login-alias" }),
     route("register", "../pages/auth.register/page.tsx", { id: "register-alias" }),
   ]),
-  index("../pages/_index/page.tsx"),
+  // The home page is the default Source's browse page, served at `/` so it is a page of its own and not a redirect.
+  index("../pages/$source._index/page.tsx", { id: "home" }),
   route("about", "../pages/about/page.tsx"),
   route("terms", "../pages/terms/page.tsx"),
   route("rules", "../pages/rules/page.tsx"),

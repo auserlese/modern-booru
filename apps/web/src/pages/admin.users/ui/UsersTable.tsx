@@ -59,11 +59,11 @@ export function UsersTable({ users, roles, search }: { users: AdminUser[]; roles
                   <div className="flex min-w-0 flex-col">
                     <AppLink
                       to={`/admin/users/${encodeURIComponent(user.username)}${suffix}`}
-                      className="truncate font-medium outline-none after:absolute after:inset-0 after:content-['']"
+                      className="ph-no-capture truncate font-medium outline-none after:absolute after:inset-0 after:content-['']"
                     >
                       {user.username}
                     </AppLink>
-                    <span className="ph-mask truncate text-xs text-muted-foreground">{user.email}</span>
+                    <span className="ph-no-capture truncate text-xs text-muted-foreground">{user.email}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1 md:hidden">
                       {held.map((assignment) => (
                         <RoleChip

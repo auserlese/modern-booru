@@ -8,7 +8,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return (
     <AvatarRoot
       aria-hidden
-      className={cn("after:hidden", className)}
+      className={cn("ph-no-capture after:hidden", className)}
     >
       <AvatarFallback
         className="font-semibold text-black/80"

@@ -22,6 +22,8 @@ type ValidatedInputProps<Values extends FieldValues> = {
   size?: "default" | "md" | "lg";
   beforeAddon?: React.ReactNode;
   afterAddon?: React.ReactNode;
+  /** For the `<input>` itself, such as `ph-no-capture` on one that takes who the person is. */
+  inputClassName?: string;
 } & Omit<
   React.ComponentProps<"input">,
   | "form"
@@ -49,6 +51,7 @@ export function ValidatedInput<Values extends FieldValues>({
   size = "lg",
   beforeAddon,
   afterAddon,
+  inputClassName,
   type = "text",
   ...props
 }: ValidatedInputProps<Values>) {
@@ -78,6 +81,8 @@ export function ValidatedInput<Values extends FieldValues>({
         <InputGroupInput
           {...props}
           id={id}
+          className={inputClassName}
+          data-rr-is-password={isPassword ? "" : undefined}
           type={isPassword && showPassword ? "text" : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={hasNote ? noteId : undefined}

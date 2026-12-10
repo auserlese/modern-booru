@@ -19,6 +19,7 @@ test("PostImage keeps a preview visible while a new target rendition is loading"
       alt="Sample artwork"
       renditions={thumb}
       placeholder={placeholder}
+      rating="g"
       sizes="800px"
       eager
     />
@@ -36,6 +37,7 @@ test("PostImage keeps a preview visible while a new target rendition is loading"
       renditions={[{ url: "/img/never-resolves-display.webp", width: 1920, height: 1280 }]}
       preview={{ url: "/img/never-resolves-sample.webp", width: 850, height: 567 }}
       placeholder={placeholder}
+      rating="g"
       sizes="800px"
       eager
     />

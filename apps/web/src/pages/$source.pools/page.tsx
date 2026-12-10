@@ -51,6 +51,7 @@ function PoolCard({ pool }: { pool: Pool }) {
               alt=""
               renditions={pool.cover.renditions.thumb}
               placeholder={pool.cover.renditions.placeholder}
+              rating={pool.cover.rating}
               sizes="260px"
               className="size-full"
               imgClassName="size-full object-cover transition-transform duration-300 ease-out-expo group-hover:scale-[1.03] motion-reduce:transition-none"

@@ -1,5 +1,6 @@
 import { LuBookmark } from "react-icons/lu";
 
+import { ratingAttribute } from "~/shared/analytics";
 import type { Collection } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -34,6 +35,7 @@ export function Cover({ collection, className }: { collection: Collection; class
             src={cover.url}
             alt=""
             loading="lazy"
+            {...ratingAttribute(null)}
             className="size-full object-cover"
           />
         ))

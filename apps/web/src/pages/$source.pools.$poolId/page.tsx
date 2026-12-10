@@ -96,6 +96,7 @@ export default function PoolPage() {
         items={items.map((post) => ({
           id: post.id,
           thumbUrl: fallbackOf(post.renditions.thumb).url,
+          rating: post.rating,
           isVideo: post.kind === "video",
           blacklisted: post.blacklistedBy !== null,
         }))}

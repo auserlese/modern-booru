@@ -39,7 +39,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (problem.status >= 500) {
       this.logger.error({ err: cause, status: problem.status }, "unhandled error");
       this.posthog.captureFailure(cause, {
-        accountId: request.viewer?.account?.id,
         browserId: header(request, "x-posthog-distinct-id"),
         sessionId: header(request, "x-posthog-session-id"),
         properties: {

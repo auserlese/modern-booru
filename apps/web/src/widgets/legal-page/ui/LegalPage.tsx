@@ -10,6 +10,7 @@ const PAGES = {
     sections: [
       { title: m.legal_terms_age_title(), body: m.legal_terms_age_body() },
       { title: m.legal_terms_account_title(), body: m.legal_terms_account_body() },
+      { title: m.legal_terms_replay_title(), body: m.legal_terms_replay_body() },
       { title: m.legal_terms_content_title(), body: m.legal_terms_content_body() },
       { title: m.legal_terms_warranty_title(), body: m.legal_terms_warranty_body() },
     ] satisfies Section[],

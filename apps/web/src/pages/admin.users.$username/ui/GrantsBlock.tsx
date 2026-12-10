@@ -179,7 +179,7 @@ export function GrantsBlock({
                   {grant.reason ? (
                     <p className="text-[13px] text-pretty text-muted-foreground">{grant.reason}</p>
                   ) : null}
-                  <p className="font-mono text-[11px] text-subtle">{grantedLine(grant, usernameOf)}</p>
+                  <p className="ph-no-capture font-mono text-[11px] text-subtle">{grantedLine(grant, usernameOf)}</p>
                 </div>
                 {canGrant ? (
                   <Button

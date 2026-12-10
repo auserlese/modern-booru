@@ -20,6 +20,7 @@ export { type AdminOutletContext, useAdminOutlet } from "./model/outlet";
 export {
   adminKeys,
   auditQuery,
+  loadAbility,
   rolesQuery,
   SettingSaveFailed,
   settingsQuery,
@@ -34,7 +35,7 @@ export {
   useUsernames,
 } from "./model/queries";
 export { adminRoute } from "./model/route";
-export { ADMIN_SECTIONS, type AdminSection, type AdminSectionId, permittedSections, sectionById } from "./model/sections";
+export { ADMIN_SECTIONS, type AdminSection, type AdminSectionId, isOwner, permittedSections, sectionById } from "./model/sections";
 export { StepUpCancelled } from "./model/step-up";
 export { AdminForbidden } from "./ui/AdminForbidden";
 export { AdminSheet } from "./ui/AdminSheet";

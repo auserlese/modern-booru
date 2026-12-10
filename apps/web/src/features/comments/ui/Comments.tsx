@@ -112,7 +112,7 @@ export function Comments({ postId, source }: { postId: string; source: SourceInf
               />
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline gap-2 text-[12.5px]">
-                  <span className="font-medium text-foreground">
+                  <span className="ph-no-capture font-medium text-foreground">
                     {comment.author ?? m.comments_unknown_author()}
                   </span>
                   <span className="font-mono text-[10.5px] text-subtle">

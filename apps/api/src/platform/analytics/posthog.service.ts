@@ -17,9 +17,7 @@ function scrubbed(error: unknown): Error {
 }
 
 export type FailureContext = {
-  /** The signed-in Account id, which is also what the browser identifies as. */
-  accountId?: string;
-  /** The browser's own id from the tracing headers; client-controlled, so only a fallback for anonymous callers. */
+  /** The browser's own id from the tracing headers. It is client-controlled, and the only id sent. An Account id never is. */
   browserId?: string;
   sessionId?: string;
   properties?: Record<string, unknown>;
@@ -43,10 +41,10 @@ export class PostHogService implements OnApplicationShutdown {
     return this.client !== null;
   }
 
-  captureFailure(error: unknown, { accountId, browserId, sessionId, properties }: FailureContext = {}) {
+  captureFailure(error: unknown, { browserId, sessionId, properties }: FailureContext = {}) {
     this.client?.captureException(scrubbed(error), {
-      distinctId: accountId ?? browserId,
-      properties: { ...(sessionId ? { $session_id: sessionId } : {}), ...properties },
+      distinctId: browserId,
+      properties: { ...(sessionId ? { $session_id: sessionId } : {}), ...properties, $process_person_profile: false },
     });
   }
 

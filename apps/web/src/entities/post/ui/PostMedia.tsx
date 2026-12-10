@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 
+import { ratingAttribute } from "~/shared/analytics";
 import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 
@@ -38,6 +39,7 @@ function AnimatedGif({ post }: { post: Post }) {
         renditions={playing || !poster ? display : poster}
         avif={playing ? displayAvif : null}
         placeholder={placeholder}
+        rating={post.rating}
         sizes={DETAIL_SIZES}
         eager
         className="min-h-0 rounded-lg"
@@ -80,6 +82,7 @@ export function PostMedia({ post, autoplay = false }: { post: Post; autoplay?: b
       avif={displayAvif}
       preview={previewOf(post)}
       placeholder={placeholder}
+      rating={post.rating}
       sizes={DETAIL_SIZES}
       eager
       className="min-h-0 rounded-lg"
@@ -123,6 +126,7 @@ export function GridMedia({
         alt={m.post_alt({ id: post.sourceId })}
         renditions={(animate ? animatedOf(post) : null) ?? thumb}
         placeholder={placeholder}
+        rating={post.rating}
         sizes={sizes ?? "200px"}
         priority={priority}
         className="size-full"
@@ -137,6 +141,7 @@ export function GridMedia({
           playsInline
           aria-hidden
           tabIndex={-1}
+          {...ratingAttribute(post.rating)}
           className="pointer-events-none absolute inset-0 size-full object-cover"
         />
       ) : null}

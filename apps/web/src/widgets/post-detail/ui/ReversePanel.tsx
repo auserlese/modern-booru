@@ -30,6 +30,7 @@ function Row({ match }: { match: ReverseMatch }) {
               alt=""
               renditions={[match.thumbnail]}
               placeholder={match.thumbnail}
+              rating={null}
               sizes="40px"
               className="size-full"
               imgClassName="size-full object-cover"

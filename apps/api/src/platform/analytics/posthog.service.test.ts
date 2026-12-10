@@ -35,24 +35,33 @@ describe("PostHogService", () => {
     expect(shutdown).not.toHaveBeenCalled();
   });
 
-  it("reports a failure under the account, masking secrets in the message and stack", () => {
+  it("reports a failure under the browser id, masking secrets in the message and stack", () => {
     const service = new PostHogService(env("phc_test"));
     const error = new Error("connect ECONNREFUSED postgres://unibooru:hunter2@10.0.0.5:5432/unibooru");
 
-    service.captureFailure(error, { accountId: "acc_1", browserId: "browser_1", sessionId: "s1", properties: { requestId: "r1" } });
+    service.captureFailure(error, { browserId: "browser_1", sessionId: "s1", properties: { requestId: "r1" } });
 
     const [sent, options] = captured.mock.calls[0] ?? [];
 
     expect(sent?.message).not.toContain("hunter2");
     expect(sent?.stack).not.toContain("hunter2");
-    expect(options?.distinctId).toBe("acc_1");
+    expect(options?.distinctId).toBe("browser_1");
     expect(options?.properties).toMatchObject({ $session_id: "s1", requestId: "r1" });
   });
 
-  it("falls back to the browser's id for an anonymous caller", () => {
-    new PostHogService(env("phc_test")).captureFailure(new Error("x"), { browserId: "browser_1" });
+  it("never creates a person, whatever properties the caller passes", () => {
+    new PostHogService(env("phc_test")).captureFailure(new Error("x"), {
+      browserId: "browser_1",
+      properties: { $process_person_profile: true },
+    });
 
-    expect(captured.mock.calls[0]?.[1]?.distinctId).toBe("browser_1");
+    expect(captured.mock.calls[0]?.[1]?.properties).toMatchObject({ $process_person_profile: false });
+  });
+
+  it("sends no id of its own when the browser sent none", () => {
+    new PostHogService(env("phc_test")).captureFailure(new Error("x"));
+
+    expect(captured.mock.calls[0]?.[1]?.distinctId).toBeUndefined();
   });
 
   it("flushes the queue when the app closes", async () => {

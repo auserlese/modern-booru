@@ -43,6 +43,7 @@ export type PostCardMine = NonNullable<PostCard["mine"]>;
 export type PostTile = Omit<PostCard, "mine">;
 export type Tag = z.infer<typeof zGetTagResponse>;
 export type TagCategory = Tag["category"];
+export type Rating = Post["rating"];
 export type Rendition = Post["renditions"]["thumb"][number];
 export type SourceInfo = z.infer<typeof zListSourcesResponse>["items"][number];
 export type SourceId = SourceInfo["id"];

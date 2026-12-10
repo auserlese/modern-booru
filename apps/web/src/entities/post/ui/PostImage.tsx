@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 
-import type { Post, Rendition } from "~/shared/api";
+import { ratingAttribute } from "~/shared/analytics";
+import type { Post, Rating, Rendition } from "~/shared/api";
 import { cn } from "~/shared/lib/cn";
 
 import { fallbackOf, srcSetOf } from "../model/srcset";
@@ -14,6 +15,8 @@ type Props = {
   /** A fast intermediate rendition (sample or thumbnail) shown under `<picture>` while it loads. */
   preview?: Rendition | null;
   placeholder: Post["renditions"]["placeholder"];
+  /** Null when the data carries none. Session replay records only "g" media. */
+  rating: Rating | null;
   sizes: string;
   eager?: boolean;
   /** Above the fold: fetched first, ahead of everything else the page asks for. */
@@ -36,6 +39,7 @@ export function PostImage({
   avif,
   preview,
   placeholder,
+  rating,
   sizes,
   eager = false,
   priority = false,
@@ -98,6 +102,7 @@ export function PostImage({
     <span
       className={cn("relative block overflow-hidden", className)}
       data-morph-image={morph ? "" : undefined}
+      {...ratingAttribute(rating)}
     >
       <img
         src={placeholder.url}

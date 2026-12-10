@@ -11,6 +11,7 @@ import {
   LuVolumeX,
 } from "react-icons/lu";
 
+import { ratingAttribute } from "~/shared/analytics";
 import type { Post } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -206,6 +207,7 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
     <div
       className="flex size-full min-h-0 min-w-0 items-center justify-center"
       style={{ containerType: "size" }}
+      {...ratingAttribute(post.rating)}
     >
       <div
         ref={frame}

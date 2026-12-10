@@ -129,6 +129,7 @@ export function CoverImage({
         alt=""
         renditions={post.renditions.thumb}
         placeholder={post.renditions.placeholder}
+        rating={post.rating}
         sizes={sizes}
         className={cn("size-full", className)}
         imgClassName="size-full object-cover"

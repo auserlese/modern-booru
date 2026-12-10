@@ -26,3 +26,6 @@ export const sectionById = (id: AdminSectionId): AdminSection => SECTIONS[id];
 
 export const permittedSections = (ability: AppAbility): AdminSection[] =>
   ADMIN_SECTIONS.filter((section) => ability.can(section.action, section.subject));
+
+/** Only the owner role may hand out the owner role, so holding that permission is what makes an owner. */
+export const isOwner = (ability: AppAbility): boolean => ability.can("assign-owner", "role");

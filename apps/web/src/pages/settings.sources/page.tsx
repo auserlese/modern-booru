@@ -8,6 +8,7 @@ import { useDisconnectCredential } from "~/entities/credential";
 import { historyQuery } from "~/entities/history";
 import { SourceMark } from "~/entities/source";
 import { m } from "~/shared/i18n";
+import { cn } from "~/shared/lib/cn";
 import { browseHref, historySetupHref } from "~/shared/lib/routes";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
@@ -115,7 +116,9 @@ function SourceListRow({ row, onBrowse }: { row: SourceRow; onBrowse: () => void
               aria-hidden
               className={`size-1.5 shrink-0 rounded-full ${DOT[state.tone]}`}
             />
-            <span className="truncate">{state.parts.join(" · ")}</span>
+            <span className={cn("truncate", row.status.kind === "connected" && "ph-no-capture")}>
+              {state.parts.join(" · ")}
+            </span>
           </p>
         </div>
         <div className="col-start-2 row-start-2 -ml-1.5 sm:col-start-3 sm:row-start-1 sm:ml-0">

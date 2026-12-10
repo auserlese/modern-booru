@@ -3,20 +3,21 @@ import "~/app/styles/global.css";
 
 import { zGetMeResponse } from "@unibooru/api-client";
 import { HydrationBoundary, hashKey, QueryClientProvider, type DehydratedState } from "@tanstack/react-query";
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches, useNavigation, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
 
 import { useNonce } from "./nonce";
 import { posthogConfig } from "./lib/posthog-config.server";
 import { withRequestContext } from "./request-context.server";
 import { dehydratedOf, getQueryClient, mergeDehydrated, prefetch } from "~/shared/api";
-import { meQuery, useAccount, usePreferences, usePreferencesSync } from "~/entities/account";
+import { meQuery, usePreferences, usePreferencesSync } from "~/entities/account";
+import { isOwner, loadAbility } from "~/entities/admin";
 import { sourcesQuery } from "~/entities/source";
 import { ImportLocalDialog } from "~/features/import-local";
 import { LiveUpdates } from "~/features/live-updates";
 import { ShortcutsHost } from "~/features/shortcuts";
 import { TopProgress } from "~/features/top-progress";
-import { analyticsBootstrapScript, analyticsConfig, withAnalytics, type AnalyticsConfig } from "~/shared/analytics";
+import { analyticsBootstrapScript, analyticsConfig, type AnalyticsConfig } from "~/shared/analytics";
 import { baseLocale, m } from "~/shared/i18n";
 import { pageTitle } from "~/shared/lib/page-title";
 import { canonicalUrl, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
@@ -34,12 +35,21 @@ export const middleware: MiddlewareFunction<Response>[] = [
 ];
 
 // What every page shows around its own content: who is looking and which Sources exist.
+// The owner gets no analytics script, so their own use never mixes with visitors'.
 // oxlint-disable-next-line react/only-export-components -- `loader` is a React Router route module export
-export const loader = async ({ request }: LoaderFunctionArgs) => ({
-  ...(await prefetch((client) => Promise.all([client.prefetchQuery(meQuery), client.prefetchQuery(sourcesQuery)]))),
-  origin: siteOrigin(request),
-  analytics: analyticsConfig(posthogConfig),
-});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  let owner = false;
+  const prefetched = await prefetch(async (client) => {
+    await Promise.all([client.prefetchQuery(meQuery), client.prefetchQuery(sourcesQuery)]);
+    owner = isOwner(await loadAbility(client));
+  });
+
+  return {
+    ...prefetched,
+    origin: siteOrigin(request),
+    analytics: owner ? null : analyticsConfig(posthogConfig),
+  };
+};
 
 // After the first load the browser keeps those in its own cache, so a navigation never asks the server for them.
 // oxlint-disable-next-line react/only-export-components -- `clientLoader` is a React Router route module export
@@ -181,36 +191,6 @@ function PreferencesSync() {
   return null;
 }
 
-/** Keeps the browser analytics identity aligned with the authenticated account session. */
-function PostHogIdentity() {
-  const { account, isPending } = useAccount();
-  const previousAccountId = useRef<string | null | undefined>(undefined);
-
-  useEffect(() => {
-    if (isPending) {
-      return;
-    }
-
-    const accountId = account?.id ?? null;
-
-    if (accountId === previousAccountId.current) {
-      return;
-    }
-
-    if (previousAccountId.current) {
-      withAnalytics((posthog) => posthog.reset());
-    }
-
-    if (account) {
-      withAnalytics((posthog) => posthog.identify(account.id, { username: account.username }));
-    }
-
-    previousAccountId.current = accountId;
-  }, [account, isPending]);
-
-  return null;
-}
-
 function NavigationProgress() {
   const navigation = useNavigation();
 
@@ -240,7 +220,6 @@ export default function Root() {
         <TooltipProvider delay={250}>
           <HydrateLoaderData>
             <PreferencesSync />
-            <PostHogIdentity />
             <NavigationProgress />
             <LiveUpdates />
             <ImportLocalDialog />

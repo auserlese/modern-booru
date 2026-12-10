@@ -63,7 +63,9 @@ export default function RecoverPage() {
     return (
       <div className="flex flex-col gap-4">
         <AuthIntro title={m.auth_recover_sent_title()}>
-          <Emphasis text={m.auth_recover_sent_lead({ email: maskEmail(sentTo) })} />
+          <span className="ph-no-capture">
+            <Emphasis text={m.auth_recover_sent_lead({ email: maskEmail(sentTo) })} />
+          </span>
         </AuthIntro>
         <FormError message={error} />
         {resent ? (
@@ -106,6 +108,7 @@ export default function RecoverPage() {
       <ValidatedInput
         form={form}
         name="email"
+        inputClassName="ph-no-capture"
         type="email"
         label={m.auth_email_label()}
         autoComplete="email"

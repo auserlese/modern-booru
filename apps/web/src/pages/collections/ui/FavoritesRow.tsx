@@ -1,5 +1,6 @@
 import { LuChevronRight, LuHeart } from "react-icons/lu";
 
+import { ratingAttribute } from "~/shared/analytics";
 import type { Collection } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { formatAgo } from "~/shared/lib/format";
@@ -29,6 +30,7 @@ export function FavoritesRow({ collection }: { collection: Collection }) {
               src={cover.url}
               alt=""
               loading="lazy"
+              {...ratingAttribute(null)}
               className="size-full object-cover"
             />
           ))

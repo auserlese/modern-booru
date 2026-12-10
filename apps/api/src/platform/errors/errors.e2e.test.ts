@@ -94,6 +94,7 @@ describe("error tracking", () => {
       sessionId: "session-1",
       properties: { $request_method: "GET", $current_url: "/boom/crash", $response_status_code: 500, requestId: "req-ph" },
     });
+    expect(report.mock.calls[0]?.[1]).not.toHaveProperty("accountId");
   });
 });
 

@@ -30,6 +30,7 @@ export function Field({
   className,
   groupClassName,
   labelClassName,
+  inputClassName,
   ...props
 }: Omit<React.ComponentProps<"input">, "id" | "aria-invalid"> & {
   label: string;
@@ -40,6 +41,8 @@ export function Field({
   revealLabels?: { show: string; hide: string };
   groupClassName?: string;
   labelClassName?: string;
+  /** For the `<input>` itself, such as `ph-no-capture` on one that takes who the person is. */
+  inputClassName?: string;
 }) {
   const id = useId();
   const [shown, setShown] = useState(false);
@@ -70,6 +73,8 @@ export function Field({
         <InputGroupInput
           id={id}
           type={isPassword && shown ? "text" : type}
+          className={inputClassName}
+          data-rr-is-password={isPassword ? "" : undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           {...props}

@@ -43,15 +43,17 @@ function VerifyInbox({ email, username }: { email: string; username: string }) {
         title={m.auth_verify_title()}
         step={m.auth_verify_step()}
       >
-        <Emphasis
-          text={
-            !email
-              ? m.auth_verify_lead_generic()
-              : username
-                ? m.auth_verify_lead({ email: masked, username })
-                : m.auth_verify_lead_account({ email: masked })
-          }
-        />
+        <span className="ph-no-capture">
+          <Emphasis
+            text={
+              !email
+                ? m.auth_verify_lead_generic()
+                : username
+                  ? m.auth_verify_lead({ email: masked, username })
+                  : m.auth_verify_lead_account({ email: masked })
+            }
+          />
+        </span>
       </AuthIntro>
 
       <FormError message={error} />

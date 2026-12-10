@@ -117,6 +117,7 @@ export function HoverPeek({
             alt=""
             renditions={shown.post.renditions.thumb}
             placeholder={shown.post.renditions.placeholder}
+            rating={shown.post.rating}
             sizes="380px"
             eager
             className="w-full"

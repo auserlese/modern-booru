@@ -115,7 +115,8 @@ export function SourceSwitch({ current }: { current: SourceId }) {
               <span
                 className={cn(
                   "inline-flex items-center gap-[5px] text-[11px] text-subtle",
-                  status.kind === "required" && "text-destructive"
+                  status.kind === "required" && "text-destructive",
+                  status.kind === "connected" && "ph-no-capture"
                 )}
               >
                 <span

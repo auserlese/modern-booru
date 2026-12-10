@@ -152,6 +152,7 @@ export function PostStage({
                   avif={post.renditions.displayAvif}
                   preview={previewOf(post)}
                   placeholder={post.renditions.placeholder}
+                  rating={post.rating}
                   sizes={scale > 1.5 ? "100vw" : `${Math.round(box.width)}px`}
                   eager
                   onLoad={onImageLoad}

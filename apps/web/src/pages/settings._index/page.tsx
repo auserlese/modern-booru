@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import { type BlacklistMode, type Theme, usePreferences } from "~/entities/account";
+import { useSessionReplay } from "~/shared/analytics";
 import { ApiError } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { THEMES, themeClass } from "~/shared/storage";
@@ -243,6 +244,7 @@ function ThemePicker() {
 export default function GeneralSettings() {
   const { preferences, update, isAccount } = usePreferences();
   const blacklistId = useId();
+  const [replayAllowed, setReplayAllowed] = useSessionReplay();
 
   return (
     <div className="flex flex-col gap-10">
@@ -318,6 +320,14 @@ export default function GeneralSettings() {
           onChange={(autoplayVideos) => {
             update({ autoplayVideos });
           }}
+        />
+      </SettingsSection>
+      <SettingsSection title={m.settings_group_privacy()}>
+        <ToggleRow
+          label={m.settings_replay_label()}
+          hint={m.settings_replay_hint()}
+          checked={replayAllowed}
+          onChange={setReplayAllowed}
         />
       </SettingsSection>
       <SettingsSection title={m.settings_group_appearance()}>

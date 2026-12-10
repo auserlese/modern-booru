@@ -93,7 +93,7 @@ export function ImportLocalDialog() {
         <DialogTitle className="text-base font-medium">{m.import_title()}</DialogTitle>
         {phase === "asking" ? (
           <>
-            <DialogDescription className="text-muted-foreground">
+            <DialogDescription className="ph-no-capture text-muted-foreground">
               {m.import_body({
                 favorites: favorites.length,
                 blacklist: blacklist.length,

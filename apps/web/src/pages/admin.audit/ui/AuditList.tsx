@@ -104,7 +104,7 @@ function AuditRow({ entry, onActor }: { entry: AuditEntry; onActor: (id: string,
         >
           {formatDate(entry.at)}
         </time>
-        <span className={cn("truncate font-medium max-md:hidden", !entry.actorId && "text-subtle")}>{actor}</span>
+        <span className={cn("truncate font-medium max-md:hidden", entry.actorId ? "ph-no-capture" : "text-subtle")}>{actor}</span>
         <span className="flex min-w-0 items-center gap-2">
           {denied ? (
             <LuShieldAlert
@@ -113,14 +113,14 @@ function AuditRow({ entry, onActor }: { entry: AuditEntry; onActor: (id: string,
             />
           ) : null}
           <span className={cn("truncate", denied && "text-destructive")}>
-            <span className="md:hidden">{actor} · </span>
+            <span className={cn("md:hidden", entry.actorId && "ph-no-capture")}>{actor} · </span>
             {actionLabel(entry.action)}
           </span>
         </span>
         <span
           className={cn(
             "min-w-0 truncate text-muted-foreground max-md:col-span-1 max-md:row-start-3",
-            target === null && "font-mono text-[11.5px] text-subtle"
+            target === null ? "font-mono text-[11.5px] text-subtle" : "ph-no-capture"
           )}
         >
           {target ?? entry.target ?? "—"}
@@ -151,7 +151,7 @@ function AuditRow({ entry, onActor }: { entry: AuditEntry; onActor: (id: string,
                 <button
                   type="button"
                   onClick={() => onActor(entry.actorId ?? "", actor)}
-                  className="rounded-sm text-left underline-offset-2 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2"
+                  className="ph-no-capture rounded-sm text-left underline-offset-2 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2"
                 >
                   {m.admin_audit_only_actor({ name: actor })}
                 </button>

@@ -77,6 +77,7 @@ function LoginForm({ verified }: { verified: boolean }) {
       <ValidatedInput
         form={form}
         name="identifier"
+        inputClassName="ph-no-capture"
         label={m.auth_identifier_label()}
         autoComplete="username"
         autoCapitalize="none"

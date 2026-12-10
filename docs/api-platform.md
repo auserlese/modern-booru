@@ -42,7 +42,7 @@ All optional. Parsed by `apps/api/src/config/env.ts`; the same list with comment
 | `TRUST_PROXY` | `false` | `true`, a hop count, or CIDRs. Compose sets the private ranges |
 | `OPENAPI_ENABLED` | on outside production | Serve `/openapi.json` |
 | `METRICS_TOKEN` | unset | 16+ characters. Unset means `/metrics` answers 404 |
-| `POSTHOG_PROJECT_TOKEN` | unset | The PostHog project token. Unset sends nothing. Every unhandled 5xx and every crash of the API and worker becomes an `$exception` (message and stack masked like the logs, 4xx never sent), under the Account id, or the browser's `X-POSTHOG-DISTINCT-ID` for an anonymous caller. The queue is flushed on shutdown. The production compose file defaults it to `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` |
+| `POSTHOG_PROJECT_TOKEN` | unset | The PostHog project token. Unset sends nothing. Every unhandled 5xx and every crash of the API and worker becomes an `$exception` (message and stack masked like the logs, 4xx never sent), sent under the browser's `X-POSTHOG-DISTINCT-ID` only, never the Account id, and creating no person profile. The queue is flushed on shutdown. The production compose file defaults it to `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` |
 | `POSTHOG_HOST` | `https://us.i.posthog.com` | `https://eu.i.posthog.com` for an EU project. Defaults to `VITE_PUBLIC_POSTHOG_HOST` in the production compose file |
 
 ## Watching logs

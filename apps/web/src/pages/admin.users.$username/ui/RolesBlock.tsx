@@ -147,7 +147,7 @@ export function RolesBlock({
                 {assignment.reason ? (
                   <p className="text-[13px] text-pretty text-muted-foreground">{assignment.reason}</p>
                 ) : null}
-                <p className="font-mono text-[11px] text-subtle">
+                <p className="ph-no-capture font-mono text-[11px] text-subtle">
                   {grantedLine(assignment, usernameOf)}
                 </p>
               </div>

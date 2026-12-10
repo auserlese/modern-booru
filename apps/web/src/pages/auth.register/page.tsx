@@ -83,6 +83,7 @@ function RegisterForm() {
       <ValidatedInput
         form={form}
         name="username"
+        inputClassName="ph-no-capture"
         label={m.auth_username_label()}
         autoCapitalize="none"
         spellCheck={false}
@@ -92,6 +93,7 @@ function RegisterForm() {
       <ValidatedInput
         form={form}
         name="email"
+        inputClassName="ph-no-capture"
         type="email"
         label={m.auth_email_label()}
         hint={m.auth_email_hint()}

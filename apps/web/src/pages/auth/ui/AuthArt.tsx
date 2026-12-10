@@ -44,6 +44,7 @@ function Mosaic({ posts }: { posts: readonly Post[] }) {
                 alt=""
                 renditions={post.renditions.thumb}
                 placeholder={post.renditions.placeholder}
+                rating={post.rating}
                 sizes="180px"
                 className="size-full"
                 imgClassName="size-full object-cover"

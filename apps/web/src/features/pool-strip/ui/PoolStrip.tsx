@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { LuBan, LuPlay } from "react-icons/lu";
 
 import { positionLabel, progressPercent } from "~/entities/pool";
+import { ratingAttribute } from "~/shared/analytics";
+import type { Rating } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { Spinner } from "~/shared/ui/primitives/spinner";
@@ -9,6 +11,7 @@ import { Spinner } from "~/shared/ui/primitives/spinner";
 export type PoolStripItem = {
   id: string;
   thumbUrl: string;
+  rating: Rating | null;
   isVideo?: boolean;
   blacklisted?: boolean;
 };
@@ -125,6 +128,7 @@ export function PoolStrip({
                       src={item.thumbUrl}
                       alt=""
                       loading="lazy"
+                      {...ratingAttribute(item.rating)}
                       className="size-full object-cover"
                     />
                     {item.isVideo ? (

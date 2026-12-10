@@ -73,7 +73,7 @@ export function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={m.user_menu_label({ name: account.username })}
-        className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="ph-no-capture rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Avatar name={account.username} />
       </DropdownMenuTrigger>
@@ -81,9 +81,9 @@ export function UserMenu() {
         align="end"
         className="min-w-52"
       >
-        <div className="px-2.5 py-2">
+        <div className="ph-no-capture px-2.5 py-2">
           <p className="text-sm font-medium">{account.username}</p>
-          <p className="ph-mask text-xs text-muted-foreground">{account.email}</p>
+          <p className="text-xs text-muted-foreground">{account.email}</p>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<AppLink to="/collections/favorites" />}>

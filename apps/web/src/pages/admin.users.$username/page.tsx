@@ -115,8 +115,8 @@ export default function AdminUserPanel() {
               className="size-8"
             />
             <span className="flex min-w-0 flex-col">
-              <span className="truncate">{user.data.username}</span>
-              <span className="ph-mask truncate text-xs font-normal text-muted-foreground">
+              <span className="ph-no-capture truncate">{user.data.username}</span>
+              <span className="ph-no-capture truncate text-xs font-normal text-muted-foreground">
                 {user.data.email} · {m.admin_users_joined({ when: formatMonth(user.data.createdAt) })}
               </span>
             </span>

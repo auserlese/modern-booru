@@ -199,7 +199,7 @@ function AuditScreen() {
         </Combobox>
         {filters.actor ? (
           <span className="inline-flex h-9 items-center gap-1 rounded-lg border border-border-strong pr-1 pl-3 text-[13px] pointer-coarse:h-11">
-            {m.admin_audit_actor_chip({ name: actorName })}
+            <span className="ph-no-capture">{m.admin_audit_actor_chip({ name: actorName })}</span>
             <Button
               variant="ghost"
               size="icon-sm"

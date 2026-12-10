@@ -101,6 +101,7 @@ export function KeyForm({
         error={errors.user?.message}
         {...register("user")}
         autoComplete="off"
+        inputClassName="ph-no-capture"
       />
       <Field
         label={m.source_key_field_key()}

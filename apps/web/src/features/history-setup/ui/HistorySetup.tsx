@@ -266,6 +266,7 @@ function ConnectStep({
         }}
         error={tried && !user.trim() ? m.form_error_required() : undefined}
         autoComplete="off"
+        inputClassName="ph-no-capture"
       />
       <Field
         label={m.source_key_field_key()}

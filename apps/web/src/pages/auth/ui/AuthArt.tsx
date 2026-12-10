@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { PostImage } from "~/entities/post";
+import { PostImage, showcaseQuery } from "~/entities/post";
 import type { Post } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { tagLabel } from "~/shared/lib/format";
+import { DEFAULT_SOURCE } from "~/shared/lib/routes";
 
-import { authArtQuery } from "../api/art-query";
 import { featuredOf, fillSlots, SLOT_RATIOS } from "../model/mosaic";
 
 /** The design hides the art at 820px and below, so nothing is fetched there. */
@@ -64,7 +64,7 @@ function Mosaic({ posts }: { posts: readonly Post[] }) {
  */
 export function AuthArt() {
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
-  const { data } = useQuery({ ...authArtQuery, enabled: wide });
+  const { data } = useQuery({ ...showcaseQuery(DEFAULT_SOURCE), enabled: wide });
   const featured = data ? featuredOf(data) : undefined;
   const artist = featured?.tags.find((tag) => tag.category === "artist")?.name;
 

@@ -6,9 +6,12 @@ export {
   reverseSearchQuery,
   similarQuery,
 } from "./api/post-extras-queries";
+export { showcaseQuery } from "./api/showcase-query";
+export { artistOf, creditedExamples } from "./model/credited";
 export { postTitle } from "./model/title";
 export { preloadPostMedia } from "./model/preload";
 export { fallbackOf, previewOf, srcSetOf } from "./model/srcset";
+export { ArtCredit } from "./ui/ArtCredit";
 export { KindMark } from "./ui/KindMark";
 export { PostThumb } from "./ui/PostThumb";
 export { PostImage } from "./ui/PostImage";

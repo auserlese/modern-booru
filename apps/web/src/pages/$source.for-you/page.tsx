@@ -4,7 +4,7 @@ import { LuHeart, LuRefreshCw, LuTags, LuThumbsDown } from "react-icons/lu";
 import { Outlet, useLocation } from "react-router";
 
 import { useAccount } from "~/entities/account";
-import { quickButtonClass } from "~/entities/post";
+import { ArtCredit, creditedExamples, quickButtonClass, showcaseQuery } from "~/entities/post";
 import { useVote } from "~/entities/post-action";
 import { sourcesQuery } from "~/entities/source";
 import {
@@ -14,12 +14,17 @@ import {
   useForYouSession,
   useSeenReporting,
 } from "~/entities/taste";
-import type { PostTile, SourceId, TasteProfile, VoteReason } from "~/shared/api";
+import type { PostTile, SourceId, VoteReason } from "~/shared/api";
 import { m } from "~/shared/i18n";
-import { tagLabel } from "~/shared/lib/format";
 import { useBrowseParams } from "~/shared/lib/browse-params";
 import { withReturnTo } from "~/shared/lib/return-to";
-import { browseHref, forYouHref, forYouPostHref, historySetupHref } from "~/shared/lib/routes";
+import {
+  browseHref,
+  DEFAULT_SOURCE,
+  forYouHref,
+  forYouPostHref,
+  historySetupHref,
+} from "~/shared/lib/routes";
 import { localFavorites } from "~/shared/storage";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { FeatureIntro, type IntroPoint } from "~/shared/ui/components/FeatureIntro";
@@ -35,6 +40,11 @@ import {
   DropdownMenuTrigger,
 } from "~/shared/ui/primitives/dropdown-menu";
 import { AppHeader } from "~/widgets/app-header";
+
+import { exampleFeed, type PickReason } from "./model/example-feed";
+import { ExampleFeed } from "./ui/ExampleFeed";
+import { Leanings } from "./ui/Leanings";
+import { ReasonBadge } from "./ui/ReasonBadge";
 import type { PostListContext } from "~/widgets/post-detail";
 import { PostGrid, useGridStyle } from "~/widgets/post-grid";
 import { pageMeta } from "~/shared/lib/page-meta";
@@ -43,6 +53,34 @@ import { isSourceId } from "~/shared/lib/routes";
 
 /** Hearts it takes before For You ranks anything on a Source. */
 const HEARTS_TO_START = 5;
+
+/**
+ * The page in use, for those who cannot see their own yet: an example feed from the Posts the server shows the app
+ * with, from the default Source, whose list the login art shares.
+ */
+function useExample() {
+  const showcase = useQuery(showcaseQuery(DEFAULT_SOURCE));
+  const sources = useQuery(sourcesQuery);
+  const sourceName = (id: SourceId) =>
+    sources.data?.items.find((item) => item.id === id)?.name ?? id;
+  const feed = showcase.data ? exampleFeed(creditedExamples(showcase.data)) : null;
+
+  return {
+    example: (
+      <ExampleFeed
+        feed={feed}
+        sourceName={sourceName(DEFAULT_SOURCE)}
+      />
+    ),
+    exampleLabel: m.for_you_intro_alt(),
+    credit: feed ? (
+      <ArtCredit
+        posts={feed.picks.map(({ post }) => post)}
+        sourceName={sourceName}
+      />
+    ) : null,
+  };
+}
 
 const points = (): IntroPoint[] => [
   { icon: LuHeart, text: m.for_you_point_learn() },
@@ -57,11 +95,11 @@ function SignedOutIntro() {
     localFavorites.read,
     () => localFavorites.empty
   ).length;
+  const example = useExample();
 
   return (
     <FeatureIntro
-      showcase="for-you"
-      alt={m.for_you_intro_alt()}
+      {...example}
       title={m.for_you_intro_title()}
       body={m.for_you_intro_body()}
       points={points()}
@@ -116,11 +154,11 @@ function HeartProgress({ have }: { have: number }) {
 
 function StartIntro({ have, source, sourceName }: { have: number; source: SourceId; sourceName: string }) {
   const left = Math.max(HEARTS_TO_START - have, 1);
+  const example = useExample();
 
   return (
     <FeatureIntro
-      showcase="for-you"
-      alt={m.for_you_intro_alt()}
+      {...example}
       title={
         have === 0
           ? m.for_you_start_title({ count: left, source: sourceName })
@@ -147,62 +185,12 @@ function StartIntro({ have, source, sourceName }: { have: number; source: Source
   );
 }
 
-function Leanings({ taste }: { taste: TasteProfile }) {
-  const groups = [
-    { label: m.for_you_likes_label(), tags: taste.likes.slice(0, 8), tone: "text-foreground" },
-    {
-      label: m.for_you_dislikes_label(),
-      tags: taste.dislikes.slice(0, 5),
-      tone: "text-subtle line-through",
-    },
-  ].filter((group) => group.tags.length > 0);
-
-  return groups.length === 0 ? null : (
-    <div
-      data-testid="taste"
-      className="mb-4 flex flex-col gap-1.5 text-xs"
-    >
-      {groups.map((group) => (
-        <p
-          key={group.label}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1"
-        >
-          <span className="text-muted-foreground">{group.label}</span>
-          {group.tags.map((tag) => (
-            <span
-              key={tag.name}
-              className={`rounded-full border px-2 py-0.5 ${group.tone}`}
-            >
-              {tagLabel(tag.name)}
-            </span>
-          ))}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-type Why = Record<string, { because: string[]; explore: boolean }>;
+type Why = Record<string, PickReason>;
 
 function reasonBadge(why: Why, post: PostTile) {
   const reason = why[post.id];
 
   return reason ? <ReasonBadge reason={reason} /> : null;
-}
-
-function ReasonBadge({ reason }: { reason: Why[string] }) {
-  return (
-    <span
-      title={
-        reason.explore
-          ? m.for_you_explore()
-          : m.for_you_because({ tags: reason.because.map(tagLabel).join(", ") })
-      }
-      className="pointer-events-none absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-background/85 px-2 py-0.5 text-[11px] backdrop-blur"
-    >
-      {reason.explore ? m.for_you_explore() : reason.because.map(tagLabel).join(" · ")}
-    </span>
-  );
 }
 
 const dislikeButton = (post: PostTile, dismiss: (id: string) => void) => (
@@ -374,7 +362,12 @@ export default function ForYouPage() {
                   </ViewSwitch>
                 </div>
               </div>
-              {taste.data?.ready ? <Leanings taste={taste.data} /> : null}
+              {taste.data?.ready ? (
+                <Leanings
+                  likes={taste.data.likes}
+                  dislikes={taste.data.dislikes}
+                />
+              ) : null}
               <div
                 ref={gridRef}
                 className="contents"

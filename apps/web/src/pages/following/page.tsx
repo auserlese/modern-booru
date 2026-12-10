@@ -1,5 +1,5 @@
 import { sumBy } from "es-toolkit";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { LuLayers, LuTag } from "react-icons/lu";
 import { Outlet, useLocation } from "react-router";
@@ -15,9 +15,9 @@ import {
   useMarkFeedSeen,
   useMarkFeedSeenAll,
 } from "~/entities/follow";
-import { PostThumb } from "~/entities/post";
+import { ArtCredit, creditedExamples, PostThumb, showcaseQuery } from "~/entities/post";
 import { sourcesQuery } from "~/entities/source";
-import type { FeedItem, FeedPage, Follow } from "~/shared/api";
+import type { FeedItem, FeedPage, Follow, SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { useBrowseParams } from "~/shared/lib/browse-params";
 import { withReturnTo } from "~/shared/lib/return-to";
@@ -34,6 +34,10 @@ import type { PostListContext } from "~/widgets/post-detail";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { pageMeta } from "~/shared/lib/page-meta";
 import { routePrefetch } from "~/shared/api";
+
+import { interleave } from "./model/interleave";
+import { ExampleFollowing } from "./ui/ExampleFollowing";
+import { SourceChip } from "./ui/SourceChip";
 
 const stateText = (follow: Follow, sourceName: string) =>
   ({
@@ -119,18 +123,52 @@ function Manage({
   );
 }
 
+/** The boards the example mixes, to show one list across several. Both answer the showcase search. */
+const EXAMPLE_SOURCES: readonly SourceId[] = [DEFAULT_SOURCE, "gelbooru"];
+const EXAMPLE_SIZE = 9;
+
+/** The page in use, for those who cannot see their own yet: recent well liked Posts from two boards. */
+function useExample(sourceName: (id: SourceId) => string) {
+  const showcases = useQueries({
+    queries: EXAMPLE_SOURCES.map((source) => showcaseQuery(source)),
+  });
+  const settled = showcases.every((showcase) => !showcase.isPending);
+  // Each board is narrowed to what can be credited before they are mixed, so a board that tags few artists still
+  // shows; the second pass keeps an artist on both boards to one tile.
+  const posts = creditedExamples(
+    interleave(showcases.map((showcase) => creditedExamples(showcase.data ?? [])))
+  ).slice(0, EXAMPLE_SIZE);
+  const shown = settled && posts.length > 0 ? posts : null;
+
+  return {
+    example: (
+      <ExampleFollowing
+        posts={shown}
+        sourceName={sourceName}
+      />
+    ),
+    exampleLabel: m.following_intro_alt(),
+    credit: shown ? (
+      <ArtCredit
+        posts={shown}
+        sourceName={sourceName}
+      />
+    ) : null,
+  };
+}
+
 const points = (): IntroPoint[] => [
   { icon: LuTag, text: m.following_point_what() },
   { icon: LuLayers, text: m.following_point_boards() },
 ];
 
-function SignedOutIntro() {
+function SignedOutIntro({ sourceName }: { sourceName: (id: SourceId) => string }) {
   const location = useLocation();
+  const example = useExample(sourceName);
 
   return (
     <FeatureIntro
-      showcase="following"
-      alt={m.following_intro_alt()}
+      {...example}
       title={m.following_intro_title()}
       body={m.following_intro_body()}
       points={points()}
@@ -153,13 +191,13 @@ function SignedOutIntro() {
   );
 }
 
-function NoFollowsIntro({ sourceName }: { sourceName: (id: string) => string }) {
+function NoFollowsIntro({ sourceName }: { sourceName: (id: SourceId) => string }) {
   const { source } = useBrowseParams();
+  const example = useExample(sourceName);
 
   return (
     <FeatureIntro
-      showcase="following"
-      alt={m.following_intro_alt()}
+      {...example}
       title={m.following_none_title()}
       body={m.following_none_body()}
       points={points()}
@@ -248,7 +286,7 @@ export default function FollowingPage() {
         {isPending ? (
           <Spinner label={m.following_loading()} />
         ) : !signedIn ? (
-          <SignedOutIntro />
+          <SignedOutIntro sourceName={sourceName} />
         ) : follows.isSuccess && followCount === 0 ? (
           <NoFollowsIntro sourceName={sourceName} />
         ) : (
@@ -338,11 +376,7 @@ export default function FollowingPage() {
                           onOpen={() => {
                             markSeen(item.post.id);
                           }}
-                          corner={
-                            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-background/85 px-2 py-0.5 font-mono text-[10px] backdrop-blur">
-                              {sourceName(item.post.source)}
-                            </span>
-                          }
+                          corner={<SourceChip name={sourceName(item.post.source)} />}
                         />
                       </li>
                     ))}

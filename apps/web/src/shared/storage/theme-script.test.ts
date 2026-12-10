@@ -1,3 +1,5 @@
+import { runInNewContext } from "node:vm";
+
 import { describe, expect, it } from "vitest";
 
 import { LOCAL_PREFERENCES_KEY } from "./local-preferences";
@@ -66,5 +68,29 @@ describe("applyTheme", () => {
     applyTheme("light", root);
 
     expect(root.className).toBe("theme-light");
+  });
+});
+
+/** What the pre-paint script puts on the root as `data-grid` for a stored grid style. */
+function gridAfter(stored: string | null): string | null {
+  const grid = themeBootstrapScript.split(";").find((part) => part.includes("data-grid")) ?? "";
+  const attributes: Record<string, string> = {};
+
+  runInNewContext(grid, {
+    localStorage: { getItem: () => stored },
+    document: { documentElement: { setAttribute: (name: string, value: string) => (attributes[name] = value) } },
+  });
+
+  return attributes["data-grid"] ?? null;
+}
+
+describe("the grid bootstrap", () => {
+  it("marks masonry before paint by default, and for a browser that chose it", () => {
+    expect(gridAfter(null)).toBe("masonry");
+    expect(gridAfter(JSON.stringify("masonry"))).toBe("masonry");
+  });
+
+  it("leaves the server's uniform grid for a browser that chose it", () => {
+    expect(gridAfter(JSON.stringify("uniform"))).toBeNull();
   });
 });

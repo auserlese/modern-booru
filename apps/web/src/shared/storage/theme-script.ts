@@ -1,6 +1,6 @@
 import { zPreferencesDto } from "@unibooru/api-client";
 
-import { GRID_STYLE_KEY } from "./grid-style";
+import { DEFAULT_GRID_STYLE, GRID_STYLE_KEY } from "./grid-style";
 import { LOCAL_PREFERENCES_KEY } from "./local-preferences";
 
 export const THEMES = zPreferencesDto.shape.theme.unwrap().unwrap().options;
@@ -50,10 +50,11 @@ export function applyStoredTheme(
 }
 
 /**
- * The grid style kept in this browser goes on the root as `data-grid`, so the server's grid (uniform) can step
- * aside for a masonry one before it paints. Stays plain syntax: it is inlined into the script below.
+ * The grid style kept in this browser, or the default when it has none, goes on the root as `data-grid`, so the
+ * server's grid (uniform) can step aside for a masonry one before it paints. Stays plain syntax: it is inlined
+ * into the script below.
  */
-const gridBootstrap = `try{if(JSON.parse(localStorage.getItem(${JSON.stringify(GRID_STYLE_KEY)})||"null")==="masonry")document.documentElement.setAttribute("data-grid","masonry")}catch(e){}`;
+const gridBootstrap = `try{if((JSON.parse(localStorage.getItem(${JSON.stringify(GRID_STYLE_KEY)})||"null")||${JSON.stringify(DEFAULT_GRID_STYLE)})==="masonry")document.documentElement.setAttribute("data-grid","masonry")}catch(e){}`;
 
 /**
  * The page's Content-Security-Policy forbids `eval`. Zod probes for it with `new Function` when it builds its first

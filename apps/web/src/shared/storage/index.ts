@@ -20,4 +20,4 @@ export { videoLoop } from "./video-loop";
 export { type VideoSound, videoSound } from "./video-sound";
 export { SESSION_REPLAY_KEY, sessionReplay } from "./session-replay";
 export { lastSource } from "./last-source";
-export { GRID_STYLES, type GridStyle, gridStyle } from "./grid-style";
+export { DEFAULT_GRID_STYLE, GRID_STYLES, type GridStyle, gridStyle } from "./grid-style";

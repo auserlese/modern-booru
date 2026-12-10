@@ -60,8 +60,8 @@ const SERVER_WIDTH = 1280;
 /**
  * Before the browser has measured the list, the server's markup is a CSS grid whose columns follow the same rule
  * as `gridMetrics` (as many as fit at the density's minimum tile width, two at least), so the tiles are where
- * hydration will put them and the page is readable from the first paint. A grid style kept in this browser that is
- * not the server's (masonry) hides it until then: `data-grid` is set on the root before the first paint.
+ * hydration will put them and the page is readable from the first paint. A masonry grid, the default or kept in
+ * this browser, hides it until then: `data-grid` is set on the root before the first paint.
  */
 const serverGridClass = [
   "grid [grid-auto-rows:min-content]",

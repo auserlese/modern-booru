@@ -1,4 +1,4 @@
-# Build context is the repo root: docker build -f apps/web/Dockerfile .
+# Build context is the repo root: docker build -f docker/web.Dockerfile .
 FROM node:26.13.1-alpine AS build
 RUN npm install --global pnpm@12.21.0
 WORKDIR /app
@@ -42,8 +42,8 @@ ENV API_UPSTREAM=api:3000 \
     POSTHOG_REGION=us \
     TRUSTED_PROXY_CIDR=172.16.0.0/12 \
     NGINX_ENVSUBST_FILTER='^(API_UPSTREAM|IMAGOR_UPSTREAM|SSR_UPSTREAM|NGINX_RESOLVER|POSTHOG_REGION|TRUSTED_PROXY_CIDR)$'
-COPY apps/web/docker/default.conf.template /etc/nginx/templates/default.conf.template
-COPY apps/web/docker/snippets/ /etc/nginx/snippets/
+COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY docker/nginx/snippets/ /etc/nginx/snippets/
 # Only the hashed assets and the favicon: every page comes from the server.
 COPY --from=build /app/apps/web/build/client /usr/share/nginx/html
 EXPOSE 8080

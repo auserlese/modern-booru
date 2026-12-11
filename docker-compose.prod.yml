@@ -62,7 +62,7 @@ x-api: &api
   image: unibooru-api:${UNIBOORU_VERSION:-local}
   build:
     context: .
-    dockerfile: apps/api/Dockerfile
+    dockerfile: docker/api.Dockerfile
   # Optional settings (server-level Source keys, SAUCENAO_API_KEY, limits) come from the same file; the values
   # above win. A blank `NAME=` counts as unset.
   env_file:
@@ -262,7 +262,7 @@ services:
     image: unibooru-ssr:${UNIBOORU_VERSION:-local}
     build:
       context: .
-      dockerfile: apps/web/Dockerfile
+      dockerfile: docker/web.Dockerfile
       target: server
     environment:
       API_INTERNAL_URL: http://api:3000
@@ -294,7 +294,7 @@ services:
     image: unibooru-web:${UNIBOORU_VERSION:-local}
     build:
       context: .
-      dockerfile: apps/web/Dockerfile
+      dockerfile: docker/web.Dockerfile
       target: web
     environment:
       # The address of a reverse proxy in front of this container, whose X-Forwarded-For is trusted for the client address.

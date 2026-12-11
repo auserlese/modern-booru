@@ -1,4 +1,4 @@
-# Build context is the repo root: docker build -f apps/api/Dockerfile .
+# Build context is the repo root: docker build -f docker/api.Dockerfile .
 FROM node:26.13.1-alpine AS build
 RUN npm install --global pnpm@12.21.0
 WORKDIR /app

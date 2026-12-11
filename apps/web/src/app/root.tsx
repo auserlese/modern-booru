@@ -145,7 +145,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           content="width=device-width, initial-scale=1.0, viewport-fit=cover"
         />
 
-        {/* The monospace face is for small labels: its stylesheet (and the font files it names) is added once the page has loaded, so the first screen's bytes go to what is on it. The labels use the system's monospace until then. */}
+        {/* The labels use the system's faces until these load, after the page itself (see deferredStylesheets). */}
         <meta
           name="deferred-stylesheet"
           content={monoFontCss}
@@ -162,7 +162,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
         />
 
-        {/* PostHog's queueing stub, then its SDK once the page has loaded: it does not wait for the app, which hydrates on the first interaction. */}
+        {/* PostHog's queueing stub, then its SDK once the page has loaded: it does not wait for the app to hydrate. */}
         {analytics ? (
           <script
             nonce={nonce}

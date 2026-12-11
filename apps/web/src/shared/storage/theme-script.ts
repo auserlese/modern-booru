@@ -64,20 +64,14 @@ const gridBootstrap = `try{if((JSON.parse(localStorage.getItem(${JSON.stringify(
  */
 const zodBootstrap = `(globalThis.__zod_globalConfig=globalThis.__zod_globalConfig||{}).jitless=true`;
 
-/**
- * Starts what `entry.server` held back: the app's module script and its preloads, and the monospace font's
- * stylesheet (named by a `deferred-stylesheet` meta tag). The page is readable and its links work without them, so
- * once the page has loaded only the downloads begin; the app's code runs at the visitor's first touch, scroll, key
- * press or pointer movement, or after ten seconds, whichever comes first. It looks again until the module script
- * has arrived, since a streamed page may still be coming in. Plain syntax: it is inlined.
- */
-const hydrationBootstrap = `(function(){var prepared=false,started=false,events=["pointerdown","pointermove","touchstart","keydown","wheel","scroll","focusin"];function prepare(){if(prepared)return;prepared=true;var f=document.querySelectorAll('meta[name="deferred-stylesheet"]');for(var j=0;j<f.length;j++){var k=document.createElement("link");k.setAttribute("rel","stylesheet");k.href=f[j].content;document.head.appendChild(k)}var l=document.querySelectorAll('link[rel="x-defer-modulepreload"]');for(var i=0;i<l.length;i++)l[i].setAttribute("rel","modulepreload")}function start(){if(started)return;var s=document.querySelector('script[type="text/x-defer-module"]');if(!s){if(document.readyState!=="complete")setTimeout(start,200);return}started=true;for(var i=0;i<events.length;i++)removeEventListener(events[i],start,true);prepare();var n=document.createElement("script");n.type="module";n.async=true;n.nonce=s.nonce;n.textContent=s.textContent;s.parentNode.replaceChild(n,s)}for(var i=0;i<events.length;i++)addEventListener(events[i],start,{capture:true,passive:true});function loaded(){setTimeout(prepare);setTimeout(start,10000)}if(document.readyState==="complete")loaded();else addEventListener("load",loaded)})()`;
+/** Font stylesheets wait for the page's load event, so the first screen's bytes go to what is on it. */
+const deferredStylesheets = `addEventListener("load",function(){var m=document.querySelectorAll('meta[name="deferred-stylesheet"]');for(var i=0;i<m.length;i++){var l=document.createElement("link");l.rel="stylesheet";l.href=m[i].content;document.head.appendChild(l)}})`;
 
 /**
  * Runs inline in <head>, before the body paints, so a stored theme is on the root element for the first
  * frame. It reads the same key `localPreferencesStore` writes.
  */
-export const themeBootstrapScript = `(${applyStoredTheme.toString()})(${JSON.stringify(LOCAL_PREFERENCES_KEY)},${JSON.stringify(THEMES)},${JSON.stringify(DEFAULT_THEME)},function(k){return localStorage.getItem(k)},document.documentElement);${gridBootstrap};${zodBootstrap};${hydrationBootstrap}`;
+export const themeBootstrapScript = `(${applyStoredTheme.toString()})(${JSON.stringify(LOCAL_PREFERENCES_KEY)},${JSON.stringify(THEMES)},${JSON.stringify(DEFAULT_THEME)},function(k){return localStorage.getItem(k)},document.documentElement);${gridBootstrap};${zodBootstrap};${deferredStylesheets}`;
 
 /** Puts a theme on the root element, replacing whichever `theme-*` class was there. */
 export function applyTheme(

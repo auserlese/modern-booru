@@ -17,8 +17,8 @@ export function analyticsConfig(posthog: { token: string; host: string } | null)
 
 /**
  * An inline script that defines a queueing `window.posthog` at once, so nothing captured early is lost, and loads
- * the SDK once the page has loaded and the browser is idle. It does not wait for the app to hydrate, which only
- * happens on the first interaction, so a visitor who leaves without touching the page is still counted.
+ * the SDK once the page has loaded and the browser is idle. It does not wait for the app to hydrate, so a
+ * visitor who leaves early is still counted.
  */
 export function analyticsBootstrapScript({ token, uiHost }: AnalyticsConfig): string {
   const options = {

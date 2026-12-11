@@ -1,7 +1,7 @@
 import { type InfiniteData, type UseInfiniteQueryResult, useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
 import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LuArrowUp } from "react-icons/lu";
+import { LuArrowUp, LuCircleAlert, LuRefreshCw } from "react-icons/lu";
 
 import { useAccount, usePreferences } from "~/entities/account";
 import { PostThumb } from "~/entities/post";
@@ -15,6 +15,7 @@ import { type BrowseParams, postHref } from "~/shared/lib/routes";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import { mergeTagCounts } from "~/shared/lib/tag-counts";
+import { describeError } from "~/shared/ui/components/describe-error";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { visitedPosts } from "~/shared/storage";
@@ -191,7 +192,10 @@ export function PostGrid({
     sources.data?.items.find((item) => item.id === search.source)?.capabilities.includes("vote") ??
     false;
   // While the Source has more, placeholders continue the same grid after the last post: same columns, same gaps.
-  const fillers = query.hasNextPage ? placeholderCount(posts.length, style, metrics.columns) : 0;
+  const fillers =
+    query.hasNextPage && !query.isFetchNextPageError
+      ? placeholderCount(posts.length, style, metrics.columns)
+      : 0;
   const withFillers = placeTiles(
     [
       ...posts,
@@ -265,7 +269,11 @@ export function PostGrid({
     );
   }
 
-  if (query.error instanceof ApiError && query.error.code === "credentials_required") {
+  if (
+    query.isLoadingError &&
+    query.error instanceof ApiError &&
+    query.error.code === "credentials_required"
+  ) {
     return (
       <Suspense fallback={null}>
         <KeyRequired source={search.source} />
@@ -273,7 +281,7 @@ export function PostGrid({
     );
   }
 
-  if (query.isError) {
+  if (query.isLoadingError) {
     return (
       <ErrorState
         error={query.error}
@@ -434,12 +442,29 @@ export function PostGrid({
         <ShortcutsButton className="flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
       </div>
       {isFetchNextPageError ? (
-        <div className="py-9 text-center">
+        <div
+          role="alert"
+          className="mx-auto flex max-w-md flex-col items-center gap-3 pt-10 pb-20 text-center max-[720px]:pb-32"
+        >
+          <p className="text-[13px] leading-normal text-balance text-muted-foreground">
+            <LuCircleAlert
+              aria-hidden
+              className="mr-1.5 inline size-3.5 -translate-y-px align-middle text-destructive"
+            />
+            {describeError(query.error, sourceName)}
+          </p>
           <Button
             variant="outline"
+            disabled={isFetchingNextPage}
             onClick={() => void fetchNextPage()}
+            className="pointer-coarse:h-11 pointer-coarse:px-4"
           >
-            {m.grid_retry_more()}
+            <LuRefreshCw
+              aria-hidden
+              data-icon="inline-start"
+              className={cn(isFetchingNextPage && "animate-spin motion-reduce:animate-none")}
+            />
+            {m.grid_retry()}
           </Button>
         </div>
       ) : hasNextPage ? (

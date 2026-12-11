@@ -166,11 +166,13 @@ export default function PoolsPage() {
           />
         ) : pools.isPending ? (
           <Spinner label={m.pools_loading()} />
-        ) : pools.error instanceof ApiError && pools.error.code === "credentials_required" ? (
+        ) : pools.isLoadingError &&
+          pools.error instanceof ApiError &&
+          pools.error.code === "credentials_required" ? (
           <Suspense fallback={null}>
             <KeyRequired source={source} />
           </Suspense>
-        ) : pools.isError ? (
+        ) : pools.isLoadingError ? (
           <ErrorState
             error={pools.error}
             sourceName={sourceName}
@@ -201,7 +203,7 @@ export default function PoolsPage() {
                 disabled={pools.isFetchingNextPage}
                 onClick={() => void pools.fetchNextPage()}
               >
-                {m.pools_load_more()}
+                {pools.isFetchNextPageError ? m.grid_retry_more() : m.pools_load_more()}
               </Button>
             ) : null}
           </>

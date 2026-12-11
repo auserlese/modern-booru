@@ -79,7 +79,7 @@ function AuditResults({
     return <AuditSkeleton />;
   }
 
-  if (audit.isError) {
+  if (audit.isLoadingError) {
     return (
       <ErrorState
         error={audit.error}
@@ -125,7 +125,11 @@ function AuditResults({
           disabled={audit.isFetchingNextPage}
           className="self-center pointer-coarse:h-11"
         >
-          {audit.isFetchingNextPage ? m.admin_loading() : m.admin_audit_older()}
+          {audit.isFetchingNextPage
+            ? m.admin_loading()
+            : audit.isFetchNextPageError
+              ? m.grid_retry_more()
+              : m.admin_audit_older()}
         </Button>
       ) : (
         <p className="text-center text-xs text-subtle">{m.admin_audit_end()}</p>

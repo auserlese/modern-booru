@@ -66,7 +66,7 @@ function UsersResults({ q, onClear }: { q: string; onClear: () => void }) {
     return <UsersSkeleton />;
   }
 
-  if (users.isError) {
+  if (users.isLoadingError) {
     return (
       <ErrorState
         error={users.error}
@@ -119,7 +119,11 @@ function UsersResults({ q, onClear }: { q: string; onClear: () => void }) {
           disabled={users.isFetchingNextPage}
           className="self-center pointer-coarse:h-11"
         >
-          {users.isFetchingNextPage ? m.admin_loading() : m.admin_show_more()}
+          {users.isFetchingNextPage
+            ? m.admin_loading()
+            : users.isFetchNextPageError
+              ? m.grid_retry_more()
+              : m.admin_show_more()}
         </Button>
       ) : null}
     </div>

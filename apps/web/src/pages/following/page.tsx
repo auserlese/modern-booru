@@ -338,7 +338,7 @@ export default function FollowingPage() {
 
             {follows.isPending || feed.isPending ? (
               <Spinner label={m.following_loading()} />
-            ) : feed.isError ? (
+            ) : feed.isLoadingError ? (
               <ErrorState
                 error={feed.error}
                 sourceName="Unibooru"
@@ -392,7 +392,7 @@ export default function FollowingPage() {
                     disabled={feed.isFetchingNextPage}
                     onClick={() => void feed.fetchNextPage()}
                   >
-                    {m.following_load_more()}
+                    {feed.isFetchNextPageError ? m.grid_retry_more() : m.following_load_more()}
                   </Button>
                 ) : null}
               </>

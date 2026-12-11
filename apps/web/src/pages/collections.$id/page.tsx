@@ -321,7 +321,7 @@ export default function CollectionPage() {
             ) : null}
             {items.isPending ? (
               <ItemsSkeleton />
-            ) : items.isError ? (
+            ) : items.isLoadingError ? (
               <ErrorState
                 error={items.error}
                 sourceName="Unibooru"
@@ -408,7 +408,7 @@ export default function CollectionPage() {
                     disabled={items.isFetchingNextPage}
                     onClick={() => void items.fetchNextPage()}
                   >
-                    {m.collection_load_more()}
+                    {items.isFetchNextPageError ? m.grid_retry_more() : m.collection_load_more()}
                   </Button>
                 ) : null}
               </>

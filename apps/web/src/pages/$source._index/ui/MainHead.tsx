@@ -85,7 +85,7 @@ export function MainHead({
           {hasTerms ? terms.join("  ") : m.browse_all_posts()}
         </h1>
         <p className="flex items-center gap-2.5 overflow-hidden text-[12.5px] whitespace-nowrap text-subtle">
-          {query.isSuccess ? (
+          {query.data ? (
             <>
               <span>
                 <span className="font-mono text-muted-foreground">

@@ -34,9 +34,7 @@ function makePost(overrides: Partial<Post> & { display?: Post["renditions"]["dis
         { url: "/img/display-1280", width: 1280, height: 853 },
         { url: "/img/display-1920", width: 1920, height: 1280 },
       ],
-      displayAvif: null,
       poster: null,
-      placeholder: { url: "/img/placeholder-24", width: 24, height: 16 },
     },
     ...rest,
   };

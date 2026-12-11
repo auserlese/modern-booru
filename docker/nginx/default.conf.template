@@ -3,7 +3,9 @@
 #   /            the server-rendered app (the ssr container); its Content-Security-Policy and Cache-Control are its own
 #   /assets/*    the hashed build output, straight from disk
 #   /api/*       the API, with the /api prefix removed (Better Auth is /api/auth/*, the OpenAPI document /api/openapi.json)
-#   /img/*       imagor Renditions, with the /img prefix removed (the URLs are signed by the API)
+#   /img/*       imagor, storyboard sprites only, with the /img prefix removed (the URLs are signed by the API)
+#   Source media (thumbs, stills, video) does not pass here: the browser loads it from each Source's CDN, except
+#   Gelbooru's, which the API relays at /api/media/relay/* (ADR 0017).
 #   /ingest/*    PostHog (events, and the SDK under /ingest/static), so an ad blocker that lists its hosts does not see it
 
 # The address of whoever really asked: behind another reverse proxy (Caddy, Traefik, a load balancer) the
@@ -13,7 +15,7 @@ real_ip_header X-Forwarded-For;
 real_ip_recursive on;
 
 # The request as the client wrote it, minus the prefix we serve it under. nginx's $uri is decoded and has slashes merged,
-# which would turn the `http://` inside a signed imagor path into `http:/` and break the signature.
+# which would break the signature of a signed imagor path and the base64url target of a media relay path.
 map $request_uri $api_path {
   ~^/api(?<rest>/.*)$ $rest;
   default /;
@@ -101,8 +103,8 @@ server {
     return 404;
   }
 
-  # Video and downloads: no buffering so bytes flow as the API produces them, Range goes through untouched
-  # (206 comes from the API), and a long read timeout covers a slow seek.
+  # Relayed Source files (/api/media/relay/*, Gelbooru) and downloads: no buffering so bytes flow as the API produces
+  # them, Range and HEAD go through untouched (206 comes from the API), and a long read timeout covers a slow seek.
   location ~ ^/api/(media/.*|posts/[^/]+/download)$ {
     include /etc/nginx/snippets/proxy.conf;
     include /etc/nginx/snippets/security.conf;
@@ -111,7 +113,8 @@ server {
     proxy_request_buffering off;
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
-    # The API marks these private (Safe mode depends on the session); its header is relayed, ETag and Range untouched.
+    # The API marks these `private` (a relayed file is cached by the browser only, never a shared cache); its header is
+    # relayed as it is, ETag and Range untouched. nginx adds no public cache header and no Content-Security-Policy here.
     proxy_hide_header Cache-Control;
     add_header Cache-Control $api_cache_control always;
   }
@@ -156,7 +159,7 @@ server {
     proxy_pass https://$posthog_ingest_upstream;
   }
 
-  # Signed Renditions: the signature is the authorization, imagor sets its own long cache headers. imagor is the cache (result storage on a volume), so nginx keeps no copy and strips nothing.
+  # Signed storyboard sprites: the signature is the authorization, imagor sets its own long cache headers. imagor is the cache (result storage on a volume), so nginx keeps no copy and strips nothing.
   location /img/ {
     include /etc/nginx/snippets/proxy.conf;
     include /etc/nginx/snippets/security.conf;

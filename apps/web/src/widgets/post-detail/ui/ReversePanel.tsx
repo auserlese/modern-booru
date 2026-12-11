@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { PostImage, reverseSearchQuery } from "~/entities/post";
+import { type SourceId, parsePostId } from "@unibooru/schemas";
+import { DEFAULT_SOURCE } from "~/shared/lib/routes";
 import { ApiError, type ReverseMatch } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { Spinner } from "~/shared/ui/components/Spinner";
@@ -8,7 +10,7 @@ import { Spinner } from "~/shared/ui/components/Spinner";
 import { matchId } from "../model/match-id";
 import { sectionTitle } from "~/shared/ui/components/section-title";
 
-function Row({ match }: { match: ReverseMatch }) {
+function Row({ match, source }: { match: ReverseMatch; source: SourceId }) {
   const id = matchId(match.url);
   const similarity = m.reverse_similarity({ value: Math.round(match.similarity) });
 
@@ -27,9 +29,10 @@ function Row({ match }: { match: ReverseMatch }) {
         <span className="size-10 shrink-0 overflow-hidden rounded-md bg-muted">
           {match.thumbnail ? (
             <PostImage
+              postId={match.thumbnail.url}
+              source={source}
               alt=""
               renditions={[match.thumbnail]}
-              placeholder={match.thumbnail}
               rating={null}
               sizes="40px"
               className="size-full"
@@ -54,6 +57,7 @@ function Row({ match }: { match: ReverseMatch }) {
 
 /** Matches of the image on the providers the server is set up with. Opened on demand: each search costs quota. */
 export function ReversePanel({ postId }: { postId: string }) {
+  const source = parsePostId(postId)?.source ?? DEFAULT_SOURCE;
   const result = useQuery(reverseSearchQuery(postId, true));
   const unavailable =
     result.error instanceof ApiError && result.error.code === "reverse_search_unavailable";
@@ -94,6 +98,7 @@ export function ReversePanel({ postId }: { postId: string }) {
             <Row
               key={match.url}
               match={match}
+              source={source}
             />
           ))}
         </ul>

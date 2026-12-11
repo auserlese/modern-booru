@@ -25,7 +25,6 @@ const post = (id: string, tags: string[]): PostCard => ({
     thumb: [{ url: "/t", width: 1, height: 1 }],
     poster: null,
     animated: null,
-    placeholder: { url: "/p", width: 1, height: 1 },
   },
 });
 

@@ -204,15 +204,3 @@ export async function stopOwnAndWait(ports) {
     await new Promise((done) => setTimeout(done, 100));
   }
 }
-
-/**
- * The e2e run recreates imagor with an allowlist for its fakes. Left like that, a dev stack could no longer load a
- * real Source's images, so a finished run puts imagor back as `.env` configures it (no volume is touched).
- */
-export function restoreDevImagor() {
-  const env = { ...process.env };
-
-  delete env.IMAGOR_ALLOWED_SOURCES;
-
-  return spawnSync("docker", ["compose", "up", "-d", "--wait", "imagor"], { cwd: root, env, encoding: "utf8" }).status === 0;
-}

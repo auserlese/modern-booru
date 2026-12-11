@@ -107,7 +107,6 @@ writeFileSync(
     "ALLOW_FAKE_UPSTREAM=true",
     `DANBOORU_BASE_URL=http://host.docker.internal:${FAKE_PORT}`,
     `MEDIA_EXTRA_HOSTS=host.docker.internal:${FAKE_PORT}`,
-    `IMAGOR_ALLOWED_SOURCES=*.donmai.us,host.docker.internal:${FAKE_PORT},api:3000`,
     "",
   ].join("\n")
 );
@@ -304,7 +303,7 @@ try {
 
   assert.equal(ready.status, 200);
   assert.equal((await json(ready)).info.imagor.status, "up");
-  step("/api/health/ready checks postgres, redis, imagor and the queues");
+  step("/api/health/ready checks postgres, redis, imagor (sprites) and the queues");
 
   const home = await call("GET", "/", { headers: { "accept-encoding": "gzip" } });
   const html = await home.text();
@@ -350,42 +349,48 @@ try {
   assert.equal((await call("GET", "/api/no-such-route")).status, 404);
   step("API answers are no-store and unknown routes reach the API's own 404");
 
-  // ---- anonymous browsing, imagor, video ------------------------------------------------------------------------
+  // ---- anonymous browsing, Source media, the relay, video ------------------------------------------------------------------------
   const page = await json(await call("GET", "/api/posts?source=danbooru&limit=40"));
 
   assert.ok(page.items.length > 0, "the fake upstream's posts come through the API");
   step("posts from the fake upstream are listed through /api");
 
+  // Source media is the Source's own file: its URL is on the Source's CDN (here the fake one), not on our origin.
   const image = page.items.find((post) => post.kind === "image");
-  const thumb = image.renditions.thumb[0].url;
+  const thumb = image.renditions.thumb[0];
+  const cdn = `http://host.docker.internal:${FAKE_PORT}/`;
 
-  assert.match(thumb, /^\/img\//, "renditions are on our own origin");
+  assert.ok(thumb.url.startsWith(cdn), `a thumb is the Source's own file (got ${thumb.url})`);
+  assert.ok(thumb.width > 0 && thumb.height > 0, "a Rendition reports the file's real size");
+  assert.ok(!thumb.url.includes("/img/"), "Source media does not go through imagor");
 
-  const rendition = await call("GET", thumb);
+  const file = await fetch(thumb.url.replace("host.docker.internal", "127.0.0.1"));
 
-  assert.equal(rendition.status, 200);
-  assert.match(rendition.headers.get("content-type") ?? "", /^image\//);
-  assert.ok((await rendition.arrayBuffer()).byteLength > 100);
-  step("a signed rendition through /img is an image");
+  assert.equal(file.status, 200);
+  assert.match(file.headers.get("content-type") ?? "", /^image\//);
+  step("a thumb points at the Source's CDN and is an image of its real size");
 
-  const tampered = await call("GET", `${thumb.replace(/^\/img\/[^/]+\//, "/img/AAAAAAAAAAAAAAAAAAAAAAAAAAA=/")}`);
+  // The relay only serves addresses the API signed, for a Source's own hosts (Gelbooru's).
+  const forgedRelay = await call("GET", "/api/media/relay/gelbooru/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/aHR0cHM6Ly9pbWcxLmdlbGJvb3J1LmNvbS94LmpwZw");
 
-  assert.ok([400, 403].includes(tampered.status), `a forged signature is refused (got ${tampered.status})`);
+  assert.equal(forgedRelay.status, 403);
+  step("the media relay refuses an address the API did not sign");
+
   assert.equal((await call("GET", "/img/unsafe/fit-in/10x10/example.com/x.png")).status === 200, false);
-  step("imagor refuses a forged signature and unsigned paths");
+  assert.ok([400, 403, 404].includes((await call("GET", "/img/AAAAAAAAAAAAAAAAAAAAAAAAAAA=/path/to/sprite.png")).status));
+  step("imagor (storyboard sprites only) refuses unsigned paths and a forged signature");
 
   const video = (await json(await call("GET", "/api/posts?source=danbooru&q=video&limit=40"))).items.find((post) => post.kind === "video") ??
     page.items.find((post) => post.kind === "video");
 
   assert.ok(video, "the fake upstream has a video");
+  assert.ok(video.video.url.startsWith(cdn), "a video plays from the Source's own file");
 
-  const ranged = await call("GET", `/api/media/video/${encodeURIComponent(video.id)}`, { headers: { range: "bytes=0-99" } });
+  const ranged = await fetch(video.video.url.replace("host.docker.internal", "127.0.0.1"), { headers: { range: "bytes=0-99" } });
 
   assert.equal(ranged.status, 206);
-  assert.match(ranged.headers.get("content-range") ?? "", /^bytes 0-99\/\d+$/);
   assert.equal((await ranged.arrayBuffer()).byteLength, 100);
-  assert.match(ranged.headers.get("cache-control") ?? "", /private/);
-  step("a video Range request through /api/media is 206 with a Content-Range and a private cache policy");
+  step("a video Post carries the Source's file URL, which answers a Range request");
 
   // ---- an account ------------------------------------------------------------------------------------------------
   const person = { username: `smoke${Date.now().toString(36)}`, password: "correct-horse-battery-1" };

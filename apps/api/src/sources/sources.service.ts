@@ -18,6 +18,8 @@ import {
 
 import { ANONYMOUS, type Viewer } from "../auth/viewer";
 import { TagCatalog } from "../catalog/tag-catalog";
+import type { Env } from "../config/env";
+import { ENV } from "../config/tokens";
 import { type CredentialScope, CredentialVault } from "../credentials/credential-vault";
 import { BlacklistService } from "../personal/blacklist.service";
 import { SafeModePolicy } from "../preferences/safe-mode";
@@ -33,11 +35,12 @@ import { cacheKeys, tagCacheKeys } from "./cache-keys";
 import type { UpstreamCache } from "./cache";
 import type { SourceCredential } from "./credentials";
 import { SourceError } from "./errors";
-import { DISPLAY_WIDTHS, POSTER_WIDTHS, type RenditionUrlBuilder, THUMB_WIDTHS } from "./imagor";
+import { relayPath } from "../media/relay-signature";
+import { displayRenditions, posterRenditions, thumbRenditions } from "./renditions";
 import type { SourceRegistry } from "./registry";
 import type { SauceNaoClient } from "./reverse/saucenao";
-import { RENDITION_URLS, SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
-import { tagSchema } from "@unibooru/schemas";
+import { SAUCENAO, SOURCE_REGISTRY, UPSTREAM_CACHE } from "./tokens";
+import { type Rendition, sourceMedia, tagSchema } from "@unibooru/schemas";
 import { capabilitiesFor, matches, type QueryCapabilities } from "@unibooru/query";
 import { planQuery, termTexts, toMatchable } from "./query-plan";
 import { inSeconds, TIME_UNIT } from "../platform/duration";
@@ -90,18 +93,18 @@ function keyOf(parts: unknown[]): string {
 /** One page of Posts as the API reads them, whole, before the grid's slimmer shape and the viewer's own state go on. */
 export type PostListing = Omit<PostPage, "items" | "follow" | "tagCounts"> & { items: Post[] };
 
-/** Facade the controllers use: cache, Safe mode and Rendition signing around the adapters. */
+/** Facade the controllers use: cache, Safe mode and Renditions around the adapters. */
 @Injectable()
 export class SourcesService {
   constructor(
     @Inject(SOURCE_REGISTRY) private readonly registry: SourceRegistry,
     @Inject(UPSTREAM_CACHE) private readonly cache: UpstreamCache,
-    @Inject(RENDITION_URLS) private readonly urls: RenditionUrlBuilder,
     @Inject(SafeModePolicy) private readonly safeMode: SafeModePolicy,
     @Inject(BlacklistService) private readonly blacklist: BlacklistService,
     @Inject(CredentialVault) private readonly vault: CredentialVault,
     @Inject(SAUCENAO) private readonly sauce: SauceNaoClient | null,
-    @Inject(TagCatalog) private readonly catalog: TagCatalog
+    @Inject(TagCatalog) private readonly catalog: TagCatalog,
+    @Inject(ENV) private readonly env: Pick<Env, "MEDIA_RELAY_BASE_URL" | "AUTH_SECRET">
   ) {}
 
   /** What each Source declares, the same for every visitor. */
@@ -519,38 +522,37 @@ export class SourcesService {
     return { items, hidden };
   }
 
-  /** The wire shape of a normalized Post: signed Renditions in place of the Source's image URLs. */
+  /** The wire shape of a normalized Post: Renditions (the Source's own files) in place of the adapter's image lists. */
   toPost({ media, ...post }: SourcePost, blacklistedBy: string | null = null): Post {
-    const { source, kind } = post;
-    const [smallest] = media.thumb;
+    const { kind } = post;
+    const relayed = sourceMedia[post.source].relay;
+    const lists = { thumb: thumbRenditions({ media, kind }), display: displayRenditions({ media }), poster: posterRenditions({ media }) };
 
-    if (!smallest) {
+    if (media.thumb.length === 0) {
       throw new Error("A post always carries at least one thumb.");
     }
 
     return {
       ...post,
-      video: media.video ? { mimeType: media.video.mimeType } : null,
+      video: media.video
+        ? { mimeType: media.video.mimeType, url: relayed ? this.relayUrl(post.source, media.video.url) : media.video.url }
+        : null,
       blacklistedBy,
       renditions: {
-        thumb: this.urls.renditions(source, media.thumb, "thumb", THUMB_WIDTHS),
-        // A gif is the one kind whose display image moves; a video's display image is its poster.
-        display: this.urls.renditions(
-          source,
-          media.display,
-          kind === "gif" ? "animated" : "still",
-          DISPLAY_WIDTHS
-        ),
-        displayAvif:
-          kind === "image"
-            ? this.urls.renditions(source, media.display, "avif", DISPLAY_WIDTHS)
-            : null,
-        poster:
-          media.poster.length > 0
-            ? this.urls.renditions(source, media.poster, "still", POSTER_WIDTHS)
-            : null,
-        placeholder: this.urls.placeholder(source, smallest),
+        thumb: this.delivered(relayed, post.source, lists.thumb) ?? [],
+        display: this.delivered(relayed, post.source, lists.display) ?? [],
+        poster: this.delivered(relayed, post.source, lists.poster),
       },
     };
+  }
+
+  /** Where the browser reaches a file the API relays: the upstream URL, signed, so the relay needs no lookup to serve it. */
+  private relayUrl(source: SourceId, url: string): string {
+    return `${this.env.MEDIA_RELAY_BASE_URL.replace(/\/$/, "")}/${relayPath(this.env.AUTH_SECRET, source, url)}`;
+  }
+
+  /** A list as the browser loads it: the Source's own files, or the relay's address for each when the CDN refuses browsers. */
+  private delivered(relayed: boolean, source: SourceId, list: Rendition[] | null): Rendition[] | null {
+    return relayed && list ? list.map((item) => ({ ...item, url: this.relayUrl(source, item.url) })) : list;
   }
 }

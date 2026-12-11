@@ -5,7 +5,7 @@ A booru browser. One fast, dark interface over several image boards (Danbooru, G
 - **One query language** across every Source, with a raw mode for each board's own syntax.
 - **Safe mode enforced on the server.** The browser cannot turn it off.
 - **Your own keys, kept safe.** Bring a Source API key for this session or save it encrypted on your account. Favorites and votes are written back to the Source.
-- **Fast media.** Thumbnails, stills, AVIF and gif renditions through imagor, video with seeking, all on your own origin.
+- **Fast media.** Thumbnails, stills, gifs and video load straight from each Source's CDN (Gelbooru's through a signed relay), with seek-bar previews built once and served from your own S3 store through imagor.
 - **Accounts and preferences**, email verification, collections, follows, saved searches.
 
 Vocabulary is in [CONTEXT.md](CONTEXT.md). Decisions are in [docs/adr](docs/adr).
@@ -39,7 +39,7 @@ You need Node 26.13.1 (`.nvmrc`), pnpm 12.21.0 and Docker.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm dev            # Postgres, Redis, imagor, S3 (SeaweedFS) and Mailpit in Docker, then the API and web app in watch mode
+pnpm dev            # Postgres, Redis, imagor (storyboard sprites), S3 (SeaweedFS) and Mailpit in Docker, then the API and web app in watch mode
 ```
 
 Open http://localhost:5173. No board account is needed: `pnpm e2e` drives the whole app against recorded fixtures.

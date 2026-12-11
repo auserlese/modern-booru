@@ -114,9 +114,10 @@ export function HoverPeek({
           style={{ left: shown.left, top: shown.top, width: shown.width }}
         >
           <PostImage
+            postId={shown.post.id}
+            source={shown.post.source}
             alt=""
             renditions={shown.post.renditions.thumb}
-            placeholder={shown.post.renditions.placeholder}
             rating={shown.post.rating}
             sizes="380px"
             eager

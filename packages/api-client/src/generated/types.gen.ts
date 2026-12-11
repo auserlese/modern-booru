@@ -180,6 +180,7 @@ export type SimilarPostsDtoOutput = {
             duration: number | null;
             video: {
                 mimeType: 'video/mp4' | 'video/webm';
+                url: string;
             } | null;
             blacklistedBy: string | null;
             renditions: {
@@ -193,21 +194,11 @@ export type SimilarPostsDtoOutput = {
                     width: number;
                     height: number;
                 }>;
-                displayAvif: Array<{
-                    url: string;
-                    width: number;
-                    height: number;
-                }> | null;
                 poster: Array<{
                     url: string;
                     width: number;
                     height: number;
                 }> | null;
-                placeholder: {
-                    url: string;
-                    width: number;
-                    height: number;
-                };
             };
         };
         shared: number;
@@ -237,6 +228,7 @@ export type MoreFromArtistDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         renditions: {
@@ -250,21 +242,11 @@ export type MoreFromArtistDtoOutput = {
                 width: number;
                 height: number;
             }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
         };
     }>;
 };
@@ -308,6 +290,7 @@ export type ShowcaseDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         renditions: {
@@ -321,21 +304,11 @@ export type ShowcaseDtoOutput = {
                 width: number;
                 height: number;
             }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
         };
     }>;
 };
@@ -361,6 +334,7 @@ export type PostDtoOutput = {
     duration: number | null;
     video: {
         mimeType: 'video/mp4' | 'video/webm';
+        url: string;
     } | null;
     blacklistedBy: string | null;
     renditions: {
@@ -374,21 +348,11 @@ export type PostDtoOutput = {
             width: number;
             height: number;
         }>;
-        displayAvif: Array<{
-            url: string;
-            width: number;
-            height: number;
-        }> | null;
         poster: Array<{
             url: string;
             width: number;
             height: number;
         }> | null;
-        placeholder: {
-            url: string;
-            width: number;
-            height: number;
-        };
     };
 };
 
@@ -424,6 +388,7 @@ export type PoolPageDtoOutput = {
             duration: number | null;
             video: {
                 mimeType: 'video/mp4' | 'video/webm';
+                url: string;
             } | null;
             blacklistedBy: string | null;
             renditions: {
@@ -437,21 +402,11 @@ export type PoolPageDtoOutput = {
                     width: number;
                     height: number;
                 }>;
-                displayAvif: Array<{
-                    url: string;
-                    width: number;
-                    height: number;
-                }> | null;
                 poster: Array<{
                     url: string;
                     width: number;
                     height: number;
                 }> | null;
-                placeholder: {
-                    url: string;
-                    width: number;
-                    height: number;
-                };
             };
         } | null;
     }>;
@@ -489,6 +444,7 @@ export type PoolDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         renditions: {
@@ -502,21 +458,11 @@ export type PoolDtoOutput = {
                 width: number;
                 height: number;
             }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
         };
     } | null;
 };
@@ -543,6 +489,7 @@ export type PoolPostsDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         renditions: {
@@ -556,21 +503,11 @@ export type PoolPostsDtoOutput = {
                 width: number;
                 height: number;
             }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
         };
     }>;
     nextCursor: string | null;
@@ -605,6 +542,7 @@ export type PoolPostsDtoOutput = {
             duration: number | null;
             video: {
                 mimeType: 'video/mp4' | 'video/webm';
+                url: string;
             } | null;
             blacklistedBy: string | null;
             renditions: {
@@ -618,21 +556,11 @@ export type PoolPostsDtoOutput = {
                     width: number;
                     height: number;
                 }>;
-                displayAvif: Array<{
-                    url: string;
-                    width: number;
-                    height: number;
-                }> | null;
                 poster: Array<{
                     url: string;
                     width: number;
                     height: number;
                 }> | null;
-                placeholder: {
-                    url: string;
-                    width: number;
-                    height: number;
-                };
             };
         } | null;
     };
@@ -849,6 +777,7 @@ export type CollectionItemPageDtoOutput = {
             duration: number | null;
             video: {
                 mimeType: 'video/mp4' | 'video/webm';
+                url: string;
             } | null;
             blacklistedBy: string | null;
             renditions: {
@@ -862,21 +791,11 @@ export type CollectionItemPageDtoOutput = {
                     width: number;
                     height: number;
                 }>;
-                displayAvif: Array<{
-                    url: string;
-                    width: number;
-                    height: number;
-                }> | null;
                 poster: Array<{
                     url: string;
                     width: number;
                     height: number;
                 }> | null;
-                placeholder: {
-                    url: string;
-                    width: number;
-                    height: number;
-                };
             };
         };
         sync: {
@@ -924,6 +843,7 @@ export type CollectionItemDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         renditions: {
@@ -937,21 +857,11 @@ export type CollectionItemDtoOutput = {
                 width: number;
                 height: number;
             }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
         };
     };
     sync: {
@@ -1028,6 +938,7 @@ export type PostDetailDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         renditions: {
@@ -1041,21 +952,11 @@ export type PostDetailDtoOutput = {
                 width: number;
                 height: number;
             }>;
-            displayAvif: Array<{
-                url: string;
-                width: number;
-                height: number;
-            }> | null;
             poster: Array<{
                 url: string;
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
         };
     };
     capabilities: Array<'favorite' | 'vote' | 'comment' | 'comment_read' | 'notes' | 'pools' | 'similar' | 'reverse_search'>;
@@ -1107,6 +1008,7 @@ export type PostPageDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         artist: string | null;
@@ -1123,11 +1025,6 @@ export type PostPageDtoOutput = {
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
             animated: Array<{
                 url: string;
                 width: number;
@@ -1218,6 +1115,7 @@ export type FeedPageDtoOutput = {
             duration: number | null;
             video: {
                 mimeType: 'video/mp4' | 'video/webm';
+                url: string;
             } | null;
             blacklistedBy: string | null;
             renditions: {
@@ -1231,21 +1129,11 @@ export type FeedPageDtoOutput = {
                     width: number;
                     height: number;
                 }>;
-                displayAvif: Array<{
-                    url: string;
-                    width: number;
-                    height: number;
-                }> | null;
                 poster: Array<{
                     url: string;
                     width: number;
                     height: number;
                 }> | null;
-                placeholder: {
-                    url: string;
-                    width: number;
-                    height: number;
-                };
             };
         };
         new: boolean;
@@ -1289,6 +1177,7 @@ export type ForYouPageDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         artist: string | null;
@@ -1305,11 +1194,6 @@ export type ForYouPageDtoOutput = {
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
             animated: Array<{
                 url: string;
                 width: number;
@@ -1431,6 +1315,7 @@ export type TasteProfileDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         artist: string | null;
@@ -1447,11 +1332,6 @@ export type TasteProfileDtoOutput = {
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
             animated: Array<{
                 url: string;
                 width: number;
@@ -1483,6 +1363,7 @@ export type TastePostsDtoOutput = {
         duration: number | null;
         video: {
             mimeType: 'video/mp4' | 'video/webm';
+            url: string;
         } | null;
         blacklistedBy: string | null;
         artist: string | null;
@@ -1499,11 +1380,6 @@ export type TastePostsDtoOutput = {
                 width: number;
                 height: number;
             }> | null;
-            placeholder: {
-                url: string;
-                width: number;
-                height: number;
-            };
             animated: Array<{
                 url: string;
                 width: number;
@@ -2648,26 +2524,38 @@ export type StartHistoryImportResponses = {
 
 export type StartHistoryImportResponse = StartHistoryImportResponses[keyof StartHistoryImportResponses];
 
-export type StreamVideoData = {
+export type RelayMediaData = {
     body?: never;
     path: {
         /**
-         * Composite id, such as danbooru:123
+         * Source id, such as gelbooru
          */
-        id: string;
+        source: string;
+        /**
+         * HMAC the API made over the Source and the upstream URL
+         */
+        signature: string;
+        /**
+         * The upstream URL, base64url
+         */
+        target: string;
     };
     query?: never;
-    url: '/media/video/{id}';
+    url: '/media/relay/{source}/{signature}/{target}';
 };
 
-export type StreamVideoErrors = {
+export type RelayMediaErrors = {
+    /**
+     * The signature or the host is not ours to fetch.
+     */
+    403: unknown;
     /**
      * The range starts past the end of the file.
      */
     416: unknown;
 };
 
-export type StreamVideoResponses = {
+export type RelayMediaResponses = {
     /**
      * The whole file.
      */
@@ -2676,31 +2564,6 @@ export type StreamVideoResponses = {
      * The requested byte range.
      */
     206: unknown;
-};
-
-export type LoadOriginData = {
-    body?: never;
-    path: {
-        source: string;
-        sig: string;
-        target: string;
-    };
-    query?: never;
-    url: '/media/origin/{source}/{sig}/{target}';
-};
-
-export type LoadOriginErrors = {
-    /**
-     * Unsigned, or not a host of the Source.
-     */
-    403: unknown;
-};
-
-export type LoadOriginResponses = {
-    /**
-     * The image bytes.
-     */
-    200: unknown;
 };
 
 export type DownloadPostData = {

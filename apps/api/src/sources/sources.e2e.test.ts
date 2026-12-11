@@ -159,8 +159,8 @@ describe("GET /posts", () => {
     expect(urls.length).toBeGreaterThan(0);
 
     for (const url of urls) {
-      // The browser must only ever be handed our imagor path; never an upstream or CDN URL.
-      expect(url).toMatch(/^\/img\/[A-Za-z0-9_-]{43}=\/fit-in\//);
+      // A Rendition is the Source's own file: the browser loads it straight from the CDN.
+      expect(url).toMatch(/^https?:\/\//);
     }
   });
 

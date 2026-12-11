@@ -1,7 +1,7 @@
 import { SkipRateLimit } from "../auth/user-rate-limit";
 import { NoRequestTimeout } from "../platform/security/request-timeout";
 import { Controller, Get, Head, Headers, Inject, Param, Req, Res } from "@nestjs/common";
-import { ApiOperation, ApiParam, ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ApiOperation, ApiParam, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
 
@@ -89,58 +89,42 @@ export class PostDownloadController {
   }
 }
 
+/**
+ * `GET /media/relay/:source/:signature/:target`: a file of a Source whose CDN refuses the browser (Gelbooru), fetched
+ * with the Source's Referer and streamed with range support. The address is made by the API and signed, so it costs
+ * no lookup; the target is the upstream URL as base64url.
+ */
 @ApiTags("media")
 @NoRequestTimeout()
 @SkipRateLimit()
 @Public()
 @Controller("media")
-export class MediaController {
+export class MediaRelayController {
   constructor(@Inject(MediaService) private readonly media: MediaService) {}
 
-  @Get("video/:id")
-  @Head("video/:id")
+  @Get("relay/:source/:signature/:target")
+  @Head("relay/:source/:signature/:target")
   @ApiOperation({
-    operationId: "streamVideo",
-    summary: "A video Post's original file, streamed with HTTP range support",
+    operationId: "relayMedia",
+    summary: "A signed file of a Source whose CDN does not serve browsers, with HTTP range support",
   })
-  @ApiParam({ name: "id", description: "Composite id, such as danbooru:123" })
-  @ApiProduces("video/mp4", "video/webm")
+  @ApiParam({ name: "source", description: "Source id, such as gelbooru" })
+  @ApiParam({ name: "signature", description: "HMAC the API made over the Source and the upstream URL" })
+  @ApiParam({ name: "target", description: "The upstream URL, base64url" })
   @ApiResponse({ status: 200, description: "The whole file." })
   @ApiResponse({ status: 206, description: "The requested byte range." })
+  @ApiResponse({ status: 403, description: "The signature or the host is not ours to fetch." })
   @ApiResponse({ status: 416, description: "The range starts past the end of the file." })
-  video(
-    @Param("id") id: string,
-    @Headers("range") range: string | undefined,
-    @Req() req: FastifyRequest,
-    @Res() reply: FastifyReply,
-    @CurrentViewer() viewer: Viewer
-  ) {
-    return serve(req, reply, (signal, method) =>
-      this.media.video(id, range, { method, signal }, viewer)
-    );
-  }
-
-  /**
-   * For imagor only: it loads a Source's original through us when that Source is switched to the origin
-   * route. Every URL is signed by the API, so this fetches nothing else. Keep it off the public internet.
-   */
-  @Get("origin/:source/:sig/:target")
-  @Head("origin/:source/:sig/:target")
-  @ApiOperation({
-    operationId: "loadOrigin",
-    summary: "Internal: an original image for imagor, fetched with the Source's headers",
-  })
-  @ApiResponse({ status: 200, description: "The image bytes." })
-  @ApiResponse({ status: 403, description: "Unsigned, or not a host of the Source." })
-  origin(
+  relay(
     @Param("source") source: string,
-    @Param("sig") sig: string,
+    @Param("signature") signature: string,
     @Param("target") target: string,
+    @Headers("range") range: string | undefined,
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply
   ) {
     return serve(req, reply, (signal, method) =>
-      this.media.origin(source, sig, target, { method, signal })
+      this.media.relay(source, signature, target, range, { method, signal })
     );
   }
 }

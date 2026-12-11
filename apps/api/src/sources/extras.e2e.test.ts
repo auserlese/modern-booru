@@ -55,7 +55,7 @@ async function start(overrides: Parameters<typeof createTestApp>[0] = {}) {
 const withSauce = { SAUCENAO_API_KEY: "server-saucenao-key" } as const;
 
 describe("GET /pools", () => {
-  it("lists Pools with a plain description and a signed cover, leaving deleted ones out", async () => {
+  it("lists Pools with a plain description and the Source's own cover, leaving deleted ones out", async () => {
     const response = await (await start()).inject({ method: "GET", url: "/pools?source=danbooru" });
     const page = poolPageSchema.parse(response.json());
 
@@ -67,7 +67,7 @@ describe("GET /pools", () => {
     expect(first?.description).toBe("Cats on cliffs. alert(1)");
     expect(first?.description).not.toMatch(/[<[]/);
     expect(first?.cover?.id).toBe("danbooru:12606674");
-    expect(first?.cover?.renditions.thumb[0]?.url).toMatch(/^\/img\//);
+    expect(first?.cover?.renditions.thumb[0]?.url).toMatch(/^https:\/\/cdn\.donmai\.us\//);
   });
 
   it("searches by name and answers a Source without Pools with a typed error", async () => {
@@ -216,7 +216,7 @@ describe("similar and more from the artist", () => {
 });
 
 describe("GET /posts/:id/reverse-search", () => {
-  it("uses Danbooru's IQDB for a Danbooru Post: no self match, no broken rows, sorted, with signed thumbnails and no key sent", async () => {
+  it("uses Danbooru's IQDB for a Danbooru Post: no self match, no broken rows, sorted, with the Source's own thumbnails and no key sent", async () => {
     const instance = await start();
     const response = await instance.inject({ method: "GET", url: "/posts/danbooru:12607104/reverse-search" });
     const search = reverseSearchSchema.parse(response.json());
@@ -227,7 +227,7 @@ describe("GET /posts/:id/reverse-search", () => {
       ["https://danbooru.donmai.us/posts/12606674", 73.2],
     ]);
     expect(search.items[0]).toMatchObject({ provider: "iqdb", sourceName: "Danbooru", width: 1392, height: 2112 });
-    expect(search.items[0]?.thumbnail?.url).toMatch(/^\/img\//);
+    expect(search.items[0]?.thumbnail?.url).toMatch(/^https:\/\/cdn\.donmai\.us\//);
     expect(upstream.requests.filter((line) => line.startsWith("/iqdb_queries.json"))).toHaveLength(1);
     expect(sauce.requests).toHaveLength(0);
   });

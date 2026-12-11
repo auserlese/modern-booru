@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { sourceMedia } from "@unibooru/schemas";
+
 // Sonner writes its stylesheet into a <style> element the first time it loads. That element has no nonce, so the
 // policy allows it by the hash of its text, read out of the package at build time so an upgrade keeps matching.
 import sonnerSource from "../../node_modules/sonner/dist/index.mjs?raw";
@@ -23,6 +25,13 @@ const SONNER_STYLE_HASH = sonnerStyleHash();
 // Sonner appends its <style> element empty and fills it afterwards; the browser checks the empty element first.
 const EMPTY_STYLE_HASH = sha256("");
 
+/** The media hosts of every Source whose CDN serves browsers: images and video load straight from them. A relayed Source loads from 'self'. */
+const MEDIA_HOSTS = [
+  ...[...new Set(Object.values(sourceMedia).flatMap((media) => (media.relay ? [] : media.hosts)))].map((host) => `https://${host}`),
+  // The smoke test's fake CDN, plain http; the API refuses this variable in production unless a fake upstream is allowed.
+  ...(process.env.MEDIA_EXTRA_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean).map((host) => `http://${host}`),
+].join(" ");
+
 export const createNonce = () => randomBytes(16).toString("base64");
 
 /**
@@ -39,9 +48,9 @@ export function contentSecurityPolicy(nonce: string): string {
     `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:`,
     `style-src 'self' ${EMPTY_STYLE_HASH}${SONNER_STYLE_HASH ? ` ${SONNER_STYLE_HASH}` : ""}`,
     "style-src-attr 'unsafe-inline'",
-    // Renditions come from /img on this origin; data: and blob: cover placeholders and downloads.
-    "img-src 'self' data: blob:",
-    "media-src 'self' blob:",
+    // Renditions are the Sources' own files, loaded from their CDNs; 'self' serves storyboard sprites (/img).
+    `img-src 'self' data: blob: ${MEDIA_HOSTS}`,
+    `media-src 'self' blob: ${MEDIA_HOSTS}`,
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",

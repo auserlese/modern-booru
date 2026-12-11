@@ -17,7 +17,6 @@ import {
   logTail,
   PORTS,
   resetIsolatedData,
-  restoreDevImagor,
   root,
   startTracked,
   stopOwn,
@@ -25,17 +24,10 @@ import {
 } from "./e2e-stack.mjs";
 
 const { api: API_PORT, web: WEB_PORT, fakeDanbooru: FAKE_PORT, fakeGelbooru: FAKE_GELBOORU_PORT } = PORTS;
-// The fake CDN must be one host that both imagor (in Docker) and the API (on the host) can resolve. On Linux
-// host.docker.internal only resolves inside containers, so use the bridge gateway, which is what it maps to.
-const gateway = spawnSync(
-  "docker",
-  ["network", "inspect", "bridge", "-f", "{{(index .IPAM.Config 0).Gateway}}"],
-  { encoding: "utf8" }
-).stdout.trim();
-const CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_PORT}`;
-// imagor loads Renditions from the fake CDN and the origin route of the API, both on the host.
-const GELBOORU_CDN_HOST = `${gateway || "host.docker.internal"}:${FAKE_GELBOORU_PORT}`;
-const IMAGOR_SOURCES = `*.donmai.us,${CDN_HOST},${GELBOORU_CDN_HOST},host.docker.internal:${API_PORT}`;
+// Source media loads straight from the Source's CDN, so the fake CDNs only have to be reachable from the browser and
+// the API, both on the host. imagor (in Docker) serves storyboard sprites from S3 and never touches them.
+const CDN_HOST = `127.0.0.1:${FAKE_PORT}`;
+const GELBOORU_CDN_HOST = `127.0.0.1:${FAKE_GELBOORU_PORT}`;
 const BASE_URL = `http://localhost:${WEB_PORT}`;
 const UNFAKED = "http://127.0.0.1:9";
 const keep = Boolean(process.env.E2E_KEEP);
@@ -46,7 +38,6 @@ const stop = () => {
 
   if (!keep) {
     stopOwn();
-    restoreDevImagor();
   }
 };
 
@@ -122,7 +113,6 @@ rmSync(LOG_FILE, { force: true });
 
 const docker = spawnSync("docker", ["compose", "up", "-d", "--wait"], {
   cwd: root,
-  env: { ...process.env, IMAGOR_ALLOWED_SOURCES: IMAGOR_SOURCES },
   encoding: "utf8",
 });
 
@@ -155,7 +145,6 @@ const apiEnv = {
   YANDERE_BASE_URL: UNFAKED,
   KONACHAN_BASE_URL: UNFAKED,
   SAFEBOORU_BASE_URL: UNFAKED,
-  MEDIA_ORIGIN_BASE_URL: `http://host.docker.internal:${API_PORT}/media/origin`,
   // A fixed throwaway key so "Remember on this account" works; the fake write routes want short retries.
   CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString("base64"),
   WRITEBACK_MAX_ATTEMPTS: "3",

@@ -147,11 +147,11 @@ export function PostStage({
             >
               {(box, scale) => (
                 <PostImage
+                  postId={post.id}
+                  source={post.source}
                   alt={m.post_alt({ id: post.sourceId })}
                   renditions={post.renditions.display}
-                  avif={post.renditions.displayAvif}
                   preview={previewOf(post)}
-                  placeholder={post.renditions.placeholder}
                   rating={post.rating}
                   sizes={scale > 1.5 ? "100vw" : `${Math.round(box.width)}px`}
                   eager

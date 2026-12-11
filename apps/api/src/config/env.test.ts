@@ -16,18 +16,15 @@ describe("parseEnv", () => {
     expect(env.API_PORT).toBe(3000);
     expect(env.CORS_ORIGINS).toEqual(["http://a.test", "http://b.test"]);
     expect(env.ADMIN_EMAILS).toEqual([]);
-    expect(env.MEDIA_ORIGIN_SOURCES).toEqual([]);
   });
 
-  it("reads the admin addresses and the origin-route Sources", () => {
+  it("reads the admin addresses", () => {
     const env = parseEnv({
       ...valid,
       ADMIN_EMAILS: "Root@Example.test, ops@example.test",
-      MEDIA_ORIGIN_SOURCES: "danbooru, gelbooru",
     });
 
     expect(env.ADMIN_EMAILS).toEqual(["root@example.test", "ops@example.test"]);
-    expect(env.MEDIA_ORIGIN_SOURCES).toEqual(["danbooru", "gelbooru"]);
   });
 
   it("reads an empty value as not set", () => {

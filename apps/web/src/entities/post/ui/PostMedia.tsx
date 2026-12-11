@@ -5,7 +5,6 @@ import type { Post, PostTile } from "~/shared/api";
 import { m } from "~/shared/i18n";
 
 import { previewOf } from "../model/srcset";
-import { videoSrc } from "../model/video-src";
 import { PostImage } from "./PostImage";
 // The detail view's player is large and a grid never shows one.
 const VideoPlayer = lazy(() =>
@@ -30,15 +29,15 @@ function AnimatedGif({ post }: { post: Post }) {
   const reduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
   const [choice, setChoice] = useState<boolean | null>(null);
   const playing = choice ?? !reduced;
-  const { display, poster, displayAvif, placeholder } = post.renditions;
+  const { display, poster } = post.renditions;
 
   return (
     <div className="relative flex min-h-0 max-w-full flex-col items-center gap-2">
       <PostImage
+        postId={post.id}
+        source={post.source}
         alt={m.post_alt({ id: post.sourceId })}
         renditions={playing || !poster ? display : poster}
-        avif={playing ? displayAvif : null}
-        placeholder={placeholder}
         rating={post.rating}
         sizes={DETAIL_SIZES}
         eager
@@ -61,7 +60,7 @@ function AnimatedGif({ post }: { post: Post }) {
  * One Post's media in the detail view: it plays a gif and streams a video.
  */
 export function PostMedia({ post, autoplay = false }: { post: Post; autoplay?: boolean }) {
-  const { display, displayAvif, placeholder } = post.renditions;
+  const { display } = post.renditions;
 
   if (post.kind === "video" && post.video) {
     return (
@@ -77,11 +76,11 @@ export function PostMedia({ post, autoplay = false }: { post: Post; autoplay?: b
 
   return (
     <PostImage
+      postId={post.id}
+        source={post.source}
       alt={m.post_alt({ id: post.sourceId })}
       renditions={display}
-      avif={displayAvif}
       preview={previewOf(post)}
-      placeholder={placeholder}
       rating={post.rating}
       sizes={DETAIL_SIZES}
       eager
@@ -118,15 +117,16 @@ export function GridMedia({
   /** A gif tile shows its moving rendition while this is true. */
   animate?: boolean;
 }) {
-  const { thumb, placeholder } = post.renditions;
+  const { thumb } = post.renditions;
 
   return (
     <>
       <PostImage
+        postId={post.id}
+        source={post.source}
         alt={m.post_alt({ id: post.sourceId })}
         renditions={(animate ? animatedOf(post) : null) ?? thumb}
-        placeholder={placeholder}
-        rating={post.rating}
+          rating={post.rating}
         sizes={sizes ?? "200px"}
         priority={priority}
         className="size-full"
@@ -134,7 +134,7 @@ export function GridMedia({
       />
       {animate && post.kind === "video" && post.video ? (
         <video
-          src={videoSrc(post.id)}
+          src={post.video.url}
           autoPlay
           muted
           loop

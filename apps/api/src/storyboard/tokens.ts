@@ -1,4 +1,5 @@
 export const STORYBOARD_STORE = Symbol("STORYBOARD_STORE");
 export const STORYBOARD_BUILDER = Symbol("STORYBOARD_BUILDER");
 export const STORYBOARD_QUEUE = Symbol("STORYBOARD_QUEUE");
+export const SPRITE_URLS = Symbol("SPRITE_URLS");
 export const STORYBOARD_TOOLS = Symbol("STORYBOARD_TOOLS");

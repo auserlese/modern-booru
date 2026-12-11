@@ -15,11 +15,11 @@ Details behind the [self-hosting guide](self-hosting.md). Decisions live in the 
 | `worker` | `unibooru-api` | edge, data | Optional (`--profile worker`): the workers alone |
 | `postgres` | `postgres:17-alpine` | data | Accounts, Collections, saved Credentials, Follows |
 | `redis` | `redis:7.4-alpine` | data | Cache, rate limits, ephemeral Credentials, the write-back queue (AOF on) |
-| `imagor` | `shumc/imagor` | edge | Image Renditions (ADR 0007), signed URLs only |
-| `imagor-init`, `imagor-prune` | imagor, alpine | edge | chown of the result volume; daily removal of aged results |
+| `imagor` | `shumc/imagor` | edge | Storyboard sprites only (ADR 0015, ADR 0017), from the S3 store, signed URLs only. Source media does not pass through it |
+| `imagor-init`, `imagor-prune` | imagor, alpine | edge | chown of the result volume; removal of aged sprite results every six hours |
 | `s3` | `chrislusf/seaweedfs` | storage | Object store for the video storyboard sprites (ADR 0015), volume `s3-data`. No published port |
 
-`data` is an `internal` network: Postgres and Redis have no route out and nothing outside can reach them. `storage` is the same for `s3`: only `api`, `worker` and `imagor` are on it, never `web` or the host. `web`, `api` and `imagor` share `edge`, which can reach the Sources.
+`data` is an `internal` network: Postgres and Redis have no route out and nothing outside can reach them. `storage` is the same for `s3`: only `api`, `worker` and `imagor` are on it, never `web` or the host. `web`, `ssr`, `api` and `imagor` share `edge`; only the API reaches the Sources (their media loads in the visitor's browser, from each Source's CDN, ADR 0017).
 
 ## One origin
 
@@ -30,15 +30,15 @@ The browser only ever talks to the web container, so cookies are first-party and
 | `/` | `ssr:3000`, any route that is not listed below | The server sets `Cache-Control: private, no-cache` and the page's own CSP; nginx relays both and does not buffer, so the page streams |
 | `/assets/*`, `/favicon.svg` | static files in the web container | `/assets/*` is immutable for a year |
 | `/api/*` | `api:3000`, prefix removed | `Cache-Control: no-store`. Better Auth is `/api/auth/*` (there is no separate `/auth`) |
-| `/api/media/*`, `/api/posts/:id/download` | `api:3000` | `proxy_buffering off`, `Range` passed through, 5 minute timeouts, `Cache-Control: private` |
+| `/api/media/relay/*` (Gelbooru's files), `/api/posts/:id/download` | `api:3000` | `proxy_buffering off`, `Range` and `HEAD` passed through, 5 minute timeouts. The API's own `Cache-Control: private` is relayed as it is; nginx adds no public cache header and no CSP |
 | `/api/events` | `api:3000` | Server-sent events for live updates: `proxy_buffering off`, no caching, a 5 minute read timeout over the API's 25 second heartbeat |
-| `/img/*` | `imagor:8000`, prefix removed | The signature is the authorization; imagor's own cache headers stay |
+| `/img/*` | `imagor:8000`, prefix removed | Storyboard sprites only. The signature is the authorization; imagor's own cache headers stay |
 | `/healthz` | nginx | For the container healthcheck. The API's own are `/api/health/live` (container healthcheck, no dependencies) and `/api/health/ready` (503 when Postgres, Redis, imagor or a queue is down) |
 | `/api/metrics` | nothing | nginx answers 404. Prometheus scrapes `api:3000/metrics` on the compose network with `METRICS_TOKEN` (see docs/api-platform.md) |
 
 `AUTH_PUBLIC_URL` is that origin plus `/api` (`https://booru.example.com/api`). Emails link there; the API derives the Secure flag and cookie path from it.
 
-Security headers on every page: a strict CSP in the form of https://web.dev/articles/strict-csp: `default-src 'none'` and `script-src 'nonce-…' 'strict-dynamic'` with a fresh nonce per response, carried by every inline script (the router's, and the theme script applied before first paint). `'strict-dynamic'` lets those scripts load the modules they import, so no script origin is listed; `https:` and `'unsafe-inline'` are only the fallback for browsers that ignore it. `base-uri` is `'none'`. The `ssr` container builds the header, because a nonce cannot be written into a static nginx file; nginx adds the rest: `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` with every sensor denied, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, `Cross-Origin-Resource-Policy: same-origin`, and HSTS when the request arrived as https (`X-Forwarded-Proto`). Images and media are allowed from `'self'`, `data:` and `blob:` only: Renditions are on our own origin. If you serve Renditions from another host (`IMAGOR_PUBLIC_BASE_URL` as an absolute URL), edit `apps/web/src/app/csp.server.ts` to allow it. `style-src` is `'self'` plus `style-src-attr 'unsafe-inline'`: the server writes the grid's tile offsets as style attributes, which `style-src` alone would block, while `<style>` elements and stylesheets still have to come from this origin. `scripts/csp-check.mjs`, run by `scripts/smoke-prod.mjs`, loads the built app in a browser and fails on any violation, console error or blocked request. Do not add a third-party library that injects `<style>` without extending the policy deliberately.
+Security headers on every page: a strict CSP in the form of https://web.dev/articles/strict-csp: `default-src 'none'` and `script-src 'nonce-…' 'strict-dynamic'` with a fresh nonce per response, carried by every inline script (the router's, and the theme script applied before first paint). `'strict-dynamic'` lets those scripts load the modules they import, so no script origin is listed; `https:` and `'unsafe-inline'` are only the fallback for browsers that ignore it. `base-uri` is `'none'`. The `ssr` container builds the header, because a nonce cannot be written into a static nginx file; nginx adds the rest: `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` with every sensor denied, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, `Cross-Origin-Resource-Policy: same-origin`, and HSTS when the request arrived as https (`X-Forwarded-Proto`). Images and media are allowed from `'self'`, `data:`, `blob:` and the media hosts of every Source whose CDN serves browsers (`sourceMedia` in `packages/schemas/src/source.ts`, e.g. `https://*.donmai.us`); Gelbooru's come from `'self'` through the relay. A new Source host is added in that table and nowhere else. If you serve sprites from another host (`IMAGOR_PUBLIC_BASE_URL` as an absolute URL), edit `apps/web/src/app/csp.server.ts` to allow it. `style-src` is `'self'` plus `style-src-attr 'unsafe-inline'`: the server writes the grid's tile offsets as style attributes, which `style-src` alone would block, while `<style>` elements and stylesheets still have to come from this origin. `scripts/csp-check.mjs`, run by `scripts/smoke-prod.mjs`, loads the built app in a browser and fails on any violation, console error or blocked request. Do not add a third-party library that injects `<style>` without extending the policy deliberately.
 
 Compression is gzip. The stock nginx image has no Brotli module; let your outer proxy (Caddy does it by default) compress with Brotli if you want it.
 
@@ -54,14 +54,14 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | yes | Hex from `scripts/gen-secrets.mjs`. Goes into a connection URL, so keep it URL-safe |
 | `AUTH_SECRET` | yes | Signs Better Auth tokens. At least 32 characters |
-| `IMAGOR_SECRET` | yes | Signs every Rendition URL. imagor and the API must share it |
+| `IMAGOR_SECRET` | yes | Signs every storyboard sprite URL. imagor and the API must share it |
 | `CREDENTIAL_MASTER_KEY` | yes | Base64, 32 bytes. Seals saved Source keys. Back it up with the database |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | yes | From `scripts/gen-secrets.mjs`. The one identity of the `s3` container; the API and imagor sign in with it. Add them before upgrading a stack that predates storyboards |
 | `AUTH_PUBLIC_URL` | yes | `https://<host>/api`. Must be https and not localhost in production |
 | `SMTP_URL`, `MAIL_FROM` | yes | Real SMTP server and a sender it accepts. The development Mailpit values are refused |
 | `WEB_BIND`, `WEB_PORT` | no | Host address and port of the web container. `127.0.0.1:8080` by default |
 | `TRUSTED_PROXY_CIDR` | no | See above |
-| `MEDIA_ORIGIN_SOURCES`, `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
+| `WRITEBACK_*`, `FOLLOW_*` | no | As in `.env.example` |
 | `SOURCE_GLOBAL_RATE_FACTOR` | no | Ceiling over every per-Credential bucket, as a multiple of the Source's own budget (default 2, 0 = off) |
 | `UPSTREAM_USER_AGENT`, `E621_USER_AGENT`, `DANBOORU_USER_AGENT` | no | Name a contact |
 | `GELBOORU_USER_ID`, `GELBOORU_API_KEY`, `E621_*`, `YANDERE_*`, `KONACHAN_*` | no | Server-level read keys; writes never use them |
@@ -69,8 +69,8 @@ Rate limits (Better Auth sign-in and sign-up, `POST /credentials`) key on the ad
 | `STORYBOARD_MAX_BYTES` | no | The largest video that gets a storyboard (256 MiB). Longer ones keep the live preview |
 | `SAUCENAO_API_KEY` | no | Turns on SauceNAO reverse search |
 | `IMAGOR_RESULT_MAX_AGE_HOURS` | no | Result cache age limit, default 720 |
-| `IMAGOR_ORIGINAL_MAX_AGE_HOURS` | no | How long imagor keeps the originals it fetched from a Source (so a second Rendition does not fetch again), default 24 |
-| `IMAGOR_BROWSER_CACHE_HOURS` | no | `max-age` imagor puts on a Rendition, default 720 |
+| `IMAGOR_BROWSER_CACHE_HOURS` | no | `max-age` imagor puts on a sprite, default 720 |
+| `MEDIA_RELAY_BASE_URL` | no | Where the browser reaches the Gelbooru media relay, default `/api/media/relay`, right behind this nginx. Set it only when the API is on another origin |
 
 A blank `NAME=` counts as unset everywhere.
 
@@ -80,7 +80,7 @@ Compose stops with a message when any required value is missing or empty (`${VAR
 
 ### Pointing the production API at a fake upstream
 
-Only for tests. Set `ALLOW_FAKE_UPSTREAM=true` and the variables the fake already uses: `DANBOORU_BASE_URL` (or another Source's `*_BASE_URL`) to the fake, `MEDIA_EXTRA_HOSTS=<host>:<port>` so the API may fetch its media over http, and the fake host in `IMAGOR_ALLOWED_SOURCES` so imagor may too. From a container, the host is `host.docker.internal` (add `extra_hosts: ["host.docker.internal:host-gateway"]`, as `scripts/smoke/compose.yml` does). `scripts/smoke-prod.mjs` is the worked example.
+Only for tests. Set `ALLOW_FAKE_UPSTREAM=true` and the variables the fake already uses: `DANBOORU_BASE_URL` (or another Source's `*_BASE_URL`) to the fake, `MEDIA_EXTRA_HOSTS=<host>:<port>` so the API may fetch its media over http. From a container, the host is `host.docker.internal` (add `extra_hosts: ["host.docker.internal:host-gateway"]`, as `scripts/smoke/compose.yml` does). `scripts/smoke-prod.mjs` is the worked example.
 
 ## Smoke test
 
@@ -90,7 +90,7 @@ SMOKE_NO_BUILD=1 node scripts/smoke-prod.mjs
 SMOKE_KEEP=1 node scripts/smoke-prod.mjs # leave it running (web on 127.0.0.1:18080, Mailpit on 18025)
 ```
 
-It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health routes through the proxy (liveness and readiness, imagor included), that `/api/metrics` and the OpenAPI document are not reachable, the page and its headers, SPA fallback, asset caching and gzip, a signed `/img` rendition and a forged one, a video `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p unibooru-smoke down -v` is the only volume removal it does, and the project name is fixed.
+It generates its own secrets, starts the fake Danbooru from `apps/api` on the host, adds Mailpit as the SMTP sink through `scripts/smoke/compose.yml`, and puts a throwaway self-signed TLS terminator (port 18443) in front of the web port, so the session cookie really is `Secure`. It then checks the health routes through the proxy (liveness and readiness, imagor included), that `/api/metrics` and the OpenAPI document are not reachable, the page and its headers, SPA fallback, asset caching and gzip, that a Source's media URLs point at its own CDN (the fake one), a forged media-relay address and a forged or unsigned `/img` path refused, a video file answering a `Range` request (206), a foreign `Origin` refused, sign-up, the emailed link, login, the cookie flags, a theme preference, a favorite and a collection item, the write-back settling, and the `POST /credentials` limit. `docker compose -p unibooru-smoke down -v` is the only volume removal it does, and the project name is fixed.
 
 ## Upgrades and migrations
 
@@ -106,11 +106,11 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 - **Postgres** is the only state that matters. `docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > unibooru-$(date +%F).dump`. Restore into an empty database with `pg_restore -U ... -d ... --clean --if-exists`. Keep `CREDENTIAL_MASTER_KEY` with the dump, in a different place from it: the dump alone cannot open saved keys, and the key alone is useless without it.
 - **Redis** holds a cache, rate-limit counters, ephemeral Credentials (people retype them) and the write-back queue. Losing it loses only queued pushes to Sources that had not been sent yet (Favorites and Votes stay saved in Postgres with their sync state, and retry from the UI) and signs nobody out. It is persisted (AOF) but needs no backup.
 - **Storyboards** (`s3-data`, the SeaweedFS volume) hold one sprite and manifest per video that was opened. They are rebuilt from the Source the next time a video opens, so losing them costs a slow first hover and nothing else. To keep them, stop the stack and archive the volume (`docker run --rm -v <project>_s3-data:/data -v "$PWD":/out alpine tar czf /out/s3-data.tgz -C /data .`); do not copy it while `s3` runs.
-- **imagor results** are a cache of renditions that can always be rendered again. Do not back them up.
+- **imagor results** are a cache of sprites that can always be served again from `s3-data`. Do not back them up.
 
 ### The imagor result cache
 
-imagor writes each rendition to `imagor-result` and, as far as its documented options go, offers expiry but not deletion: `FILE_RESULT_STORAGE_EXPIRATION` makes it stop serving (and re-render) a file older than that, and nothing removes the file. The stack therefore sets expiry from `IMAGOR_RESULT_MAX_AGE_HOURS` (default 720 hours) and runs `imagor-prune`, which every six hours deletes files older than the same age and empty directories. The same sidecar prunes `imagor-storage`, where imagor keeps the original of each image it loaded for `IMAGOR_ORIGINAL_MAX_AGE_HOURS` (24 by default); budget that volume at one day of browsing times the originals' size (a few hundred megabytes to a few gigabytes). There is no size cap in imagor; budget disk for roughly one month of what your readers browse (typically a few hundred megabytes to a few gigabytes) and shorten the age if the volume grows too much (`docker system df -v` shows it). A wiped volume is harmless.
+imagor writes each sprite it serves to `imagor-result` and, as far as its documented options go, offers expiry but not deletion: `FILE_RESULT_STORAGE_EXPIRATION` makes it stop serving (and re-render) a file older than that, and nothing removes the file. The stack therefore sets expiry from `IMAGOR_RESULT_MAX_AGE_HOURS` (default 720 hours) and runs `imagor-prune`, which every six hours deletes files older than the same age and empty directories. A stack that predates ADR 0017 also has an `imagor-storage` volume of Source originals; nothing uses it now, so `docker volume rm <project>_imagor-storage` once the stack is recreated frees it. There is no size cap in imagor, but it holds only sprites (a few hundred kilobytes each), so the volume stays small (`docker system df -v` shows it). A wiped volume is harmless.
 
 ## Rotating CREDENTIAL_MASTER_KEY
 
@@ -120,7 +120,7 @@ imagor writes each rendition to `imagor-result` and, as far as its documented op
 4. `docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps api node dist/rotate-credentials.cjs`. It re-seals every row on an older version, prints how many, and can be run again.
 5. When it reports nothing left, empty `CREDENTIAL_PREVIOUS_KEYS` and `up -d` again.
 
-Rotating `AUTH_SECRET` signs everyone out. Rotating `IMAGOR_SECRET` invalidates cached Rendition URLs in open browsers until they reload; change it in one edit, because API and imagor must agree.
+Rotating `AUTH_SECRET` signs everyone out. Rotating `IMAGOR_SECRET` invalidates sprite URLs in open browsers until they reload; change it in one edit, because API and imagor must agree.
 
 ## SMTP
 
@@ -138,7 +138,7 @@ The API writes one JSON object per line to stdout: `docker compose -f docker-com
 
 ## Resource sizing
 
-Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imagor 1 GB, redis 384 MB (256 MB data), web 128 MB. A single-household instance runs comfortably in 2 GB of RAM and 2 CPU cores, with imagor the busiest part while a grid loads. Big gifs are the memory spike: `IMAGOR_MAX_ANIMATION_FRAMES` bounds them. Disk: Postgres stays small (accounts and snapshots), the imagor cache is the growing part, and `s3-data` grows by one sprite per video opened (check `docker system df -v`). SeaweedFS adds about 512 MB of RAM to the limits.
+Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imagor 1 GB, redis 384 MB (256 MB data), web 128 MB. A single-household instance runs comfortably in 2 GB of RAM and 2 CPU cores, with the API the busiest part (it relays Gelbooru's files and builds storyboards). Disk: Postgres stays small (accounts and snapshots), and `s3-data` grows by one sprite per video opened (check `docker system df -v`). SeaweedFS adds about 512 MB of RAM to the limits.
 
 ## Troubleshooting
 
@@ -148,9 +148,9 @@ Defaults in the compose file (container limits): postgres 1 GB, api 768 MB, imag
 - Sign-up works but no mail arrives: SMTP section. `AUTH_PUBLIC_URL` must be exactly what is in the browser's address bar plus `/api`, or the emailed link opens the wrong place.
 - Every login says the origin is not allowed: the page is open on an address other than `AUTH_PUBLIC_URL`'s origin (http vs https, `www.`, another port).
 - Too many requests for everyone at once: nginx does not see real client addresses; see `TRUSTED_PROXY_CIDR`.
-- Images do not load: `docker compose ... logs imagor`. A Source whose CDN refuses imagor (referrer checks) goes in `MEDIA_ORIGIN_SOURCES`.
-- A video does not seek: the outer proxy is buffering `/api/media/`; turn buffering off there too (the nginx example in self-hosting.md does).
-- Disk full: the imagor result volume. Lower `IMAGOR_RESULT_MAX_AGE_HOURS`, or delete files in it by hand (it is only a cache).
+- Images of a Source do not load: open the browser's network tab. A 403 from its CDN means its hotlink rules changed; set `relay: true` for it in `sourceMedia` (`packages/schemas/src/source.ts`). A blocked request is the Content-Security-Policy: the CDN's host is missing from the same table. Gelbooru's files come from `/api/media/relay/`, whose 403 means a bad signature (was `AUTH_SECRET` rotated?). Seek-bar previews: `docker compose ... logs imagor`.
+- A video does not seek: a Gelbooru video: the outer proxy is buffering `/api/media/`; turn buffering off there too (the nginx example in self-hosting.md does).
+- Disk full: the imagor result volume (or a leftover `imagor-storage`, see above). Lower `IMAGOR_RESULT_MAX_AGE_HOURS`, or delete files in it by hand (it is only a cache).
 
 ## Contract check
 

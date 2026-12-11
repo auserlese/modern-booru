@@ -126,9 +126,10 @@ export function CoverImage({
   return (
     <span className="relative block size-full">
       <PostImage
+        postId={post.id}
+        source={post.source}
         alt=""
         renditions={post.renditions.thumb}
-        placeholder={post.renditions.placeholder}
         rating={post.rating}
         sizes={sizes}
         className={cn("size-full", className)}

@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createTestApp } from "../../test/create-test-app";
 import { FAKE_CLIP, type FakeDanbooru, startFakeDanbooru } from "../../test/fake-danbooru";
-import { signImagorPath } from "../sources/imagor";
+import { signImagorPath } from "./sprite-url";
 import type { Tool, ToolRunner } from "./builder";
 import { MemoryStoryboardStore } from "./store";
 

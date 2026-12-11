@@ -26,9 +26,7 @@ const post = (id: number, tags: [string, Category][], kind: Post["kind"] = "imag
   renditions: {
     thumb: [{ url: "/t", width: 1, height: 1 }],
     display: [{ url: "/d", width: 1, height: 1 }],
-    displayAvif: null,
     poster: null,
-    placeholder: { url: "/p", width: 1, height: 1 },
   },
 });
 

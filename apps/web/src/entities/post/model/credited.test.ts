@@ -24,9 +24,7 @@ const post = (id: number, artist: string | null, kind: Post["kind"] = "image", s
   renditions: {
     thumb: [{ url: "/t", width: 1, height: 1 }],
     display: [{ url: "/d", width: 1, height: 1 }],
-    displayAvif: null,
     poster: null,
-    placeholder: { url: "/p", width: 1, height: 1 },
   },
 });
 

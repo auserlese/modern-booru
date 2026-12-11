@@ -4,6 +4,46 @@ import { z } from "zod";
 export const sourceIdSchema = z.enum(["danbooru", "gelbooru", "e621", "yandere", "safebooru", "konachan"]);
 export type SourceId = z.infer<typeof sourceIdSchema>;
 
+/** How the browser asks a Source's CDN for media, as measured in a real browser. */
+export type SourceMedia = {
+  /** Hosts the Source serves media from, as `host` or `*.suffix`. */
+  hosts: readonly string[];
+  /**
+   * The `referrerpolicy` of an `<img>` loaded from those hosts. `no-referrer` unless the CDN refuses a request that has
+   * none (Cloudflare in front of Danbooru and e621 answers a cross-site request without a Referer with 403); then `origin`,
+   * which sends the site's origin and nothing more. A `<video>` has no such attribute and follows the page's policy.
+   */
+  referrerPolicy: "no-referrer" | "origin";
+  /**
+   * The browser cannot load this CDN's files itself, so the API relays them under `/media/relay` (Gelbooru's hotlink
+   * guard redirects every request whose Referer is not gelbooru.com, and a page cannot send another site's Referer).
+   */
+  relay: boolean;
+};
+
+/**
+ * Where each Source's media lives and how a browser must ask for it. The one table the API reads to decide what it
+ * may fetch and what it relays, and the web reads to build the Content-Security-Policy and every media element's
+ * referrer policy. A new Source cannot ship without saying where its media lives.
+ */
+export const sourceMedia: Record<SourceId, SourceMedia> = {
+  danbooru: { hosts: ["*.donmai.us"], referrerPolicy: "origin", relay: false },
+  // static1.e621.net is the one CDN host e621's file docs name.
+  e621: { hosts: ["e621.net", "*.e621.net"], referrerPolicy: "origin", relay: false },
+  // Files come from files.yande.re and previews from assets.yande.re; files.yande.re redirects a foreign Referer to the post page.
+  yandere: { hosts: ["yande.re", "*.yande.re"], referrerPolicy: "no-referrer", relay: false },
+  // Safebooru serves files from safebooru.org/images, /samples and /thumbnails.
+  safebooru: { hosts: ["safebooru.org", "*.safebooru.org"], referrerPolicy: "no-referrer", relay: false },
+  // konachan.net serves its images from the site itself (konachan.net/image, /sample); konachan.com is the explicit twin.
+  konachan: {
+    hosts: ["konachan.net", "*.konachan.net", "konachan.com", "*.konachan.com"],
+    referrerPolicy: "no-referrer",
+    relay: false,
+  },
+  // img3.gelbooru.com serves files and samples; video-cdn3.gelbooru.com and the other numbered hosts follow the pattern.
+  gelbooru: { hosts: ["gelbooru.com", "*.gelbooru.com"], referrerPolicy: "no-referrer", relay: true },
+};
+
 /** One thing a Source can do. The UI disables, never hides, what a Source lacks. */
 export const capabilitySchema = z.enum([
   "favorite",

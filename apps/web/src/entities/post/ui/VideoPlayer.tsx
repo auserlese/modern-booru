@@ -23,7 +23,6 @@ import { Tip } from "~/shared/ui/components/Tip";
 import { storyboardQuery } from "../api/storyboard-queries";
 import { fallbackOf } from "../model/srcset";
 import { readyStoryboard, tileStyle, type StoryboardReady } from "../model/storyboard";
-import { videoSrc } from "../model/video-src";
 
 const PREVIEW_WIDTH = 168;
 const SEEK_STEP_SECONDS = 5;
@@ -152,7 +151,7 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(post.duration ?? 0);
   const [hover, setHover] = useState<{ fraction: number; x: number } | null>(null);
-  const src = videoSrc(post.id);
+  const src = post.video?.url;
   const aspect = post.width / post.height;
   const storyboard = useQuery(storyboardQuery(post.id)).data;
   const loadedSprite = useLoadedImage(

@@ -48,9 +48,10 @@ function PoolCard({ pool }: { pool: Pool }) {
         >
           {pool.cover ? (
             <PostImage
+              postId={pool.cover.id}
+              source={pool.cover.source}
               alt=""
               renditions={pool.cover.renditions.thumb}
-              placeholder={pool.cover.renditions.placeholder}
               rating={pool.cover.rating}
               sizes="260px"
               className="size-full"

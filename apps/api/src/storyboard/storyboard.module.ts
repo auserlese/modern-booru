@@ -10,15 +10,22 @@ import { QueueMonitor } from "../platform/queue-monitor";
 import { SourcesModule } from "../sources/sources.module";
 import { execTools, StoryboardBuilder, type ToolRunner } from "./builder";
 import { BullStoryboardQueue } from "./queue";
+import { SpriteUrlSigner } from "./sprite-url";
 import { S3StoryboardStore, type StoryboardStore } from "./store";
 import { StoryboardController } from "./storyboard.controller";
 import { StoryboardService } from "./storyboard.service";
-import { STORYBOARD_BUILDER, STORYBOARD_QUEUE, STORYBOARD_STORE, STORYBOARD_TOOLS } from "./tokens";
+import { SPRITE_URLS, STORYBOARD_BUILDER, STORYBOARD_QUEUE, STORYBOARD_STORE, STORYBOARD_TOOLS } from "./tokens";
 
 @Module({
   imports: [SourcesModule, MediaModule],
   controllers: [StoryboardController],
   providers: [
+    {
+      provide: SPRITE_URLS,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        new SpriteUrlSigner({ secret: env.IMAGOR_SECRET, publicBaseUrl: env.IMAGOR_PUBLIC_BASE_URL }),
+    },
     {
       provide: STORYBOARD_STORE,
       inject: [ENV],

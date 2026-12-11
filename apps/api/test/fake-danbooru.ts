@@ -7,7 +7,7 @@ import { z } from "zod";
 const fixtureDir = new URL("./fixtures/danbooru/", import.meta.url);
 const mediaDir = new URL("./fixtures/media/", import.meta.url);
 
-/** A real, playable clip and a real animated gif, so a browser and imagor can decode what the fake serves. */
+/** A real, playable clip and a real animated gif, so a browser can decode what the fake serves. */
 const VIDEO_EXTENSIONS = new Set(["mp4", "webm"]);
 const clip = readFileSync(new URL("clip.webm", mediaDir));
 const animatedGif = readFileSync(new URL("anim.gif", mediaDir));
@@ -811,7 +811,7 @@ export async function startFakeDanbooru(options: FakeDanbooruOptions = {}): Prom
 
     const bytes = png(width, height, Number.parseInt((md5 ?? "0").slice(0, 4), 16));
 
-    // A real CDN states the length; imagor reads a body of unknown length twice before it keeps it.
+    // A real CDN states the length; a browser seeking in a video needs it.
     res.writeHead(200, { "content-type": "image/png", "content-length": bytes.length });
     res.end(bytes);
   };

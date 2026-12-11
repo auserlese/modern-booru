@@ -2115,15 +2115,33 @@
         ]
       }
     },
-    "/media/video/{id}": {
+    "/media/relay/{source}/{signature}/{target}": {
       "get": {
-        "operationId": "streamVideo",
+        "operationId": "relayMedia",
         "parameters": [
           {
-            "name": "id",
+            "name": "source",
             "required": true,
             "in": "path",
-            "description": "Composite id, such as danbooru:123",
+            "description": "Source id, such as gelbooru",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "signature",
+            "required": true,
+            "in": "path",
+            "description": "HMAC the API made over the Source and the upstream URL",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target",
+            "required": true,
+            "in": "path",
+            "description": "The upstream URL, base64url",
             "schema": {
               "type": "string"
             }
@@ -2136,54 +2154,14 @@
           "206": {
             "description": "The requested byte range."
           },
+          "403": {
+            "description": "The signature or the host is not ours to fetch."
+          },
           "416": {
             "description": "The range starts past the end of the file."
           }
         },
-        "summary": "A video Post's original file, streamed with HTTP range support",
-        "tags": [
-          "media"
-        ]
-      }
-    },
-    "/media/origin/{source}/{sig}/{target}": {
-      "get": {
-        "operationId": "loadOrigin",
-        "parameters": [
-          {
-            "name": "source",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "sig",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "target",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The image bytes."
-          },
-          "403": {
-            "description": "Unsigned, or not a host of the Source."
-          }
-        },
-        "summary": "Internal: an original image for imagor, fetched with the Source's headers",
+        "summary": "A signed file of a Source whose CDN does not serve browsers, with HTTP range support",
         "tags": [
           "media"
         ]
@@ -5914,10 +5892,14 @@
                             "video/mp4",
                             "video/webm"
                           ]
+                        },
+                        "url": {
+                          "type": "string"
                         }
                       },
                       "required": [
-                        "mimeType"
+                        "mimeType",
+                        "url"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -5989,37 +5971,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "displayAvif": {
-                          "minItems": 1,
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "url": {
-                                "type": "string"
-                              },
-                              "width": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              },
-                              "height": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              }
-                            },
-                            "required": [
-                              "url",
-                              "width",
-                              "height"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "nullable": true
-                        },
                         "poster": {
                           "minItems": 1,
                           "type": "array",
@@ -6050,40 +6001,12 @@
                             "additionalProperties": false
                           },
                           "nullable": true
-                        },
-                        "placeholder": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "width": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            },
-                            "height": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "width",
-                            "height"
-                          ],
-                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "thumb",
                         "display",
-                        "displayAvif",
-                        "poster",
-                        "placeholder"
+                        "poster"
                       ],
                       "additionalProperties": false
                     }
@@ -6258,10 +6181,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -6333,37 +6260,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "displayAvif": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "nullable": true
-                    },
                     "poster": {
                       "minItems": 1,
                       "type": "array",
@@ -6394,40 +6290,12 @@
                         "additionalProperties": false
                       },
                       "nullable": true
-                    },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "thumb",
                     "display",
-                    "displayAvif",
-                    "poster",
-                    "placeholder"
+                    "poster"
                   ],
                   "additionalProperties": false
                 }
@@ -6681,10 +6549,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -6756,37 +6628,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "displayAvif": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "nullable": true
-                    },
                     "poster": {
                       "minItems": 1,
                       "type": "array",
@@ -6817,40 +6658,12 @@
                         "additionalProperties": false
                       },
                       "nullable": true
-                    },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "thumb",
                     "display",
-                    "displayAvif",
-                    "poster",
-                    "placeholder"
+                    "poster"
                   ],
                   "additionalProperties": false
                 }
@@ -7003,10 +6816,14 @@
                   "video/mp4",
                   "video/webm"
                 ]
+              },
+              "url": {
+                "type": "string"
               }
             },
             "required": [
-              "mimeType"
+              "mimeType",
+              "url"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -7078,37 +6895,6 @@
                   "additionalProperties": false
                 }
               },
-              "displayAvif": {
-                "minItems": 1,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "url": {
-                      "type": "string"
-                    },
-                    "width": {
-                      "type": "integer",
-                      "exclusiveMinimum": true,
-                      "maximum": 9007199254740991,
-                      "minimum": 0
-                    },
-                    "height": {
-                      "type": "integer",
-                      "exclusiveMinimum": true,
-                      "maximum": 9007199254740991,
-                      "minimum": 0
-                    }
-                  },
-                  "required": [
-                    "url",
-                    "width",
-                    "height"
-                  ],
-                  "additionalProperties": false
-                },
-                "nullable": true
-              },
               "poster": {
                 "minItems": 1,
                 "type": "array",
@@ -7139,40 +6925,12 @@
                   "additionalProperties": false
                 },
                 "nullable": true
-              },
-              "placeholder": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string"
-                  },
-                  "width": {
-                    "type": "integer",
-                    "exclusiveMinimum": true,
-                    "maximum": 9007199254740991,
-                    "minimum": 0
-                  },
-                  "height": {
-                    "type": "integer",
-                    "exclusiveMinimum": true,
-                    "maximum": 9007199254740991,
-                    "minimum": 0
-                  }
-                },
-                "required": [
-                  "url",
-                  "width",
-                  "height"
-                ],
-                "additionalProperties": false
               }
             },
             "required": [
               "thumb",
               "display",
-              "displayAvif",
-              "poster",
-              "placeholder"
+              "poster"
             ],
             "additionalProperties": false
           }
@@ -7374,10 +7132,14 @@
                             "video/mp4",
                             "video/webm"
                           ]
+                        },
+                        "url": {
+                          "type": "string"
                         }
                       },
                       "required": [
-                        "mimeType"
+                        "mimeType",
+                        "url"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -7449,37 +7211,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "displayAvif": {
-                          "minItems": 1,
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "url": {
-                                "type": "string"
-                              },
-                              "width": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              },
-                              "height": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              }
-                            },
-                            "required": [
-                              "url",
-                              "width",
-                              "height"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "nullable": true
-                        },
                         "poster": {
                           "minItems": 1,
                           "type": "array",
@@ -7510,40 +7241,12 @@
                             "additionalProperties": false
                           },
                           "nullable": true
-                        },
-                        "placeholder": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "width": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            },
-                            "height": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "width",
-                            "height"
-                          ],
-                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "thumb",
                         "display",
-                        "displayAvif",
-                        "poster",
-                        "placeholder"
+                        "poster"
                       ],
                       "additionalProperties": false
                     }
@@ -7768,10 +7471,14 @@
                       "video/mp4",
                       "video/webm"
                     ]
+                  },
+                  "url": {
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "mimeType"
+                  "mimeType",
+                  "url"
                 ],
                 "additionalProperties": false,
                 "nullable": true
@@ -7843,37 +7550,6 @@
                       "additionalProperties": false
                     }
                   },
-                  "displayAvif": {
-                    "minItems": 1,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "nullable": true
-                  },
                   "poster": {
                     "minItems": 1,
                     "type": "array",
@@ -7904,40 +7580,12 @@
                       "additionalProperties": false
                     },
                     "nullable": true
-                  },
-                  "placeholder": {
-                    "type": "object",
-                    "properties": {
-                      "url": {
-                        "type": "string"
-                      },
-                      "width": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      },
-                      "height": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      }
-                    },
-                    "required": [
-                      "url",
-                      "width",
-                      "height"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "thumb",
                   "display",
-                  "displayAvif",
-                  "poster",
-                  "placeholder"
+                  "poster"
                 ],
                 "additionalProperties": false
               }
@@ -8104,10 +7752,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -8179,37 +7831,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "displayAvif": {
-                      "minItems": 1,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "nullable": true
-                    },
                     "poster": {
                       "minItems": 1,
                       "type": "array",
@@ -8240,40 +7861,12 @@
                         "additionalProperties": false
                       },
                       "nullable": true
-                    },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "thumb",
                     "display",
-                    "displayAvif",
-                    "poster",
-                    "placeholder"
+                    "poster"
                   ],
                   "additionalProperties": false
                 }
@@ -8475,10 +8068,14 @@
                           "video/mp4",
                           "video/webm"
                         ]
+                      },
+                      "url": {
+                        "type": "string"
                       }
                     },
                     "required": [
-                      "mimeType"
+                      "mimeType",
+                      "url"
                     ],
                     "additionalProperties": false,
                     "nullable": true
@@ -8550,37 +8147,6 @@
                           "additionalProperties": false
                         }
                       },
-                      "displayAvif": {
-                        "minItems": 1,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "width": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            },
-                            "height": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "width",
-                            "height"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "nullable": true
-                      },
                       "poster": {
                         "minItems": 1,
                         "type": "array",
@@ -8611,40 +8177,12 @@
                           "additionalProperties": false
                         },
                         "nullable": true
-                      },
-                      "placeholder": {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string"
-                          },
-                          "width": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          },
-                          "height": {
-                            "type": "integer",
-                            "exclusiveMinimum": true,
-                            "maximum": 9007199254740991,
-                            "minimum": 0
-                          }
-                        },
-                        "required": [
-                          "url",
-                          "width",
-                          "height"
-                        ],
-                        "additionalProperties": false
                       }
                     },
                     "required": [
                       "thumb",
                       "display",
-                      "displayAvif",
-                      "poster",
-                      "placeholder"
+                      "poster"
                     ],
                     "additionalProperties": false
                   }
@@ -10014,10 +9552,14 @@
                             "video/mp4",
                             "video/webm"
                           ]
+                        },
+                        "url": {
+                          "type": "string"
                         }
                       },
                       "required": [
-                        "mimeType"
+                        "mimeType",
+                        "url"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -10089,37 +9631,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "displayAvif": {
-                          "minItems": 1,
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "url": {
-                                "type": "string"
-                              },
-                              "width": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              },
-                              "height": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              }
-                            },
-                            "required": [
-                              "url",
-                              "width",
-                              "height"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "nullable": true
-                        },
                         "poster": {
                           "minItems": 1,
                           "type": "array",
@@ -10150,40 +9661,12 @@
                             "additionalProperties": false
                           },
                           "nullable": true
-                        },
-                        "placeholder": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "width": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            },
-                            "height": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "width",
-                            "height"
-                          ],
-                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "thumb",
                         "display",
-                        "displayAvif",
-                        "poster",
-                        "placeholder"
+                        "poster"
                       ],
                       "additionalProperties": false
                     }
@@ -10488,10 +9971,14 @@
                       "video/mp4",
                       "video/webm"
                     ]
+                  },
+                  "url": {
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "mimeType"
+                  "mimeType",
+                  "url"
                 ],
                 "additionalProperties": false,
                 "nullable": true
@@ -10563,37 +10050,6 @@
                       "additionalProperties": false
                     }
                   },
-                  "displayAvif": {
-                    "minItems": 1,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "nullable": true
-                  },
                   "poster": {
                     "minItems": 1,
                     "type": "array",
@@ -10624,40 +10080,12 @@
                       "additionalProperties": false
                     },
                     "nullable": true
-                  },
-                  "placeholder": {
-                    "type": "object",
-                    "properties": {
-                      "url": {
-                        "type": "string"
-                      },
-                      "width": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      },
-                      "height": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      }
-                    },
-                    "required": [
-                      "url",
-                      "width",
-                      "height"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "thumb",
                   "display",
-                  "displayAvif",
-                  "poster",
-                  "placeholder"
+                  "poster"
                 ],
                 "additionalProperties": false
               }
@@ -11088,10 +10516,14 @@
                       "video/mp4",
                       "video/webm"
                     ]
+                  },
+                  "url": {
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "mimeType"
+                  "mimeType",
+                  "url"
                 ],
                 "additionalProperties": false,
                 "nullable": true
@@ -11163,37 +10595,6 @@
                       "additionalProperties": false
                     }
                   },
-                  "displayAvif": {
-                    "minItems": 1,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "nullable": true
-                  },
                   "poster": {
                     "minItems": 1,
                     "type": "array",
@@ -11224,40 +10625,12 @@
                       "additionalProperties": false
                     },
                     "nullable": true
-                  },
-                  "placeholder": {
-                    "type": "object",
-                    "properties": {
-                      "url": {
-                        "type": "string"
-                      },
-                      "width": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      },
-                      "height": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      }
-                    },
-                    "required": [
-                      "url",
-                      "width",
-                      "height"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "thumb",
                   "display",
-                  "displayAvif",
-                  "poster",
-                  "placeholder"
+                  "poster"
                 ],
                 "additionalProperties": false
               }
@@ -11632,10 +11005,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -11723,32 +11100,6 @@
                       },
                       "nullable": true
                     },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
                     "animated": {
                       "minItems": 1,
                       "type": "array",
@@ -11784,7 +11135,6 @@
                   "required": [
                     "thumb",
                     "poster",
-                    "placeholder",
                     "animated"
                   ],
                   "additionalProperties": false
@@ -12269,10 +11619,14 @@
                             "video/mp4",
                             "video/webm"
                           ]
+                        },
+                        "url": {
+                          "type": "string"
                         }
                       },
                       "required": [
-                        "mimeType"
+                        "mimeType",
+                        "url"
                       ],
                       "additionalProperties": false,
                       "nullable": true
@@ -12344,37 +11698,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "displayAvif": {
-                          "minItems": 1,
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "url": {
-                                "type": "string"
-                              },
-                              "width": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              },
-                              "height": {
-                                "type": "integer",
-                                "exclusiveMinimum": true,
-                                "maximum": 9007199254740991,
-                                "minimum": 0
-                              }
-                            },
-                            "required": [
-                              "url",
-                              "width",
-                              "height"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "nullable": true
-                        },
                         "poster": {
                           "minItems": 1,
                           "type": "array",
@@ -12405,40 +11728,12 @@
                             "additionalProperties": false
                           },
                           "nullable": true
-                        },
-                        "placeholder": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "width": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            },
-                            "height": {
-                              "type": "integer",
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991,
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "width",
-                            "height"
-                          ],
-                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "thumb",
                         "display",
-                        "displayAvif",
-                        "poster",
-                        "placeholder"
+                        "poster"
                       ],
                       "additionalProperties": false
                     }
@@ -12672,10 +11967,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -12763,32 +12062,6 @@
                       },
                       "nullable": true
                     },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
                     "animated": {
                       "minItems": 1,
                       "type": "array",
@@ -12824,7 +12097,6 @@
                   "required": [
                     "thumb",
                     "poster",
-                    "placeholder",
                     "animated"
                   ],
                   "additionalProperties": false
@@ -13512,10 +12784,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -13603,32 +12879,6 @@
                       },
                       "nullable": true
                     },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
                     "animated": {
                       "minItems": 1,
                       "type": "array",
@@ -13664,7 +12914,6 @@
                   "required": [
                     "thumb",
                     "poster",
-                    "placeholder",
                     "animated"
                   ],
                   "additionalProperties": false
@@ -13845,10 +13094,14 @@
                         "video/mp4",
                         "video/webm"
                       ]
+                    },
+                    "url": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "mimeType"
+                    "mimeType",
+                    "url"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -13936,32 +13189,6 @@
                       },
                       "nullable": true
                     },
-                    "placeholder": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string"
-                        },
-                        "width": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        },
-                        "height": {
-                          "type": "integer",
-                          "exclusiveMinimum": true,
-                          "maximum": 9007199254740991,
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "url",
-                        "width",
-                        "height"
-                      ],
-                      "additionalProperties": false
-                    },
                     "animated": {
                       "minItems": 1,
                       "type": "array",
@@ -13997,7 +13224,6 @@
                   "required": [
                     "thumb",
                     "poster",
-                    "placeholder",
                     "animated"
                   ],
                   "additionalProperties": false

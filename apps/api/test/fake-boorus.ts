@@ -252,7 +252,7 @@ export type FakeBooruOptions = {
    * (`KEYED_POST_ID`), so a test can tell a keyed answer from an anonymous one.
    */
   key?: FakeKey | FakeKey[];
-  /** Origin the file URLs point at, for a browser or imagor that cannot reach 127.0.0.1. */
+  /** Origin the file URLs point at, for a browser that cannot reach 127.0.0.1. */
   cdnOrigin?: string;
 };
 

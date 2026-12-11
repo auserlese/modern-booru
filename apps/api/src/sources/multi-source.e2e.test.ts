@@ -1,4 +1,4 @@
-import { type PostPage, postPageSchema, sourceListSchema, tagListSchema } from "@unibooru/schemas";
+import { type PostPage, postPageSchema, sourceIdSchema, sourceListSchema, sourceMedia, tagListSchema } from "@unibooru/schemas";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -187,7 +187,9 @@ for (const entry of CASES) {
 
       expect(first.items.length).toBeGreaterThan(0);
       expect(first.items.every((post) => post.id.startsWith(`${entry.id}:`))).toBe(true);
-      expect(first.items.every((post) => post.renditions.thumb.every((r) => r.url.startsWith("/img/")))).toBe(true);
+      const delivery = sourceMedia[sourceIdSchema.parse(entry.id)].relay ? /^\/api\/media\/relay\// : /^https?:\/\//;
+
+      expect(first.items.every((post) => post.renditions.thumb.every((r) => delivery.test(r.url)))).toBe(true);
       expect(first.nextCursor).not.toBeNull();
 
       const second: PostPage = postPageSchema.parse(

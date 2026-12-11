@@ -10,7 +10,7 @@ You need Node 26.13.1 (`.nvmrc`), pnpm 12.21.0 and Docker with Compose.
 pnpm install
 cp .env.example .env
 pnpm --filter @unibooru/web exec playwright install chromium   # once, for the browser tests
-pnpm dev                                                       # Postgres, Redis, imagor, Mailpit, API, web
+pnpm dev                                                       # Postgres, Redis, imagor (sprites), S3, Mailpit, API, web
 ```
 
 Open http://localhost:5173. You do not need an account on any image board to develop: `pnpm e2e` runs the whole app against recorded fixtures.

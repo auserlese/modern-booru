@@ -1,10 +1,10 @@
-# Self-hosted production stack (ADR 0001, ADR 0007). One command, from a checkout with .env.production filled in:
+# Self-hosted production stack (ADR 0001, ADR 0017). One command, from a checkout with .env.production filled in:
 #
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --wait
 #
 # Only the web container publishes a port (bound to 127.0.0.1 unless WEB_BIND says otherwise); put a TLS reverse
 # proxy in front of it (docs/self-hosting.md). Everything else sits on private networks:
-#   edge   web, api, imagor (they need to reach the Sources and each other)
+#   edge   web, ssr, api, imagor (the API reaches the Sources; web reaches the rest)
 #   data   api, migrate, worker, postgres, redis (internal: no route out and none in)
 #   storage api, worker, imagor, s3 (internal: only the API and imagor reach the object store)
 # Secrets are required: compose refuses to start with any of them missing, and the API refuses development values.
@@ -22,9 +22,9 @@ x-api-env: &api-env
   AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:?set AUTH_PUBLIC_URL to the https address people open, plus /api}
   SMTP_URL: ${SMTP_URL:?set SMTP_URL, e.g. smtps://user:pass@smtp.example.com:465}
   MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM, e.g. Unibooru <no-reply@example.com>}
-  # The browser reaches imagor and the API on our own origin (nginx in the web container).
+  # The browser reaches imagor (storyboard sprites) and the API on our own origin (nginx in the web container). The API's
+  # media relay (Gelbooru) defaults to /api/media/relay, which is right behind that nginx.
   IMAGOR_PUBLIC_BASE_URL: /img
-  MEDIA_ORIGIN_BASE_URL: http://api:3000/media/origin
   # nginx is the only thing that reaches the API, and it overwrites X-Forwarded-For with the real client address, so the
   # private ranges Docker networks are drawn from may be believed. Never publish the API's port with this set.
   TRUST_PROXY: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
@@ -117,13 +117,13 @@ services:
   imagor-init:
     image: shumc/imagor:1.10.5
     user: root
-    entrypoint: ["chown", "65534:65534", "/data/result", "/data/storage"]
+    entrypoint: ["chown", "65534:65534", "/data/result"]
     volumes:
       - imagor-result:/data/result
-      - imagor-storage:/data/storage
     networks: [edge]
     restart: "no"
 
+  # imagor serves the storyboard sprites from our S3 bucket (ADR 0015, ADR 0017). Source media does not pass through it.
   imagor:
     image: shumc/imagor:1.10.5
     depends_on:
@@ -136,35 +136,28 @@ services:
       IMAGOR_SECRET: ${IMAGOR_SECRET:?set IMAGOR_SECRET (node scripts/gen-secrets.mjs)}
       # Unsigned URLs would let anyone resize anything through us.
       IMAGOR_UNSAFE: 0
+      # Sprites come from the S3 loader only; nothing may make imagor fetch a URL.
+      HTTP_LOADER_DISABLE: 1
       IMAGOR_SIGNER_TYPE: sha256
-      # The six Source CDNs, plus the API's origin route (signed, internal) for Sources listed in MEDIA_ORIGIN_SOURCES.
-      HTTP_LOADER_ALLOWED_SOURCES: ${IMAGOR_ALLOWED_SOURCES:-*.donmai.us,gelbooru.com,*.gelbooru.com,e621.net,*.e621.net,yande.re,*.yande.re,safebooru.org,*.safebooru.org,konachan.net,*.konachan.net,konachan.com,*.konachan.com,api:3000}
-      VIPS_MAX_ANIMATION_FRAMES: ${IMAGOR_MAX_ANIMATION_FRAMES:-300}
       FILE_RESULT_STORAGE_BASE_DIR: /data/result
-      # imagor keeps the originals it loaded from a Source here, so a second Rendition of a Post (another width, AVIF, the
-      # placeholder) is cut from the file instead of fetched again. Read as missing after this age; the prune job frees the disk.
-      FILE_STORAGE_BASE_DIR: /data/storage
-      FILE_STORAGE_EXPIRATION: ${IMAGOR_ORIGINAL_MAX_AGE_HOURS:-24}h
-      # Browser cache lifetime of a Rendition. The URL is signed and names the original by its Source URL (content addressed),
-      # so it never changes under its name; keep this no longer than the result cache age.
+      # Browser cache lifetime of a sprite. The URL is signed and names the sprite's key, which is built once and never rewritten,
+      # so it does not change under its name; keep this no longer than the result cache age.
       IMAGOR_CACHE_HEADER_TTL: ${IMAGOR_BROWSER_CACHE_HOURS:-720}h
       IMAGOR_CACHE_HEADER_SWR: 24h
       # A result older than this is rendered again instead of served; imagor-prune below frees the disk.
       FILE_RESULT_STORAGE_EXPIRATION: ${IMAGOR_RESULT_MAX_AGE_HOURS:-720}h
-      # The S3 loader serves the storyboard sprites (ADR 0015). A target with a scheme still goes to the HTTP loader above;
-      # a bare path is a key in this bucket.
+      # The S3 loader is the only source: a bare path is a key in this bucket.
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID (node scripts/gen-secrets.mjs)}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY (node scripts/gen-secrets.mjs)}
       AWS_REGION: ${S3_REGION:-us-east-1}
       S3_ENDPOINT: http://s3:8333
       S3_FORCE_PATH_STYLE: 1
       S3_LOADER_BUCKET: ${S3_BUCKET:-unibooru}
-    # imagor spools bodies it cannot hold in memory (large originals, animated gifs) to /tmp.
+    # imagor spools bodies it cannot hold in memory to /tmp.
     tmpfs:
       - /tmp
     volumes:
       - imagor-result:/data/result
-      - imagor-storage:/data/storage
     networks: [edge, storage]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/healthcheck"]
@@ -194,7 +187,7 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
-  # imagor expires results and stored originals on read but never deletes them; this removes what has aged out, every six hours.
+  # imagor expires results on read but never deletes them; this removes what has aged out, every six hours.
   imagor-prune:
     image: alpine:3.22
     entrypoint: ["sh", "-c"]
@@ -203,13 +196,10 @@ services:
         while true; do
           find /data/result -type f -mmin +$$((${IMAGOR_RESULT_MAX_AGE_HOURS:-720} * 60)) -delete
           find /data/result -mindepth 1 -type d -empty -delete
-          find /data/storage -type f -mmin +$$((${IMAGOR_ORIGINAL_MAX_AGE_HOURS:-24} * 60)) -delete
-          find /data/storage -mindepth 1 -type d -empty -delete
           sleep 21600
         done
     volumes:
       - imagor-result:/data/result
-      - imagor-storage:/data/storage
     networks: [edge]
     depends_on:
       imagor-init:
@@ -282,6 +272,8 @@ services:
       # when the container starts, not when the image is built.
       VITE_PUBLIC_POSTHOG_PROJECT_TOKEN: ${VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:-}
       VITE_PUBLIC_POSTHOG_HOST: ${VITE_PUBLIC_POSTHOG_HOST:-}
+      # Only the smoke test sets it: its fake CDN goes into the page's img-src and media-src.
+      MEDIA_EXTRA_HOSTS: ${MEDIA_EXTRA_HOSTS:-}
     depends_on:
       api:
         condition: service_healthy
@@ -343,5 +335,4 @@ volumes:
   postgres-data:
   redis-data:
   imagor-result:
-  imagor-storage:
   s3-data:

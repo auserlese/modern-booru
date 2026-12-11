@@ -102,9 +102,7 @@ function standIn({
     renditions: {
       thumb: renditions.thumb,
       poster: renditions.poster,
-      placeholder: renditions.placeholder,
       display: renditions.thumb,
-      displayAvif: null,
     },
   };
 }

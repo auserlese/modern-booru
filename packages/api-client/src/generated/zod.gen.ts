@@ -363,7 +363,8 @@ export const zSimilarPostsDtoOutput = z.object({
             pageUrl: z.string(),
             duration: z.number().gte(0).nullable(),
             video: z.object({
-                mimeType: z.enum(['video/mp4', 'video/webm'])
+                mimeType: z.enum(['video/mp4', 'video/webm']),
+                url: z.string()
             }).nullable(),
             blacklistedBy: z.string().nullable(),
             renditions: z.object({
@@ -377,21 +378,11 @@ export const zSimilarPostsDtoOutput = z.object({
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
                 })).min(1),
-                displayAvif: z.array(z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
                 poster: z.array(z.object({
                     url: z.string(),
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
-                placeholder: z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })
+                })).min(1).nullable()
             })
         }),
         shared: z.int().gte(0).lte(9007199254740991)
@@ -442,7 +433,8 @@ export const zMoreFromArtistDtoOutput = z.object({
         pageUrl: z.string(),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         renditions: z.object({
@@ -456,21 +448,11 @@ export const zMoreFromArtistDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
-            displayAvif: z.array(z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })
+            })).min(1).nullable()
         })
     }))
 });
@@ -535,7 +517,8 @@ export const zShowcaseDtoOutput = z.object({
         pageUrl: z.string(),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         renditions: z.object({
@@ -549,21 +532,11 @@ export const zShowcaseDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
-            displayAvif: z.array(z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })
+            })).min(1).nullable()
         })
     }))
 });
@@ -610,7 +583,8 @@ export const zPostDtoOutput = z.object({
     pageUrl: z.string(),
     duration: z.number().gte(0).nullable(),
     video: z.object({
-        mimeType: z.enum(['video/mp4', 'video/webm'])
+        mimeType: z.enum(['video/mp4', 'video/webm']),
+        url: z.string()
     }).nullable(),
     blacklistedBy: z.string().nullable(),
     renditions: z.object({
@@ -624,21 +598,11 @@ export const zPostDtoOutput = z.object({
             width: z.int().gt(0).lte(9007199254740991),
             height: z.int().gt(0).lte(9007199254740991)
         })).min(1),
-        displayAvif: z.array(z.object({
-            url: z.string(),
-            width: z.int().gt(0).lte(9007199254740991),
-            height: z.int().gt(0).lte(9007199254740991)
-        })).min(1).nullable(),
         poster: z.array(z.object({
             url: z.string(),
             width: z.int().gt(0).lte(9007199254740991),
             height: z.int().gt(0).lte(9007199254740991)
-        })).min(1).nullable(),
-        placeholder: z.object({
-            url: z.string(),
-            width: z.int().gt(0).lte(9007199254740991),
-            height: z.int().gt(0).lte(9007199254740991)
-        })
+        })).min(1).nullable()
     })
 });
 
@@ -702,7 +666,8 @@ export const zPoolPageDtoOutput = z.object({
             pageUrl: z.string(),
             duration: z.number().gte(0).nullable(),
             video: z.object({
-                mimeType: z.enum(['video/mp4', 'video/webm'])
+                mimeType: z.enum(['video/mp4', 'video/webm']),
+                url: z.string()
             }).nullable(),
             blacklistedBy: z.string().nullable(),
             renditions: z.object({
@@ -716,21 +681,11 @@ export const zPoolPageDtoOutput = z.object({
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
                 })).min(1),
-                displayAvif: z.array(z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
                 poster: z.array(z.object({
                     url: z.string(),
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
-                placeholder: z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })
+                })).min(1).nullable()
             })
         }).nullable()
     })),
@@ -796,7 +751,8 @@ export const zPoolDtoOutput = z.object({
         pageUrl: z.string(),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         renditions: z.object({
@@ -810,21 +766,11 @@ export const zPoolDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
-            displayAvif: z.array(z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })
+            })).min(1).nullable()
         })
     }).nullable()
 });
@@ -872,7 +818,8 @@ export const zPoolPostsDtoOutput = z.object({
         pageUrl: z.string(),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         renditions: z.object({
@@ -886,21 +833,11 @@ export const zPoolPostsDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
-            displayAvif: z.array(z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })
+            })).min(1).nullable()
         })
     })),
     nextCursor: z.string().nullable(),
@@ -963,7 +900,8 @@ export const zPoolPostsDtoOutput = z.object({
             pageUrl: z.string(),
             duration: z.number().gte(0).nullable(),
             video: z.object({
-                mimeType: z.enum(['video/mp4', 'video/webm'])
+                mimeType: z.enum(['video/mp4', 'video/webm']),
+                url: z.string()
             }).nullable(),
             blacklistedBy: z.string().nullable(),
             renditions: z.object({
@@ -977,21 +915,11 @@ export const zPoolPostsDtoOutput = z.object({
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
                 })).min(1),
-                displayAvif: z.array(z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
                 poster: z.array(z.object({
                     url: z.string(),
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
-                placeholder: z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })
+                })).min(1).nullable()
             })
         }).nullable()
     }),
@@ -1502,7 +1430,8 @@ export const zCollectionItemPageDtoOutput = z.object({
             pageUrl: z.string(),
             duration: z.number().gte(0).nullable(),
             video: z.object({
-                mimeType: z.enum(['video/mp4', 'video/webm'])
+                mimeType: z.enum(['video/mp4', 'video/webm']),
+                url: z.string()
             }).nullable(),
             blacklistedBy: z.string().nullable(),
             renditions: z.object({
@@ -1516,21 +1445,11 @@ export const zCollectionItemPageDtoOutput = z.object({
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
                 })).min(1),
-                displayAvif: z.array(z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
                 poster: z.array(z.object({
                     url: z.string(),
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
-                placeholder: z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })
+                })).min(1).nullable()
             })
         }),
         sync: z.object({
@@ -1635,7 +1554,8 @@ export const zCollectionItemDtoOutput = z.object({
         pageUrl: z.string(),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         renditions: z.object({
@@ -1649,21 +1569,11 @@ export const zCollectionItemDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
-            displayAvif: z.array(z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })
+            })).min(1).nullable()
         })
     }),
     sync: z.object({
@@ -1818,7 +1728,8 @@ export const zPostDetailDtoOutput = z.object({
         pageUrl: z.string(),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         renditions: z.object({
@@ -1832,21 +1743,11 @@ export const zPostDetailDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1),
-            displayAvif: z.array(z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
             poster: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
-            })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            })
+            })).min(1).nullable()
         })
     }),
     capabilities: z.array(z.enum([
@@ -1984,7 +1885,8 @@ export const zPostPageDtoOutput = z.object({
         ]),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         artist: z.string().nullable(),
@@ -2001,11 +1903,6 @@ export const zPostPageDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            }),
             animated: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
@@ -2158,7 +2055,8 @@ export const zFeedPageDtoOutput = z.object({
             pageUrl: z.string(),
             duration: z.number().gte(0).nullable(),
             video: z.object({
-                mimeType: z.enum(['video/mp4', 'video/webm'])
+                mimeType: z.enum(['video/mp4', 'video/webm']),
+                url: z.string()
             }).nullable(),
             blacklistedBy: z.string().nullable(),
             renditions: z.object({
@@ -2172,21 +2070,11 @@ export const zFeedPageDtoOutput = z.object({
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
                 })).min(1),
-                displayAvif: z.array(z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
                 poster: z.array(z.object({
                     url: z.string(),
                     width: z.int().gt(0).lte(9007199254740991),
                     height: z.int().gt(0).lte(9007199254740991)
-                })).min(1).nullable(),
-                placeholder: z.object({
-                    url: z.string(),
-                    width: z.int().gt(0).lte(9007199254740991),
-                    height: z.int().gt(0).lte(9007199254740991)
-                })
+                })).min(1).nullable()
             })
         }),
         new: z.boolean()
@@ -2245,7 +2133,8 @@ export const zForYouPageDtoOutput = z.object({
         ]),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         artist: z.string().nullable(),
@@ -2262,11 +2151,6 @@ export const zForYouPageDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            }),
             animated: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
@@ -2478,7 +2362,8 @@ export const zTasteProfileDtoOutput = z.object({
         ]),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         artist: z.string().nullable(),
@@ -2495,11 +2380,6 @@ export const zTasteProfileDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            }),
             animated: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
@@ -2548,7 +2428,8 @@ export const zTastePostsDtoOutput = z.object({
         ]),
         duration: z.number().gte(0).nullable(),
         video: z.object({
-            mimeType: z.enum(['video/mp4', 'video/webm'])
+            mimeType: z.enum(['video/mp4', 'video/webm']),
+            url: z.string()
         }).nullable(),
         blacklistedBy: z.string().nullable(),
         artist: z.string().nullable(),
@@ -2565,11 +2446,6 @@ export const zTastePostsDtoOutput = z.object({
                 width: z.int().gt(0).lte(9007199254740991),
                 height: z.int().gt(0).lte(9007199254740991)
             })).min(1).nullable(),
-            placeholder: z.object({
-                url: z.string(),
-                width: z.int().gt(0).lte(9007199254740991),
-                height: z.int().gt(0).lte(9007199254740991)
-            }),
             animated: z.array(z.object({
                 url: z.string(),
                 width: z.int().gt(0).lte(9007199254740991),
@@ -3068,13 +2944,9 @@ export const zStartHistoryImportPath = z.object({
 
 export const zStartHistoryImportResponse = zHistoryStatusDtoOutput;
 
-export const zStreamVideoPath = z.object({
-    id: z.string()
-});
-
-export const zLoadOriginPath = z.object({
+export const zRelayMediaPath = z.object({
     source: z.string(),
-    sig: z.string(),
+    signature: z.string(),
     target: z.string()
 });
 

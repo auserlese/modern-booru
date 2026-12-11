@@ -363,7 +363,7 @@ describe("GET /posts for an Account", () => {
     const web = await account(await boot());
     const item = await card(web);
 
-    expect(Object.keys(item?.renditions ?? {}).toSorted()).toEqual(["animated", "placeholder", "poster", "thumb"]);
+    expect(Object.keys(item?.renditions ?? {}).toSorted()).toEqual(["animated", "poster", "thumb"]);
     expect(item).not.toHaveProperty("pageUrl");
     expect(item).not.toHaveProperty("createdAt");
     expect(item).not.toHaveProperty("tags");

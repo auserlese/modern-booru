@@ -1,16 +1,17 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { sourceIdSchema } from "@unibooru/schemas";
+import { type SourceId, sourceIdSchema, sourceMedia } from "@unibooru/schemas";
+
 
 import type { Viewer } from "../auth/viewer";
-import type { Env } from "../config/env";
-import { ENV } from "../config/tokens";
 import { SourceError } from "../sources/errors";
 import { extensionOf } from "../sources/shared/helpers";
 import { SourcesService } from "../sources/sources.service";
 import type { MediaFetcher } from "./media-fetcher";
-import { decodeTarget, verifyOrigin } from "./origin-signature";
 import { resolveRange } from "./range";
+import { decodeTarget, verifyRelay } from "./relay-signature";
 import { MEDIA_FETCHER } from "./tokens";
+import { ENV } from "../config/tokens";
+import type { Env } from "../config/env";
 import { inSeconds, TIME_UNIT } from "../platform/duration";
 
 /** A reply the controller writes as is. `body` is null for HEAD and for errors that carry no payload. */
@@ -20,8 +21,8 @@ export type MediaReply = {
   body: ReadableStream<Uint8Array> | null;
 };
 
+const IMAGE_CACHE = `private, max-age=${inSeconds(1, TIME_UNIT.WEEK)}, immutable`;
 const VIDEO_CACHE = `private, max-age=${inSeconds(1, TIME_UNIT.DAY)}`;
-const ORIGIN_CACHE = `public, max-age=${inSeconds(1, TIME_UNIT.WEEK)}`;
 
 export type MediaRequest = { method: "GET" | "HEAD"; signal: AbortSignal };
 
@@ -30,11 +31,11 @@ export class MediaService {
   constructor(
     @Inject(SourcesService) private readonly sources: SourcesService,
     @Inject(MEDIA_FETCHER) private readonly fetcher: MediaFetcher,
-    @Inject(ENV) private readonly env: Pick<Env, "IMAGOR_SECRET">
+    @Inject(ENV) private readonly env: Pick<Env, "AUTH_SECRET">
   ) {}
 
   /**
-   * A Post's original video. The upstream URL comes from the adapter by PostId, never from the client. The
+   * A Post's original video, for its download. The upstream URL comes from the adapter by PostId, never from the client. The
    * range is resolved here against the size the Source reported, then asked of the CDN as an exact range.
    */
   async video(
@@ -130,13 +131,61 @@ export class MediaService {
       throw new SourceError("not_found", "This post has no file to download.");
     }
 
-    const range = rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader.trim()) && rangeHeader.trim() !== "bytes=-" ? rangeHeader.trim() : undefined;
-    const upstream = await this.fetcher.open(post.source, original.url, {
+    const upstream = await this.open(post.source, original.url, rangeHeader, request);
+
+    return this.passthrough(upstream, request, {
+      "content-disposition": attachment(original.url, "jpg"),
+      "cache-control": VIDEO_CACHE,
+    });
+  }
+
+  /**
+   * One file of a Source whose CDN refuses the browser (`sourceMedia[source].relay`). The address carries the upstream
+   * URL and our signature over it, so nothing is looked up: the signature, then the Source's media hosts (in the
+   * fetcher), decide what is fetched. A video is the same file with a range, so it takes the same road.
+   */
+  async relay(
+    sourceParam: string,
+    signature: string,
+    target: string,
+    rangeHeader: string | undefined,
+    request: MediaRequest
+  ): Promise<MediaReply> {
+    const parsed = sourceIdSchema.safeParse(sourceParam);
+    const url = decodeTarget(target);
+
+    if (!parsed.success || !sourceMedia[parsed.data].relay) {
+      throw new SourceError("not_found", "This Source's files are not relayed.");
+    }
+
+    if (url === null || !verifyRelay(this.env.AUTH_SECRET, parsed.data, url, signature)) {
+      throw new SourceError("forbidden", "This address was not made by this server.");
+    }
+
+    const upstream = await this.open(parsed.data, url, rangeHeader, request);
+
+    return this.passthrough(upstream, request, { "cache-control": IMAGE_CACHE });
+  }
+
+  private open(source: SourceId, url: string, rangeHeader: string | undefined, request: MediaRequest) {
+    const range =
+      rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader.trim()) && rangeHeader.trim() !== "bytes="
+        ? rangeHeader.trim()
+        : undefined;
+
+    return this.fetcher.open(source, url, {
       method: request.method,
       signal: request.signal,
       ...(range ? { range } : {}),
     });
+  }
 
+  /** The CDN's answer (200, 206 or 416) with its own length headers; anything else is an error. */
+  private async passthrough(
+    upstream: Awaited<ReturnType<MediaFetcher["open"]>>,
+    request: MediaRequest,
+    headers: Record<string, string>
+  ): Promise<MediaReply> {
     const { status } = upstream;
 
     if (status !== 200 && status !== 206 && status !== 416) {
@@ -155,53 +204,13 @@ export class MediaService {
       status,
       headers: {
         "content-type": type.startsWith("image/") || type.startsWith("video/") ? type : "application/octet-stream",
-        "content-disposition": attachment(original.url, "jpg"),
         "accept-ranges": "bytes",
-        "cache-control": VIDEO_CACHE,
         "x-content-type-options": "nosniff",
+        ...headers,
         ...copy("content-length"),
         ...copy("content-range"),
       },
       body: request.method === "HEAD" || status === 416 ? null : upstream.body,
-    };
-  }
-
-  /** An original image for imagor. Only URLs we signed, on hosts the Source's policy lists. */
-  async origin(
-    source: string,
-    sig: string,
-    target: string,
-    { method, signal }: MediaRequest
-  ): Promise<MediaReply> {
-    const parsedSource = sourceIdSchema.safeParse(source);
-    const url = decodeTarget(target);
-
-    if (!parsedSource.success) {
-      throw new SourceError("unknown_source", `Unknown source: ${source}`);
-    }
-
-    if (url === null || !verifyOrigin(this.env.IMAGOR_SECRET, parsedSource.data, url, sig)) {
-      throw new SourceError("forbidden", "This route is for the image renderer only.");
-    }
-
-    const upstream = await this.fetcher.open(parsedSource.data, url, { method, signal });
-    const type = upstream.headers.get("content-type") ?? "";
-
-    if (!upstream.ok || !type.startsWith("image/")) {
-      await upstream.body?.cancel();
-      throw new SourceError("upstream_unavailable", `The Source answered ${upstream.status}.`);
-    }
-
-    const length = upstream.headers.get("content-length");
-
-    return {
-      status: 200,
-      headers: {
-        "content-type": type,
-        "cache-control": ORIGIN_CACHE,
-        ...(length ? { "content-length": length } : {}),
-      },
-      body: upstream.body,
     };
   }
 

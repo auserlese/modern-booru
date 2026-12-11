@@ -14,7 +14,7 @@ Verdicts: had (already there, kept), added, skipped (reason given).
 | Context in jobs | none | added | `nestjs-cls` holds the id; write-back and follow jobs carry `requestId`, the worker re-enters it, its lines log `reqId` |
 | Upstream calls | none | added | One debug line per call (source, host, method, status, ms; no URL) and the same event feeds metrics |
 | Error answers | Nest defaults plus `SourceErrorFilter` | added | One global filter, `application/problem+json`, request id, validation `errors`; 5xx never carries its own message in production; 5xx logged at error with stack, 4xx at info without |
-| Health | `GET /health`, always 200, Postgres and Redis | added | `@nestjs/terminus`: `/health/live` and `/health/ready` (Postgres, Redis, imagor in production, queues). `/health` unchanged (the web panel) |
+| Health | `GET /health`, always 200, Postgres and Redis | added | `@nestjs/terminus`: `/health/live` and `/health/ready` (Postgres, Redis, imagor in production, for the storyboard sprites, queues). `/health` unchanged (the web panel) |
 | Graceful shutdown | `enableShutdownHooks` (exit 143, keep-alive held the listener) | fixed | SIGTERM closes the listener, finishes requests in flight, closes workers, Redis, pool, exits 0; a deadline exits 1; answers sent while closing carry `Connection: close` |
 | Security headers | none | added | `@fastify/helmet` for JSON (CSP `default-src 'none'`, `frame-ancestors 'none'`, `nosniff`, no HSTS: nginx owns it) |
 | CORS | `enableCors({ origin: CORS_ORIGINS })` | kept, tested | Empty list sends no CORS header; a listed origin is echoed, nothing else. One origin in production, so none is needed |

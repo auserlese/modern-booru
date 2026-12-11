@@ -113,8 +113,11 @@ Backend-enforced: restricts every Query to the general rating (`g`) unless the A
 
 ### Media
 
+**Relay**:
+The API's signed address (`/api/media/relay/<source>/<signature>/<target>`) for a Source's file when its CDN refuses a browser (Gelbooru), streamed with Range. Only the API makes the address; it looks up no Post.
+
 **Rendition**:
-A resized image served through imagor under a signed URL. Videos are streamed through the API with range requests instead.
+One of a Post's own files on its Source's CDN at its real size: URL, width and height, listed ascending as `thumb`, `display` and `poster`. Nothing is resized by us, and the browser loads it from the CDN directly (ADR 0017). A video Post carries its file's URL instead and plays it from there.
 
 **Storyboard**:
-One sprite image of evenly spaced frames of a video, built once by the API and kept in our own S3 store, served through imagor like a Rendition. The seek bar shows the frame under the pointer from it. It is `pending` while it builds and `unavailable` when it cannot be, and the player then falls back to a live preview.
+One sprite image of evenly spaced frames of a video, built once by the API and kept in our own S3 store, served through imagor under a signed URL. The seek bar shows the frame under the pointer from it. It is `pending` while it builds and `unavailable` when it cannot be, and the player then falls back to a live preview.

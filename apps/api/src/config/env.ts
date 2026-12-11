@@ -56,16 +56,14 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
   CORS_ORIGINS: csv,
-  /** HMAC secret shared with imagor; signs every Rendition URL (ADR 0007). */
+  /** HMAC secret shared with imagor; signs the storyboard sprite URLs. */
   IMAGOR_SECRET: z.string().min(16),
-  /** Where the browser reaches imagor. A path keeps the browser on our origin (the web dev server proxies it). */
+  /** Where the browser reaches imagor, which serves storyboard sprites. A path keeps the browser on our origin (the web dev server proxies it). */
   IMAGOR_PUBLIC_BASE_URL: z.string().min(1).default("/img"),
-  /** Sources whose media imagor must fetch through our origin route instead of the Source's CDN (ADR 0007). */
-  MEDIA_ORIGIN_SOURCES: csv,
   /** Development and tests only: extra hosts (`host:port`) media may be fetched from, over plain http. Leave empty in production. */
+  /** Where the browser reaches the media relay, for the Sources whose CDN will not serve a browser (`sourceMedia`). */
+  MEDIA_RELAY_BASE_URL: z.string().min(1).default("/api/media/relay"),
   MEDIA_EXTRA_HOSTS: csv,
-  /** Base URL, as imagor sees it, of the internal origin route. */
-  MEDIA_ORIGIN_BASE_URL: z.string().min(1).default("http://host.docker.internal:3000/media/origin"),
   /** Verified Accounts with one of these addresses become owner on their next request, but only while the instance has no owner. */
   ADMIN_EMAILS: csv.transform((emails) => emails.map((email) => email.toLowerCase())),
   /** Signs and encrypts Better Auth's tokens (ADR 0004). Generate with `openssl rand -base64 32`. */

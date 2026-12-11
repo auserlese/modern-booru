@@ -17,7 +17,7 @@ export const safeRatings: readonly Rating[] = ["g"];
 export const mediaKindSchema = z.enum(["image", "gif", "video"]);
 export type MediaKind = z.infer<typeof mediaKindSchema>;
 
-/** One resized image under a signed URL (a Rendition). `srcset` is built from a list of these. */
+/** One of the Source's own files, with its real size (a Rendition). `srcset` is built from a list of these. */
 export const renditionSchema = z.object({
   url: z.string(),
   width: z.number().int().positive(),
@@ -48,21 +48,17 @@ export const postSchema = z.object({
   pageUrl: z.string(),
   /** Seconds. Only videos have one, and only when the Source says. */
   duration: z.number().nonnegative().nullable(),
-  /** Present for videos: stream the original from `GET /media/video/:id`, with range requests. */
-  video: z.object({ mimeType: videoMimeTypeSchema }).nullable(),
+  /** Present for videos: the original file on the Source's CDN, which the browser plays directly. */
+  video: z.object({ mimeType: videoMimeTypeSchema, url: z.string() }).nullable(),
   /** The Blacklist entry this Post matches for the asking Account, or null. Set when the Account's mode is blur, or when it opens a Post it would hide. */
   blacklistedBy: z.string().nullable(),
   renditions: z.object({
-    /** Small, aspect-preserving stills; for the grid. Ascending width. */
+    /** The Source's own small stills, aspect preserved; for the grid. Ascending width. */
     thumb: z.array(renditionSchema).min(1),
     /** Large; for the detail view. Ascending width. A gif's are animated; a video's are its poster. */
     display: z.array(renditionSchema).min(1),
-    /** The same stills as `display` in AVIF, for browsers that take it. Null for gifs and videos, which cannot be AVIF stills of themselves. */
-    displayAvif: z.array(renditionSchema).min(1).nullable(),
     /** A still of a gif or a video, for before it plays or when motion is reduced. Null for images. */
     poster: z.array(renditionSchema).min(1).nullable(),
-    /** A tiny blurred stand-in, shown while the real image loads. */
-    placeholder: renditionSchema,
   }),
 });
 export type Post = z.infer<typeof postSchema>;
@@ -86,7 +82,7 @@ export const postCardSchema = postSchema
     character: z.string().nullable(),
     /** The names of every tag, for a visitor only: their Blacklist lives in the browser and matches on them. Null for an Account, whose Blacklist the API applies. */
     tagNames: z.array(z.string()).nullable(),
-    renditions: postSchema.shape.renditions.pick({ thumb: true, poster: true, placeholder: true }).extend({
+    renditions: postSchema.shape.renditions.pick({ thumb: true, poster: true }).extend({
       /** A gif's moving rendition, shown while the pointer is over its tile. Null for everything else. */
       animated: postSchema.shape.renditions.shape.display.nullable(),
     }),

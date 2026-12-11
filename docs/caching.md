@@ -1,8 +1,8 @@
 # Caching
 
-What is cached, where, for how long, and how to measure it. Two surfaces: the requests the API makes to a Source (ADR 0002, ADR 0003) and the images (ADR 0007).
+What is cached, where, for how long, and how to measure it. Two surfaces: the requests the API makes to a Source (ADR 0002, ADR 0003) and the media (ADR 0017: Source media loads from each Source's CDN, so its caching is the CDN's and the browser's; ours is the relay and the storyboard sprites).
 
-The results below were measured with `prove:cache`, `prove:media-cache` and `prove:media`, one-off scripts since removed; see git history before the removal to rerun them.
+The results below were measured with `prove:cache`, `prove:media-cache` and `prove:media`, one-off scripts since removed; see git history before the removal to rerun them. The imagor rows and `prove:media-cache` numbers describe the Renditions of ADR 0007, which ADR 0017 retired for Source media; they are kept as history, and still hold for storyboard sprites.
 
 ## Upstream requests
 
@@ -39,16 +39,16 @@ Verdicts: ok (already right), fixed (gap closed on this branch), open (left, rea
 | Global per-Source ceiling before the call | applied | correct | `upstream-client.test.ts` | ok |
 | Write invalidation | favorite, vote, comment drop what they changed | none | `writeback.e2e.test.ts` | fixed |
 | API response headers | `Cache-Control`, `ETag`, `Vary` on reads, private vs public correct | none; nginx forced `no-store` on all `/api` | `prove:cache`: `private, no-cache`, `Vary: Cookie`, weak ETag, `If-None-Match` -> 304 | fixed |
-| imagor result cache | persistent, expiring | volume, 168 h dev, 720 h prod, pruned | compose files | ok |
-| Original reused across Renditions | a second size does not refetch | one Source fetch per Rendition | `prove:media-cache`: 10 Renditions of 5 originals -> 10 fetches before, 5 after | fixed (`imagor-storage` volume) |
-| Rendition URL stability | deterministic, relative | correct | `prove:media-cache`: identical across 3 requests, other cookie and language; `/img/...`, no query string | ok |
-| Rendition browser headers | long max-age, validators | 168 h, ETag and Last-Modified present, no `Vary` | `prove:media-cache` | ok, max-age now `IMAGOR_BROWSER_CACHE_HOURS` |
+| imagor result cache | persistent, expiring | volume, 168 h dev, 720 h prod, pruned; holds storyboard sprites only | compose files | ok |
+| Source media | loaded from the Source's CDN | no copy of ours, so no cache to warm or prune; the browser and the CDN's edge cache it | `.scratch/image-delivery-perf/summary-ab.md` | ok |
+| Sprite URL stability | deterministic, relative | correct | `prove:media-cache`: identical across 3 requests, other cookie and language; `/img/...`, no query string | ok |
+| Sprite browser headers | long max-age, validators | 168 h, ETag and Last-Modified present, no `Vary` | `prove:media-cache` | ok, max-age is `IMAGOR_BROWSER_CACHE_HOURS` |
 | `Vary` fragmentation | none | none: the format is in the signed path, `IMAGOR_AUTO_WEBP` is off | same | ok |
 | nginx `/img` | no stripped headers | no stripping | `prove:media-cache`: Cache-Control, Content-Type, Vary, Content-Length equal to imagor direct | ok |
-| nginx `proxy_cache` for `/img` | decide | none | imagor already answers a repeat from its result file in about 1 ms; a second copy would need a writable volume on a read-only container | ok, not added |
-| Video Range | 206, `Accept-Ranges`, cacheable | correct | `prove:media-cache`: `bytes=0-99` -> 206, 100 bytes, `Content-Range`, `private, max-age=86400`, same through nginx | ok (nginx used to cut it to 300 s) |
-| Origin route and allowlist | allowlist intact | intact | `policy.test.ts`, `origin-signature.test.ts`, `prove:media` | ok |
-| Frontend | no cache busting, small fixed ladder | thumb 720 cap, display 1280 and 1920, poster 720, placeholder 24 | `imagor.ts`, `srcset.ts`; the browser picks one candidate per `sizes` | ok |
+| nginx `proxy_cache` for `/img` | decide | none | imagor answers a repeat from its result file in about 1 ms; a second copy would need a writable volume on a read-only container | ok, not added |
+| Media relay (`/api/media/relay/*`, Gelbooru) | Range, HEAD, private | 206 with `Content-Range`; `private, max-age=604800, immutable` for images, `private, max-age=86400` for video; nginx relays the API's header and adds none | `media.e2e.test.ts` | ok |
+| Download Range | 206, `Accept-Ranges`, private | correct through nginx (nginx used to cut it to 300 s) | `prove:media-cache` | ok |
+| Frontend | no cache busting, small fixed ladder | none: a tile or a post picks among the Source's own files by width (`srcset.ts`) | `srcset.ts` | ok |
 
 ## Measurements
 
@@ -61,7 +61,9 @@ Verdicts: ok (already right), fixed (gap closed on this branch), open (left, rea
 - 5 requests while the Source answers `429` with `Retry-After: 30`: 1 upstream call; callers get 429 with the remaining wait.
 - Comments: 2 reads, 1 upstream call; after posting one the writer's list is read again and shows it.
 
-`prove:media-cache` (shipped compose imagor, fresh volumes, 300 ms between Renditions):
+Direct against imagor (`.scratch/image-delivery-perf/summary-ab.md`, ADR 0017): per thumb 56 ms direct, 433 ms imagor cold, 52 ms imagor already rendered; grid first screen 1.10 s, 1.83 s, 1.03 s.
+
+`prove:media-cache` (shipped compose imagor, fresh volumes), history of the retired Renditions and still true of sprites:
 
 - 10 Renditions of 5 distinct originals: the Source served 10 files without the original store, 5 with it. Repeating all 10: 0 more.
 - Repeat of a Rendition: about 1 ms from imagor's result file (cold: 4 to 150 ms with the original on disk).
@@ -71,16 +73,11 @@ Verdicts: ok (already right), fixed (gap closed on this branch), open (left, rea
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `IMAGOR_ORIGINAL_MAX_AGE_HOURS` | 24 | how long imagor keeps an original it fetched; `imagor-prune` frees the disk every six hours |
-| `IMAGOR_BROWSER_CACHE_HOURS` | 168 dev, 720 prod | `max-age` of a Rendition |
-| `IMAGOR_RESULT_MAX_AGE_HOURS` | 720 (prod) | result cache age, existing |
-
-Disk budget: `imagor-storage` holds one day of the originals you opened, typically a few hundred megabytes to a few gigabytes. Lower `IMAGOR_ORIGINAL_MAX_AGE_HOURS` if it grows.
+| `IMAGOR_BROWSER_CACHE_HOURS` | 168 dev, 720 prod | `max-age` of a storyboard sprite |
+| `IMAGOR_RESULT_MAX_AGE_HOURS` | 720 (prod) | sprite result cache age; `imagor-prune` frees the disk every six hours |
 
 ## Known limits
 
 - Single flight is per API process. Two API instances can each make one call for the same miss; the Redis rate limiter still bounds the total.
 - The 429 backoff is per API process too.
-- imagor saves an original after it has answered, so two Renditions of a Post requested within the same few hundred milliseconds both fetch it. A grid asks for one width per Post, so this costs little. Fully closing it needs an origin cache in the API (the origin route today only relays).
-- The origin route (`MEDIA_ORIGIN_SOURCES`) does not forward validators; imagor does not send conditional requests, and the stored original already covers the reuse.
 - Browser `no-cache` on viewer-dependent reads costs a revalidation per use. A `max-age` there would show a stale list after Safe mode or the Blacklist changes.

@@ -19,7 +19,6 @@ export function toCard(post: Post, mine: PostCardMine | null): PostCard {
     renditions: {
       thumb: renditions.thumb,
       poster: renditions.poster,
-      placeholder: renditions.placeholder,
       animated: post.kind === "gif" ? renditions.display : null,
     },
     mine,

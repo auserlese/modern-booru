@@ -24,7 +24,7 @@ A mix of three claims, led by the first:
 
 ## Operating Context
 
-Served by a self-hostable stack (API, Postgres, Redis, imagor for media, S3 for storyboards). Media is proxied through the instance's own origin. Users sign in with an Account, then bring a per-Source key, either ephemeral for the session or saved encrypted. Favorites and votes are saved locally first and pushed to the Source in the background when a key and the Capability exist.
+Served by a self-hostable stack (API, Postgres, Redis, imagor and S3 for storyboard sprites). Media loads from each Source's CDN (Gelbooru's through the instance's signed relay), so a Source sees the visitor's address. Users sign in with an Account, then bring a per-Source key, either ephemeral for the session or saved encrypted. Favorites and votes are saved locally first and pushed to the Source in the background when a key and the Capability exist.
 
 ## Capabilities and Constraints
 

@@ -11,14 +11,14 @@ import { VideoPlayer } from "./VideoPlayer";
 const TINY_WEBP = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
 
 test("PostImage keeps a preview visible while a new target rendition is loading", async () => {
-  const placeholder = { url: TINY_WEBP, width: 24, height: 16 };
   const thumb = [{ url: TINY_WEBP, width: 720, height: 480 }];
 
   const view = await render(
     <PostImage
       alt="Sample artwork"
       renditions={thumb}
-      placeholder={placeholder}
+      postId="danbooru:1"
+      source="danbooru"
       rating="g"
       sizes="800px"
       eager
@@ -36,7 +36,8 @@ test("PostImage keeps a preview visible while a new target rendition is loading"
       alt="Sample artwork"
       renditions={[{ url: "/img/never-resolves-display.webp", width: 1920, height: 1280 }]}
       preview={{ url: "/img/never-resolves-sample.webp", width: 850, height: 567 }}
-      placeholder={placeholder}
+      postId="danbooru:1"
+      source="danbooru"
       rating="g"
       sizes="800px"
       eager
@@ -47,7 +48,7 @@ test("PostImage keeps a preview visible while a new target rendition is loading"
     .poll(() => {
       const imgs = [...view.container.querySelectorAll("img")];
       const settledLayer = imgs.find(
-        (img) => img.getAttribute("src") === TINY_WEBP && !img.className.includes("blur-xl")
+        (img) => img.getAttribute("src") === TINY_WEBP && img.getAttribute("aria-hidden") === "true"
       );
       const previewLayer = imgs.find(
         (img) => img.getAttribute("src") === "/img/never-resolves-sample.webp"
@@ -76,14 +77,12 @@ test("VideoPlayer does not mount a second video element when hovering the seek b
     originUrl: null,
     pageUrl: "https://danbooru.donmai.us/posts/42",
     duration: 12,
-    video: { mimeType: "video/mp4" },
+    video: { mimeType: "video/mp4", url: TINY_WEBP },
     blacklistedBy: null,
     renditions: {
       thumb: [{ url: TINY_WEBP, width: 340, height: 191 }],
       display: [{ url: TINY_WEBP, width: 720, height: 405 }],
-      displayAvif: null,
       poster: [{ url: TINY_WEBP, width: 720, height: 405 }],
-      placeholder: { url: TINY_WEBP, width: 24, height: 14 },
     },
   };
 

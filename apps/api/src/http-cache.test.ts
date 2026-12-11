@@ -13,7 +13,7 @@ async function server() {
   app.get("/sources", () => ({ items: [] }));
   app.post("/posts", () => ({ ok: true }));
   app.get("/pools/:id", (_request, reply) => reply.code(404).send({ code: "not_found" }));
-  app.get("/media/video/:id", (_request, reply) => reply.header("cache-control", "private, max-age=60").send("x"));
+  app.get("/media/relay/:target", (_request, reply) => reply.header("cache-control", "private, max-age=60").send("x"));
   await app.ready();
 
   return app;
@@ -72,7 +72,7 @@ describe("registerHttpCache", () => {
     expect((await app.inject({ method: "GET", url: "/pools/danbooru:1" })).headers["cache-control"]).toBeUndefined();
     expect((await app.inject({ method: "POST", url: "/posts" })).headers["cache-control"]).toBeUndefined();
     expect((await app.inject({ method: "GET", url: "/posts/danbooru:1/comments" })).headers.etag).toBeUndefined();
-    expect((await app.inject({ method: "GET", url: "/media/video/danbooru:1" })).headers["cache-control"]).toBe("private, max-age=60");
+    expect((await app.inject({ method: "GET", url: "/media/relay/x" })).headers["cache-control"]).toBe("private, max-age=60");
   });
 });
 

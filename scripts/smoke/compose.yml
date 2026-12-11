@@ -1,5 +1,5 @@
 # Test-only additions to docker-compose.prod.yml, used by scripts/smoke-prod.mjs. Never part of a real deployment:
-# an SMTP sink instead of a real mail server, and a way for the API and imagor to reach a fake upstream on the host.
+# an SMTP sink instead of a real mail server, and a way for the API to reach a fake upstream on the host.
 services:
   mailpit:
     image: axllent/mailpit:v1.34.0
@@ -19,6 +19,3 @@ services:
       mailpit:
         condition: service_healthy
 
-  imagor:
-    extra_hosts:
-      - "host.docker.internal:host-gateway"

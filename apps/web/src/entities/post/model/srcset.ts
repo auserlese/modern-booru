@@ -1,6 +1,6 @@
 import type { Post, Rendition } from "~/shared/api";
 
-/** Matches the smallest width in DISPLAY_WIDTHS on the API (`apps/api/src/sources/imagor.ts`). */
+/** The display width below which a sample is a fast preview, not a rendition worth showing on its own. */
 const DISPLAY_CUT_MIN = 1280;
 
 export function srcSetOf(renditions: readonly Rendition[]): string {

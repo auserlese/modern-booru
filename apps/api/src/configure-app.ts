@@ -11,7 +11,7 @@ import { registerPlatform } from "./platform/register-platform";
 import { parseTrustProxy } from "./platform/security/trust-proxy";
 
 /**
- * The origin route carries a whole upstream URL, base64 encoded, as one path segment; Fastify's default 100 characters answers 414 to real CDN URLs.
+ * The media relay carries a whole upstream URL, base64 encoded, as one path segment; Fastify's default 100 characters answers 414 to real CDN URLs.
  * The request id is the caller's `X-Request-Id` when it is well formed, else a UUID (the logger and the CLS context use the same one).
  */
 export const createAdapter = (env: Pick<Env, "TRUST_PROXY" | "BODY_LIMIT_BYTES">) =>

@@ -4,14 +4,13 @@ import type { Storyboard } from "@unibooru/schemas";
 import type { Viewer } from "../auth/viewer";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
-import type { RenditionUrlBuilder } from "../sources/imagor";
 import { SourcesService } from "../sources/sources.service";
-import { RENDITION_URLS } from "../sources/tokens";
 import { spriteSize } from "./layout";
 import type { StoryboardQueue } from "./queue";
 import { storyboardState, storyboardTarget } from "./state";
+import type { SpriteUrlSigner } from "./sprite-url";
 import type { StoryboardStore } from "./store";
-import { STORYBOARD_QUEUE, STORYBOARD_STORE } from "./tokens";
+import { SPRITE_URLS, STORYBOARD_QUEUE, STORYBOARD_STORE } from "./tokens";
 
 @Injectable()
 export class StoryboardService {
@@ -19,7 +18,7 @@ export class StoryboardService {
     @Inject(SourcesService) private readonly sources: SourcesService,
     @Inject(STORYBOARD_STORE) private readonly store: StoryboardStore | null,
     @Inject(STORYBOARD_QUEUE) private readonly queue: StoryboardQueue,
-    @Inject(RENDITION_URLS) private readonly urls: RenditionUrlBuilder,
+    @Inject(SPRITE_URLS) private readonly urls: SpriteUrlSigner,
     @Inject(ENV) private readonly env: Pick<Env, "STORYBOARD_MAX_BYTES">
   ) {}
 

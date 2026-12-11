@@ -7,7 +7,7 @@
 // stack is not touched), runs the real StoryboardBuilder (MediaFetcher download, ffprobe, one ffmpeg pass, S3 upload
 // with the bucket created on first use), then checks:
 //   1. the manifest read back from S3 has the layout storyboardLayout gives for 12 s of 640x360
-//   2. the signed sprite URL from RenditionUrlBuilder.stored answers 200 image/webp at exactly the layout's sprite size
+//   2. the signed sprite URL from SpriteUrlSigner.stored answers 200 image/webp at exactly the layout's sprite size
 //   3. a second build finds the manifest and runs no tool
 //   4. a tampered signature and a key that does not exist are both refused by imagor
 // Needs Docker and ffmpeg/ffprobe on PATH (or FFMPEG_PATH / FFPROBE_PATH).
@@ -21,7 +21,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 
 import { MediaFetcher } from "../src/media/media-fetcher";
-import { RenditionUrlBuilder } from "../src/sources/imagor";
+import { SpriteUrlSigner } from "../src/storyboard/sprite-url";
 import { execTools, StoryboardBuilder, type ToolRunner } from "../src/storyboard/builder";
 import { spriteSize, storyboardLayout } from "../src/storyboard/layout";
 import { spriteKey } from "../src/storyboard/state";
@@ -190,11 +190,9 @@ async function main(dir: string) {
     log("1. manifest in S3 matches the layout");
 
     const sprite = spriteSize(layout);
-    const urls = new RenditionUrlBuilder({
+    const urls = new SpriteUrlSigner({
       secret: imagorSecret,
       publicBaseUrl: imagor,
-      originBaseUrl: "http://unused",
-      delivery: () => "direct",
     });
     const rendition = urls.stored(key, sprite.width, sprite.height);
     const response = await fetch(rendition.url);

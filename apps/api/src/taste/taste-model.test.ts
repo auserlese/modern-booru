@@ -74,9 +74,7 @@ const post = (tags: TasteTag[], score = 10): Post => {
     renditions: {
       thumb: [rendition],
       display: [rendition],
-      displayAvif: null,
       poster: null,
-      placeholder: rendition,
     },
   });
 };

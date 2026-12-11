@@ -2,19 +2,23 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 
 import { ratingAttribute } from "~/shared/analytics";
-import type { Post, Rating, Rendition } from "~/shared/api";
+import type { Rating, Rendition } from "~/shared/api";
+import type { SourceId } from "@unibooru/schemas";
 import { cn } from "~/shared/lib/cn";
 
+import { referrerPolicyOf } from "../model/referrer";
 import { fallbackOf, srcSetOf } from "../model/srcset";
 
 type Props = {
   alt: string;
-  /** What to cut: the WebP list, plus an AVIF list for browsers that take it. */
+  /** Whose image this is: what it settled on is kept across a change of rendition, and dropped for another Post. */
+  postId: string;
+  /** The Source whose CDN serves the files, which decides the referrer policy. */
+  source: SourceId;
+  /** The Source's own files, ascending by width. */
   renditions: readonly Rendition[];
-  avif?: readonly Rendition[] | null;
   /** A fast intermediate rendition (sample or thumbnail) shown under `<picture>` while it loads. */
   preview?: Rendition | null;
-  placeholder: Post["renditions"]["placeholder"];
   /** Null when the data carries none. Session replay records only "g" media. */
   rating: Rating | null;
   sizes: string;
@@ -30,15 +34,15 @@ type Props = {
 };
 
 /**
- * An image with a blurred stand-in under it. The stand-in is a 24 px Rendition stretched over the box; a fast
- * preview (or previously settled rendition) stays visible while the full rendition fades in over it once decoded.
+ * An image the browser loads from the Source's CDN. The box shows its own background until the image arrives; a
+ * fast preview (or previously settled rendition) stays visible while the full rendition fades in over it.
  */
 export function PostImage({
   alt,
+  postId,
+  source,
   renditions,
-  avif,
   preview,
-  placeholder,
   rating,
   sizes,
   eager = false,
@@ -49,7 +53,7 @@ export function PostImage({
   onLoad,
 }: Props) {
   // An image is shown as it arrives. Only one the browser is still fetching when React reaches it waits, hidden
-  // under the blurred stand-in (or preview), to fade in: one that already finished stays put.
+  // over the box's background (or the preview), to fade in: one that already finished stays put.
   const [waiting, setWaiting] = useState(false);
   const [settled, setSettled] = useState<{ owner: string; src: string } | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -57,8 +61,7 @@ export function PostImage({
   const onLoadRef = useRef(onLoad);
   const fallback = fallbackOf(renditions);
   const webpSrcSet = srcSetOf(renditions);
-  const avifSrcSet = avif && avif.length > 0 ? srcSetOf(avif) : null;
-  const srcKey = `${webpSrcSet}|${avifSrcSet ?? ""}|${sizes}`;
+  const srcKey = `${webpSrcSet}|${sizes}`;
 
   useEffect(() => {
     onLoadRef.current = onLoad;
@@ -75,12 +78,12 @@ export function PostImage({
 
     if (node.complete && node.naturalWidth > 0) {
       setWaiting(false);
-      setSettled({ owner: placeholder.url, src: node.currentSrc || fallback.url });
+      setSettled({ owner: postId, src: node.currentSrc || fallback.url });
       onLoadRef.current?.();
     } else {
       setWaiting(true);
     }
-  }, [srcKey, placeholder.url, fallback.url]);
+  }, [srcKey, postId, fallback.url]);
 
   if (priority) {
     // The page's first images are asked for from the document's head, before the markup that holds them has arrived.
@@ -89,14 +92,14 @@ export function PostImage({
       imageSrcSet: webpSrcSet,
       imageSizes: sizes,
       fetchPriority: "high",
+      referrerPolicy: referrerPolicyOf(source),
     });
   }
 
-  const settledSrc = settled?.owner === placeholder.url ? settled.src : null;
+  const settledSrc = settled?.owner === postId ? settled.src : null;
   const hasMain =
     settledSrc !== null &&
-    (renditions.some((item) => item.url === settledSrc) ||
-      (avif?.some((item) => item.url === settledSrc) ?? false));
+    renditions.some((item) => item.url === settledSrc);
 
   return (
     <span
@@ -104,16 +107,9 @@ export function PostImage({
       data-morph-image={morph ? "" : undefined}
       {...ratingAttribute(rating)}
     >
-      <img
-        src={placeholder.url}
-        alt=""
-        aria-hidden
-        draggable={false}
-        loading={eager || priority ? undefined : "lazy"}
-        className="absolute inset-0 size-full scale-110 object-cover blur-xl"
-      />
       {waiting && settledSrc ? (
         <img
+          referrerPolicy={referrerPolicyOf(source)}
           src={settledSrc}
           alt=""
           aria-hidden
@@ -123,6 +119,7 @@ export function PostImage({
       ) : null}
       {waiting && preview && !hasMain && preview.url !== settledSrc ? (
         <img
+          referrerPolicy={referrerPolicyOf(source)}
           src={preview.url}
           alt=""
           aria-hidden
@@ -131,7 +128,7 @@ export function PostImage({
           fetchPriority={eager ? "high" : undefined}
           onLoad={(event) => {
             setSettled({
-              owner: placeholder.url,
+              owner: postId,
               src: event.currentTarget.currentSrc || preview.url,
             });
           }}
@@ -139,14 +136,8 @@ export function PostImage({
         />
       ) : null}
       <picture>
-        {avif && avif.length > 0 ? (
-          <source
-            type="image/avif"
-            srcSet={avifSrcSet ?? undefined}
-            sizes={sizes}
-          />
-        ) : null}
         <img
+          referrerPolicy={referrerPolicyOf(source)}
           ref={imgRef}
           src={fallback.url}
           srcSet={webpSrcSet}
@@ -161,7 +152,7 @@ export function PostImage({
           onLoad={(event) => {
             setWaiting(false);
             setSettled({
-              owner: placeholder.url,
+              owner: postId,
               src: event.currentTarget.currentSrc || fallback.url,
             });
             onLoadRef.current?.();

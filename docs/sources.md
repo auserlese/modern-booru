@@ -4,6 +4,21 @@ What each Source's adapter reads, how it signs in, what it limits, and what is n
 
 `GET /sources` lists all six with `auth` (`none`, `optional`, `required`), `userLabel`, `hint`, `perk`, `capabilities` (what we do through the API today, derived from what each adapter implements and tests) and `supports` (what the Source's own API can do). `comment_read` is the Capability to read comments; `comment` posts one. Every endpoint that takes `source` accepts `danbooru`, `gelbooru`, `e621`, `yandere`, `safebooru` and `konachan`.
 
+## Media
+
+Source media loads from each Source's CDN, in the visitor's browser (ADR 0017). `sourceMedia` in `packages/schemas/src/source.ts` is the one table: hosts, the `referrerpolicy` of an `<img>`, and whether the API relays the files. The web builds the Content-Security-Policy from it and the API checks every fetch against it. Measured in Chrome with a normal UA:
+
+| Source | Media hosts | Referer sent | Relayed |
+| --- | --- | --- | --- |
+| Danbooru | `*.donmai.us` | `origin` (Cloudflare answers a cross-site request without a Referer with 403) | no |
+| e621 | `e621.net`, `*.e621.net` | `origin` (same) | no |
+| yande.re | `yande.re`, `*.yande.re` | none (`files.yande.re` redirects a foreign Referer to the post page) | no |
+| Safebooru | `safebooru.org`, `*.safebooru.org` | none (works either way) | no |
+| Konachan | `konachan.net`, `konachan.com` and their `*.` forms | none (works either way) | no |
+| Gelbooru | `gelbooru.com`, `*.gelbooru.com` | n/a: its hotlink guard accepts only a gelbooru.com Referer | yes, `/api/media/relay/...` (signed, ADR 0017) |
+
+A `<video>` cannot set a referrer policy and follows the page's (`strict-origin-when-cross-origin`). Every Source's thumbs, display sizes, posters and video files are the Source's own, at their real sizes; a Source with no sample gives the post page the original.
+
 ## Pools, notes, similar posts and reverse image search
 
 Read support per Source. `capabilities` lists `pools`, `notes` and `reverse_search` only where the adapter has the member, and a test fails if one is reported that `supports` does not list. `similar` is ours, so every Source has it.
@@ -55,7 +70,7 @@ The tag limit in the query target is the limit minus the slots Safe mode and `or
 - Ratings: `general`, `sensitive`, `questionable`, `explicit` map to g, s, q, e. Search spelling is the full word. A set such as `rating:g,s` is sent as `-rating:questionable -rating:explicit` since there is no list syntax. Safe mode adds `-rating:sensitive -rating:questionable -rating:explicit`.
 - Categories: type 0 general, 1 artist, 3 copyright, 4 character, 5 metadata map to ours; 2 and 6 (deprecated) read as general. A post lists tag names only, so opening one looks its tags up in one `names` request per 100 tags (at most 200), and the adapter remembers what it learned for later lists. Names the Tag catalog holds are not looked up.
 - Search syntax: `-`, `*`, `rating:`, `score:`, `width:`, `height:`, `sort:<field>:<asc|desc>` (documented). `~` "does not work" per the help, so OR is decided here. `favs`, `comments`, `pool`, `type` and `id` are decided here or refused; there is no favorites count in a post.
-- Media: `file_url`, `preview_url`, `sample_url` from the post. Hosts `gelbooru.com`, `*.gelbooru.com`. `img3.gelbooru.com` is seen in third-party dumps of API answers (`/images/..` and `/samples/sample_..`); `video-cdn3.gelbooru.com` and other numbered hosts are **assumed**, which the wildcard covers. A test fails if the imagor defaults in `.env.example` and both compose files drift from the media policy. The API gives no video size, so a video's size comes from one `HEAD` to the CDN and the post is left out if that fails.
+- Media: `file_url`, `preview_url`, `sample_url` from the post. Hosts `gelbooru.com`, `*.gelbooru.com`. `img3.gelbooru.com` is seen in third-party dumps of API answers (`/images/..` and `/samples/sample_..`); `video-cdn3.gelbooru.com` and other numbered hosts are **assumed**, which the wildcard covers. Its files are relayed (see Media above). The API gives no video size, so a video's size comes from one `HEAD` to the CDN and the post is left out if that fails.
 - Tag catalog (**observed** 2026-11 with the server key): `s=tag&json=1` answers `{"@attributes":{limit,offset,count},"tag":[{id,name,count,type,ambiguous}]}` and the same as XML with `xml` children. `count` in the attributes is the whole table (1,492,575 tags, zero-count rows included, so only `count > 0` is kept). `limit` above 100 is ignored. `pid` paging reaches the end (offset 1.49M answered), but the sweep pages by `orderby=id&order=ASC&after_id=<last id>` (an id bound does not shift when a tag is added mid-sweep) and ends on an empty page, which answers `{"@attributes":{...,"count":0}}` with no `tag`. About 15,000 requests per full sweep, which at 1 per second would be four hours of constant traffic, so the sweep is **paced**: bursts of 500 pages (about 8 minutes), an hour's pause give or take 25% between them, resuming from the last tag id (`catalog_sweeps` table), so it takes about a day and a half and starts weekly instead of daily. The catalog fills as it goes (a name not yet in it is looked up as before); stale rows are pruned only when the sweep completes. `POST /catalog/refresh` starts one, or lists the one under way in its response. `CATALOG_SWEEP_PAGES_PER_BURST` and `CATALOG_SWEEP_PAUSE_SECONDS` override the burst and pause. It is signed with the server key only and skipped, with one log line, when `GELBOORU_USER_ID`/`GELBOORU_API_KEY` are missing or refused. Types 2 and 6 are stored as general with `source_category` kept. The sweep is a full rescan each time: the endpoint has no changed-since filter.
 - Supports: comment_read, similar (ours). No pools, notes or image search in DAPI. Favorites and votes exist only on the site. Comments are read with `s=comment&q=index&post_id=ID&json=1` (**assumed** JSON answer `{"comment":[{id, post_id, body, creator, created_at}]}`, the shape of the other DAPI lists). DAPI has no write endpoint (documented: the API page lists only read endpoints), so favorite, vote and comment are `unsupported`, with that reason.
 
@@ -143,4 +158,4 @@ Each has the safe behaviour in place and should be checked when a key or a free 
 - A key refused by a Source is `forbidden`; whether each site answers 401, 403 or a 200 with an error body for a bad key is not documented.
 - A write job holds the session id of the visitor's ephemeral Credential, so a session key signs a push only while it lives; a lapsed one ends the push as `needs_credentials`. A saved key the Source later revokes makes reads of that Source answer `forbidden` until it is forgotten; falling back to anonymous reads for it is a follow-up.
 - Per-credential rate buckets multiply the request rate one server IP sends to a Source by the number of connected keys; a global ceiling per Source on top of them is a follow-up.
-- Media streamed through the API (`/media/origin`, video) is read with the viewer's own Credential only when the browser sends the cookie; imagor's server-side fetches have none.
+- Media the API streams (the Gelbooru relay, downloads) is fetched without the viewer's Credential: the relay address is signed and looks up no Post. The browser's own loads from a Source's CDN carry no Credential either.

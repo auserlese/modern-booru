@@ -41,9 +41,7 @@ const post = (id: string, tags: TasteTag[]): Post =>
     renditions: {
       thumb: [rendition],
       display: [rendition],
-      displayAvif: null,
       poster: null,
-      placeholder: rendition,
     },
   });
 

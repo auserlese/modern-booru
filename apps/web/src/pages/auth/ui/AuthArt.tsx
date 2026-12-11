@@ -41,9 +41,10 @@ function Mosaic({ posts }: { posts: readonly Post[] }) {
           >
             {post ? (
               <PostImage
+                postId={post.id}
+                source={post.source}
                 alt=""
                 renditions={post.renditions.thumb}
-                placeholder={post.renditions.placeholder}
                 rating={post.rating}
                 sizes="180px"
                 className="size-full"

@@ -112,7 +112,7 @@ export const reverseMatchSchema = z.object({
   url: z.string(),
   /** 0 to 100. */
   similarity: z.number().min(0).max(100),
-  /** A signed Rendition of the match, when it is a Post of one of our Sources. */
+  /** The match's own small still, when it is a Post of one of our Sources. */
   thumbnail: renditionSchema.nullable(),
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),

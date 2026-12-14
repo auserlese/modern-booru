@@ -107,27 +107,37 @@ function originOf(post: E621Post): string | null {
   return post.sources.find((source) => /^https?:\/\//.test(source)) ?? null;
 }
 
+/** e621 can send a site path instead of a CDN URL for a file. Only an absolute http(s) URL is a file we can load. */
+function cdnUrl(url: string | null): string | null {
+  return url && /^https?:\/\//i.test(url) && URL.canParse(url) ? url : null;
+}
+
 /** Null for posts this reader cannot see the file of (deleted, or behind a login). They are skipped, not errors. */
 export function normalizePost(post: E621Post): SourcePost | null {
   const { file, preview, sample } = post;
+  const fileUrl = cdnUrl(file.url);
+  const previewUrl = cdnUrl(preview.url);
+  const sampleUrl = cdnUrl(sample.url);
 
-  if (!file.url || !preview.url || post.flags?.deleted) {
+  if (!fileUrl || post.flags?.deleted) {
     return null;
   }
 
   const kind: MediaKind = kindOfExtension(file.ext);
-  const thumb: UpstreamImage = { url: preview.url, width: preview.width, height: preview.height };
   // A video's sample is the still used as its poster; a sample that is itself a video file is no still.
   const still: UpstreamImage | null =
-    sample.has && sample.url && sample.width && sample.height && kindOfExtension(extensionOf(sample.url)) === "image"
-      ? { url: sample.url, width: sample.width, height: sample.height }
+    sample.has && sampleUrl && sample.width && sample.height && kindOfExtension(extensionOf(sampleUrl)) === "image"
+      ? { url: sampleUrl, width: sample.width, height: sample.height }
       : null;
-  const original: UpstreamImage = { url: file.url, width: file.width, height: file.height };
+  const thumb: UpstreamImage | null = previewUrl
+    ? { url: previewUrl, width: preview.width, height: preview.height }
+    : still;
+  const original: UpstreamImage = { url: fileUrl, width: file.width, height: file.height };
   const mimeType = VIDEO_MIME[file.ext];
   const video: UpstreamVideo | null =
-    kind === "video" && mimeType && file.size > 0 ? { url: file.url, mimeType, size: file.size } : null;
+    kind === "video" && mimeType && file.size > 0 ? { url: fileUrl, mimeType, size: file.size } : null;
 
-  if (kind === "video" && !video) {
+  if (!thumb || (kind === "video" && !video)) {
     return null;
   }
 

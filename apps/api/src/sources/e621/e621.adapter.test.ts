@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runAdapterContract } from "../../../test/adapter-contract";
 import { baseUrls } from "../../../test/base-urls";
 import { E621_EXPORT_PATH, type FakeBooru, startFakeBooru } from "../../../test/fake-boorus";
-import type { SourceAdapter } from "../adapter";
+import { type SourceAdapter, sourcePageSchema } from "../adapter";
 import type { SourceCredential } from "../credentials";
 import { MemoryBucketStore } from "../limits/bucket-store";
 import { RateLimiter } from "../limits/rate-limiter";
@@ -186,6 +186,34 @@ describe("e621 adapter", () => {
     }).posts;
 
     expect(raw && normalizePost(raw)).toBeNull();
+  });
+
+  it("keeps a page whose previews are site paths, not CDN URLs: a post shows its sample, or is skipped", () => {
+    const cdn = "https://static1.e621.net/data";
+    const raw = (id: number, previewUrl: string, sampleUrl: string | null) => ({
+      id,
+      created_at: "2026-01-01T00:00:00.000-05:00",
+      file: { width: 1000, height: 800, ext: "png", size: 1, md5: "a".repeat(32), url: `${cdn}/${id}.png` },
+      preview: { width: 150, height: 120, url: previewUrl },
+      sample: { has: sampleUrl !== null, width: sampleUrl ? 850 : null, height: sampleUrl ? 680 : null, url: sampleUrl },
+      score: { total: 1 },
+      tags: {},
+      rating: "s",
+      fav_count: 0,
+    });
+    const { posts } = e621PostListSchema.parse({
+      posts: [
+        raw(1, `${cdn}/preview/1.jpg`, null),
+        raw(2, "/images/download-preview.png", `${cdn}/sample/2.jpg`),
+        raw(3, "/images/download-preview.png", null),
+        raw(4, "//static1.e621.net/data/preview/4.jpg", null),
+      ],
+    });
+    const items = posts.flatMap((post) => normalizePost(post) ?? []);
+
+    expect(items.map((post) => post.sourceId)).toEqual(["1", "2"]);
+    expect(items[1]?.media.thumb).toEqual([{ url: `${cdn}/sample/2.jpg`, width: 850, height: 680 }]);
+    expect(() => sourcePageSchema.parse({ items, nextCursor: null })).not.toThrow();
   });
 
   it("looks up aliases and the implication closure with e621ng's own search parameters", async () => {

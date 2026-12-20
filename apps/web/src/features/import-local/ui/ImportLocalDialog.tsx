@@ -117,8 +117,10 @@ export function ImportLocalDialog() {
         {phase === "done" ? (
           <>
             <DialogDescription role="status">
-              {m.import_done({ added: summary.added, total: summary.total })}
-              {summary.skipped > 0 ? ` ${m.import_skipped({ skipped: summary.skipped })}` : ""}
+              <span>{m.import_done({ added: summary.added, total: summary.total })}</span>
+              {summary.skipped > 0 ? (
+                <span>{` ${m.import_skipped({ skipped: summary.skipped })}`}</span>
+              ) : null}
             </DialogDescription>
             <div className="flex justify-end">
               <Button onClick={close}>{m.import_close()}</Button>

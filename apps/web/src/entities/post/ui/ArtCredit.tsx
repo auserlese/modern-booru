@@ -39,10 +39,10 @@ export function ArtCredit({
 
   return (
     <>
-      {m.intro_art_by()}{" "}
+      <span>{m.intro_art_by()}</span>{" "}
       {credits.slice(0, NAMED).map(({ post, artist }, index) => (
         <span key={artist ?? post.id}>
-          {index > 0 ? ", " : null}
+          {index > 0 ? <span>{", "}</span> : null}
           {artist === undefined ? (
             <a
               href={post.pageUrl}
@@ -62,9 +62,11 @@ export function ArtCredit({
           )}
         </span>
       ))}
-      {credits.length > NAMED ? ` ${m.intro_art_more({ count: credits.length - NAMED })}` : null}
-      {". "}
-      {m.intro_art_live({ sources: sources.join(" & ") })}
+      {credits.length > NAMED ? (
+        <span>{` ${m.intro_art_more({ count: credits.length - NAMED })}`}</span>
+      ) : null}
+      <span>{". "}</span>
+      <span>{m.intro_art_live({ sources: sources.join(" & ") })}</span>
     </>
   );
 }

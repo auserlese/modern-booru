@@ -199,8 +199,10 @@ function SourceListRow({ row, onBrowse }: { row: SourceRow; onBrowse: () => void
               {m.source_key_forget_title({ source: source.name })}
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
-              {m.source_key_forget_body({ source: source.name })}
-              {hadHistory ? ` ${m.source_key_forget_history({ source: source.name })}` : ""}
+              <span>{m.source_key_forget_body({ source: source.name })}</span>
+              {hadHistory ? (
+                <span>{` ${m.source_key_forget_history({ source: source.name })}`}</span>
+              ) : null}
             </DialogDescription>
           </div>
           {disconnect.isError ? (

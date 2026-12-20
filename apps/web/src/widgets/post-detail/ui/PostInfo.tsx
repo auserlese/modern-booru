@@ -8,7 +8,11 @@ import { postCredits, postTitle } from "../model/post-title";
 import { AppLink } from "~/shared/ui/components/app-link";
 
 const ratingLabel = { g: m.rating_g, s: m.rating_s, q: m.rating_q, e: m.rating_e };
-const kindLabel = { image: m.detail_type_image, gif: m.detail_type_gif, video: m.detail_type_video };
+const kindLabel = {
+  image: m.detail_type_image,
+  gif: m.detail_type_gif,
+  video: m.detail_type_video,
+};
 
 /** The title and, under it, who made the Post and what it is from. */
 export function TitleBlock({ post }: { post: Post }) {
@@ -34,7 +38,7 @@ export function TitleBlock({ post }: { post: Post }) {
           {artists.map((name, index) => (
             <span key={name}>
               {tagLink(name, "text-tag-artist hover:underline")}
-              {index < artists.length - 1 ? "," : ""}
+              {index < artists.length - 1 ? <span>,</span> : null}
             </span>
           ))}
           {artists.length > 0 && series ? <span aria-hidden>·</span> : null}

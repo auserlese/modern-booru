@@ -15,6 +15,7 @@
     "preview": "react-router build && pnpm start",
     "e2e": "node e2e/browse.e2e.mjs && node e2e/query.e2e.mjs && node e2e/media.e2e.mjs && node e2e/auth.e2e.mjs && node e2e/personal.e2e.mjs && node e2e/sources.e2e.mjs && node e2e/writeback.e2e.mjs && node e2e/follows.e2e.mjs && node e2e/extras.e2e.mjs",
     "e2e:personal": "node e2e/personal.e2e.mjs",
+    "e2e:translate": "node e2e/translate.e2e.mjs",
     "e2e:media": "node e2e/media.e2e.mjs && node e2e/auth.e2e.mjs",
     "e2e:query": "node e2e/query.e2e.mjs",
     "e2e:sources": "node e2e/sources.e2e.mjs",

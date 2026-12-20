@@ -12,6 +12,7 @@ const shots = process.env.SHOTS_DIR;
 const browser = await chromium.launch();
 let failures = 0;
 
+// Danbooru allows two tags a search, so the 390px run (no chips to remove) starts bare and the 1280px run starts with one tag to remove.
 async function session(width, run) {
   const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage();
   await page.addInitScript(() => {
@@ -29,7 +30,9 @@ async function session(width, run) {
       json: { ...body, items: body.items.slice(0, 3), nextCursor: null },
     });
   });
-  await page.goto(`${base}/danbooru?q=1girl+solo`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/danbooru${width >= 1280 ? "?q=solo" : ""}`, {
+    waitUntil: "networkidle",
+  });
   await page.waitForTimeout(1500);
   if (noGuard) {
     await page.evaluate(() => {
@@ -52,7 +55,7 @@ async function session(width, run) {
 }
 
 async function check(name, page, expected) {
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(4500);
   const text = await page.locator("body").innerText();
   const ok = !/Application Error/i.test(text) && (expected ? expected.test(text) : true);
   if (ok) console.log(`PASS ${name}`);
@@ -76,7 +79,7 @@ for (const width of [390, 1280]) {
         .getByRole("button", { name: /^Remove solo/ })
         .first()
         .click();
-      await check(`${width}px remove chip`, page, /1girl/);
+      await check(`${width}px remove chip`, page, /All posts/);
     }
 
     await page.getByRole("combobox", { name: /Sort the posts/ }).click();

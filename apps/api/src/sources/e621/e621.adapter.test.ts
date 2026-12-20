@@ -216,6 +216,17 @@ describe("e621 adapter", () => {
     expect(() => sourcePageSchema.parse({ items, nextCursor: null })).not.toThrow();
   });
 
+  it("autocompletes a one or two character prefix, which /tags/autocomplete.json refuses with a 400", async () => {
+    const [short] = [await adapter().autocompleteTags("sc", 5), await adapter().autocompleteTags("s", 5)];
+
+    expect(short.map((tag) => tag.name)).toContain("scenery");
+    expect(short.every((tag) => tag.name.startsWith("sc"))).toBe(true);
+    expect((await adapter().autocompleteTags("s", 5)).length).toBeGreaterThan(0);
+    // A wildcard or a list separator typed by the reader is not passed on, and a non-ASCII prefix is not asked at all.
+    expect((await adapter().autocompleteTags("s*", 5)).map((tag) => tag.name)).toContain("scenery");
+    expect(await adapter().autocompleteTags("ői", 5)).toEqual([]);
+  });
+
   it("looks up aliases and the implication closure with e621ng's own search parameters", async () => {
     const knowledge = await adapter().tagKnowledge(["landscape", "scenery"]);
 

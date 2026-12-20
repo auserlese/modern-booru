@@ -71,6 +71,8 @@ const cursorSchema = z.discriminatedUnion("kind", [
 ]);
 type E621Cursor = z.infer<typeof cursorSchema>;
 
+/** e621 refuses /tags/autocomplete.json for a prefix shorter than this (400 "bad request"). */
+const AUTOCOMPLETE_MIN = 3;
 const MAX_LIMIT = 320;
 const TAG_LOOKUP_CHUNK = 100;
 /** Rows one relation lookup may return (e621 allows up to 320). */
@@ -322,6 +324,27 @@ export class E621Adapter implements SourceAdapter {
   }
 
   async autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]> {
+    // /tags/autocomplete.json answers 400 under three characters. A wildcard name search on /tags.json takes any
+    // prefix, ranked by post count like the autocomplete is. Its wildcard and list characters are not the reader's.
+    if (prefix.length < AUTOCOMPLETE_MIN) {
+      const bare = prefix.replaceAll(/[*,\s]/g, "");
+
+      // e621 refuses a non-ASCII wildcard search too, and no tag it can answer for starts with one.
+      if (!bare || !/^[\x21-\x7e]+$/.test(bare)) {
+        return [];
+      }
+
+      const short = e621TagListSchema.parse(
+        await this.request(
+          "/tags.json",
+          { "search[name_matches]": `${bare}*`, "search[order]": "count", "search[hide_empty]": "true", limit },
+          context
+        )
+      );
+
+      return short.map((row) => ({ name: row.name, category: row.category, postCount: row.post_count }));
+    }
+
     const rows = e621AutocompleteSchema.parse(
       await this.request("/tags/autocomplete.json", { "search[name_matches]": prefix }, context)
     );

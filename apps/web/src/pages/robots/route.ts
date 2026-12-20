@@ -35,8 +35,8 @@ const AI_TRAINING_AGENTS = [
   "Amazonbot",
 ];
 
-/** Sign in and sign up are public front doors a search engine may list, so they are carved out of the `/auth/` rule (the longer path wins). */
-const PUBLIC_AUTH_PATHS = ["/auth/login", "/auth/register", "/login", "/register"];
+/** Sign in and sign up are public front doors a search engine may list, at `/login` and `/register`. The old `/auth/` addresses are carved out of the `/auth/` rule only so a crawler can read their redirect (the longer path wins). */
+const PUBLIC_AUTH_PATHS = ["/login", "/register", "/auth/login", "/auth/register"];
 
 const group = (agents: string[], rules: string[]) =>
   [...agents.map((agent) => `User-agent: ${agent}`), ...rules].join("\n");

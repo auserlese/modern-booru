@@ -56,6 +56,8 @@ runAdapterContract("Danbooru", () => ({
   pool: { id: "7001", unknownId: "9999", orderedPostIds: ["12606674", "12606686", "12606671", "12607104"] },
   notesPostId: "12607104",
   catalogTag: { name: "animal_focus", category: "general" },
+  // Counts come from the Tag catalog (SourcesService), not from a Danbooru request per post.
+  countsOnPost: false,
 }));
 
 const row = (id: number, postCount = 5, updatedAt = "2026-01-01T00:00:00.000Z") => ({
@@ -78,7 +80,7 @@ async function scan(since?: Date) {
 }
 
 describe("Danbooru adapter", () => {
-  it("takes a rate limit slot for every upstream request, the post lookup and its tag lookup included", async () => {
+  it("takes a rate limit slot for every upstream request, the post lookup included", async () => {
     let slots = 0;
 
     class CountingLimiter extends RateLimiter {
@@ -99,8 +101,8 @@ describe("Danbooru adapter", () => {
 
     await registry.get("danbooru").getPost("12607104");
 
-    expect(upstream.requests).toHaveLength(2);
-    expect(slots).toBe(2);
+    expect(upstream.requests).toHaveLength(1);
+    expect(slots).toBe(1);
   });
 
   it("normalizes a still post: tags by category, renditions from variants, pixiv origin", async () => {
@@ -125,10 +127,17 @@ describe("Danbooru adapter", () => {
     expect(post.tags.find((tag) => tag.name === "highres")).toMatchObject({ category: "meta" });
     expect(post.tags.find((tag) => tag.name === "scenery")).toMatchObject({
       category: "general",
-      postCount: 76801,
+      postCount: null,
     });
     expect(post.media.thumb.map((image) => image.width)).toEqual([180, 360, 720]);
     expect(post.media.display.map((image) => image.width)).toEqual([850, 2480]);
+  });
+
+  it("never asks Danbooru for the counts of a post's tags, so a post of hundreds of tags is not a 414", async () => {
+    upstream.requests.length = 0;
+    await adapter().getPost("12607104");
+
+    expect(upstream.requests.map((request) => request.split("?")[0])).toEqual(["/posts/12607104.json"]);
   });
 
   it("treats a video as a video whose display image is its poster", async () => {

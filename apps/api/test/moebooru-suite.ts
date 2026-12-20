@@ -214,7 +214,11 @@ export function runMoebooruSuite(site: Site) {
       });
 
       upstream.fail({ status: 403 });
-      await expect(adapter().getPost("5000")).rejects.toMatchObject({ code: "forbidden" });
+      await expect(adapter(site.credential("me", "secret")).getPost("5000")).rejects.toMatchObject({ code: "forbidden" });
+
+      // Shut out without a key (a hotlink or bot rule at the site's edge), it is the Source that is unavailable to us, not a file we may not show.
+      upstream.fail({ status: 403 });
+      await expect(adapter().getPost("5000")).rejects.toMatchObject({ code: "upstream_unavailable" });
     });
   });
 }

@@ -33,6 +33,11 @@ export type PreferencesApi = {
   isAccount: boolean;
   /** The server forces Safe mode on for everyone; the switch cannot be turned off. */
   safeModeLocked: boolean;
+  /**
+   * Safe mode is on and this viewer cannot turn it off: a visitor (the API keeps them safe) or an Account under the
+   * server's lock. This is when the UI explains the lock and points to self-hosting.
+   */
+  safeModeEnforced: boolean;
   /** Safe mode can be turned on here; turning it off is `turnSafeModeOff`. */
   update: (patch: Partial<Preferences>) => void;
   /** Needs the explicit 18+ confirmation the caller already collected. */
@@ -138,6 +143,7 @@ export function usePreferences(): PreferencesApi {
     isLoading: account !== null && server === null,
     isAccount: account !== null,
     safeModeLocked: server?.safeModeLocked ?? false,
+    safeModeEnforced: account === null || (server?.safeModeLocked ?? false),
     update,
     turnSafeModeOff,
   };

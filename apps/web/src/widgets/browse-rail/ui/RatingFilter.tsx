@@ -5,6 +5,7 @@ import {
   LuEyeOff,
   LuFlame,
   LuLayers,
+  LuLock,
   LuShieldCheck,
 } from "react-icons/lu";
 
@@ -17,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "~/shared/ui/primitives/dropdown-menu";
 
-import { type RatingLevel, isRatingLevel } from "../model/query-filters";
+import { RATING_LEVELS, type RatingLevel, isRatingLevel } from "../model/query-filters";
 
 const icons: Record<RatingLevel, IconType> = {
   all: LuLayers,
@@ -39,13 +40,20 @@ const labels = (): Record<RatingLevel, string> => ({
 export function RatingFilter({
   level,
   levels,
+  locked = false,
   onChange,
+  onBlocked,
 }: {
   level: RatingLevel;
   levels: readonly RatingLevel[];
+  /** Safe mode is on and cannot be turned off: only Safe exists, and the others say why they are out of reach. */
+  locked?: boolean;
   onChange: (level: RatingLevel) => void;
+  /** A level the lock blocks was picked. */
+  onBlocked?: () => void;
 }) {
   const text = labels();
+  const shown = locked ? RATING_LEVELS.filter((item) => item !== "all") : levels;
 
   return (
     <DropdownMenu>
@@ -58,7 +66,16 @@ export function RatingFilter({
           className="text-muted-foreground"
         />
         <span className="flex-1">{m.filters_rating()}</span>
-        <span className="font-mono text-xs text-muted-foreground">{text[level]}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {locked ? m.filters_rating_locked() : text[level]}
+        </span>
+        {locked ? (
+          <LuLock
+            size={14}
+            aria-label={m.filters_rating_locked_label()}
+            className="text-muted-foreground"
+          />
+        ) : null}
         <LuChevronRight
           size={16}
           className="text-muted-foreground"
@@ -71,23 +88,40 @@ export function RatingFilter({
         className="w-44"
       >
         <DropdownMenuRadioGroup
-          value={level}
+          value={locked ? "safe" : level}
           onValueChange={(next) => {
-            if (typeof next === "string" && isRatingLevel(next)) {
-              onChange(next);
+            if (typeof next !== "string" || !isRatingLevel(next)) {
+              return;
             }
+
+            if (locked && next !== "safe") {
+              onBlocked?.();
+
+              return;
+            }
+
+            onChange(next);
           }}
         >
-          {levels.map((item) => {
+          {shown.map((item) => {
             const Icon = icons[item];
+            const blocked = locked && item !== "safe";
 
             return (
               <DropdownMenuRadioItem
                 key={item}
                 value={item}
+                className={blocked ? "text-muted-foreground" : undefined}
               >
                 <Icon />
                 {text[item]}
+                {blocked ? (
+                  <LuLock
+                    aria-hidden
+                    size={12}
+                    className="ml-auto"
+                  />
+                ) : null}
               </DropdownMenuRadioItem>
             );
           })}

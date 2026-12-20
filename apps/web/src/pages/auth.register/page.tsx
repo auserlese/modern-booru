@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router";
+import { LuShieldCheck } from "react-icons/lu";
 import { z } from "zod";
 
 import { useAccount, useSignUp } from "~/entities/account";
@@ -116,6 +117,15 @@ function RegisterForm() {
         label={m.auth_confirm_label()}
         autoComplete="new-password"
       />
+
+      <p className="flex items-start gap-2 rounded-lg border bg-card px-3 py-2.5 text-[13px] leading-normal text-muted-foreground">
+        <LuShieldCheck
+          size={16}
+          aria-hidden
+          className="mt-0.5 shrink-0"
+        />
+        {m.auth_no_adult_unlock()}
+      </p>
 
       <ValidatedCheckbox
         form={form}

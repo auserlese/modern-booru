@@ -10,6 +10,7 @@ import { Button } from "~/shared/ui/primitives/button";
 import { Checkbox } from "~/shared/ui/primitives/checkbox";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "~/shared/ui/primitives/field";
 import { Segmented } from "~/shared/ui/components/Segmented";
+import { SafeModeCtaPopover } from "~/shared/ui/components/SafeModeCta";
 import { SettingsSection } from "~/shared/ui/components/SettingsSection";
 import { cn } from "~/shared/lib/cn";
 import { Switch } from "~/shared/ui/primitives/switch";
@@ -93,7 +94,7 @@ const blacklistLabels = (): Record<BlacklistMode, string> => ({
 
 /** Turning Safe mode off is the one setting that needs the person to say they are an adult, out loud. */
 function SafeModeRow() {
-  const { preferences, isAccount, safeModeLocked, update, turnSafeModeOff } = usePreferences();
+  const { preferences, isAccount, safeModeLocked, safeModeEnforced, update, turnSafeModeOff } = usePreferences();
   const [confirming, setConfirming] = useState(false);
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string>();
@@ -116,20 +117,40 @@ function SafeModeRow() {
       <Row
         label={m.settings_safe_label()}
         hint={
-          safeModeLocked
-            ? m.settings_safe_locked_hint()
-            : !isAccount
-              ? m.settings_safe_anonymous_hint()
-              : preferences.safeMode
+          safeModeEnforced
+            ? safeModeLocked
+              ? m.settings_safe_locked_hint()
+              : m.settings_safe_anonymous_hint()
+            : preferences.safeMode
                 ? m.settings_safe_hint()
                 : m.settings_safe_off_hint()
         }
         labelId={labelId}
       >
+        {safeModeEnforced ? (
+          // A disabled control eats the tap; the button around it catches it and says why.
+          <SafeModeCtaPopover
+            trigger={
+              <button
+                type="button"
+                aria-label={m.settings_safe_locked_tap()}
+                className="-m-2 shrink-0 rounded-full p-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <Switch
+                  aria-hidden
+                  tabIndex={-1}
+                  checked
+                  disabled
+                  className="pointer-events-none"
+                />
+              </button>
+            }
+          />
+        ) : (
         <Switch
           aria-labelledby={labelId}
           checked={preferences.safeMode || safeModeLocked}
-          disabled={!isAccount || safeModeLocked}
+          disabled={!isAccount}
           onCheckedChange={(next) => {
             if (next) {
               setConfirming(false);
@@ -139,6 +160,7 @@ function SafeModeRow() {
             }
           }}
         />
+        )}
       </Row>
       {confirming && preferences.safeMode ? (
         <div

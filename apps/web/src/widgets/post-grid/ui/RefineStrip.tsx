@@ -1,9 +1,11 @@
 import { addTerm, parse, serialize, tagTerm } from "@unibooru/query";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { LuMinus } from "react-icons/lu";
 
+import { sourcesQuery, useHasCredential } from "~/entities/source";
 import { categoryDot } from "~/entities/tag";
+import { tagBudget } from "~/features/search-box";
 import type { TagCount } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -32,9 +34,27 @@ export function RefineStrip({
       : query.terms.flatMap((term) => (term.kind === "tag" ? [term.name] : []))
   );
   const chips = refineChips(counts, posts, named);
+  const hasKey = useHasCredential(search.source);
+  const sources = useQuery(sourcesQuery);
+  const budget = tagBudget(query, search.source, hasKey);
 
   if (chips.length === 0) {
     return null;
+  }
+
+  // A tag added past the Source's limit only turns the grid into an error, so a full search says what to do instead.
+  if (!search.raw && budget.hard && budget.full && budget.limit !== null) {
+    return (
+      <p
+        role="note"
+        className="-mt-1 mb-4 text-xs text-muted-foreground"
+      >
+        {m.refine_limit({
+          source: sources.data?.items.find((item) => item.id === search.source)?.name ?? search.source,
+          limit: budget.limit,
+        })}
+      </p>
+    );
   }
 
   const refine = (name: string, exclude: boolean) => {
@@ -68,7 +88,7 @@ export function RefineStrip({
   );
 }
 
-/** The exclude button only shows under the pointer or focus, so it is only rendered from then on. */
+/** The exclude button opens under the pointer or focus; with no pointer to hover (a touch screen) it is always open. */
 function RefineChip({
   tag,
   share,
@@ -78,14 +98,10 @@ function RefineChip({
   share: number;
   onRefine: (name: string, exclude: boolean) => void;
 }) {
-  const [engaged, setEngaged] = useState(false);
-
   return (
     <>
           <li
             className="group/chip flex shrink-0 items-stretch overflow-hidden rounded-full border bg-card transition-colors hover:border-border-strong"
-            onPointerEnter={() => setEngaged(true)}
-            onFocus={() => setEngaged(true)}
           >
             <button
               type="button"
@@ -101,7 +117,6 @@ function RefineChip({
               {tagLabel(tag.name)}
               <span className="font-mono text-[10.5px] text-subtle">{Math.round(share * 100)}%</span>
             </button>
-            {engaged ? (
             <button
               type="button"
               aria-label={m.refine_exclude({ tag: tagLabel(tag.name) })}
@@ -109,11 +124,10 @@ function RefineChip({
               onClick={() => {
                 onRefine(tag.name, true);
               }}
-              className="flex w-0 items-center justify-center overflow-hidden border-l text-muted-foreground opacity-0 transition-[width,opacity] outline-none group-focus-within/chip:w-7 group-focus-within/chip:opacity-100 group-hover/chip:w-7 group-hover/chip:opacity-100 hover:bg-muted hover:text-destructive"
+              className="flex w-0 items-center justify-center overflow-hidden border-l text-muted-foreground opacity-0 transition-[width,opacity] outline-none group-focus-within/chip:w-7 group-focus-within/chip:opacity-100 group-hover/chip:w-7 group-hover/chip:opacity-100 hover:bg-muted hover:text-destructive [@media(hover:none)]:w-9 [@media(hover:none)]:opacity-100"
             >
               <LuMinus />
             </button>
-            ) : null}
           </li>
     </>
   );

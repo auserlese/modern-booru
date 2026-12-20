@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -50,6 +50,8 @@ function Tool({
   end = false,
   pressed,
   onClick,
+  onPointerEnter,
+  onFocus,
   children,
 }: {
   label: string;
@@ -57,6 +59,9 @@ function Tool({
   end?: boolean;
   pressed?: boolean;
   onClick?: () => void;
+  /** The reader points at or tabs to the control: a chance to start what pressing it will need. */
+  onPointerEnter?: () => void;
+  onFocus?: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -70,6 +75,8 @@ function Tool({
         aria-pressed={pressed}
         aria-disabled={why !== undefined}
         className={toolClass}
+        onPointerEnter={onPointerEnter}
+        onFocus={onFocus}
         onClick={() => {
           if (why === undefined) {
             onClick?.();
@@ -105,10 +112,17 @@ export function PostActions({
 }) {
   const navigate = useNavigate();
   const blacklist = useBlacklist();
-  const similar = useQuery({
-    ...similarQuery(post.id),
-    enabled: supported.includes("similar"),
-  });
+  const client = useQueryClient();
+  // Only read here, never asked for: the basis of a similar search costs the Source a request, so it is fetched when
+  // the reader points at Find similar (or presses it), or when the Similar section below nears the screen.
+  const similar = useQuery({ ...similarQuery(post.id), enabled: false });
+  const [findingSimilar, setFindingSimilar] = useState(false);
+  const [similarFailed, setSimilarFailed] = useState(false);
+  const warmSimilar = () => {
+    if (supported.includes("similar")) {
+      void client.prefetchQuery(similarQuery(post.id));
+    }
+  };
   const [copied, setCopied] = useState(false);
   const [blacklistFailed, setBlacklistFailed] = useState(false);
   const unsupported = m.capability_unsupported({ source: sourceName });
@@ -128,11 +142,11 @@ export function PostActions({
           : undefined;
   const findSimilarWhy = !supported.includes("similar")
     ? unsupported
-    : (similar.data?.basis.length ?? 0) === 0
-      ? similar.isPending
+    : similarFailed || similar.data?.basis.length === 0
+      ? m.action_find_similar_none()
+      : findingSimilar
         ? m.similar_loading()
-        : m.action_find_similar_none()
-      : undefined;
+        : undefined;
 
   const capture = useCapture();
 
@@ -276,13 +290,32 @@ export function PostActions({
             label={m.action_find_similar()}
             why={findSimilarWhy}
             end
+            onPointerEnter={warmSimilar}
+            onFocus={warmSimilar}
             onClick={() => {
-              void navigate(
-                browseHref({
-                  source: post.source,
-                  q: (similar.data?.basis ?? []).map((tag) => `~${tag}`).join(" "),
+              setFindingSimilar(true);
+              void client
+                .fetchQuery(similarQuery(post.id))
+                .then((result) => {
+                  if (result.basis.length === 0) {
+                    setSimilarFailed(true);
+
+                    return;
+                  }
+
+                  void navigate(
+                    browseHref({
+                      source: post.source,
+                      q: result.basis.map((tag) => `~${tag}`).join(" "),
+                    })
+                  );
                 })
-              );
+                .catch(() => {
+                  setSimilarFailed(true);
+                })
+                .finally(() => {
+                  setFindingSimilar(false);
+                });
             }}
           >
             <LuLayers />

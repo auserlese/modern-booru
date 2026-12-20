@@ -5,10 +5,35 @@ import type { Post } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { EmptyState } from "~/shared/ui/components/EmptyState";
 import { ErrorState } from "~/shared/ui/components/ErrorState";
-import { Spinner } from "~/shared/ui/components/Spinner";
+import { useNearViewport } from "~/shared/lib/use-near-viewport";
 import { SectionHead } from "~/shared/ui/components/SectionHead";
+import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 const GRID_CAP = 8;
+
+/** The tiles' place while they are not here yet: the same grid, so what arrives does not move what is under it. */
+function GridSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+    >
+      <ul
+        aria-hidden
+        className="grid grid-cols-4 gap-1"
+      >
+        {Array.from({ length: GRID_CAP }, (_, index) => (
+          <li
+            key={index}
+            className="aspect-square min-w-0"
+          >
+            <Skeleton className="size-full rounded-[6px]" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Grid({
   posts,
@@ -53,10 +78,15 @@ export function SimilarPosts({
   sourceName: string;
   hrefFor: (postId: string) => string;
 }) {
-  const similar = useQuery({ ...similarQuery(post.id), enabled: supported });
+  // Below the fold: asked for when the reader is about to get here, not when the Post opens.
+  const { ref, near } = useNearViewport<HTMLElement>();
+  const similar = useQuery({ ...similarQuery(post.id), enabled: supported && near });
 
   return (
-    <section aria-labelledby="similar-heading">
+    <section
+      ref={ref}
+      aria-labelledby="similar-heading"
+    >
       <SectionHead
         id="similar-heading"
         title={m.similar_heading()}
@@ -67,7 +97,7 @@ export function SimilarPosts({
           {m.capability_unsupported({ source: sourceName })}
         </p>
       ) : similar.isPending ? (
-        <Spinner label={m.similar_loading()} />
+        <GridSkeleton label={m.similar_loading()} />
       ) : similar.isError ? (
         <ErrorState
           error={similar.error}
@@ -101,11 +131,15 @@ export function MoreFromArtist({
   sourceName: string;
   hrefFor: (postId: string) => string;
 }) {
-  const more = useQuery(moreFromArtistQuery(post.id));
+  const { ref, near } = useNearViewport<HTMLElement>();
+  const more = useQuery({ ...moreFromArtistQuery(post.id), enabled: near });
   const artist = more.data?.artist ?? post.tags.find((tag) => tag.category === "artist")?.name;
 
   return (
-    <section aria-labelledby="more-heading">
+    <section
+      ref={ref}
+      aria-labelledby="more-heading"
+    >
       <SectionHead
         id="more-heading"
         title={
@@ -113,10 +147,14 @@ export function MoreFromArtist({
             ? m.more_from_artist({ artist: artist.replaceAll("_", " ") })
             : m.more_from_artist_none_heading()
         }
-        aside={more.data && more.data.items.length > 0 ? Math.min(more.data.items.length, GRID_CAP) : undefined}
+        aside={
+          more.data && more.data.items.length > 0
+            ? Math.min(more.data.items.length, GRID_CAP)
+            : undefined
+        }
       />
       {more.isPending ? (
-        <Spinner label={m.similar_loading()} />
+        <GridSkeleton label={m.similar_loading()} />
       ) : more.isError ? (
         <ErrorState
           error={more.error}

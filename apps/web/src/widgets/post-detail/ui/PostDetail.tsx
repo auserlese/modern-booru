@@ -1,27 +1,26 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { usePreferences } from "~/entities/account";
-import { postDetailQuery, preloadPostMedia } from "~/entities/post";
-import { sourcesQuery } from "~/entities/source";
+import { loadedPostOf, postDetailQuery, preloadPostMedia } from "~/entities/post";
 import { Comments } from "~/features/comments";
 import { useFavorites } from "~/features/favorites";
 import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { ErrorBoundary } from "~/shared/ui/components/ErrorBoundary";
-import { ErrorState } from "~/shared/ui/components/ErrorState";
 import { Spinner } from "~/shared/ui/components/Spinner";
-import { Skeleton } from "~/shared/ui/primitives/skeleton";
 import { usePostDetail } from "../model/use-post-detail";
+import { useSourceLink } from "../model/use-source-link";
 import { InfoSheet } from "./InfoSheet";
 import { PostActions } from "./PostActions";
-import { DetailsList, StatsStrip, TitleBlock } from "./PostInfo";
+import { PostDetailError } from "./PostDetailError";
+import { DetailsList, DetailsSkeleton, HeaderSkeleton, StatsStrip, TitleBlock } from "./PostInfo";
 import { PostStage, type Neighbors } from "./PostStage";
 import { MoreFromArtist, SimilarPosts } from "./RelatedPosts";
 import { ReversePanel } from "./ReversePanel";
-import { TagRail } from "./TagRail";
+import { TagRail, TagRailSkeleton } from "./TagRail";
 
 /**
  * The detail view: a dialog over the grid, so the grid keeps its place behind it. Focus is trapped and Escape
@@ -47,12 +46,14 @@ export function PostDetail({
 }) {
   const client = useQueryClient();
   const postResult = usePostDetail(postId);
-  const sources = useQuery(sourcesQuery);
   const post = postResult.data?.post;
   const capabilities = postResult.data?.capabilities ?? [];
   const notes = postResult.data?.notes?.items ?? [];
-  const source = sources.data?.items.find((item) => item.id === (post?.source ?? "danbooru"));
-  const sourceName = source?.name ?? "Danbooru";
+  const link = useSourceLink(postId, post?.pageUrl);
+  const { source, sourceName } = link;
+  // The answer failed: the grid's copy of the Post, if there is one, keeps the image on stage under the error.
+  const failed = post === undefined && postResult.isError;
+  const stand = failed ? loadedPostOf(client, postId) : undefined;
   const { preferences } = usePreferences();
   const capture = useCapture();
   const viewedId = post?.id;
@@ -188,122 +189,151 @@ export function PostDetail({
                     }}
                   />
                 </ErrorBoundary>
-              ) : postResult.isError ? (
-                <ErrorState
-                  error={postResult.error}
-                  sourceName={sourceName}
-                  onRetry={() => void postResult.refetch()}
-                />
+              ) : failed ? (
+                stand ? (
+                  <ErrorBoundary
+                    sourceName={sourceName}
+                    resetKey={postId}
+                    className="m-auto"
+                  >
+                    <PostStage
+                      post={stand}
+                      notes={[]}
+                      notesSupported={false}
+                      sourceName={sourceName}
+                      notesOn={false}
+                      onToggleNotes={() => undefined}
+                      neighbors={neighbors}
+                      onNavigate={onNavigate}
+                    />
+                  </ErrorBoundary>
+                ) : (
+                  <div className="m-auto font-mono text-[11px] text-muted-foreground">
+                    {`#${postId.slice(postId.indexOf(":") + 1)}`}
+                  </div>
+                )
               ) : (
                 <Spinner label={m.detail_loading()} />
               )}
             </div>
 
-            <InfoSheet>
-              {post ? (
-                <>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    <TitleBlock post={post} />
-                    <StatsStrip
-                      post={post}
-                      notes={notesSupported ? notes : null}
-                    />
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    <PostActions
-                      post={post}
-                      supported={capabilities}
+            {failed ? (
+              <PostDetailError
+                error={postResult.error}
+                sourceName={sourceName}
+                sourceUrl={link.url}
+                onRetry={() => void postResult.refetch()}
+                retrying={postResult.isFetching}
+                onClose={onClose}
+              />
+            ) : (
+              <InfoSheet>
+                {post ? (
+                  <>
+                    <ErrorBoundary
                       sourceName={sourceName}
-                      ready={!postResult.isPlaceholderData}
-                      reverseOpen={reverseOpen}
-                      onToggleReverse={() => {
-                        setReverseOpen(!reverseOpen);
-                      }}
-                    />
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    {reverseOpen ? <ReversePanel postId={post.id} /> : null}
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    {postResult.isPlaceholderData ? (
-                      <Skeleton
-                        aria-hidden
-                        className="h-32 w-full rounded-md"
+                      resetKey={post.id}
+                    >
+                      <TitleBlock post={post} />
+                      <StatsStrip
+                        post={post}
+                        notes={notesSupported ? notes : null}
                       />
-                    ) : post.tags.length === 0 ? (
-                      <p className="text-muted-foreground">{m.detail_tags_none()}</p>
-                    ) : (
-                      <TagRail
-                        source={post.source}
+                    </ErrorBoundary>
+                    <ErrorBoundary
+                      sourceName={sourceName}
+                      resetKey={post.id}
+                    >
+                      <PostActions
+                        key={post.id}
+                        post={post}
+                        supported={capabilities}
                         sourceName={sourceName}
-                        tags={post.tags}
+                        ready={!postResult.isPlaceholderData}
+                        reverseOpen={reverseOpen}
+                        onToggleReverse={() => {
+                          setReverseOpen(!reverseOpen);
+                        }}
                       />
-                    )}
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    {postResult.isPlaceholderData ? (
-                      <Skeleton
-                        aria-hidden
-                        className="h-44 w-full rounded-md"
+                    </ErrorBoundary>
+                    <ErrorBoundary
+                      sourceName={sourceName}
+                      resetKey={post.id}
+                    >
+                      {reverseOpen ? <ReversePanel postId={post.id} /> : null}
+                    </ErrorBoundary>
+                    <ErrorBoundary
+                      sourceName={sourceName}
+                      resetKey={post.id}
+                    >
+                      {postResult.isPlaceholderData ? (
+                        <TagRailSkeleton />
+                      ) : post.tags.length === 0 ? (
+                        <p className="text-muted-foreground">{m.detail_tags_none()}</p>
+                      ) : (
+                        <TagRail
+                          source={post.source}
+                          sourceName={sourceName}
+                          tags={post.tags}
+                        />
+                      )}
+                    </ErrorBoundary>
+                    <ErrorBoundary
+                      sourceName={sourceName}
+                      resetKey={post.id}
+                    >
+                      {postResult.isPlaceholderData ? (
+                        <DetailsSkeleton />
+                      ) : (
+                        <DetailsList
+                          post={post}
+                          sourceName={sourceName}
+                        />
+                      )}
+                    </ErrorBoundary>
+                    <ErrorBoundary
+                      sourceName={sourceName}
+                      resetKey={post.id}
+                    >
+                      <SimilarPosts
+                        post={post}
+                        supported={capabilities.includes("similar")}
+                        sourceName={sourceName}
+                        hrefFor={hrefFor}
                       />
-                    ) : (
-                      <DetailsList
+                    </ErrorBoundary>
+                    <ErrorBoundary
+                      sourceName={sourceName}
+                      resetKey={post.id}
+                    >
+                      <MoreFromArtist
                         post={post}
                         sourceName={sourceName}
+                        hrefFor={hrefFor}
                       />
-                    )}
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    <SimilarPosts
-                      post={post}
-                      supported={capabilities.includes("similar")}
+                    </ErrorBoundary>
+                    <ErrorBoundary
                       sourceName={sourceName}
-                      hrefFor={hrefFor}
-                    />
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    <MoreFromArtist
-                      post={post}
-                      sourceName={sourceName}
-                      hrefFor={hrefFor}
-                    />
-                  </ErrorBoundary>
-                  <ErrorBoundary
-                    sourceName={sourceName}
-                    resetKey={post.id}
-                  >
-                    {source ? (
-                      <Comments
-                        key={post.id}
-                        postId={post.id}
-                        source={source}
-                      />
-                    ) : null}
-                  </ErrorBoundary>
-                </>
-              ) : null}
-            </InfoSheet>
+                      resetKey={post.id}
+                    >
+                      {source ? (
+                        <Comments
+                          key={post.id}
+                          postId={post.id}
+                          source={source}
+                        />
+                      ) : null}
+                    </ErrorBoundary>
+                  </>
+                ) : (
+                  <>
+                    <HeaderSkeleton />
+                    <TagRailSkeleton />
+                    <DetailsSkeleton />
+                  </>
+                )}
+              </InfoSheet>
+            )}
           </div>
 
           {footer ? (

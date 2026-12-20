@@ -26,6 +26,7 @@ import {
   ShowcaseQueryDto,
   SimilarPostsDto,
   SourceListDto,
+  TagCategoryDto,
   TagDto,
   TagListDto,
   TagParamsDto,
@@ -209,6 +210,19 @@ export class TagsController {
     return {
       items: await this.sources.autocompleteTags(query.source, query.q, query.limit, viewer),
     };
+  }
+
+  /** Read from the Tag catalog only, never the Source, so a crawler's page view costs no upstream request. */
+  @Get(":name/category")
+  @ApiOperation({
+    operationId: "getTagCategory",
+    summary: "The category the Tag catalog gives a name, or null when it is not in it",
+  })
+  @ZodResponse({ status: 200, type: TagCategoryDto })
+  async category(@Param() params: TagParamsDto, @Query() query: TagQueryDto) {
+    const found = await this.sources.tagCategories(query.source, [params.name]);
+
+    return { category: found[params.name] ?? null };
   }
 
   @Get(":name")

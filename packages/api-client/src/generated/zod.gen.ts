@@ -941,6 +941,16 @@ export const zTagListDtoOutput = z.object({
     }))
 });
 
+export const zTagCategoryDtoOutput = z.object({
+    category: z.enum([
+        'artist',
+        'character',
+        'copyright',
+        'meta',
+        'general'
+    ]).nullable()
+});
+
 export const zTagDtoOutput = z.object({
     name: z.string(),
     category: z.enum([
@@ -2815,6 +2825,23 @@ export const zAutocompleteTagsQuery = z.object({
 });
 
 export const zAutocompleteTagsResponse = zTagListDtoOutput;
+
+export const zGetTagCategoryPath = z.object({
+    name: z.string().min(1).max(200)
+});
+
+export const zGetTagCategoryQuery = z.object({
+    source: z.enum([
+        'danbooru',
+        'gelbooru',
+        'e621',
+        'yandere',
+        'safebooru',
+        'konachan'
+    ]).optional().default('danbooru')
+});
+
+export const zGetTagCategoryResponse = zTagCategoryDtoOutput;
 
 export const zGetTagPath = z.object({
     name: z.string().min(1).max(200)

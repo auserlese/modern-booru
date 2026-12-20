@@ -576,6 +576,10 @@ export type TagListDtoOutput = {
     }>;
 };
 
+export type TagCategoryDtoOutput = {
+    category: 'artist' | 'character' | 'copyright' | 'meta' | 'general' | null;
+};
+
 export type TagDtoOutput = {
     name: string;
     category: 'artist' | 'character' | 'copyright' | 'meta' | 'general';
@@ -2169,6 +2173,23 @@ export type AutocompleteTagsResponses = {
 };
 
 export type AutocompleteTagsResponse = AutocompleteTagsResponses[keyof AutocompleteTagsResponses];
+
+export type GetTagCategoryData = {
+    body?: never;
+    path: {
+        name: string;
+    };
+    query?: {
+        source?: 'danbooru' | 'gelbooru' | 'e621' | 'yandere' | 'safebooru' | 'konachan';
+    };
+    url: '/tags/{name}/category';
+};
+
+export type GetTagCategoryResponses = {
+    200: TagCategoryDtoOutput;
+};
+
+export type GetTagCategoryResponse = GetTagCategoryResponses[keyof GetTagCategoryResponses];
 
 export type GetTagData = {
     body?: never;

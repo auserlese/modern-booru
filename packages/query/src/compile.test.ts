@@ -127,6 +127,14 @@ describe("compile for Danbooru", () => {
     });
   });
 
+  it("does not offer order:random on Danbooru, whose /posts.json answers it with a 500 every time", () => {
+    expect(danbooruQuery.orders.random).toBeUndefined();
+    expect(compile(q("cat order:random"), danbooruQuery)).toMatchObject({
+      ok: false,
+      error: { kind: "unplaceable", reason: "unsupported" },
+    });
+  });
+
   it("errors on invalid terms and names them", () => {
     const result = compile(q("cat score:x -"), danbooruQuery);
 

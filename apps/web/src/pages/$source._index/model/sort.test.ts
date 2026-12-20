@@ -22,4 +22,11 @@ describe("sort", () => {
     expect(favs && sortSupported(favs, "danbooru")).toBe(true);
     expect(favs && sortSupported(favs, "gelbooru")).toBe(false);
   });
+
+  it("does not offer random on Danbooru, which fails it with a 500", () => {
+    const random = SORTS.find((sort) => sort.id === "random");
+
+    expect(random && sortSupported(random, "danbooru")).toBe(false);
+    expect(random && sortSupported(random, "e621")).toBe(true);
+  });
 });

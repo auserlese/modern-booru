@@ -827,6 +827,12 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     }
 
     if (url.pathname === "/pool/show.json") {
+      // yande.re answers a Pool it no longer shows with an array, not the object.
+      if (q.get("id") === "99441") {
+        send(res, 200, []);
+        return;
+      }
+
       if (Number(q.get("id")) !== FAKE_POOL.id) {
         send(res, 404, { success: false });
         return;

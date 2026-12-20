@@ -67,6 +67,13 @@ export function runMoebooruSuite(site: Site) {
   }));
 
   describe(`${site.name} adapter`, () => {
+    it("reports a Pool the site answers with an array as not found, for the Pool and its posts", async () => {
+      const pools = adapter().reads.pools;
+
+      await expect(pools?.getPool("99441", {})).rejects.toMatchObject({ code: "not_found" });
+      await expect(pools?.listPoolPosts("99441", { cursor: null, limit: 30 })).rejects.toMatchObject({ code: "not_found" });
+    });
+
     it("reads anonymously and identifies itself", async () => {
       await adapter().listPosts({ query: "scenery", cursor: null, limit: 3, safe: false });
 

@@ -12,12 +12,6 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # The API's queue tests run BullMQ against a real Redis (apps/api/test/test-redis.ts).
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6380:6379
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +26,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm lint
+      # vp check: lint and type check across the repo (lint.options.typeCheck), plus the contrast check.
+      - run: pnpm --filter @unibooru/web generate
+
+      - run: pnpm exec vp check --no-fmt
+
+      - run: node scripts/contrast-check.mjs
 
       # Only the files this push or PR changed: much of the repo predates the formatter and is not reformatted in bulk.
       - name: Changed files are formatted
@@ -40,6 +39,26 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
+
+  test:
+    runs-on: ubuntu-latest
+    # The API's queue tests run BullMQ against a real Redis (apps/api/test/test-redis.ts).
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
         run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium

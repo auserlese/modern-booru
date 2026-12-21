@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { queryTextProperties, useCapture } from "~/shared/analytics";
 import { categoryDot, categoryLabel, categoryOrder } from "~/entities/tag";
 import { postsQuery } from "~/entities/post";
 import type { TagCategory } from "~/shared/api";
@@ -40,6 +41,9 @@ function flip(set: ReadonlySet<TagCategory>, category: TagCategory) {
   return next;
 }
 
+/** What a click on a facet did, for analytics. */
+type FacetClick = { action: "add" | "exclude" | "only" | "remove"; category: TagCategory };
+
 const action =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 font-mono text-[11px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -56,10 +60,13 @@ function FacetRow({
   facet: Facet;
   category: TagCategory;
   query: ReturnType<typeof readQuery>;
-  go: (q: string) => void;
+  go: (q: string, click: FacetClick) => void;
 }) {
   const [engaged, setEngaged] = useState(false);
   const state = tagState(query, facet.name);
+  const pick = (q: string, kind: FacetClick["action"]) => {
+    go(q, { action: kind, category });
+  };
 
   return (
     <li
@@ -73,11 +80,15 @@ function FacetRow({
       />
       <button
         type="button"
+        data-attr="facet-tag"
         title={
           state === "none" ? m.facet_only({ tag: facet.name }) : m.facet_remove({ tag: facet.name })
         }
         onClick={() => {
-          go(state === "none" ? onlyTag(facet.name) : clearTag(query, facet.name));
+          pick(
+            state === "none" ? onlyTag(facet.name) : clearTag(query, facet.name),
+            state === "none" ? "only" : "remove"
+          );
         }}
         className={cn(
           "h-full min-w-0 flex-1 truncate text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
@@ -95,7 +106,7 @@ function FacetRow({
               aria-label={m.facet_add({ tag: facet.name })}
               title={m.facet_add({ tag: facet.name })}
               onClick={() => {
-                go(withTag(query, facet.name));
+                pick(withTag(query, facet.name), "add");
               }}
               className={action}
             >
@@ -106,7 +117,7 @@ function FacetRow({
               aria-label={m.facet_exclude({ tag: facet.name })}
               title={m.facet_exclude({ tag: facet.name })}
               onClick={() => {
-                go(withoutTag(query, facet.name));
+                pick(withoutTag(query, facet.name), "exclude");
               }}
               className={action}
             >
@@ -120,7 +131,7 @@ function FacetRow({
           aria-label={m.facet_remove({ tag: facet.name })}
           title={m.facet_remove({ tag: facet.name })}
           onClick={() => {
-            go(clearTag(query, facet.name));
+            pick(clearTag(query, facet.name), "remove");
           }}
           className={action}
         >
@@ -148,7 +159,22 @@ export function TagFacets({ search }: { search: BrowseParams }) {
   const query = readQuery(search.q);
   const [closed, setClosed] = useState<ReadonlySet<TagCategory>>(collapsedByDefault);
   const [expanded, setExpanded] = useState<ReadonlySet<TagCategory>>(new Set());
-  const go = (q: string) => void navigate(browseHref({ source: search.source, q }));
+  const capture = useCapture();
+  const go = (q: string, click: FacetClick) => {
+    capture("search:tag_click", {
+      source_id: search.source,
+      from: "facet",
+      tag_category: click.category,
+      action: click.action,
+    });
+    capture("search:query_submit", {
+      ...queryTextProperties(q, false),
+      source_id: search.source,
+      search_mode: "tag",
+      input_method: "facet",
+    });
+    void navigate(browseHref({ source: search.source, q }));
+  };
 
   const shown = categoryOrder.filter((category) => groups[category].length > 0);
 

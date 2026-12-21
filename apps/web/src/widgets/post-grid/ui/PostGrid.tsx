@@ -10,6 +10,7 @@ import { useBlacklistFilter } from "~/features/blacklist";
 import { useCardFavorites } from "~/features/favorites";
 import { HoverPeek } from "~/features/hover-peek";
 import { ShortcutsButton } from "~/features/shortcuts";
+import { ErrorStateWatch, useFeedPageLoad, useRetryClick } from "~/shared/analytics";
 import { ApiError, type PostCard, type PostPage, type PostTile } from "~/shared/api";
 import { type BrowseParams, postHref } from "~/shared/lib/routes";
 import { m } from "~/shared/i18n";
@@ -226,6 +227,8 @@ export function PostGrid({
   });
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const loaded = posts.length;
+  useFeedPageLoad(search.source, query.data?.pages.length ?? 0, loaded);
+  const trackNextPageRetry = useRetryClick(query.error, true);
 
   // The next page is asked for before the viewer reaches the end of the tiles; a page that arrives short (local
   // filtering) while the end is still near keeps the next one coming.
@@ -433,6 +436,10 @@ export function PostGrid({
           role="alert"
           className="mx-auto flex max-w-md flex-col items-center gap-3 pt-10 pb-20 text-center max-[720px]:pb-32"
         >
+          <ErrorStateWatch
+            error={query.error}
+            isNextPage
+          />
           <p className="text-[13px] leading-normal text-balance text-muted-foreground">
             <LuCircleAlert
               aria-hidden
@@ -443,7 +450,11 @@ export function PostGrid({
           <Button
             variant="outline"
             disabled={isFetchingNextPage}
-            onClick={() => void fetchNextPage()}
+            data-attr="error-retry"
+            onClick={() => {
+              trackNextPageRetry();
+              void fetchNextPage();
+            }}
             className="pointer-coarse:h-11 pointer-coarse:px-4"
           >
             <LuRefreshCw

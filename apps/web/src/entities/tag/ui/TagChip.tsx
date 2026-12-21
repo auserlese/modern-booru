@@ -95,9 +95,12 @@ export function TagChip({
   source,
   tag,
   cardActions,
+  onSelect,
 }: {
   source: SourceId;
   tag: Tag;
+  /** Called when the chip is followed into its search. */
+  onSelect?: () => void;
   /** Buttons added to the hover card's action row, such as Follow. Make them outline `Button`s with `tagCardButton`; the caller owns what they do. */
   cardActions?: React.ReactNode;
 }) {
@@ -112,6 +115,7 @@ export function TagChip({
         render={
           <AppLink
             to={browseHref({ source, q: tag.name })}
+            onClick={onSelect}
             className={cn(
               "inline-flex max-w-full items-center rounded-xs border bg-card px-2 py-[3px] text-[12.5px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60",
               categoryText[tag.category]

@@ -6,7 +6,14 @@ import { usePreferences } from "~/entities/account";
 import { loadedPostOf, postDetailQuery, preloadPostMedia } from "~/entities/post";
 import { Comments } from "~/features/comments";
 import { useFavorites } from "~/features/favorites";
-import { useCapture } from "~/shared/analytics";
+import {
+  ErrorStateWatch,
+  markNeighborStep,
+  trackPostClose,
+  trackPostView,
+  useCapture,
+  useRetryClick,
+} from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { ErrorBoundary } from "~/shared/ui/components/ErrorBoundary";
@@ -56,6 +63,7 @@ export function PostDetail({
   const stand = failed ? loadedPostOf(client, postId) : undefined;
   const { preferences } = usePreferences();
   const capture = useCapture();
+  const trackRetry = useRetryClick(postResult.error);
   const viewedId = post?.id;
   const viewedSource = post?.source;
   const [settledId, setSettledId] = useState<string | null>(null);
@@ -64,11 +72,27 @@ export function PostDetail({
     !postResult.isPlaceholderData &&
     (post.kind !== "image" || settledId === post.id);
 
+  // Once per post, when its own data is in: the grid's copy that stands in first, and a hydration pass, do not count.
+  const viewReady = !postResult.isPlaceholderData;
+
   useEffect(() => {
-    if (viewedId !== undefined && viewedSource !== undefined) {
-      capture("post:post_view", { source_id: viewedSource });
+    if (viewReady && viewedId !== undefined && viewedSource !== undefined) {
+      trackPostView(capture, viewedId, viewedSource);
     }
-  }, [capture, viewedId, viewedSource]);
+  }, [capture, viewReady, viewedId, viewedSource]);
+
+  const step = (target: string, method: "button" | "key" | "swipe") => {
+    if (viewedSource !== undefined) {
+      capture("post:post_navigate", {
+        source_id: viewedSource,
+        direction: target === neighbors.next ? "next" : "previous",
+        method,
+      });
+    }
+
+    markNeighborStep();
+    onNavigate(target);
+  };
 
   useEffect(() => {
     if (!imageReady) {
@@ -124,12 +148,12 @@ export function PostDetail({
   useShortcuts({
     next: () => {
       if (neighbors.next !== null) {
-        onNavigate(neighbors.next);
+        step(neighbors.next, "key");
       }
     },
     previous: () => {
       if (neighbors.previous !== null) {
-        onNavigate(neighbors.previous);
+        step(neighbors.previous, "key");
       }
     },
     notes: () => {
@@ -149,6 +173,7 @@ export function PostDetail({
       open
       onOpenChange={(open) => {
         if (!open) {
+          trackPostClose(capture, viewedSource);
           onClose();
         }
       }}
@@ -181,7 +206,7 @@ export function PostDetail({
                       setNotesOn(!notesOn);
                     }}
                     neighbors={neighbors}
-                    onNavigate={onNavigate}
+                    onNavigate={step}
                     onImageLoad={() => {
                       if (!postResult.isPlaceholderData) {
                         setSettledId(post.id);
@@ -218,14 +243,20 @@ export function PostDetail({
             </div>
 
             {failed ? (
-              <PostDetailError
-                error={postResult.error}
-                sourceName={sourceName}
-                sourceUrl={link.url}
-                onRetry={() => void postResult.refetch()}
-                retrying={postResult.isFetching}
-                onClose={onClose}
-              />
+              <>
+                <ErrorStateWatch error={postResult.error} />
+                <PostDetailError
+                  error={postResult.error}
+                  sourceName={sourceName}
+                  sourceUrl={link.url}
+                  onRetry={() => {
+                    trackRetry();
+                    void postResult.refetch();
+                  }}
+                  retrying={postResult.isFetching}
+                  onClose={onClose}
+                />
+              </>
             ) : (
               <InfoSheet>
                 {post ? (

@@ -1,9 +1,11 @@
+import { tagTerm } from "@unibooru/query";
 import { LuBan } from "react-icons/lu";
 import { useAccount } from "~/entities/account";
 import { tagTarget } from "~/entities/follow";
 import { categoryDot, categoryOrder, TagChip, tagCardButton, tagCardDanger } from "~/entities/tag";
 import { useBlacklist } from "~/features/blacklist";
 import { FollowButton } from "~/features/follow-button";
+import { queryProperties, useCapture } from "~/shared/analytics";
 import type { SourceId, Tag, TagCategory } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -71,6 +73,7 @@ export function TagRail({
   sourceName: string;
   tags: readonly Tag[];
 }) {
+  const capture = useCapture();
   const followOf = (tag: Tag, variant?: "ctx" | "card") => (
     <FollowButton
       target={tagTarget(source, tag.name)}
@@ -109,6 +112,20 @@ export function TagRail({
                   <TagChip
                     source={source}
                     tag={tag}
+                    onSelect={() => {
+                      capture("search:tag_click", {
+                        source_id: source,
+                        from: "tag_rail",
+                        tag_category: tag.category,
+                        action: "open",
+                      });
+                      capture("search:query_submit", {
+                        ...queryProperties({ terms: [tagTerm(tag.name, "and")] }),
+                        source_id: source,
+                        search_mode: "tag",
+                        input_method: "tag_rail",
+                      });
+                    }}
                     cardActions={
                       <>
                         {followOf(tag, "card")}

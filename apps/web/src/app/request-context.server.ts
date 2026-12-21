@@ -1,19 +1,26 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { registerServerRequestContext } from "~/shared/api/server-transport";
+import {
+  registerServerRequestContext,
+  type ServerRequestContext,
+} from "~/shared/api/server-transport";
 
-type RequestContext = { cookie: string | null; forwardedFor: string | null };
+import { posthogConfig } from "./lib/posthog-config.server";
+import { readPostHogIdentity } from "./lib/posthog-cookie.server";
 
-const storage = new AsyncLocalStorage<RequestContext>();
+const storage = new AsyncLocalStorage<ServerRequestContext>();
 
 registerServerRequestContext(() => storage.getStore());
 
-/** Runs loaders and the render with the visitor's cookie and address in reach of the API client. */
+/** Runs loaders and the render with the visitor's cookie, address and PostHog identity in reach of the API client. */
 export function withRequestContext<T>(request: Request, run: () => Promise<T>): Promise<T> {
+  const cookie = request.headers.get("cookie");
+
   return storage.run(
     {
-      cookie: request.headers.get("cookie"),
+      cookie,
       forwardedFor: request.headers.get("x-forwarded-for"),
+      posthog: posthogConfig ? readPostHogIdentity(cookie, posthogConfig.token) : null,
     },
     run
   );

@@ -21,7 +21,7 @@ function Arrow({
 }: {
   side: "previous" | "next";
   target: string | null;
-  onNavigate: (id: string) => void;
+  onNavigate: (id: string, method: "button" | "swipe") => void;
 }) {
   const label = side === "previous" ? m.detail_previous() : m.detail_next();
 
@@ -32,11 +32,12 @@ function Arrow({
     >
       <button
         type="button"
+        data-attr={`post-${side === "previous" ? "prev" : "next"}`}
         aria-label={label}
         aria-disabled={target === null}
         onClick={() => {
           if (target !== null) {
-            onNavigate(target);
+            onNavigate(target, "button");
           }
         }}
         className={cn(
@@ -73,7 +74,7 @@ export function PostStage({
   notesOn: boolean;
   onToggleNotes: () => void;
   neighbors: Neighbors;
-  onNavigate: (id: string) => void;
+  onNavigate: (id: string, method: "button" | "swipe") => void;
   onImageLoad?: () => void;
 }) {
   const { preferences } = usePreferences();
@@ -88,6 +89,7 @@ export function PostStage({
       <div className="col-span-full flex h-8 items-center gap-2 justify-self-stretch max-lg:px-3.5 font-mono text-[11px] text-muted-foreground">
         <Tip label={m.detail_close()}>
           <Dialog.Close
+            data-attr="post-close"
             aria-label={m.detail_close()}
             className={cn(
               glass,
@@ -140,7 +142,7 @@ export function PostStage({
                 const target = direction === 1 ? neighbors.next : neighbors.previous;
 
                 if (target !== null) {
-                  onNavigate(target);
+                  onNavigate(target, "button");
                 }
               }}
               overlay={notesOn && notes.length > 0 ? <NoteOverlay notes={notes} /> : null}

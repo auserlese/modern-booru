@@ -11,7 +11,7 @@ import {
   LuVolumeX,
 } from "react-icons/lu";
 
-import { ratingAttribute } from "~/shared/analytics";
+import { ratingAttribute, useMediaLoadFail } from "~/shared/analytics";
 import type { Post } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
@@ -136,6 +136,7 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
   }));
   const silent = sound.muted || sound.volume === 0;
   const [fullscreen, setFullscreen] = useState(false);
+  const reportFail = useMediaLoadFail();
 
   useEffect(() => {
     const sync = () => {
@@ -244,6 +245,13 @@ export function VideoPlayer({ post, autoplay = false }: { post: Post; autoplay?:
           preload="metadata"
           playsInline
           tabIndex={0}
+          onError={(event) => {
+            reportFail(event.currentTarget.currentSrc || (src ?? ""), {
+              source_id: post.source,
+              media_kind: "video",
+              surface: "detail",
+            });
+          }}
           onClick={toggle}
           onPlay={() => {
             setPlaying(true);

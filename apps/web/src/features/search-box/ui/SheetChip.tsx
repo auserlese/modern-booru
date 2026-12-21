@@ -115,6 +115,7 @@ export function SheetChip({
       <button
         type="button"
         aria-label={m.search_chip_remove({ term: label })}
+        data-attr="search-chip-remove"
         onClick={onRemove}
         className={cn(SEGMENT, "border-l")}
       >

@@ -43,7 +43,7 @@ export function SourceSwitch({ current }: { current: SourceId }) {
     lastSource.write(id);
 
     if (id !== current) {
-      capture("source:source_switch", { source_id: id });
+      capture("source:source_switch", { source_id: id, from_source_id: current, via: "switcher" });
     }
 
     if (pathname.startsWith("/settings/taste")) {
@@ -68,6 +68,7 @@ export function SourceSwitch({ current }: { current: SourceId }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        data-attr="source-switch"
         aria-label={`${m.source_switch_label()}: ${name}`}
         className="mr-1 -ml-2 flex h-[30px] shrink-0 items-center gap-[7px] rounded-l-full border-r py-0 pr-2.5 pl-[5px] text-[12.5px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted data-[popup-open]:text-foreground"
       >
@@ -101,6 +102,7 @@ export function SourceSwitch({ current }: { current: SourceId }) {
           <DropdownMenuItem
             key={source.id}
             aria-current={source.id === current ? "true" : undefined}
+            data-attr={`source-switch-${source.id}`}
             onClick={() => {
               choose(source.id);
             }}

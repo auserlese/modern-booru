@@ -56,6 +56,7 @@ export function MobileSearch({ leading, className }: { leading?: ReactNode; clas
         <button
           type="button"
           aria-haspopup="dialog"
+          data-attr="search-open"
           aria-label={summary === "" ? m.search_open_label() : m.search_open_summary({ summary })}
           onClick={() => {
             void navigate(`${location.pathname}${location.search}`, {
@@ -81,6 +82,7 @@ export function MobileSearch({ leading, className }: { leading?: ReactNode; clas
             <button
               type="button"
               aria-label={m.browse_search_clear()}
+              data-attr="search-clear"
               onClick={() => void navigate(browseHref({ source, raw }))}
               className={cn(ROUND_BUTTON, "size-8")}
             >

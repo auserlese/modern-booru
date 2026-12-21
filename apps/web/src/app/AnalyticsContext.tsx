@@ -18,7 +18,7 @@ export function AnalyticsContext() {
   const { pathname, search } = useLocation();
   const { source } = useParams();
   const capture = useCapture();
-  const first = useRef(true);
+  const landed = useRef<string | null>(null);
   const locale = getLocale();
   const isAccount = account !== null;
   const safeMode = preferences.safeMode;
@@ -36,9 +36,18 @@ export function AnalyticsContext() {
   }, [locale, isAccount, safeMode, safeModeLocked]);
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
+    const here = `${pathname}${search}`;
 
+    // The first address was sent by the bootstrap script; a repeat run for the same address (Strict Mode) is not a navigation.
+    if (landed.current === here) {
+      return;
+    }
+
+    const isLanding = landed.current === null;
+
+    landed.current = here;
+
+    if (isLanding) {
       // A visit that lands on a search for a rating Safe mode never returns (a shared link): it is a block of its own kind, once.
       const ratings = riskyRatings(parse(new URLSearchParams(search).get("q") ?? "").query);
 

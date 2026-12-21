@@ -6,7 +6,14 @@ import { usePreferences } from "~/entities/account";
 import { loadedPostOf, postDetailQuery, preloadPostMedia } from "~/entities/post";
 import { Comments } from "~/features/comments";
 import { useFavorites } from "~/features/favorites";
-import { markNeighborStep, trackPostClose, trackPostView, useCapture } from "~/shared/analytics";
+import {
+  ErrorStateWatch,
+  markNeighborStep,
+  trackPostClose,
+  trackPostView,
+  useCapture,
+  useRetryClick,
+} from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { ErrorBoundary } from "~/shared/ui/components/ErrorBoundary";
@@ -56,6 +63,7 @@ export function PostDetail({
   const stand = failed ? loadedPostOf(client, postId) : undefined;
   const { preferences } = usePreferences();
   const capture = useCapture();
+  const trackRetry = useRetryClick(postResult.error);
   const viewedId = post?.id;
   const viewedSource = post?.source;
   const [settledId, setSettledId] = useState<string | null>(null);
@@ -235,14 +243,20 @@ export function PostDetail({
             </div>
 
             {failed ? (
-              <PostDetailError
-                error={postResult.error}
-                sourceName={sourceName}
-                sourceUrl={link.url}
-                onRetry={() => void postResult.refetch()}
-                retrying={postResult.isFetching}
-                onClose={onClose}
-              />
+              <>
+                <ErrorStateWatch error={postResult.error} />
+                <PostDetailError
+                  error={postResult.error}
+                  sourceName={sourceName}
+                  sourceUrl={link.url}
+                  onRetry={() => {
+                    trackRetry();
+                    void postResult.refetch();
+                  }}
+                  retrying={postResult.isFetching}
+                  onClose={onClose}
+                />
+              </>
             ) : (
               <InfoSheet>
                 {post ? (

@@ -17,7 +17,8 @@ import { LuArrowLeft, LuHistory, LuMinus, LuSearch, LuX } from "react-icons/lu";
 import { postsQuery } from "~/entities/post";
 import { sourcesQuery, useHasCredential } from "~/entities/source";
 import { autocompleteQuery, categoryDot, tagQuery } from "~/entities/tag";
-import { useCapture } from "~/shared/analytics";
+import { usePreferences } from "~/entities/account";
+import { queryTextProperties, riskyRatings, termKind, useCapture } from "~/shared/analytics";
 import type { Tag } from "~/shared/api";
 import type { SourceId } from "~/shared/api";
 import { m } from "~/shared/i18n";
@@ -80,6 +81,7 @@ function Section({
 export function SearchSheet({ source, q, raw }: { source: SourceId; q: string; raw: boolean }) {
   const navigate = useNavigate();
   const capture = useCapture();
+  const { preferences, isAccount, safeModeLocked } = usePreferences();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
@@ -120,11 +122,28 @@ export function SearchSheet({ source, q, raw }: { source: SourceId; q: string; r
   const apply = (next: Query | string) => {
     const text = typeof next === "string" ? next : serialize(next);
 
+    const isRaw = raw && typeof next === "string";
+    const submitted = typeof next === "string" ? parse(next).query : next;
+
     capture("search:query_submit", {
+      ...queryTextProperties(text, isRaw),
       source_id: source,
-      term_count: typeof next === "string" ? parse(next).query.terms.length : next.terms.length,
-      search_mode: raw && typeof next === "string" ? "raw" : "tag",
+      search_mode: isRaw ? "raw" : "tag",
+      input_method: "typed",
     });
+
+    const ratings = riskyRatings(submitted);
+
+    if (preferences.safeMode && ratings.length > 0) {
+      capture("safety:rating_filter_block", {
+        source_id: source,
+        requested_rating: ratings.join(","),
+        via: "search_term",
+        is_account: isAccount,
+        safe_mode_locked: safeModeLocked,
+      });
+    }
+
     void navigate(browseHref({ source, q: text, raw }), { replace: true });
   };
 
@@ -224,6 +243,7 @@ export function SearchSheet({ source, q, raw }: { source: SourceId; q: string; r
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
+              data-attr="search-input"
               className={cn(
                 "h-11 rounded-full border-0 bg-muted pr-11 pl-10 text-base",
                 raw && "font-mono",
@@ -370,6 +390,12 @@ export function SearchSheet({ source, q, raw }: { source: SourceId; q: string; r
                           }
                         }}
                         onRemove={() => {
+                          capture("search:term_remove", {
+                            source_id: source,
+                            term_kind: termKind(term),
+                            remaining_count: terms.terms.length - 1,
+                            via: "chip",
+                          });
                           setTerms(removeTermAt(terms, index));
                         }}
                       />

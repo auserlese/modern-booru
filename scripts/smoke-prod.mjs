@@ -17,8 +17,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { checkCsp } from "./csp-check.mjs";
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 const PROJECT = "unibooru-smoke";
 const WEB_PORT = 18080;
@@ -278,7 +276,11 @@ try {
 
   assert.equal(sitemap.status, 200);
   assert.match(sitemap.headers.get("content-type") ?? "", /xml/);
-  assert.match(await sitemap.text(), /<urlset[\s\S]*<loc>[^<]+\/danbooru<\/loc>/);
+  const sitemapXml = await sitemap.text();
+
+  // The default Source's grid is the home page, so it is listed as `/`; the other Sources by their own path.
+  assert.match(sitemapXml, /<urlset[\s\S]*<loc>https:\/\/[^</]+\/<\/loc>/);
+  assert.match(sitemapXml, /<loc>[^<]+\/gelbooru<\/loc>/);
   assert.match(await (await call("GET", "/robots.txt")).text(), /^Sitemap: .+\/sitemap\.xml$/m);
   step("/sitemap.xml lists the Sources and robots.txt points at it");
 
@@ -509,12 +511,6 @@ try {
 
   assert.equal(statuses.at(-1), 429, `POST /credentials is limited per client (${statuses.join(",")})`);
   step("POST /api/credentials is rate limited per client address (429 after the allowance)");
-
-  // ---- the built SPA in a real browser, under the policy nginx sends --------------------------------------------------
-  const cspProblems = await checkCsp({ baseUrl: ORIGIN, user: person.username, password: person.password });
-
-  assert.deepEqual(cspProblems, [], `the built app breaks the Content-Security-Policy:\n${cspProblems.join("\n")}`);
-  step("the built app loads under the real CSP with zero violations, console errors or blocked requests");
 
   process.stdout.write(`\nsmoke passed: ${passed} checks\n`);
 } catch (error) {

@@ -8,12 +8,13 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent, type FollowKind, type SourceId } from "~/shared/api";
 import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
+import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
 export const followsKey = ["follows"] as const;
 export const feedKey = ["feed"] as const;
 export const feedSummaryKey = [...feedKey, "summary"] as const;
 
-export const FEED_PAGE_SIZE = 30;
+export const FEED_PAGE_SIZE = GRID_PAGE_SIZE;
 
 export const followsQuery = queryOptions({
   queryKey: followsKey,

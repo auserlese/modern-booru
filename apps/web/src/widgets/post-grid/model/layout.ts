@@ -137,3 +137,44 @@ export function placeholderCount(loaded: number, style: GridStyle, columns: numb
 
   return restOfRow + 2 * columns;
 }
+
+/**
+ * Where the loaded tiles end, in px from the top of the list: the bottom of the shortest column, which is the
+ * first place a viewer would meet empty space. Zero with no tiles.
+ */
+export function contentEnd(tiles: readonly Tile[]): number {
+  const bottoms = new Map<number, number>();
+
+  for (const tile of tiles) {
+    bottoms.set(tile.x, Math.max(bottoms.get(tile.x) ?? 0, tile.y + tile.height));
+  }
+
+  return bottoms.size === 0 ? 0 : Math.min(...bottoms.values());
+}
+
+/**
+ * The `sizes` of a tile in the server's markup, before the browser has measured the list. The server cannot know
+ * the screen, but the CSS grid it sends has a column rule the browser can evaluate: on a phone the tile is the
+ * viewport less the page's padding, split into the columns that fit. A wide screen keeps one size (the one
+ * `SERVER_WIDTH` gives), since a desktop's candidate is the same across the wide range. Without this a 360 px phone
+ * at 2x picked the file made for a 248 px tile, which is not the one the measured 172 px tile asks for.
+ */
+export function serverTileSizes(density: number, wideTileWidth: number): string {
+  const min = minTileWidth(density, true);
+  const gap = gridGap(density, true);
+  const pad = 32;
+  const columnsAt = (width: number) => Math.max(2, Math.floor((width - pad + gap) / (min + gap)));
+  const tile = (columns: number) => `calc((100vw - ${pad + gap * (columns - 1)}px) / ${columns})`;
+  const most = columnsAt(NARROW_PX);
+  const entries: string[] = [];
+
+  for (let columns = most; columns > 2; columns--) {
+    const from = columns * (min + gap) - gap + pad;
+
+    entries.push(`(max-width: ${NARROW_PX}px) and (min-width: ${from}px) ${tile(columns)}`);
+  }
+
+  entries.push(`(max-width: ${NARROW_PX}px) ${tile(2)}`, `${Math.round(wideTileWidth)}px`);
+
+  return entries.join(", ");
+}

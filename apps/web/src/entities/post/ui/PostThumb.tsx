@@ -34,6 +34,7 @@ export function PostThumb({
   post,
   search,
   tileWidth,
+  sizes,
   visited = false,
   isNew = false,
   onOpen,
@@ -50,6 +51,8 @@ export function PostThumb({
   /** The search the tile sits in; only needed when the tile builds its own address. */
   search?: BrowseParams;
   tileWidth: number;
+  /** The `sizes` of the image when the pixel width is not known yet (the server's markup); else it follows `tileWidth`. */
+  sizes?: string;
   /** Opened before in this browser: the tile is dimmed until hovered. */
   visited?: boolean;
   /** Appeared in a feed since the viewer last looked: marked with a badge. */
@@ -174,7 +177,7 @@ export function PostThumb({
         >
           <GridMedia
             post={post}
-            sizes={`${Math.round(tileWidth)}px`}
+            sizes={sizes ?? `${Math.round(tileWidth)}px`}
             animate={hovered}
             priority={priority}
           />

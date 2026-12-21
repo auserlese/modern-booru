@@ -14,7 +14,81 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
+  # Installs once and caches node_modules for the jobs below, which run in parallel and never install.
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - &checkout
+        uses: actions/checkout@v4
+
+      - id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: &deps-path |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+          key: &deps-key deps-${{ runner.os }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml') }}
+          lookup-only: true
+
+      - if: steps.deps.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: *deps-path
+          key: *deps-key
+
+  lint:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - &restore-deps
+        uses: actions/cache/restore@v4
+        with:
+          path: *deps-path
+          key: *deps-key
+          fail-on-cache-miss: true
+
+      - &pnpm
+        uses: pnpm/action-setup@v4
+
+      - &node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - run: pnpm --filter @unibooru/web generate
+
+      # Lint and type check across the repo (lint.options.typeCheck).
+      - run: pnpm exec vp check --no-fmt
+
+      - run: node scripts/contrast-check.mjs
+
+      # Only the files this push or PR changed: much of the repo predates the formatter and is not reformatted in bulk.
+      - name: Changed files are formatted
+        # A PR checks out a merge commit whose first parent is the base branch as it is now.
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
+
+  test:
+    needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The API's queue tests run BullMQ against a real Redis (apps/api/test/test-redis.ts).
@@ -24,53 +98,14 @@ jobs:
         ports:
           - 6380:6379
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - *checkout
+      - *restore-deps
+      - *pnpm
+      - *node
 
-      - uses: pnpm/action-setup@v4
+      - run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
+      - run: pnpm --filter '!@unibooru/api' test
 
-      - run: pnpm install --frozen-lockfile
-
-      # Once, before both sides read the generated files. The web package's own `test` script would generate again.
-      - run: pnpm --filter @unibooru/web generate
-
-      - name: Check and test in parallel
-        env:
-          # A PR checks out a merge commit whose first parent is the base branch as it is now.
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-        run: |
-          check() (
-            set -e
-            pnpm exec vp check --no-fmt
-            node scripts/contrast-check.mjs
-            # Only the changed files: much of the repo predates the formatter and is not reformatted in bulk.
-            git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
-          )
-          tests() (
-            set -e
-            pnpm --filter @unibooru/web exec playwright install --with-deps chromium
-            pnpm --filter './packages/*' test
-            pnpm --filter @unibooru/web exec vp test run
-            pnpm --filter @unibooru/web exec vp test run --config vitest.browser.config.ts
-            # The *.e2e.test.ts suites need Postgres and are left out for now.
-            pnpm --filter @unibooru/api exec vp test run --exclude '**/*.e2e.test.ts'
-          )
-
-          check > "$RUNNER_TEMP/check.log" 2>&1 & check_pid=$!
-          tests > "$RUNNER_TEMP/tests.log" 2>&1 & tests_pid=$!
-          wait "$check_pid" && check_status=0 || check_status=$?
-          wait "$tests_pid" && tests_status=0 || tests_status=$?
-
-          for name in check tests; do
-            echo "::group::$name"
-            cat "$RUNNER_TEMP/$name.log"
-            echo "::endgroup::"
-          done
-          echo "check exited $check_status, tests exited $tests_status"
-          [ "$check_status" -eq 0 ] && [ "$tests_status" -eq 0 ]
+      # The *.e2e.test.ts suites need Postgres and are left out for now.
+      - run: pnpm --filter @unibooru/api exec vp test run --exclude '**/*.e2e.test.ts'

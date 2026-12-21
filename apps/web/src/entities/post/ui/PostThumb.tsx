@@ -10,6 +10,7 @@ import { canMorph, withMorph } from "~/shared/lib/morph";
 import { type BrowseParams, postHref } from "~/shared/lib/routes";
 
 import { BlurCover } from "./BlurCover";
+import { usePostIntent } from "../model/use-post-intent";
 import { GridMedia } from "./PostMedia";
 import { AppLink } from "~/shared/ui/components/app-link";
 
@@ -84,6 +85,9 @@ export function PostThumb({
   // point at the tile or move focus to it, so it is not rendered, on the server or in the browser, before then.
   const [engaged, setEngaged] = useState(false);
   const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Leaning toward a tile warms its detail, so the sidebar is ready when it opens. A covered tile or a select-mode
+  // pick opens nothing, so it asks for nothing.
+  const intent = usePostIntent(post.id, { enabled: !selection && post.blacklistedBy === null });
 
   useEffect(() => () => clearTimeout(peekTimer.current), []);
   const [revealed, setRevealed] = useState(false);
@@ -101,9 +105,15 @@ export function PostThumb({
         cursor && "rounded-[7px] outline-2 outline-offset-2 outline-primary"
       )}
       data-post-id={post.id}
-      onFocus={() => setEngaged(true)}
+      onFocus={() => {
+        setEngaged(true);
+        intent.onFocus();
+      }}
     >
       <AppLink
+        ref={(node) => {
+          intent.watch(node);
+        }}
         to={href}
         state={{ overlay: true }}
         replace={replace}
@@ -143,8 +153,10 @@ export function PostThumb({
           });
         }}
         data-visited={visited ? "true" : undefined}
+        onPointerDown={intent.onPointerDown}
         onPointerEnter={(event) => {
           setEngaged(true);
+          intent.onPointerEnter(event);
           clearTimeout(peekTimer.current);
 
           if (!animateGifs || event.pointerType !== "mouse") {
@@ -161,6 +173,7 @@ export function PostThumb({
           }
         }}
         onPointerLeave={() => {
+          intent.onPointerLeave();
           clearTimeout(peekTimer.current);
           setHovered(false);
         }}

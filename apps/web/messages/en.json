@@ -85,6 +85,7 @@
   "detail_sheet_open": "Show details",
   "detail_sheet_close": "Hide details",
   "detail_loading": "Loading post...",
+  "detail_error_heading": "This post didn't load",
   "detail_info_heading": "Details",
   "detail_info_source": "Source",
   "detail_info_rating": "Rating",

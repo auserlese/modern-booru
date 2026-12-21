@@ -1,4 +1,8 @@
-import { zGetPostDetailResponse, zGetPostNeighborsResponse, zListPostsResponse } from "@unibooru/api-client";
+import {
+  zGetPostDetailResponse,
+  zGetPostNeighborsResponse,
+  zListPostsResponse,
+} from "@unibooru/api-client";
 import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import {
@@ -105,6 +109,13 @@ function standIn({
       display: renditions.thumb,
     },
   };
+}
+
+/** The grid's copy of a Post as a Post, for the view that has nothing else to show (its detail answer failed). */
+export function loadedPostOf(client: QueryClient, id: string): Post | undefined {
+  const card = findLoadedPost(client, id);
+
+  return card ? standIn(card) : undefined;
 }
 
 /**

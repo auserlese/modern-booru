@@ -8,6 +8,8 @@ type Props = {
   /** A new key (another Post) clears a caught error, so one bad Post never poisons the next. */
   resetKey?: string;
   className?: string;
+  /** What to show instead of the default ErrorState; `reset` tries the subtree again. */
+  fallback?: (error: unknown, reset: () => void) => ReactNode;
 };
 
 type State = { error: unknown; failed: boolean };
@@ -36,6 +38,10 @@ export class ErrorBoundary extends Component<Props, State> {
   override render() {
     if (!this.state.failed) {
       return this.props.children;
+    }
+
+    if (this.props.fallback) {
+      return this.props.fallback(this.state.error, this.reset);
     }
 
     return (

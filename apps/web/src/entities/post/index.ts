@@ -1,4 +1,10 @@
-export { PAGE_SIZE, postDetailQuery, postNeighborsQuery, postsQuery } from "./api/post-queries";
+export {
+  PAGE_SIZE,
+  loadedPostOf,
+  postDetailQuery,
+  postNeighborsQuery,
+  postsQuery,
+} from "./api/post-queries";
 export {
   SIMILAR_LIMIT,
   downloadHref,
@@ -9,6 +15,8 @@ export {
 export { showcaseQuery } from "./api/showcase-query";
 export { artistOf, creditedExamples } from "./model/credited";
 export { postTitle } from "./model/title";
+export { postPageUrl } from "./model/page-url";
+export { usePostIntent } from "./model/use-post-intent";
 export { preloadPostMedia } from "./model/preload";
 export { fallbackOf, previewOf, srcSetOf } from "./model/srcset";
 export { ArtCredit } from "./ui/ArtCredit";

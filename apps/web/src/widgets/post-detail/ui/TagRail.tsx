@@ -10,6 +10,7 @@ import { cn } from "~/shared/lib/cn";
 import { SectionHead } from "~/shared/ui/components/SectionHead";
 import { Tip } from "~/shared/ui/components/Tip";
 import { Button } from "~/shared/ui/primitives/button";
+import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 const groupTitle: Record<TagCategory, () => string> = {
   artist: m.detail_group_artist,
@@ -125,5 +126,53 @@ export function TagRail({
         );
       })}
     </>
+  );
+}
+
+/** How many rows of chips each group is drawn with: a typical Post's rail, tall enough that what follows stays below the fold. */
+const skeletonRows: Record<TagCategory, number> = {
+  artist: 1,
+  character: 1,
+  copyright: 1,
+  general: 10,
+  meta: 1,
+};
+const skeletonChipWidths = ["w-16", "w-24", "w-20", "w-28", "w-14", "w-24"];
+
+/**
+ * The rail before the Post's tags are here: every group with its real heading and rows of chips at the chips' own
+ * height, so the answer fills the place instead of pushing what is below it down.
+ */
+export function TagRailSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label={m.detail_loading()}
+      className="contents"
+    >
+      {categoryOrder.map((category) => (
+        <section
+          key={category}
+          aria-hidden
+        >
+          <SectionHead
+            title={groupTitle[category]()}
+            dot={categoryDot[category]}
+          />
+          <ul className="flex flex-wrap gap-1">
+            {Array.from({ length: skeletonRows[category] * 3 }, (_, index) => (
+              <li key={index}>
+                <Skeleton
+                  className={cn(
+                    "h-6 rounded-xs",
+                    skeletonChipWidths[index % skeletonChipWidths.length]
+                  )}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

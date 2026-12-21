@@ -3,7 +3,10 @@ import { useOutletContext } from "react-router";
 import { usePostOverlay } from "../model/use-post-overlay";
 import { neighborsOf } from "../model/neighbors";
 import type { PostListContext } from "../model/post-list-context";
+import { useSourceLink } from "../model/use-source-link";
+import { ErrorBoundary } from "~/shared/ui/components/ErrorBoundary";
 import { PostDetail } from "./PostDetail";
+import { PostDetailCrash } from "./PostDetailError";
 import type { Neighbors } from "./PostStage";
 
 /**
@@ -29,14 +32,35 @@ export function PostDetailRoute({
     hrefFor: context?.hrefFor ?? (() => "/"),
   });
 
+  const link = useSourceLink(postId);
+
+  // The detail view catches what goes wrong inside it; this is the last net, so whatever falls over the reader can
+  // still close the view, try again and go to the Post on its Source instead of losing the page.
   return (
-    <PostDetail
-      postId={postId}
-      neighbors={neighbors ?? (context ? neighborsOf(context.ids, postId) : { previous: null, next: null })}
-      hrefFor={context?.hrefFor ?? (() => "/")}
-      footer={context?.footer}
-      onNavigate={go}
-      onClose={close}
-    />
+    <ErrorBoundary
+      sourceName={link.sourceName}
+      resetKey={postId}
+      // oxlint-disable-next-line react/no-unstable-nested-components -- a render callback, not a component
+      fallback={(error, reset) => (
+        <PostDetailCrash
+          error={error}
+          sourceName={link.sourceName}
+          sourceUrl={link.url}
+          onRetry={reset}
+          onClose={close}
+        />
+      )}
+    >
+      <PostDetail
+        postId={postId}
+        neighbors={
+          neighbors ?? (context ? neighborsOf(context.ids, postId) : { previous: null, next: null })
+        }
+        hrefFor={context?.hrefFor ?? (() => "/")}
+        footer={context?.footer}
+        onNavigate={go}
+        onClose={close}
+      />
+    </ErrorBoundary>
   );
 }

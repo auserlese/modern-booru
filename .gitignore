@@ -33,3 +33,5 @@ apps/web/src/shared/i18n/paraglide
 
 # TypeScript incremental build state
 *.tsbuildinfo
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

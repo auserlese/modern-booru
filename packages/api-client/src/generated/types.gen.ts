@@ -36,6 +36,7 @@ export type MeDtoOutput = {
             };
         }>;
     };
+    safeModeLocked: boolean;
 };
 
 export type AccountErrorDto = {

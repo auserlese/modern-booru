@@ -26,11 +26,17 @@ export class MeController {
   })
   @ZodResponse({ status: 200, type: MeDto })
   async me(@CurrentViewer() viewer: Viewer) {
-    const [preferences, { version, rules }] = await Promise.all([
+    const [preferences, { version, rules }, safeModeLocked] = await Promise.all([
       viewer.account ? this.preferences.get(viewer.account.id) : null,
       this.authorizer.permissionsFor(principalOf(viewer)),
+      this.preferences.lockFor(viewer.account?.id ?? null),
     ]);
 
-    return { account: viewer.account, preferences, permissions: { version, rules } };
+    return {
+      account: viewer.account,
+      preferences,
+      permissions: { version, rules },
+      safeModeLocked,
+    };
   }
 }

@@ -5138,12 +5138,16 @@
               "rules"
             ],
             "additionalProperties": false
+          },
+          "safeModeLocked": {
+            "type": "boolean"
           }
         },
         "required": [
           "account",
           "preferences",
-          "permissions"
+          "permissions",
+          "safeModeLocked"
         ],
         "additionalProperties": false
       },

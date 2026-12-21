@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Installs once and caches node_modules for the jobs below, which run in parallel and never install.
+  # Fills the dependency and toolchain caches once, so lint and test restore them instead of racing to fill them.
   setup:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -22,32 +22,12 @@ jobs:
       - &checkout
         uses: actions/checkout@v4
 
-      - id: deps
-        uses: actions/cache/restore@v4
-        with:
-          path: &deps-path |
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-          key: &deps-key deps-${{ runner.os }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml') }}
-          lookup-only: true
-
-      - if: steps.deps.outputs.cache-hit != 'true'
-        uses: pnpm/action-setup@v4
-
-      - if: steps.deps.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v4
+      - &setup-vp
+        uses: voidzero-dev/setup-vp@v1.23.1
         with:
           node-version-file: .nvmrc
-
-      - if: steps.deps.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
-
-      - if: steps.deps.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: *deps-path
-          key: *deps-key
+          cache: true
+          cache-toolchain: true
 
   lint:
     needs: setup
@@ -58,25 +38,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - &restore-deps
-        uses: actions/cache/restore@v4
-        with:
-          path: *deps-path
-          key: *deps-key
-          fail-on-cache-miss: true
-
-      - &pnpm
-        uses: pnpm/action-setup@v4
-
-      - &node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
+      - *setup-vp
 
       - run: pnpm --filter @unibooru/web generate
 
       # Lint and type check across the repo (lint.options.typeCheck).
-      - run: pnpm exec vp check --no-fmt
+      - run: vp check --no-fmt
 
       - run: node scripts/contrast-check.mjs
 
@@ -85,7 +52,7 @@ jobs:
         # A PR checks out a merge commit whose first parent is the base branch as it is now.
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-        run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
+        run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r vp fmt --check --no-error-on-unmatched-pattern
 
   test:
     needs: setup
@@ -99,9 +66,7 @@ jobs:
           - 6380:6379
     steps:
       - *checkout
-      - *restore-deps
-      - *pnpm
-      - *node
+      - *setup-vp
 
       - run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
 

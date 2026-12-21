@@ -12,6 +12,7 @@ import {
   sourceIdSchema,
   showcaseSchema,
   sourceListSchema,
+  tagCategorySchema,
   tagListSchema,
   tagSchema,
 } from "@unibooru/schemas";
@@ -27,6 +28,11 @@ export class PostPageDto extends createZodDto(postPageSchema) {}
 export class ShowcaseDto extends createZodDto(showcaseSchema) {}
 export class TagDto extends createZodDto(tagSchema) {}
 export class TagListDto extends createZodDto(tagListSchema) {}
+
+/** The category the Tag catalog holds for a name; null when it does not know the name. */
+export class TagCategoryDto extends createZodDto(
+  z.object({ category: tagCategorySchema.nullable() })
+) {}
 export class ApiErrorDto extends createZodDto(apiErrorSchema) {}
 
 export class ListPostsQueryDto extends createZodDto(

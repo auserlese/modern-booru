@@ -6,17 +6,17 @@ export default [
   route("sitemap.xml", "../pages/sitemap.xml/route.ts"),
   layout("../pages/auth/page.tsx", [
     ...prefix("auth", [
-      route("login", "../pages/auth.login/page.tsx", { id: "auth-login" }),
-      route("register", "../pages/auth.register/page.tsx", { id: "auth-register" }),
       route("verify", "../pages/auth.verify/page.tsx"),
       route("verified", "../pages/auth.verified/page.tsx"),
       route("recover", "../pages/auth.recover/page.tsx"),
       route("reset", "../pages/auth.reset/page.tsx"),
     ]),
-    // Short aliases for the two entry points people type or link to.
-    route("login", "../pages/auth.login/page.tsx", { id: "login-alias" }),
-    route("register", "../pages/auth.register/page.tsx", { id: "register-alias" }),
+    // The two entry points have one public address each; the old `/auth/...` ones redirect here.
+    route("login", "../pages/auth.login/page.tsx"),
+    route("register", "../pages/auth.register/page.tsx"),
   ]),
+  route("auth/login", "../pages/auth.redirect/route.ts", { id: "auth-login-redirect" }),
+  route("auth/register", "../pages/auth.redirect/route.ts", { id: "auth-register-redirect" }),
   // The home page is the default Source's browse page, served at `/` so it is a page of its own and not a redirect.
   index("../pages/$source._index/page.tsx", { id: "home" }),
   route("about", "../pages/about/page.tsx"),

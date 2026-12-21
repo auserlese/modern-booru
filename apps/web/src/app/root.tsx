@@ -20,7 +20,7 @@ import { TopProgress } from "~/features/top-progress";
 import { analyticsBootstrapScript, analyticsConfig, type AnalyticsConfig } from "~/shared/analytics";
 import { baseLocale, m } from "~/shared/i18n";
 import { pageTitle } from "~/shared/lib/page-title";
-import { canonicalUrl, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
+import { canonicalUrl, indexingOf, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
 import { siteOrigin } from "~/shared/lib/sitemap";
 import { Toaster } from "~/shared/ui/primitives/sonner";
 import { TooltipProvider } from "~/shared/ui/primitives/tooltip";
@@ -62,17 +62,35 @@ export const meta = () => [{ title: pageTitle() }, { name: "description", conten
 function SiteHead() {
   const origin = useRouteLoaderData<{ origin?: string }>("root")?.origin;
   const { pathname } = useLocation();
+  const indexing = useMatches()
+    .map((match) => indexingOf(match.loaderData))
+    .findLast((found) => found);
 
   if (!origin) {
     return null;
   }
 
+  // A page that says it has no address of its own (a search nobody lists) points nowhere, and asks to stay out.
+  const canonical = indexing
+    ? indexing.canonical
+      ? new URL(indexing.canonical, origin).href
+      : null
+    : canonicalUrl(origin, pathname);
+
   return (
     <>
-      <link
-        rel="canonical"
-        href={canonicalUrl(origin, pathname)}
-      />
+      {indexing && !indexing.indexable && (
+        <meta
+          name="robots"
+          content="noindex, follow"
+        />
+      )}
+      {canonical && (
+        <link
+          rel="canonical"
+          href={canonical}
+        />
+      )}
       <meta
         property="og:site_name"
         content={m.app_name()}
@@ -81,10 +99,12 @@ function SiteHead() {
         property="og:type"
         content="website"
       />
-      <meta
-        property="og:url"
-        content={canonicalUrl(origin, pathname)}
-      />
+      {canonical && (
+        <meta
+          property="og:url"
+          content={canonical}
+        />
+      )}
       <meta
         property="og:image"
         content={`${origin}/og-image.png`}

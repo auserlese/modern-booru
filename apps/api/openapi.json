@@ -1380,6 +1380,56 @@
         ]
       }
     },
+    "/tags/{name}/category": {
+      "get": {
+        "operationId": "getTagCategory",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "danbooru",
+              "type": "string",
+              "enum": [
+                "danbooru",
+                "gelbooru",
+                "e621",
+                "yandere",
+                "safebooru",
+                "konachan"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagCategoryDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The category the Tag catalog gives a name, or null when it is not in it",
+        "tags": [
+          "tags"
+        ]
+      }
+    },
     "/tags/{name}": {
       "get": {
         "operationId": "getTag",
@@ -8283,6 +8333,27 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "TagCategoryDto_Output": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "artist",
+              "character",
+              "copyright",
+              "meta",
+              "general",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "category"
         ],
         "additionalProperties": false
       },

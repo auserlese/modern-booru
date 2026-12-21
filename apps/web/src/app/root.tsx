@@ -22,6 +22,7 @@ import {
   type MiddlewareFunction,
 } from "react-router";
 
+import { redirectWwwToApex } from "./canonical-host.server";
 import { useNonce } from "./nonce";
 import { posthogConfig } from "./lib/posthog-config.server";
 import { withRequestContext } from "./request-context.server";
@@ -51,7 +52,7 @@ import interFontCss from "@fontsource-variable/inter/index.css?url";
 
 // oxlint-disable-next-line react/only-export-components -- `middleware` is a React Router route module export
 export const middleware: MiddlewareFunction<Response>[] = [
-  ({ request }, next) => withRequestContext(request, next),
+  ({ request }, next) => redirectWwwToApex(request) ?? withRequestContext(request, next),
 ];
 
 // What every page shows around its own content: who is looking and which Sources exist.

@@ -66,6 +66,12 @@ server {
   gzip_proxied any;
   gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
 
+  # One host for the site: the www. twin is a permanent redirect to the bare host, path and query kept (the app does the
+  # same for pages; this also covers /robots.txt, assets and the API on the twin).
+  if ($host ~* "^www\.(?<bare>.+)$") {
+    return 301 $forwarded_proto://$bare$request_uri;
+  }
+
   # The unauthenticated check the container healthcheck uses; the API's own is /api/health.
   location = /healthz {
     access_log off;

@@ -42,7 +42,7 @@ cp .env.example .env
 pnpm dev            # Postgres, Redis, imagor (storyboard sprites), S3 (SeaweedFS) and Mailpit in Docker, then the API and web app in watch mode
 ```
 
-Open http://localhost:5173. No board account is needed: `pnpm e2e` drives the whole app against recorded fixtures.
+Open http://localhost:5173. No board account is needed: a fake Danbooru serves recorded fixtures (see [docs/development.md](docs/development.md)).
 
 | Command | Does |
 | --- | --- |
@@ -51,10 +51,9 @@ Open http://localhost:5173. No board account is needed: `pnpm e2e` drives the wh
 | `pnpm typecheck` | `tsc` in every package |
 | `pnpm test` | Unit and browser tests |
 | `pnpm build` | Build every package |
-| `pnpm e2e` | Browser end-to-end tests on their own ports and data |
 | `pnpm gen:api` | Regenerate the OpenAPI document and the API client |
 
-All commands, the e2e stack, migrations and the generated client: [docs/development.md](docs/development.md). To send a change: [CONTRIBUTING.md](CONTRIBUTING.md).
+All commands, the fake Danbooru, migrations and the generated client: [docs/development.md](docs/development.md). To send a change: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 

@@ -20,8 +20,6 @@ Better Auth (ADR 0004) runs inside the API, mounted at `/auth/*` (so `/api/auth/
 - Safe mode is decided on the server from the Account's Preferences (`SafeModePolicy`). Anonymous requests, and any request whose cookie does not name an Account, are always safe; nothing the browser sends can change that. A plain `PUT /preferences` can turn Safe mode on but never off; only `POST /preferences/safe-mode/disable` with `{ "confirmAdult": true }` from an Account that confirmed adulthood at sign-up can. The instance setting `safeMode.locked` is on by default and forces it on for every Account not allowed `content:view-unrestricted` (owner and admin hold it). An owner turns the lock off live in `/admin`; there is no environment variable for it.
 - Preferences (theme, density 1 to 10, Safe mode, blacklist mode, translation notes, visited marks, hover peek) are one global row per Account. Anonymous visitors keep theirs in `localStorage` (`unibooru:preferences`, through `shared/storage`); on the first login of an Account with nothing saved they are imported once (Safe mode stays on). A logged-in browser also mirrors the Account's copy there, because the inline script in `<head>` reads it to put the theme class on the root element before the first paint.
 
-`pnpm --filter @unibooru/web e2e:auth` drives all of this in a real browser against the running stack (Postgres, Mailpit, the API and the web server): sign up, the verification link read from Mailpit's HTTP API, both log in forms, recovery, Preferences across two browsers, Safe mode, the anonymous import, and the first-paint theme with every script blocked. `pnpm e2e` starts the API with `FOLLOW_TEST_ENDPOINT=true`, which also turns the sign-up limits off; against a stack you started yourself, set it, or repeated runs hit the sign-up limit.
-
 ## Credentials and write-back
 
 A reader may give a Source their own API key. Two places keep it (ADR 0005): **this session** (Redis behind an httpOnly cookie, gone after an hour without use) or **this account** (encrypted in Postgres, for logged-in Accounts). The web app's Settings, Sources tab offers both ("Remember on this account" or not) and a "Forget" action.
@@ -47,7 +45,7 @@ Gelbooru's hotlink guard accepts only a gelbooru.com Referer, which a page canno
 
 A video's seek-bar preview is a storyboard (ADR 0015): one sprite of frames, built once by a worker (ffmpeg, in the API image) from the original, stored in the `s3` service (SeaweedFS) and served by imagor through its S3 loader under a signed `format(webp)` URL at `/img`. It is the only thing imagor serves. `POST /posts/:id/storyboard` returns `pending`, `ready` (sprite, tile size, columns, count, interval) or `unavailable`; the player asks when a video opens and again every few seconds while `pending`. Without `S3_ENDPOINT`, on a failed build or over `STORYBOARD_MAX_BYTES`, the answer is `unavailable` and the player keeps the live preview. The first build downloads the whole original.
 
-A Source whose CDN starts refusing browsers is switched to the relay by setting `relay: true` for it in `sourceMedia`. `pnpm --filter @unibooru/web e2e:media` drives the video, gif and badge flows in a real browser.
+A Source whose CDN starts refusing browsers is switched to the relay by setting `relay: true` for it in `sourceMedia`.
 
 
 ## First load

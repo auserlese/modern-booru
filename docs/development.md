@@ -35,21 +35,11 @@ API tests that need a real database (`src/auth/accounts.e2e.test.ts`) create a t
 
 ## Developing without Danbooru
 
-`apps/api/scripts/fake-danbooru.ts` serves the recorded fixtures (`apps/api/test/fixtures/danbooru`) and synthetic images. `pnpm e2e` is the one command that drives the web app against it:
+`apps/api/scripts/fake-danbooru.ts` serves the recorded fixtures (`apps/api/test/fixtures/danbooru`) and synthetic images, so the app runs with no board account. Start it with `pnpm --filter @unibooru/api exec tsx scripts/fake-danbooru.ts`, then set `DANBOORU_BASE_URL=http://127.0.0.1:8897` for the API. `node scripts/smoke-prod.mjs` uses it too, on its own compose project (`unibooru-smoke`, own Postgres and Redis volumes, other ports).
 
-```sh
-pnpm e2e                      # browse, query, media, auth, personal, in that order
-pnpm e2e browse personal      # only these (apps/web/e2e/<name>.e2e.mjs)
-E2E_KEEP=1 E2E_SHOTS=/some/dir pnpm e2e auth   # keep the stack running afterwards, and keep screenshots
-```
+In development the API logs a loud warning at startup for any Source whose base URL is not the real site's, so a server pointed at a fake is never mistaken for the real one. `ALLOW_FAKE_UPSTREAM` lifts the rate limit for a fake upstream; leave it off against Danbooru.
 
-It runs `docker compose up -d --wait` (imagor there serves only storyboard sprites, so it needs no settings for the fakes), then starts everything itself and stops all of it when it ends, on failure and on Ctrl-C too. It needs `.env`, the compose images already pulled, and Chromium (`pnpm --filter @unibooru/web exec playwright install chromium`).
-
-**Isolation.** The e2e stack never shares anything with `pnpm dev`. It runs on its own ports (one list, in `scripts/e2e-stack.mjs`): API 3300, web 5300, fake Danbooru 8897, fake Gelbooru 8898, so a dev stack (3000, 5173) and an e2e run coexist. It uses the compose Postgres and Redis servers but its own data: the database `unibooru_e2e` (dropped, recreated and migrated at the start of every run) and Redis db 1 (flushed at the start; db 0 is the dev one, and BullMQ's queues follow the db in the URL). `DATABASE_URL` and `REDIS_URL` are overridden for the child processes only, derived from `.env`, which is never edited. The cache and rate limit keys also carry a hash of each Source's base URL, so two upstreams could not share an entry even on one Redis. Because the e2e API is the fake's only client, the runner refuses to start when any of its four ports is already listening: it never reuses a server it did not start. With `E2E_KEEP=1` the processes stay up and are recorded in `.e2e-pids.json`; `pnpm e2e:stop` ends them (only if each is still the process that was recorded). `pnpm prove:media` uses the same ports, database and Redis db. `node scripts/smoke-prod.mjs` already runs its own compose project (`unibooru-smoke`, own Postgres and Redis volumes, other ports).
-
-In development the API logs a loud warning at startup for any Source whose base URL is not the real site's, so a server pointed at a fake is never mistaken for the real one.
-
-The fake CDNs are on `127.0.0.1`: source media loads straight from them, in the browser and in the API (`MEDIA_EXTRA_HOSTS`), both on the host. If compose reports a container name conflict from an old run, remove that one stopped container (`docker rm <name>`), never the volumes. Each script can also run alone against a stack you started yourself (set `E2E_BASE_URL`, and `E2E_FAKE_DANBOORU` for follows and writeback): `pnpm --filter @unibooru/web e2e:query`, `e2e:auth`, `e2e:media`, or `node e2e/<name>.e2e.mjs` in `apps/web`. `ALLOW_FAKE_UPSTREAM` lifts the rate limit for a fake upstream; leave it off against Danbooru. Set `E2E_SHOTS=<dir>` to keep screenshots.
+`apps/web/e2e/translate.e2e.mjs` is a Playwright script that runs against a dev server: `pnpm --filter @unibooru/web e2e:translate` (set `WEB_URL` if it is not on http://localhost:5173). Install Chromium once with `pnpm --filter @unibooru/web exec playwright install chromium`.
 
 ## Scripts (repo root)
 
@@ -61,11 +51,9 @@ The fake CDNs are on `127.0.0.1`: source media loads straight from them, in the 
 | `pnpm test`      | Vitest in every package, plus the web browser tests                   |
 | `pnpm build`     | Typecheck and build every package                                     |
 | `pnpm gen:api`   | Dump the OpenAPI document from the API, then regenerate `packages/api-client` |
-| `pnpm e2e`       | Browser e2e scripts against the real stack on the fake Danbooru (own ports, database and Redis db) |
-| `pnpm e2e:stop`  | Stop what an `E2E_KEEP=1` run left running                            |
 | `pnpm format`    | oxfmt                                                                 |
 
-Also at the root: `node scripts/gen-secrets.mjs` (fresh production secrets), `node scripts/smoke-prod.mjs` (the production stack, end to end) and `scripts/contract-check.mjs` (weekly Source drift check, run by `.github/workflows/contract.yml`; not part of `pnpm e2e`).
+Also at the root: `node scripts/gen-secrets.mjs` (fresh production secrets), `node scripts/smoke-prod.mjs` (the production stack, end to end) and `scripts/contract-check.mjs` (weekly Source drift check, run by `.github/workflows/contract.yml`).
 
 ## The generated API client
 

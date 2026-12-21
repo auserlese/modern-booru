@@ -2,7 +2,7 @@
 //
 //   pnpm --filter @unibooru/api exec tsx ../../scripts/contract-check.mjs [--only danbooru,e621] [--requests 1]
 //
-// Run by .github/workflows/contract.yml every week. It is not part of `pnpm test`, `pnpm e2e` or normal CI.
+// Run by .github/workflows/contract.yml every week. It is not part of `pnpm test` or normal CI.
 // Read endpoints only, no keys of ours (a Source that needs one is skipped unless the operator passes its key
 // in the environment, as the workflow does with repository secrets), one request at a time, a pause between
 // requests, and a User-Agent that says what this is. At most `--requests` per Source (default 2: a list, then one Post).

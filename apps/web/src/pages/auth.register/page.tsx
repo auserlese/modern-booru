@@ -5,7 +5,7 @@ import { Navigate, useNavigate } from "react-router";
 import { LuShieldCheck } from "react-icons/lu";
 import { z } from "zod";
 
-import { useAccount, useSignUp } from "~/entities/account";
+import { useAccount, usePreferences, useSignUp } from "~/entities/account";
 import {
   StrengthMeter,
   describeAuthError,
@@ -37,6 +37,7 @@ function RegisterForm() {
   const capture = useCapture();
   const [error, setError] = useState<string>();
   const signUp = useSignUp();
+  const { safeModeEnforced } = usePreferences();
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { username: "", email: "", password: "", confirm: "" },
@@ -118,14 +119,16 @@ function RegisterForm() {
         autoComplete="new-password"
       />
 
-      <p className="flex items-start gap-2 rounded-lg border bg-card px-3 py-2.5 text-[13px] leading-normal text-muted-foreground">
-        <LuShieldCheck
-          size={16}
-          aria-hidden
-          className="mt-0.5 shrink-0"
-        />
-        {m.auth_no_adult_unlock()}
-      </p>
+      {safeModeEnforced ? (
+        <p className="flex items-start gap-2 rounded-lg border bg-card px-3 py-2.5 text-[13px] leading-normal text-muted-foreground">
+          <LuShieldCheck
+            size={16}
+            aria-hidden
+            className="mt-0.5 shrink-0"
+          />
+          {m.auth_no_adult_unlock()}
+        </p>
+      ) : null}
 
       <ValidatedCheckbox
         form={form}

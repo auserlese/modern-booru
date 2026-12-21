@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { LuGithub, LuShieldCheck } from "react-icons/lu";
 
 import { m } from "~/shared/i18n";
+import { AppLink } from "~/shared/ui/components/app-link";
 import { cn } from "~/shared/lib/cn";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/primitives/popover";
 
@@ -66,5 +67,23 @@ export function SafeModeCtaPopover({
         <SafeModeCta bare />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** For a visitor on a server that does not lock Safe mode: the way to a rating Safe mode hides is an account. */
+export function SafeModeSignInHint({ className }: { className?: string }) {
+  return (
+    <p
+      data-testid="safe-mode-signin-hint"
+      className={cn("text-[13px] leading-normal text-muted-foreground", className)}
+    >
+      {m.safe_hint_guest()}{" "}
+      <AppLink
+        to="/login"
+        className="font-medium text-primary underline underline-offset-2"
+      >
+        {m.safe_hint_guest_action()}
+      </AppLink>
+    </p>
   );
 }

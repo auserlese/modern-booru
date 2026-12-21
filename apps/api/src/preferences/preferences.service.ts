@@ -27,8 +27,17 @@ export class PreferencesService {
   private async lockedFor(accountId: string): Promise<boolean> {
     return (
       (await this.settings.get("safeMode.locked")) &&
-      !(await this.authorizer.can({ kind: "account", id: accountId }, "view-unrestricted", "content"))
+      !(await this.authorizer.can(
+        { kind: "account", id: accountId },
+        "view-unrestricted",
+        "content"
+      ))
     );
+  }
+
+  /** What a viewer is told about the lock: a visitor has no exemption, an Account may have one. */
+  async lockFor(accountId: string | null): Promise<boolean> {
+    return accountId ? this.lockedFor(accountId) : this.settings.get("safeMode.locked");
   }
 
   async get(accountId: string): Promise<PreferencesState> {
@@ -90,6 +99,10 @@ export class PreferencesService {
       .values({ userId: accountId, data })
       .onConflictDoUpdate({ target: preferences.userId, set: { data } });
 
-    return { preferences: data, initialized: true, safeModeLocked: await this.lockedFor(accountId) };
+    return {
+      preferences: data,
+      initialized: true,
+      safeModeLocked: await this.lockedFor(accountId),
+    };
   }
 }

@@ -62,7 +62,8 @@ export const zMeDtoOutput = z.object({
                 z.boolean()
             ])).optional()
         }))
-    })
+    }),
+    safeModeLocked: z.boolean()
 });
 
 export const zAccountErrorDto = z.object({

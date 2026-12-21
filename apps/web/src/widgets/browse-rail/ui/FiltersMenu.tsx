@@ -6,7 +6,7 @@ import { usePreferences } from "~/entities/account";
 import { m } from "~/shared/i18n";
 import type { BrowseParams } from "~/shared/lib/routes";
 import { browseHref } from "~/shared/lib/routes";
-import { SafeModeCta } from "~/shared/ui/components/SafeModeCta";
+import { SafeModeCta, SafeModeSignInHint } from "~/shared/ui/components/SafeModeCta";
 import { Tip } from "~/shared/ui/components/Tip";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/primitives/popover";
 
@@ -29,7 +29,9 @@ import { ScoreFilter } from "./ScoreFilter";
  */
 export function FiltersMenu({ search }: { search: BrowseParams }) {
   const navigate = useNavigate();
-  const { preferences, safeModeEnforced } = usePreferences();
+  const { preferences, safeModeEnforced, isAccount } = usePreferences();
+  // A visitor sees only Safe too, but a server without the lock lets an account lift it.
+  const restricted = safeModeEnforced || !isAccount;
   const [blocked, setBlocked] = useState(false);
   const query = readQuery(search.q);
   const count = menuFilterCount(query);
@@ -81,7 +83,7 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
         <RatingFilter
           level={ratingLevel(query)}
           levels={ratingLevelsFor(preferences.safeMode)}
-          locked={safeModeEnforced}
+          locked={restricted}
           onChange={(level) => {
             setBlocked(false);
             go(withRating(query, level));
@@ -90,7 +92,16 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
             setBlocked(true);
           }}
         />
-        {safeModeEnforced && blocked ? <SafeModeCta bare className="px-3 py-3" /> : null}
+        {restricted && blocked ? (
+          safeModeEnforced ? (
+            <SafeModeCta
+              bare
+              className="px-3 py-3"
+            />
+          ) : (
+            <SafeModeSignInHint className="px-3 py-3" />
+          )
+        ) : null}
       </PopoverContent>
     </Popover>
   );

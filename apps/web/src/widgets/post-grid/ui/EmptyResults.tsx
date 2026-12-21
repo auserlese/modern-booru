@@ -7,7 +7,7 @@ import { autocompleteQuery } from "~/entities/tag";
 import { m } from "~/shared/i18n";
 import { tagLabel } from "~/shared/lib/format";
 import { type BrowseParams, browseHref } from "~/shared/lib/routes";
-import { SafeModeCta } from "~/shared/ui/components/SafeModeCta";
+import { SafeModeCta, SafeModeSignInHint } from "~/shared/ui/components/SafeModeCta";
 
 /**
  * A search with no posts: a spelling fix when the Source knows a tag by a nearby name, and the way back to
@@ -15,7 +15,8 @@ import { SafeModeCta } from "~/shared/ui/components/SafeModeCta";
  */
 export function EmptyResults({ search }: { search: BrowseParams }) {
   const navigate = useNavigate();
-  const { safeModeEnforced } = usePreferences();
+  const { safeModeEnforced, isAccount } = usePreferences();
+  const guestSafe = !safeModeEnforced && !isAccount;
   const terms = search.raw ? [] : parse(search.q).query.terms;
   const candidate = terms.findIndex(
     (term) => term.kind === "tag" && term.mode !== "or" && !term.name.includes("*")
@@ -29,17 +30,21 @@ export function EmptyResults({ search }: { search: BrowseParams }) {
   const nearest = suggestions.data?.[0]?.name;
   const known = suggestions.data?.some((tag) => tag.name === name) ?? true;
   const fix = typed?.kind === "tag" && nearest !== undefined && !known ? nearest : null;
-  const removable = terms.flatMap((term, index) => (term.kind === "invalid" ? [] : [{ term, index }]));
+  const removable = terms.flatMap((term, index) =>
+    term.kind === "invalid" ? [] : [{ term, index }]
+  );
   const query = { terms };
 
   // Safe mode returns only `g`, so a search for another rating is empty by design, not by a typo.
   const beyondSafe =
-    safeModeEnforced &&
+    (safeModeEnforced || guestSafe) &&
     terms.some(
       (term) =>
         term.kind === "set" &&
         term.key === "rating" &&
-        (term.mode === "not" ? term.values.includes("g") : term.values.some((value) => value !== "g"))
+        (term.mode === "not"
+          ? term.values.includes("g")
+          : term.values.some((value) => value !== "g"))
     );
 
   const go = (q: string) => {
@@ -51,11 +56,14 @@ export function EmptyResults({ search }: { search: BrowseParams }) {
       data-testid="empty-results"
       className="mx-auto my-14 flex max-w-[460px] flex-col gap-3"
     >
-      <p className="text-[17px] font-semibold">{beyondSafe ? m.empty_safe_title() : m.empty_title()}</p>
+      <p className="text-[17px] font-semibold">
+        {beyondSafe ? m.empty_safe_title() : m.empty_title()}
+      </p>
       <p className="text-[13px] leading-normal text-subtle">
         {beyondSafe ? m.empty_safe_body() : m.grid_empty_body()}
       </p>
       {safeModeEnforced ? <SafeModeCta className="mt-1" /> : null}
+      {beyondSafe && guestSafe ? <SafeModeSignInHint /> : null}
       {fix !== null && typed?.kind === "tag" ? (
         <button
           type="button"

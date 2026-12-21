@@ -64,5 +64,7 @@ export const meSchema = z.object({
   account: accountSchema.nullable(),
   preferences: preferencesStateSchema.nullable(),
   permissions: permissionsSchema,
+  /** The server keeps Safe mode on for this viewer: always set for a visitor when the instance locks it, so the UI can say so before login. */
+  safeModeLocked: z.boolean(),
 });
 export type Me = z.infer<typeof meSchema>;

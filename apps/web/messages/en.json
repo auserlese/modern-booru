@@ -1362,5 +1362,7 @@
   "empty_safe_title": "Safe mode hides these results",
   "empty_safe_body": "You searched for a rating this version of Unibooru does not show, so nothing matches.",
   "settings_safe_locked_tap": "Why is this locked?",
-  "auth_no_adult_unlock": "An account does not unlock adult content on this server. It only shows safe posts, with or without one."
+  "auth_no_adult_unlock": "An account does not unlock adult content on this server. It only shows safe posts, with or without one.",
+  "safe_hint_guest": "Safe mode is on while you are not logged in. Log in and turn it off in Settings to see other ratings.",
+  "safe_hint_guest_action": "Log in"
 }

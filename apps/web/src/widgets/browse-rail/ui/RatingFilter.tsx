@@ -82,9 +82,9 @@ export function RatingFilter({
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side="right"
-        align="start"
-        sideOffset={8}
+        side="bottom"
+        align="end"
+        sideOffset={4}
         className="w-44"
       >
         <DropdownMenuRadioGroup
@@ -111,6 +111,7 @@ export function RatingFilter({
               <DropdownMenuRadioItem
                 key={item}
                 value={item}
+                closeOnClick
                 className={blocked ? "text-muted-foreground" : undefined}
               >
                 <Icon />

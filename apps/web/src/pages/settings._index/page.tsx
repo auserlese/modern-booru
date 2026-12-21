@@ -94,7 +94,8 @@ const blacklistLabels = (): Record<BlacklistMode, string> => ({
 
 /** Turning Safe mode off is the one setting that needs the person to say they are an adult, out loud. */
 function SafeModeRow() {
-  const { preferences, isAccount, safeModeLocked, safeModeEnforced, update, turnSafeModeOff } = usePreferences();
+  const { preferences, isAccount, safeModeLocked, safeModeEnforced, update, turnSafeModeOff } =
+    usePreferences();
   const [confirming, setConfirming] = useState(false);
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string>();
@@ -118,10 +119,10 @@ function SafeModeRow() {
         label={m.settings_safe_label()}
         hint={
           safeModeEnforced
-            ? safeModeLocked
-              ? m.settings_safe_locked_hint()
-              : m.settings_safe_anonymous_hint()
-            : preferences.safeMode
+            ? m.settings_safe_locked_hint()
+            : !isAccount
+              ? m.settings_safe_anonymous_hint()
+              : preferences.safeMode
                 ? m.settings_safe_hint()
                 : m.settings_safe_off_hint()
         }
@@ -147,19 +148,19 @@ function SafeModeRow() {
             }
           />
         ) : (
-        <Switch
-          aria-labelledby={labelId}
-          checked={preferences.safeMode || safeModeLocked}
-          disabled={!isAccount}
-          onCheckedChange={(next) => {
-            if (next) {
-              setConfirming(false);
-              update({ safeMode: true });
-            } else {
-              setConfirming(true);
-            }
-          }}
-        />
+          <Switch
+            aria-labelledby={labelId}
+            checked={preferences.safeMode || safeModeLocked}
+            disabled={!isAccount}
+            onCheckedChange={(next) => {
+              if (next) {
+                setConfirming(false);
+                update({ safeMode: true });
+              } else {
+                setConfirming(true);
+              }
+            }}
+          />
         )}
       </Row>
       {confirming && preferences.safeMode ? (

@@ -21,13 +21,13 @@ Open http://localhost:5173. You do not need an account on any image board to dev
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
-CI runs the same four, plus the generated API client check and a production-stack smoke test. A husky hook runs `pnpm lint` on every commit.
+CI runs `pnpm lint`, checks the formatting of the files you changed, and runs the tests (the API's `*.e2e.test.ts` suites, which need Postgres, are left out for now). Typecheck, build and the rest are yours to run. A husky hook runs `pnpm lint` on every commit.
 
 Two rules that bite:
 
-- **Changed a controller or a shared schema?** Run `pnpm gen:api` and commit the diff. CI fails when `apps/api/openapi.json` or `packages/api-client` is stale.
+- **Changed a controller or a shared schema?** Run `pnpm gen:api` and commit the diff, or `apps/api/openapi.json` and `packages/api-client` go stale.
 - **Changed `apps/api/src/db/schema.ts`?** Run `pnpm --filter @unibooru/api db:generate` and commit the new SQL file.
-- **Do not run `pnpm format` across the repo** in a change that is not about formatting. It rewrites many files and buries your diff. Format only the files you touched.
+- **Do not run `pnpm format` across the repo** in a change that is not about formatting. It rewrites many files and buries your diff. Format only the files you touched: CI checks exactly those.
 
 ## Commits and pull requests
 

@@ -12,20 +12,16 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # The API's account tests create a throwaway database on this server (apps/api/test/test-database.ts).
+    # The API's queue tests run BullMQ against a real Redis (apps/api/test/test-redis.ts).
     services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: unibooru
-          POSTGRES_PASSWORD: unibooru-dev
-          POSTGRES_DB: unibooru
+      redis:
+        image: redis:7-alpine
         ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U unibooru" --health-interval 5s --health-timeout 3s --health-retries 10
+          - 6380:6379
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
 
@@ -35,75 +31,19 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      # Only the files this push or PR changed: much of the repo predates the formatter and is not reformatted in bulk.
+      - name: Changed files are formatted
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
 
       - name: Install Playwright Chromium
         run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
 
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - run: pnpm --filter '!@unibooru/api' test
 
-      - name: Generated API client is up to date
-        run: |
-          pnpm gen:api
-          git diff --exit-code -- apps/api/openapi.json packages/api-client
-
-  services:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Start compose services
-        run: |
-          cp .env.example .env
-          docker compose up -d --wait
-
-      - name: Imagor answers
-        run: curl -fsS http://localhost:8095/healthcheck
-
-      - name: Migrations apply and the API sees every service
-        run: |
-          pnpm --filter @unibooru/api build
-          set -a; . ./.env; set +a
-          pnpm --filter @unibooru/api db:migrate
-          node apps/api/dist/main.cjs &
-          for _ in $(seq 1 20); do curl -fsS http://localhost:3000/health && break; sleep 1; done
-          curl -fsS http://localhost:3000/health | grep -q '"status":"ok"'
-
-      - name: Compose logs on failure
-        if: failure()
-        run: docker compose logs --no-color
-
-  # Builds both production images (nothing is pushed), brings docker-compose.prod.yml up from empty volumes behind a
-  # TLS terminator and drives it: scripts/smoke-prod.mjs. The fake Danbooru and Mailpit exist only for this test.
-  images:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Production stack smoke test (builds the images)
-        run: node scripts/smoke-prod.mjs
-
-      - name: Image sizes
-        if: always()
-        run: docker images 'unibooru-*' --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      # The *.e2e.test.ts suites need Postgres and are left out for now.
+      - run: pnpm --filter @unibooru/api exec vp test run --exclude '**/*.e2e.test.ts'

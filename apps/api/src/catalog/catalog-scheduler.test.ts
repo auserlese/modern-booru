@@ -88,7 +88,7 @@ describe("BullCatalogScheduler", () => {
     }
 
     await start(calls).onApplicationBootstrap();
-    await until(() => calls.includes("all-forced"));
+    await until(() => calls.includes("all-forced") && calls.includes("all"));
 
     // One from the schedule's first run, one from the nudge, which also starts a paced sweep that is not due.
     expect(calls.filter((call) => call === "all")).toHaveLength(1);

@@ -143,7 +143,9 @@ function HeartProgress({ have }: { have: number }) {
           <LuHeart
             key={index}
             aria-hidden
-            className={index < have ? "size-5 fill-primary text-primary" : "size-5 text-border-strong"}
+            className={
+              index < have ? "size-5 fill-primary text-primary" : "size-5 text-border-strong"
+            }
           />
         ))}
       </span>
@@ -152,7 +154,15 @@ function HeartProgress({ have }: { have: number }) {
   );
 }
 
-function StartIntro({ have, source, sourceName }: { have: number; source: SourceId; sourceName: string }) {
+function StartIntro({
+  have,
+  source,
+  sourceName,
+}: {
+  have: number;
+  source: SourceId;
+  sourceName: string;
+}) {
   const left = Math.max(HEARTS_TO_START - have, 1);
   const example = useExample();
 
@@ -330,11 +340,8 @@ export default function ForYouPage() {
                   </h1>
                   {feed.isSuccess ? (
                     <p className="text-[12.5px] text-subtle">
-                      <span className="font-mono text-muted-foreground">
-                        {loaded}
-                        {feed.hasNextPage ? "+" : ""}
-                      </span>{" "}
-                      {m.for_you_on_source({ source: sourceName })}
+                      <span className="font-mono text-muted-foreground">{`${loaded}${feed.hasNextPage ? "+" : ""}`}</span>{" "}
+                      <span>{m.for_you_on_source({ source: sourceName })}</span>
                     </p>
                   ) : null}
                 </div>

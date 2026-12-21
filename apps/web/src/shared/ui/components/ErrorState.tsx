@@ -18,12 +18,15 @@ export function ErrorState({
   sourceName,
   onRetry,
   retryLabel = m.grid_retry(),
+  message,
   className,
 }: {
   error: unknown;
   sourceName: string;
   onRetry?: () => void;
   retryLabel?: string;
+  /** The sentence to show instead of the one for `error`, for a failure that is not an API one. */
+  message?: string;
   className?: string;
 }) {
   return (
@@ -39,7 +42,7 @@ export function ErrorState({
           <LuCircleAlert aria-hidden />
         </EmptyMedia>
         <EmptyDescription className="text-[14px] text-balance text-foreground">
-          {describeError(error, sourceName)}
+          {message ?? describeError(error, sourceName)}
         </EmptyDescription>
       </EmptyHeader>
       {onRetry ? (

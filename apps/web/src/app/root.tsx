@@ -1,10 +1,26 @@
-
 import "~/app/styles/global.css";
 
 import { zGetMeResponse } from "@unibooru/api-client";
-import { HydrationBoundary, hashKey, QueryClientProvider, type DehydratedState } from "@tanstack/react-query";
+import {
+  HydrationBoundary,
+  hashKey,
+  QueryClientProvider,
+  type DehydratedState,
+} from "@tanstack/react-query";
 import { StrictMode, useState } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useMatches, useNavigation, useRouteLoaderData, type LoaderFunctionArgs, type MiddlewareFunction } from "react-router";
+import {
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useLocation,
+  useMatches,
+  useNavigation,
+  useRouteLoaderData,
+  type LoaderFunctionArgs,
+  type MiddlewareFunction,
+} from "react-router";
 
 import { useNonce } from "./nonce";
 import { posthogConfig } from "./lib/posthog-config.server";
@@ -17,8 +33,12 @@ import { ImportLocalDialog } from "~/features/import-local";
 import { LiveUpdates } from "~/features/live-updates";
 import { ShortcutsHost } from "~/features/shortcuts";
 import { TopProgress } from "~/features/top-progress";
-import { analyticsBootstrapScript, analyticsConfig, type AnalyticsConfig } from "~/shared/analytics";
-import { baseLocale, m } from "~/shared/i18n";
+import {
+  analyticsBootstrapScript,
+  analyticsConfig,
+  type AnalyticsConfig,
+} from "~/shared/analytics";
+import { getLocale, m } from "~/shared/i18n";
 import { pageTitle } from "~/shared/lib/page-title";
 import { canonicalUrl, indexingOf, jsonForScript, siteStructuredData } from "~/shared/lib/seo";
 import { siteOrigin } from "~/shared/lib/sitemap";
@@ -56,7 +76,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const clientLoader = () => null;
 
 // oxlint-disable-next-line react/only-export-components -- `meta` is a React Router route module export
-export const meta = () => [{ title: pageTitle() }, { name: "description", content: m.seo_site_description() }];
+export const meta = () => [
+  { title: pageTitle() },
+  { name: "description", content: m.seo_site_description() },
+];
 
 /** What a search engine and a link preview read from every page: its one address, the site's name and logo. Absent when the server could not say which address people use. */
 function SiteHead() {
@@ -123,21 +146,30 @@ function SiteHead() {
 
 /** The theme the server already knows: a signed-in visitor's own. Anonymous visitors keep theirs in the browser, so the bootstrap script sets it. */
 function serverTheme(data: { dehydrated?: DehydratedState } | undefined): Theme | undefined {
-  const me = data?.dehydrated?.queries.find((query) => query.queryHash === hashKey(meQuery.queryKey));
+  const me = data?.dehydrated?.queries.find(
+    (query) => query.queryHash === hashKey(meQuery.queryKey)
+  );
   const parsed = zGetMeResponse.safeParse(me?.state.data);
 
-  return parsed.success && parsed.data.account ? parsed.data.preferences?.preferences.theme : undefined;
+  return parsed.success && parsed.data.account
+    ? parsed.data.preferences?.preferences.theme
+    : undefined;
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const nonce = useNonce();
-  const rootData = useRouteLoaderData<{ dehydrated?: DehydratedState; analytics?: AnalyticsConfig | null }>("root");
+  const rootData = useRouteLoaderData<{
+    dehydrated?: DehydratedState;
+    analytics?: AnalyticsConfig | null;
+  }>("root");
   const theme = serverTheme(rootData);
+  // The language the page is actually written in, so a browser only offers to translate when that is needed.
+  const locale = getLocale();
   const analytics = rootData?.analytics;
 
   return (
     <html
-      lang={baseLocale}
+      lang={locale}
       className={theme ? themeClass(theme) : undefined}
       suppressHydrationWarning
     >
@@ -230,6 +262,9 @@ function HydrateLoaderData({ children }: { children: React.ReactNode }) {
 
   return <HydrationBoundary state={state}>{children}</HydrationBoundary>;
 }
+
+// oxlint-disable-next-line react/only-export-components -- `ErrorBoundary` is a React Router route module export
+export { RootError as ErrorBoundary } from "./root-error";
 
 export default function Root() {
   const [client] = useState(getQueryClient);

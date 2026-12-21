@@ -140,6 +140,8 @@
   "tag_loading": "Loading tag...",
   "error_network": "Could not reach the Unibooru API. Check that it is running, then try again.",
   "error_generic": "Something went wrong. Try again.",
+  "error_reload": "Reload the page",
+  "error_page_not_found": "This page does not exist.",
   "error_upstream_rate_limited": "{source} is asking us to slow down. Try again in a moment.",
   "error_upstream_rate_limited_after": "{source} is asking us to slow down. Try again in {seconds} seconds.",
   "error_upstream_unavailable": "{source} is not answering right now. Try again in a moment.",

@@ -88,18 +88,16 @@ export function MainHead({
           {query.data ? (
             <>
               <span>
-                <span className="font-mono text-muted-foreground">
-                  {posts.length}
-                  {query.hasNextPage ? "+" : ""}
-                </span>{" "}
-                {m.head_results()}
+                {/* One text node per element: a translated page swaps text nodes, and React must never have to remove one. */}
+                <span className="font-mono text-muted-foreground">{`${posts.length}${query.hasNextPage ? "+" : ""}`}</span>{" "}
+                <span>{m.head_results()}</span>
               </span>
               {hidden > 0 ? (
                 <span
                   data-testid="hidden-count"
                   className="text-destructive before:mr-2.5 before:text-subtle before:content-['·']"
                 >
-                  <span className="font-mono">{hidden}</span> {m.head_hidden()}
+                  <span className="font-mono">{hidden}</span> <span>{m.head_hidden()}</span>
                 </span>
               ) : null}
             </>

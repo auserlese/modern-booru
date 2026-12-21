@@ -1,7 +1,7 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { type BlacklistMode, type Theme, usePreferences } from "~/entities/account";
-import { useSessionReplay } from "~/shared/analytics";
+import { useCapture, useSessionReplay } from "~/shared/analytics";
 import { ApiError } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { THEMES, themeClass } from "~/shared/storage";
@@ -100,6 +100,19 @@ function SafeModeRow() {
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string>();
   const labelId = useId();
+  const capture = useCapture();
+  const locked = safeModeEnforced || !isAccount;
+
+  // Who meets the wall: a guest (no account to unlock it with) or a server that keeps Safe mode on for everyone.
+  useEffect(() => {
+    if (locked) {
+      capture("safety:safe_mode_lock_view", {
+        is_account: isAccount,
+        safe_mode_locked: safeModeEnforced,
+        surface: "settings",
+      });
+    }
+  }, [capture, locked, isAccount, safeModeEnforced]);
 
   const confirm = async () => {
     setError(undefined);
@@ -131,9 +144,19 @@ function SafeModeRow() {
         {safeModeEnforced ? (
           // A disabled control eats the tap; the button around it catches it and says why.
           <SafeModeCtaPopover
+            onOpenChange={(open) => {
+              if (open) {
+                capture("safety:safe_mode_lock_view", {
+                  is_account: isAccount,
+                  safe_mode_locked: true,
+                  surface: "settings_popover",
+                });
+              }
+            }}
             trigger={
               <button
                 type="button"
+                data-attr="safe-mode-switch"
                 aria-label={m.settings_safe_locked_tap()}
                 className="-m-2 shrink-0 rounded-full p-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
@@ -151,6 +174,7 @@ function SafeModeRow() {
           <Switch
             aria-labelledby={labelId}
             checked={preferences.safeMode || safeModeLocked}
+            data-attr="safe-mode-switch"
             disabled={!isAccount}
             onCheckedChange={(next) => {
               if (next) {

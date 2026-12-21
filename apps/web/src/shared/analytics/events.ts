@@ -129,7 +129,7 @@ export type AnalyticsEvents = {
   "safety:safe_mode_lock_view": {
     is_account: boolean;
     safe_mode_locked: boolean;
-    surface: "settings";
+    surface: "settings" | "settings_popover" | "filters_menu" | "empty_results";
   };
   "search:saved_search_create": undefined;
   "search:saved_search_delete": undefined;

@@ -53,12 +53,14 @@ export function SafeModeCta({ className, bare = false }: { className?: string; b
 export function SafeModeCtaPopover({
   trigger,
   className,
+  onOpenChange,
 }: {
   trigger: ReactElement<Record<string, unknown>>;
   className?: string;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} />
       <PopoverContent
         align="end"

@@ -61,6 +61,16 @@ export function EmptyResults({ search }: { search: BrowseParams }) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [capture, search.source, search.q, search.raw]);
 
+  useEffect(() => {
+    if (beyondSafe) {
+      capture("safety:safe_mode_lock_view", {
+        is_account: isAccount,
+        safe_mode_locked: safeModeEnforced,
+        surface: "empty_results",
+      });
+    }
+  }, [capture, beyondSafe, isAccount, safeModeEnforced]);
+
   const go = (q: string, removed?: (typeof terms)[number]) => {
     if (removed) {
       capture("search:term_remove", {

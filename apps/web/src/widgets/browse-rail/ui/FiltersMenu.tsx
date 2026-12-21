@@ -95,8 +95,20 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
             setBlocked(false);
             go(withRating(query, level), "rating", level);
           }}
-          onBlocked={() => {
+          onBlocked={(level) => {
             setBlocked(true);
+            capture("safety:rating_filter_block", {
+              source_id: search.source,
+              requested_rating: level,
+              via: "filter_menu",
+              is_account: isAccount,
+              safe_mode_locked: safeModeEnforced,
+            });
+            capture("safety:safe_mode_lock_view", {
+              is_account: isAccount,
+              safe_mode_locked: safeModeEnforced,
+              surface: "filters_menu",
+            });
           }}
         />
         {restricted && blocked ? (

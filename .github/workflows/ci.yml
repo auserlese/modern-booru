@@ -5,30 +5,28 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
+# A new push to a PR replaces its running checks; every push to master runs to the end.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
+      - uses: ./.github/actions/setup
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      # vp check: lint and type check across the repo (lint.options.typeCheck), plus the contrast check.
       - run: pnpm --filter @unibooru/web generate
 
+      # Lint and type check across the repo (lint.options.typeCheck).
       - run: pnpm exec vp check --no-fmt
 
       - run: node scripts/contrast-check.mjs
@@ -42,6 +40,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # The API's queue tests run BullMQ against a real Redis (apps/api/test/test-redis.ts).
     services:
       redis:
@@ -51,17 +50,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: ./.github/actions/setup
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Install Playwright Chromium
-        run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
 
       - run: pnpm --filter '!@unibooru/api' test
 

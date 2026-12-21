@@ -9,6 +9,8 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    // The queue tests poll a real Redis for up to 8s (their `until` helpers); the default 5s cuts them short under load.
+    testTimeout: 10_000,
   },
   pack: {
     entry: {

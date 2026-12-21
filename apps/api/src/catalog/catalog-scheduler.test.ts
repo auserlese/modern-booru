@@ -23,7 +23,8 @@ function start(calls: string[], worker = true) {
   const scheduler = new BullCatalogScheduler(
     { redisUrl: redis.url, worker, prefix: redis.prefix },
     {
-      refreshAll: (options) => Promise.resolve(void calls.push(options?.force ? "all-forced" : "all")),
+      refreshAll: (options) =>
+        Promise.resolve(void calls.push(options?.force ? "all-forced" : "all")),
       refreshEmpty: () => Promise.resolve(void calls.push("empty")),
       refresh: (source) => {
         calls.push(`sweep-${source}`);
@@ -88,7 +89,7 @@ describe("BullCatalogScheduler", () => {
     }
 
     await start(calls).onApplicationBootstrap();
-    await until(() => calls.includes("all-forced"));
+    await until(() => calls.includes("all-forced") && calls.includes("all"));
 
     // One from the schedule's first run, one from the nudge, which also starts a paced sweep that is not due.
     expect(calls.filter((call) => call === "all")).toHaveLength(1);
@@ -100,7 +101,14 @@ describe("BullCatalogScheduler", () => {
     const soon = new Date(Date.now() + 300).toISOString();
 
     sweeps = [
-      { source: "gelbooru", status: "waiting", pagesDone: 5, startedAt: soon, lastProgressAt: soon, resumeAt: soon },
+      {
+        source: "gelbooru",
+        status: "waiting",
+        pagesDone: 5,
+        startedAt: soon,
+        lastProgressAt: soon,
+        resumeAt: soon,
+      },
     ];
 
     for (let n = 0; n < 2; n++) {

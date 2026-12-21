@@ -69,4 +69,4 @@ The host proxy reaches the container through Docker's bridge, inside the default
 
 **Troubleshooting.** Missing variable: compose names it. API exits at boot: `docker compose ... logs api` lists each invalid setting. No mail or a wrong link: `AUTH_PUBLIC_URL`, `SMTP_URL`. "Origin not allowed" on login: the address in the browser differs from `AUTH_PUBLIC_URL`. More in [deploy.md](deploy.md#troubleshooting).
 
-`node scripts/smoke-prod.mjs` proves all of it on this machine: it builds the images, starts the stack as a separate project behind a throwaway TLS terminator with a fake upstream and Mailpit, and drives sign-up to favorites to video ranges (a video Post's file answering `Range`). CI runs it on every push.
+`node scripts/smoke-prod.mjs` proves all of it on this machine: it builds the images, starts the stack as a separate project behind a throwaway TLS terminator with a fake upstream and Mailpit, and drives sign-up to favorites to video ranges (a video Post's file answering `Range`).

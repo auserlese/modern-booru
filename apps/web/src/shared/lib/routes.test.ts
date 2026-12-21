@@ -85,22 +85,22 @@ describe("poolsHref and poolHref", () => {
   it("keep the Source in the path and carry the name", () => {
     expect(poolsHref("danbooru")).toBe("/danbooru/pools");
     expect(poolsHref("e621", "cats")).toBe("/e621/pools?name=cats");
-    expect(poolHref("danbooru:7001", "danbooru")).toBe("/danbooru/pools/danbooru%3A7001");
-    expect(poolHref("e621:5", "e621")).toBe("/e621/pools/e621%3A5");
+    expect(poolHref("danbooru:7001", "danbooru")).toBe("/danbooru/pools/danbooru:7001");
+    expect(poolHref("e621:5", "e621")).toBe("/e621/pools/e621:5");
   });
 });
 
 describe("poolPostHref", () => {
   it("nests the detail under the Pool, with the native id", () => {
     expect(poolPostHref("danbooru", "danbooru:7001", "danbooru:123")).toBe(
-      "/danbooru/pools/danbooru%3A7001/posts/123"
+      "/danbooru/pools/danbooru:7001/posts/123"
     );
-    expect(poolPostHref("e621", "e621:5", "77")).toBe("/e621/pools/e621%3A5/posts/77");
+    expect(poolPostHref("e621", "e621:5", "77")).toBe("/e621/pools/e621:5/posts/77");
   });
 
   it("names the Source of the Post when the id carries one", () => {
     expect(poolPostHref("e621", "danbooru:7001", "danbooru:123")).toBe(
-      "/danbooru/pools/danbooru%3A7001/posts/123"
+      "/danbooru/pools/danbooru:7001/posts/123"
     );
   });
 });

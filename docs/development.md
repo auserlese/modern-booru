@@ -29,7 +29,7 @@ Host ports are shifted off the defaults (5433, 6380) so a local Postgres or Redi
 
 ### Database migrations
 
-Schema lives in `apps/api/src/db/schema.ts`. After changing it, `pnpm --filter @unibooru/api db:generate` writes the next SQL file under `apps/api/drizzle` (commit it). Apply them with `pnpm --filter @unibooru/api build && pnpm --filter @unibooru/api db:migrate`; it reads `DATABASE_URL` from `.env`, records what it ran in Drizzle's journal, and running it again is a no-op. The CI `services` job runs it on an empty Postgres.
+Schema lives in `apps/api/src/db/schema.ts`. After changing it, `pnpm --filter @unibooru/api db:generate` writes the next SQL file under `apps/api/drizzle` (commit it). Apply them with `pnpm --filter @unibooru/api build && pnpm --filter @unibooru/api db:migrate`; it reads `DATABASE_URL` from `.env`, records what it ran in Drizzle's journal, and running it again is a no-op.
 
 API tests that need a real database (`src/auth/accounts.e2e.test.ts`) create a throwaway `unibooru_test_<random>` database on the compose Postgres, migrate it, and drop it afterwards. They never touch the dev database. Set `TEST_DATABASE_ADMIN_URL` to point them elsewhere.
 
@@ -57,7 +57,7 @@ Also at the root: `node scripts/gen-secrets.mjs` (fresh production secrets), `no
 
 ## The generated API client
 
-`pnpm gen:api` boots the API without needing Postgres or Redis, reads `/openapi.json` through the route, writes `apps/api/openapi.json`, and runs hey-api to write `packages/api-client/src/generated` (types and zod schemas). Both outputs are committed so a clone builds without running the API; CI runs `pnpm gen:api` and fails on any diff. Run it whenever a controller or a shared schema changes.
+`pnpm gen:api` boots the API without needing Postgres or Redis, reads `/openapi.json` through the route, writes `apps/api/openapi.json`, and runs hey-api to write `packages/api-client/src/generated` (types and zod schemas). Both outputs are committed so a clone builds without running the API. Run it whenever a controller or a shared schema changes.
 
 The web app does not use a generated HTTP client. Calls go through the wretch module in `apps/web/src/shared/api`, validated by the generated zod schemas.
 

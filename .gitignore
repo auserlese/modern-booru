@@ -31,3 +31,7 @@ apps/web/src/shared/i18n/paraglide
 *.tsbuildinfo
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# Impeccable design-tool state (per developer)
+.impeccable/
+.github/hooks/

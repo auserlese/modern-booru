@@ -117,9 +117,9 @@ if (!process.env.SMOKE_NO_BUILD) {
   process.stdout.write("building images (the first run downloads dependencies)\n");
 
   for (const [name, dockerfile, target] of [
-    ["api", "apps/api/Dockerfile"],
-    ["ssr", "apps/web/Dockerfile", "server"],
-    ["web", "apps/web/Dockerfile", "web"],
+    ["api", "docker/api.Dockerfile"],
+    ["ssr", "docker/web.Dockerfile", "server"],
+    ["web", "docker/web.Dockerfile", "web"],
   ]) {
     const targetArgs = target ? ["--target", target] : [];
     const build = spawnSync("docker", ["build", "-f", dockerfile, ...targetArgs, "-t", `unibooru-${name}:local`, "."], {

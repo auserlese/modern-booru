@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gridGap, gridMetrics, minTileWidth, placeTiles, tileVertically } from "./layout";
+import { contentEnd, gridGap, gridMetrics, minTileWidth, placeTiles, serverTileSizes, tileVertically } from "./layout";
 
 const square = (count: number) => Array.from({ length: count }, () => ({ width: 100, height: 100 }));
 
@@ -70,5 +70,47 @@ describe("tileVertically", () => {
     expect(tileVertically(tiles, 1, 1)).toBe(4);
     expect(tileVertically(tiles, 4, -1)).toBe(1);
     expect(tileVertically(tiles, 1, -1)).toBeNull();
+  });
+});
+
+describe("contentEnd", () => {
+  it("is zero with no tiles", () => {
+    expect(contentEnd([])).toBe(0);
+  });
+
+  it("is where the shortest column ends, the first place empty space shows", () => {
+    const metrics = { columns: 2, gap: 0, columnWidth: 100 };
+    const { tiles } = placeTiles(
+      [
+        { width: 1, height: 2 },
+        { width: 1, height: 1 },
+        { width: 1, height: 1 },
+      ],
+      "masonry",
+      metrics
+    );
+
+    // Column 0 holds the tall tile (200); column 1 holds two short ones (100 + 100).
+    expect(contentEnd(tiles)).toBe(200);
+    expect(contentEnd(tiles.slice(0, 2))).toBe(100);
+  });
+});
+
+describe("serverTileSizes", () => {
+  it("falls back to the wide tile after the phone rules", () => {
+    expect(serverTileSizes(4, 248).endsWith(", 248px")).toBe(true);
+  });
+
+  it("names the phone's two columns by the viewport, not a fixed width", () => {
+    expect(serverTileSizes(4, 248)).toContain("(max-width: 720px) calc((100vw - 38px) / 2)");
+  });
+
+  it("agrees with gridMetrics on where a third column starts", () => {
+    const { columns } = gridMetrics(600 - 32, 4, true);
+    const sizes = serverTileSizes(4, 248);
+
+    expect(columns).toBe(3);
+    expect(sizes).toContain("(min-width: 590px) calc((100vw - 44px) / 3)");
+    expect(gridMetrics(589 - 32, 4, true).columns).toBe(2);
   });
 });

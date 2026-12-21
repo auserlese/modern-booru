@@ -2,11 +2,12 @@ import { zGetPoolResponse, zListPoolPostsResponse, zListPoolsResponse } from "@u
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, type SourceId } from "~/shared/api";
+import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
 const firstPage = (): string | undefined => undefined;
 
 export const POOL_PAGE_SIZE = 24;
-export const POOL_POSTS_PAGE_SIZE = 30;
+export const POOL_POSTS_PAGE_SIZE = GRID_PAGE_SIZE;
 
 export const poolsQuery = ({ source, name }: { source: SourceId; name: string }) =>
   infiniteQueryOptions({

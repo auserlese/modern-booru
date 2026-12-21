@@ -11,6 +11,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import { http, request, requestNoContent } from "~/shared/api";
 import { inMilliseconds, TIME_UNIT } from "~/shared/lib/duration";
+import { GRID_PAGE_SIZE } from "~/shared/lib/grid-page-size";
 
 export const collectionsKey = ["collections"] as const;
 export const membershipKey = ["membership"] as const;
@@ -45,7 +46,7 @@ export const membershipQuery = (postIds: readonly string[], enabled: boolean) =>
 /** The first page has no cursor. */
 const firstPage = (): string | undefined => undefined;
 
-export const COLLECTION_PAGE_SIZE = 30;
+export const COLLECTION_PAGE_SIZE = GRID_PAGE_SIZE;
 
 export type ItemSort = "newest" | "oldest";
 

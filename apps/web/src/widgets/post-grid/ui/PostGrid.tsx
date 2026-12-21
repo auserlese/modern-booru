@@ -1,6 +1,6 @@
 import { type InfiniteData, type UseInfiniteQueryResult, useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
-import { type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, lazy, Suspense, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { LuArrowUp, LuCircleAlert, LuRefreshCw } from "react-icons/lu";
 
 import { useAccount, usePreferences } from "~/entities/account";
@@ -23,6 +23,7 @@ import { Button } from "~/shared/ui/primitives/button";
 import { Skeleton } from "~/shared/ui/primitives/skeleton";
 
 import {
+  contentEnd,
   gridGap,
   gridMetrics,
   minTileWidth,
@@ -30,16 +31,18 @@ import {
   placeholderCount,
   placeholderShape,
   placeTiles,
+  serverTileSizes,
 } from "../model/layout";
 import { useGridCursor } from "../model/use-grid-cursor";
 import { useGridStyle } from "../model/use-grid-style";
+import { useNextPageTrigger } from "../model/use-next-page-trigger";
 import { useScrollWindow } from "../model/use-scroll-window";
 import { EmptyResults } from "./EmptyResults";
 import { GridSkeleton } from "./GridSkeleton";
 import { QuickActions } from "./QuickActions";
 import { RefineStrip, RefineStripSkeleton } from "./RefineStrip";
 
-/** How far past the viewport the next page is asked for, and how far tiles stay mounted. */
+/** How far past the viewport tiles stay mounted. The next page is asked for by `useNextPageTrigger`. */
 const LOOKAHEAD_PX = 900;
 /** The first tiles load their images at once: they are the ones on the first screen. */
 const PRIORITY_TILES = 1;
@@ -156,7 +159,6 @@ export function PostGrid({
   const [measuredWidth, setWidth] = useState(initialWidth);
   const width = hydrated ? measuredWidth : SERVER_WIDTH;
   const [offsetTop, setOffsetTop] = useState(0);
-  const sentinel = useRef<HTMLDivElement>(null);
   const view = useScrollWindow();
 
   useLayoutEffect(() => {
@@ -225,32 +227,15 @@ export function PostGrid({
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const loaded = posts.length;
 
-  // The sentinel sits under the list. A fresh observer reports its state at once, so a page that
-  // arrives short (local filtering) while the sentinel is still near keeps the next one coming.
-  useEffect(() => {
-    const element = sentinel.current;
-
-    if (!element || !hasNextPage || isFetchingNextPage || isFetchNextPageError) {
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: `${LOOKAHEAD_PX}px` }
-    );
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-    // `loaded` and `list` only restart the observer: a page arriving is what asks it to look again.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, loaded, list]);
+  // The next page is asked for before the viewer reaches the end of the tiles; a page that arrives short (local
+  // filtering) while the end is still near keeps the next one coming.
+  useNextPageTrigger({
+    list,
+    contentEnd: contentEnd(placement.tiles),
+    active: hasNextPage && !isFetchNextPageError,
+    fetching: isFetchingNextPage,
+    load: () => void fetchNextPage(),
+  });
 
   const firstScreenRows = Math.ceil(view.height / (metrics.columnWidth + metrics.gap)) + 1;
 
@@ -326,6 +311,7 @@ export function PostGrid({
   const from = view.top - offsetTop - ahead;
   const to = view.top - offsetTop + view.height + 2 * ahead;
   const inView = withFillers.tiles.filter((tile) => tile.y + tile.height >= from && tile.y <= to);
+  const serverSizes = hydrated ? undefined : serverTileSizes(preferences.density, metrics.columnWidth);
   const mounted = hydrated ? inView : inView.slice(0, SERVER_TILES);
   // How far down the list the viewer has seen: the number of tiles that start above the bottom of the view.
   const seen = placement.tiles.filter(
@@ -382,6 +368,7 @@ export function PostGrid({
                   search={search}
                   to={hrefOf(post)}
                   tileWidth={tile.width}
+                  sizes={hydrated ? undefined : serverSizes}
                   priority={tile.index < PRIORITY_TILES}
                   cursor={post.id === cursor}
                   animateGifs={preferences.animateGifsOnHover}
@@ -469,7 +456,6 @@ export function PostGrid({
         </div>
       ) : hasNextPage ? (
         <div
-          ref={sentinel}
           role="status"
           aria-label={m.grid_loading_more()}
         />

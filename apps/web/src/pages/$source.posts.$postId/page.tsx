@@ -1,16 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { useParams, type LoaderFunctionArgs, type MetaFunction } from "react-router";
+import { data as withStatus, useParams, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 
 import { postDetailQuery, postNeighborsQuery, postTitle } from "~/entities/post";
-import { getQueryClient, prefetch, type Prefetched } from "~/shared/api";
+import { ApiError, getQueryClient, prefetch, type Prefetched } from "~/shared/api";
 import { m } from "~/shared/i18n";
 import { pageMeta } from "~/shared/lib/page-meta";
 import { publicOrigin } from "~/shared/lib/public-origin";
 import { postIdFromRoute } from "~/shared/lib/routes";
 import { PostDetailRoute, postDetailClientLoader, usePostList } from "~/widgets/post-detail";
 
-type Seo = { title: string; image: string | null; origin: string };
+type Seo = { title: string; image: string | null; origin: string; missing?: boolean };
 
 /** The card the grid already holds for this Post, when the visitor came from the grid. */
 function titleFromGrid(id: string): string {
@@ -30,12 +30,21 @@ function titleFromGrid(id: string): string {
 export async function loader({
   params,
   request,
-}: LoaderFunctionArgs): Promise<Prefetched & { seo: Seo }> {
+}: LoaderFunctionArgs) {
   const id = postIdFromRoute(params.source, params.postId ?? "");
   let seo: Seo = { title: titleFromGrid(id), image: null, origin: publicOrigin(request) };
 
   const prefetched = await prefetch(async (client) => {
-    const detail = await client.fetchQuery(postDetailQuery(client, id));
+    let detail;
+
+    try {
+      detail = await client.fetchQuery(postDetailQuery(client, id));
+    } catch (error) {
+      // A Post the Source no longer has is a 404 for crawlers, not a page titled "Post 123".
+      seo = { ...seo, missing: error instanceof ApiError && error.status === 404 };
+      throw error;
+    }
+
     const tag = (category: string) =>
       detail.post.tags.find((candidate) => candidate.category === category)?.name ?? null;
     const largest = detail.post.renditions.display.at(-1);
@@ -47,7 +56,9 @@ export async function loader({
     };
   });
 
-  return { ...prefetched, seo };
+  const result: Prefetched & { seo: Seo } = { ...prefetched, seo };
+
+  return seo.missing ? withStatus(result, { status: 404 }) : result;
 }
 
 /** Moving between Posts in the grid starts the Post's request and shows the title from the card already on screen. */
@@ -71,6 +82,7 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, params }) => {
   return [
     ...pageMeta(title, {
       description: m.meta_post_description({ title, source: params.source ?? "" }),
+      noindex: seo?.missing,
     }),
     { property: "og:title", content: title },
     { property: "og:type", content: "article" },

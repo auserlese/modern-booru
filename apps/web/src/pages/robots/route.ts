@@ -10,6 +10,8 @@ const PRIVATE_PATHS = [
   "/following",
   "/collections",
   "/*/for-you",
+  "/__manifest",
+  "/*.data$",
 ];
 
 /** Search and user-triggered fetchers surface pages in AI answers, so they get the same access as web search. */

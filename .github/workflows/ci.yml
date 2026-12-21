@@ -36,8 +36,9 @@ jobs:
 
       # Only the files this push or PR changed: much of the repo predates the formatter and is not reformatted in bulk.
       - name: Changed files are formatted
+        # A PR checks out a merge commit whose first parent is the base branch as it is now.
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
 
       - name: Install Playwright Chromium

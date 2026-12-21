@@ -376,7 +376,9 @@ export class DanbooruAdapter implements SourceAdapter {
       throw new SourceError("not_found", "This post is not available.");
     }
 
-    return { ...normalized, tags: await this.withCounts(normalized.tags) };
+    // Counts are not asked of Danbooru here: one /tags.json GET for every tag of a tag-heavy post is a 414 (URL too long),
+    // and a count is not worth failing the post for. They stay null; SourcesService fills them from the Tag catalog.
+    return normalized;
   }
 
   async getTag(name: string): Promise<Tag> {
@@ -578,18 +580,6 @@ export class DanbooruAdapter implements SourceAdapter {
     const page = cursor?.kind === "page" ? cursor.page + 1 : 2;
 
     return page > 1000 ? null : encodeCursor({ kind: "page", page });
-  }
-
-  private async withCounts(tags: Tag[]): Promise<Tag[]> {
-    if (tags.length === 0) {
-      return tags;
-    }
-
-    const counts = new Map(
-      (await this.tagsByName(tags.map((tag) => tag.name))).map((tag) => [tag.name, tag.postCount])
-    );
-
-    return tags.map((tag) => ({ ...tag, postCount: counts.get(tag.name) ?? null }));
   }
 
   private async tagsByName(names: string[]): Promise<Tag[]> {

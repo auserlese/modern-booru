@@ -9,9 +9,11 @@ function createQueryClient() {
       queries: {
         staleTime: inMilliseconds(1, TIME_UNIT.MINUTE),
         gcTime: inMilliseconds(10, TIME_UNIT.MINUTE),
-        // A typed 4xx (rate limited, bad query, not found) will not change on a retry.
+        // A typed 4xx (rate limited, bad query, not found) will not change on a retry. A Source that just used the whole
+        // timeout is not asked again at once: the reader would wait twice as long for the same error.
         retry: (failureCount, error) =>
-          failureCount < 1 && !(error instanceof ApiError && error.status < 500),
+          failureCount < 1 &&
+          !(error instanceof ApiError && (error.status < 500 || error.code === "upstream_timeout")),
         refetchOnWindowFocus: false,
       },
     },

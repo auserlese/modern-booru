@@ -789,6 +789,22 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
         return;
       }
 
+      if (url.pathname === "/tags.json" && q.has("search[name_matches]")) {
+        // A wildcard name search, the way e621 answers a prefix the autocomplete endpoint refuses.
+        const pattern = q.get("search[name_matches]") ?? "";
+
+        send(
+          res,
+          pattern.endsWith("*") ? 200 : 400,
+          tags
+            .filter((tag) => tag.name.startsWith(pattern.slice(0, -1)))
+            .toSorted((a, b) => b.count - a.count)
+            .slice(0, Number(q.get("limit") ?? 75))
+            .map(tagRow)
+        );
+        return;
+      }
+
       if (url.pathname === "/tags.json") {
         const names = new Set((q.get("search[name]") ?? "").split(",").filter(Boolean));
 
@@ -798,6 +814,12 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
 
       if (url.pathname === "/tags/autocomplete.json") {
         const prefix = q.get("search[name_matches]") ?? "";
+
+        // Like the real endpoint: under three characters it answers 400 {"error":"bad request"}.
+        if (prefix.length < 3) {
+          send(res, 400, { error: "bad request" });
+          return;
+        }
 
         send(
           res,
@@ -827,6 +849,12 @@ export async function startFakeBooru(kind: FakeKind, options: FakeBooruOptions =
     }
 
     if (url.pathname === "/pool/show.json") {
+      // yande.re answers a Pool it no longer shows with an array, not the object.
+      if (q.get("id") === "99441") {
+        send(res, 200, []);
+        return;
+      }
+
       if (Number(q.get("id")) !== FAKE_POOL.id) {
         send(res, 404, { success: false });
         return;

@@ -17,6 +17,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { type FakeDanbooru, startFakeDanbooru } from "../../test/fake-danbooru";
 import { testEnv } from "../../test/test-env";
+import { TagCatalog } from "../catalog/tag-catalog";
 import { AppModule } from "../app.module";
 import type { Env } from "../config/env";
 import { ENV } from "../config/tokens";
@@ -69,9 +70,9 @@ function withAssumedLimit(instance: NestFastifyApplication) {
   return instance;
 }
 
-async function createApp(overrides: Partial<Env> = {}) {
+async function createApp(overrides: Partial<Env> = {}, catalogCounts?: Record<string, number>) {
   const env = testEnv({ DANBOORU_BASE_URL: upstream.url, ...overrides });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
     .useValue(env)
     .overrideProvider(PG_POOL)
@@ -87,7 +88,23 @@ async function createApp(overrides: Partial<Env> = {}) {
         sleep: () => Promise.resolve(),
       })
     )
-    .compile();
+    ;
+
+  if (catalogCounts) {
+    // The database is stubbed here, so the Tag catalog is a stand-in that knows these counts.
+    builder.overrideProvider(TagCatalog).useValue({
+      dress: (_source: string, posts: { tags: { name: string; postCount: number | null }[] }[]) =>
+        Promise.resolve(
+          posts.map((post) => ({
+            ...post,
+            tags: post.tags.map((tag) => ({ ...tag, postCount: catalogCounts[tag.name] ?? tag.postCount })),
+          }))
+        ),
+      counts: () => Promise.resolve(catalogCounts),
+    });
+  }
+
+  const moduleRef = await builder.compile();
 
   app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(env));
   await configureApp(app, env);
@@ -253,14 +270,24 @@ describe("GET /posts", () => {
 });
 
 describe("GET /posts/:id", () => {
-  it("returns one Post with Tag counts", async () => {
+  it("fills Tag counts from the Tag catalog and never asks Danbooru for them", async () => {
+    upstream.requests.length = 0;
     const response = await (
-      await createApp()
+      await createApp({}, { scenery: 76801 })
     ).inject({ method: "GET", url: "/posts/danbooru:12607104" });
     const post = postSchema.parse(response.json());
 
     expect(post.id).toBe("danbooru:12607104");
     expect(post.tags.find((tag) => tag.name === "scenery")?.postCount).toBe(76801);
+    expect(post.tags.find((tag) => tag.name === "original")?.postCount).toBeNull();
+    expect(upstream.requests.some((request) => request.startsWith("/tags.json"))).toBe(false);
+  });
+
+  it("still shows the post, with no counts, when the catalog has none", async () => {
+    const response = await (await createApp()).inject({ method: "GET", url: "/posts/danbooru:12607104" });
+
+    expect(response.statusCode).toBe(200);
+    expect(postSchema.parse(response.json()).tags.every((tag) => tag.postCount === null)).toBe(true);
   });
 
   it("answers 404 for a missing, malformed or Safe-mode-hidden post", async () => {

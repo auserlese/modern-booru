@@ -71,6 +71,8 @@ const cursorSchema = z.discriminatedUnion("kind", [
 ]);
 type E621Cursor = z.infer<typeof cursorSchema>;
 
+/** e621 refuses /tags/autocomplete.json for a prefix shorter than this (400 "bad request"). */
+const AUTOCOMPLETE_MIN = 3;
 const MAX_LIMIT = 320;
 const TAG_LOOKUP_CHUNK = 100;
 /** Rows one relation lookup may return (e621 allows up to 320). */
@@ -107,27 +109,37 @@ function originOf(post: E621Post): string | null {
   return post.sources.find((source) => /^https?:\/\//.test(source)) ?? null;
 }
 
+/** e621 can send a site path instead of a CDN URL for a file. Only an absolute http(s) URL is a file we can load. */
+function cdnUrl(url: string | null): string | null {
+  return url && /^https?:\/\//i.test(url) && URL.canParse(url) ? url : null;
+}
+
 /** Null for posts this reader cannot see the file of (deleted, or behind a login). They are skipped, not errors. */
 export function normalizePost(post: E621Post): SourcePost | null {
   const { file, preview, sample } = post;
+  const fileUrl = cdnUrl(file.url);
+  const previewUrl = cdnUrl(preview.url);
+  const sampleUrl = cdnUrl(sample.url);
 
-  if (!file.url || !preview.url || post.flags?.deleted) {
+  if (!fileUrl || post.flags?.deleted) {
     return null;
   }
 
   const kind: MediaKind = kindOfExtension(file.ext);
-  const thumb: UpstreamImage = { url: preview.url, width: preview.width, height: preview.height };
   // A video's sample is the still used as its poster; a sample that is itself a video file is no still.
   const still: UpstreamImage | null =
-    sample.has && sample.url && sample.width && sample.height && kindOfExtension(extensionOf(sample.url)) === "image"
-      ? { url: sample.url, width: sample.width, height: sample.height }
+    sample.has && sampleUrl && sample.width && sample.height && kindOfExtension(extensionOf(sampleUrl)) === "image"
+      ? { url: sampleUrl, width: sample.width, height: sample.height }
       : null;
-  const original: UpstreamImage = { url: file.url, width: file.width, height: file.height };
+  const thumb: UpstreamImage | null = previewUrl
+    ? { url: previewUrl, width: preview.width, height: preview.height }
+    : still;
+  const original: UpstreamImage = { url: fileUrl, width: file.width, height: file.height };
   const mimeType = VIDEO_MIME[file.ext];
   const video: UpstreamVideo | null =
-    kind === "video" && mimeType && file.size > 0 ? { url: file.url, mimeType, size: file.size } : null;
+    kind === "video" && mimeType && file.size > 0 ? { url: fileUrl, mimeType, size: file.size } : null;
 
-  if (kind === "video" && !video) {
+  if (!thumb || (kind === "video" && !video)) {
     return null;
   }
 
@@ -312,6 +324,27 @@ export class E621Adapter implements SourceAdapter {
   }
 
   async autocompleteTags(prefix: string, limit: number, context?: RequestContext): Promise<Tag[]> {
+    // /tags/autocomplete.json answers 400 under three characters. A wildcard name search on /tags.json takes any
+    // prefix, ranked by post count like the autocomplete is. Its wildcard and list characters are not the reader's.
+    if (prefix.length < AUTOCOMPLETE_MIN) {
+      const bare = prefix.replaceAll(/[*,\s]/g, "");
+
+      // e621 refuses a non-ASCII wildcard search too, and no tag it can answer for starts with one.
+      if (!bare || !/^[\x21-\x7e]+$/.test(bare)) {
+        return [];
+      }
+
+      const short = e621TagListSchema.parse(
+        await this.request(
+          "/tags.json",
+          { "search[name_matches]": `${bare}*`, "search[order]": "count", "search[hide_empty]": "true", limit },
+          context
+        )
+      );
+
+      return short.map((row) => ({ name: row.name, category: row.category, postCount: row.post_count }));
+    }
+
     const rows = e621AutocompleteSchema.parse(
       await this.request("/tags/autocomplete.json", { "search[name_matches]": prefix }, context)
     );

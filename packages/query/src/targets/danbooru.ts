@@ -29,7 +29,6 @@ export const danbooruQuery: QueryCapabilities = {
     score: { desc: "score", asc: "score_asc" },
     favs: { desc: "favcount", asc: "favcount_asc" },
     comments: { desc: "comment", asc: "comment_asc" },
-    random: { desc: "random" },
   },
   or: true,
   wildcards: true,

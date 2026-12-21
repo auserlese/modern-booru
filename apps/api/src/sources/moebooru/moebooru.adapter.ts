@@ -208,9 +208,14 @@ export class MoebooruAdapter implements SourceAdapter {
       throw notFound("No such pool.");
     }
 
-    return this.request("/pool/show.json", { id: nativeId, page }, context).then((raw) =>
-      moebooruPoolShowSchema.parse(raw)
-    );
+    return this.request("/pool/show.json", { id: nativeId, page }, context).then((raw) => {
+      // A Pool the site no longer shows (deleted, or not public) answers with a JSON array instead of the object.
+      if (Array.isArray(raw)) {
+        throw notFound("No such pool.");
+      }
+
+      return moebooruPoolShowSchema.parse(raw);
+    });
   }
 
   private toPool(row: MoebooruPool, cover: SourcePost | null): SourcePool {
@@ -463,8 +468,10 @@ export class MoebooruAdapter implements SourceAdapter {
         throw notFound(`${name} has no such resource.`, error);
       }
 
-      if (error.status === 403) {
-        throw new SourceError("forbidden", `${name} denied access${auth.params ? "; check the login" : ""}.`, {
+      // Only a refused login is the reader's key to fix (and the only 403 `forbidden` ever says). The site shutting out an
+      // anonymous read (Cloudflare in front of Konachan) is the Source being unreachable for us: `upstream_unavailable`.
+      if (error.status === 403 && auth.params) {
+        throw new SourceError("forbidden", `${name} denied access; check the login.`, {
           cause: error,
         });
       }

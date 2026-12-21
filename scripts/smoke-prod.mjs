@@ -278,7 +278,11 @@ try {
 
   assert.equal(sitemap.status, 200);
   assert.match(sitemap.headers.get("content-type") ?? "", /xml/);
-  assert.match(await sitemap.text(), /<urlset[\s\S]*<loc>[^<]+\/danbooru<\/loc>/);
+  const sitemapXml = await sitemap.text();
+
+  // The default Source is served at `/`, so Danbooru is the bare origin and every other Source has its own path.
+  assert.match(sitemapXml, /<urlset[\s\S]*<loc>https:\/\/[^</]+\/<\/loc>/);
+  assert.match(sitemapXml, /<loc>[^<]+\/gelbooru<\/loc>/);
   assert.match(await (await call("GET", "/robots.txt")).text(), /^Sitemap: .+\/sitemap\.xml$/m);
   step("/sitemap.xml lists the Sources and robots.txt points at it");
 

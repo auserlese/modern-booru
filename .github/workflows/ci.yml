@@ -24,6 +24,13 @@ jobs:
           - 5433:5432
         options: >-
           --health-cmd "pg_isready -U unibooru" --health-interval 5s --health-timeout 3s --health-retries 10
+      # The queue and settings tests run against a real Redis (apps/api/test/test-redis.ts).
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 

@@ -334,7 +334,10 @@ describe("history import", () => {
     await runToEnd();
     await call("DELETE", "/credentials/danbooru");
 
-    expect((await imported(name)).map((row) => row.origin)).toEqual(["local"]);
+    expect((await imported(name)).map(({ post_id, kind, origin }) => ({ post_id, kind, origin }))).toEqual([
+      { post_id: `danbooru:${FAV_A}`, kind: "favorite", origin: "local" },
+      { post_id: `danbooru:${FAV_A}`, kind: "vote", origin: "local" },
+    ]);
     expect(await favoritesOf(name)).toEqual([`danbooru:${FAV_A}`]);
   });
 

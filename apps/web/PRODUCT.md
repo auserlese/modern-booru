@@ -41,7 +41,7 @@ The name is Unibooru. No logo, voice guide or palette has been declared binding 
 
 ## Evidence on Hand
 
-Real content comes from live boards through the API, and `pnpm e2e` runs the app against recorded fixtures. There is no testimonial, customer, benchmark or usage data; future work must not invent any.
+Real content comes from live boards through the API, and a fake Danbooru serves recorded fixtures for offline development. There is no testimonial, customer, benchmark or usage data; future work must not invent any.
 
 ## Product Principles
 

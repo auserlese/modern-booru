@@ -13,7 +13,7 @@ pnpm --filter @unibooru/web exec playwright install chromium   # once, for the b
 pnpm dev                                                       # Postgres, Redis, imagor (sprites), S3, Mailpit, API, web
 ```
 
-Open http://localhost:5173. You do not need an account on any image board to develop: `pnpm e2e` runs the whole app against recorded fixtures.
+Open http://localhost:5173. You do not need an account on any image board to develop: `apps/api/scripts/fake-danbooru.ts` serves recorded fixtures (see [docs/development.md](docs/development.md)).
 
 ## Before you push
 

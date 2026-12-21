@@ -17,7 +17,7 @@ coverage
 !.env.example
 
 # paraglide: cached inlang plugin modules
-project.inlang/cache
+**/project.inlang/cache
 
 # paraglide compiled messages
 apps/web/src/shared/i18n/paraglide
@@ -27,11 +27,11 @@ apps/web/src/shared/i18n/paraglide
 !.env.example
 !.env.production.example
 
-# processes `pnpm e2e` left running (E2E_KEEP), for `pnpm e2e:stop`
-.e2e-pids.json
-.e2e-stack.log
-
 # TypeScript incremental build state
 *.tsbuildinfo
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# Impeccable design-tool state (per developer)
+.impeccable/
+.github/hooks/

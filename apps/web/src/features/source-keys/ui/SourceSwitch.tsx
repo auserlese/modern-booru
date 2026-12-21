@@ -76,7 +76,7 @@ export function SourceSwitch({ current }: { current: SourceId }) {
           name={name}
           compact
         />
-        <span className="max-[900px]:hidden">{name}</span>
+        <span className="max-[1100px]:hidden">{name}</span>
         {here?.status.kind === "required" ? (
           <span
             role="img"

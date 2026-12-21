@@ -4,7 +4,7 @@ import { useMatch } from "react-router";
 import { ForYouNavLink } from "~/features/for-you-nav";
 import { FollowingNavLink } from "~/features/following-nav";
 import { SaveSearchButton } from "~/features/saved-searches";
-import { SearchBox } from "~/features/search-box";
+import { MobileSearch, SearchBox } from "~/features/search-box";
 import { SourceSwitch } from "~/features/source-keys";
 import { UserMenu } from "~/features/user-menu";
 import { m } from "~/shared/i18n";
@@ -35,7 +35,7 @@ export function AppHeader() {
           aria-hidden
           className="size-5 shrink-0 rounded-full border border-border-strong bg-[radial-gradient(circle_at_35%_35%,var(--foreground)_0%,var(--foreground)_35%,transparent_40%),conic-gradient(from_220deg,var(--primary),var(--secondary),var(--primary))]"
         />
-        <span className="max-[900px]:hidden">{m.app_name()}</span>
+        <span className="max-[1100px]:hidden">{m.app_name()}</span>
       </AppLink>
       <nav
         aria-label={m.nav_main_label()}
@@ -56,9 +56,15 @@ export function AppHeader() {
           {m.nav_pools()}
         </AppNavLink>
       </nav>
+      {/* A phone gets a bar that opens a full-screen sheet; the inline editor below only fits from the tabs' breakpoint up. */}
       <SearchBox
         leading={<SourceSwitch current={search.source} />}
         trailing={<SaveSearchButton search={search} />}
+        className="max-[720px]:hidden"
+      />
+      <MobileSearch
+        leading={<SourceSwitch current={search.source} />}
+        className="min-[721px]:hidden"
       />
       <div className="flex shrink-0 items-center gap-1.5">
         <a

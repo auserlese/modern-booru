@@ -1,5 +1,4 @@
 import {
-  type Mode,
   type Query,
   addTerm,
   cycleMode,
@@ -10,13 +9,14 @@ import {
   tagTerm,
 } from "@unibooru/query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { LuSearch, LuX } from "react-icons/lu";
 
 import { autocompleteQuery, categoryDot, tagQuery } from "~/entities/tag";
 import { useCapture } from "~/shared/analytics";
 import type { Tag } from "~/shared/api";
+import { sourcesQuery, useHasCredential } from "~/entities/source";
 import { m } from "~/shared/i18n";
 import { useShortcuts } from "~/shared/lib/shortcuts/use-shortcuts";
 import { useBrowseParams } from "~/shared/lib/browse-params";
@@ -26,27 +26,17 @@ import { browseHref } from "~/shared/lib/routes";
 import { useDebounced } from "~/shared/lib/use-debounced";
 
 import { invalidMessage } from "../model/describe-term";
+import { autocompleteText } from "../model/autocomplete-text";
+import { tagBudget, canAdd } from "../model/tag-budget";
+import { useSpaceHint } from "../model/use-space-hint";
+import { applyJoin } from "../model/space-hint";
+import { useVariant } from "../model/use-variant";
+import { END, FIELD, ROUND_BUTTON, START } from "./pill";
+import { BudgetNote } from "./BudgetNote";
+import { SpaceHint } from "./SpaceHint";
 import { TermChip } from "./TermChip";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/shared/ui/primitives/input-group";
 import { Kbd } from "~/shared/ui/primitives/kbd";
-
-/** Text that is not a plain tag word (a metatag in progress, a quote) is not sent to autocomplete. */
-function autocompleteText(draft: string): { text: string; mode: Mode } | null {
-  const mode: Mode = draft.startsWith("-") ? "not" : draft.startsWith("~") ? "or" : "and";
-  const body = mode === "and" ? draft : draft.slice(1);
-  const text = body.trim().replaceAll(/\s+/g, "_").toLowerCase();
-
-  return text.length < 2 || /["*:]/.test(text) ? null : { text, mode };
-}
-
-const FIELD =
-  "flex-1 rounded-full bg-card px-1 focus-within:border-border-strong focus-within:bg-muted dark:bg-card";
-
-const START = "gap-1.5 pl-2.5 has-[>button]:ml-0";
-const END = "gap-1 pr-2.5 has-[>button]:mr-0 has-[>kbd]:mr-0";
-
-const ROUND_BUTTON =
-  "relative flex size-7 shrink-0 items-center justify-center rounded-full text-subtle outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60";
 
 /**
  * The search field. The URL holds the Query text (and whether it is raw), so reloads, sharing and Back
@@ -55,7 +45,9 @@ const ROUND_BUTTON =
 export function SearchBox({
   leading,
   trailing,
+  className,
 }: {
+  className?: string;
   /** At the pill's left end (the Source switch); owned by a feature this one may not import. */
   leading?: ReactNode;
   /** Before the clear button (the save-search button). */
@@ -66,11 +58,19 @@ export function SearchBox({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
+  const chipsRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const [draft, setDraft] = useState("");
   const [active, setActive] = useState(-1);
   const [closed, setClosed] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const hasKey = useHasCredential(source);
+  const sources = useQuery(sourcesQuery);
+  const sourceName = sources.data?.items.find((item) => item.id === source)?.name ?? source;
   const query: Query = parse(q).query;
+  const budget = tagBudget(query, source, hasKey);
+  const spaceHint = useVariant("space-hint");
+  const joinable = useSpaceHint(source, query, spaceHint && !raw);
   const draftIssues = parse(draft).issues;
 
   const wanted = raw ? null : autocompleteText(draft);
@@ -81,6 +81,15 @@ export function SearchBox({
   });
   const options: readonly Tag[] =
     wanted?.text === debounced && !closed ? (suggestions.data ?? []) : [];
+
+  // When the chips do not all fit, the row shows its end, which is where the newest term lands.
+  useEffect(() => {
+    const row = chipsRef.current;
+
+    if (row && query.terms.length > 0) {
+      row.scrollLeft = row.scrollWidth;
+    }
+  }, [query.terms.length]);
 
   // `/` jumps to the search from anywhere that is not already a text field.
   useShortcuts({
@@ -105,15 +114,48 @@ export function SearchBox({
       return;
     }
 
-    go(typed.terms.reduce<Query>((all, term) => addTerm(all, term), query));
+    // Past a Source's own limit the search would only fail, so the terms that do not fit stay out and say why.
+    let next = query;
+    let refused = false;
+
+    for (const term of typed.terms) {
+      const added = addTerm(next, term);
+
+      if (added === next) {
+        continue;
+      }
+
+      if (canAdd(next, term, source, hasKey)) {
+        next = added;
+      } else {
+        refused = true;
+      }
+    }
+
+    setBlocked(refused);
+    setClosed(refused);
+
+    if (next === query) {
+      return;
+    }
+
+    go(next);
     captureSearch(typed.terms.length, "tag");
     setDraft("");
     setActive(-1);
   };
 
   const pick = (tag: Tag) => {
+    const term = tagTerm(tag.name, wanted?.mode ?? "and");
+
+    if (!canAdd(query, term, source, hasKey)) {
+      setBlocked(true);
+      setClosed(true);
+      return;
+    }
+
     queryClient.setQueryData(tagQuery(source, tag.name).queryKey, tag);
-    go(addTerm(query, tagTerm(tag.name, wanted?.mode ?? "and")));
+    go(addTerm(query, term));
     captureSearch(1, "tag");
     setDraft("");
     setActive(-1);
@@ -134,7 +176,7 @@ export function SearchBox({
 
   if (raw) {
     return (
-      <div className="relative mx-auto flex w-full max-w-[640px] min-w-0 flex-1 items-center">
+      <div className={cn("relative mx-auto flex w-full max-w-[640px] min-w-0 flex-1 items-center", className)}>
         <form
           role="search"
           key={q}
@@ -191,7 +233,7 @@ export function SearchBox({
   }
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[640px] min-w-0 flex-1 items-center">
+    <div className={cn("relative mx-auto flex w-full max-w-[640px] min-w-0 flex-1 items-center", className)}>
       <form
         role="search"
         className="relative min-w-0 flex-1"
@@ -216,11 +258,12 @@ export function SearchBox({
             className={START}
           >
             {leading}
-            <LuSearch />
+            <LuSearch className="max-[900px]:hidden" />
           </InputGroupAddon>
           <ul
+            ref={chipsRef}
             aria-label={m.search_chips_label()}
-            className="ml-1.5 flex max-w-[360px] min-w-0 shrink items-center gap-[5px] overflow-x-auto [scrollbar-width:none]"
+            className="ml-1.5 flex max-w-[360px] min-w-16 shrink items-center gap-[5px] overflow-x-auto [scrollbar-width:none]"
           >
             {query.terms.map((term, index) => (
               <TermChip
@@ -252,7 +295,7 @@ export function SearchBox({
             autoComplete="off"
             spellCheck={false}
             className={cn(
-              "h-7 min-w-24 px-1 font-mono placeholder:text-subtle",
+              "h-7 min-w-10 px-1 font-mono placeholder:text-subtle",
               draftIssues.length > 0 && "text-destructive"
             )}
             onChange={(event) => {
@@ -260,6 +303,7 @@ export function SearchBox({
               const open = (value.match(/"/g) ?? []).length % 2 === 1;
 
               setClosed(false);
+              setBlocked(false);
               setActive(-1);
 
               if (/\s$/.test(value) && !open && value.trim() !== "") {
@@ -295,7 +339,7 @@ export function SearchBox({
             {q === "" && draft === "" ? (
               <Kbd
                 aria-hidden
-                className="max-[900px]:hidden"
+                className="max-[1100px]:hidden"
               >
                 /
               </Kbd>
@@ -347,13 +391,29 @@ export function SearchBox({
             ))}
           </ul>
         ) : null}
-        {draftIssues[0] ? (
-          <p
+        {options.length === 0 && (draftIssues[0] || (blocked && budget.full) || (draft === "" && joinable)) ? (
+          <div
             role="status"
-            className="px-1 pt-1 text-xs text-destructive"
+            className="absolute top-full left-0 z-50 mt-1 w-full rounded-[10px] border bg-card px-3 py-2 text-xs shadow-[0_10px_40px_rgba(0,0,0,0.6)]"
           >
-            {m.search_invalid_hint({ reason: invalidMessage[draftIssues[0].reason]() })}
-          </p>
+            {draftIssues[0] ? (
+              <p className="text-destructive">
+                {m.search_invalid_hint({ reason: invalidMessage[draftIssues[0].reason]() })}
+              </p>
+            ) : blocked && budget.full ? (
+              <BudgetNote
+                name={sourceName}
+                budget={budget}
+              />
+            ) : joinable ? (
+              <SpaceHint
+                window={joinable}
+                onApply={() => {
+                  go(applyJoin(query, joinable));
+                }}
+              />
+            ) : null}
+          </div>
         ) : null}
       </form>
     </div>
@@ -371,7 +431,7 @@ function RawToggle({ pressed, onToggle }: { pressed: boolean; onToggle: () => vo
         "h-6 shrink-0 rounded-full px-2 font-mono text-[10.5px] tracking-wide uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
         pressed
           ? "bg-primary text-primary-foreground"
-          : "text-subtle hover:bg-secondary hover:text-foreground max-[720px]:hidden"
+          : "text-subtle hover:bg-secondary hover:text-foreground max-[1100px]:hidden"
       )}
     >
       {m.search_raw_label()}

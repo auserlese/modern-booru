@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 
-import { ratingAttribute } from "~/shared/analytics";
+import { ratingAttribute, useMediaLoadFail } from "~/shared/analytics";
 import type { Rating, Rendition } from "~/shared/api";
 import type { SourceId } from "@unibooru/schemas";
 import { cn } from "~/shared/lib/cn";
@@ -57,6 +57,7 @@ export function PostImage({
   const [waiting, setWaiting] = useState(false);
   const [settled, setSettled] = useState<{ owner: string; src: string } | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const reportFail = useMediaLoadFail();
   const lastSrcKey = useRef<string | null>(null);
   const onLoadRef = useRef(onLoad);
   const fallback = fallbackOf(renditions);
@@ -149,6 +150,13 @@ export function PostImage({
           fetchPriority={priority ? "high" : preview ? "low" : eager ? undefined : "low"}
           decoding="async"
           draggable={false}
+          onError={(event) => {
+            reportFail(event.currentTarget.currentSrc || fallback.url, {
+              source_id: source,
+              media_kind: morph ? "image" : "thumb",
+              surface: morph ? "detail" : "tile",
+            });
+          }}
           onLoad={(event) => {
             setWaiting(false);
             setSettled({

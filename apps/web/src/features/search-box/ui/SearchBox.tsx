@@ -14,7 +14,15 @@ import { useNavigate } from "react-router";
 import { LuSearch, LuX } from "react-icons/lu";
 
 import { autocompleteQuery, categoryDot, tagQuery } from "~/entities/tag";
-import { useCapture } from "~/shared/analytics";
+import { usePreferences } from "~/entities/account";
+import {
+  type SearchInputMethod,
+  queryProperties,
+  queryTextProperties,
+  riskyRatings,
+  termKind,
+  useCapture,
+} from "~/shared/analytics";
 import type { Tag } from "~/shared/api";
 import { sourcesQuery, useHasCredential } from "~/entities/source";
 import { m } from "~/shared/i18n";
@@ -55,6 +63,7 @@ export function SearchBox({
 }) {
   const { source, q, raw } = useBrowseParams();
   const capture = useCapture();
+  const { preferences, isAccount, safeModeLocked } = usePreferences();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,8 +112,41 @@ export function SearchBox({
     void navigate(browseHref({ source, q: serialize(next), raw }));
   };
 
-  const captureSearch = (termCount: number, mode: "raw" | "tag") => {
-    capture("search:query_submit", { source_id: source, term_count: termCount, search_mode: mode });
+  const captureSearch = (resulting: Query, inputMethod: SearchInputMethod) => {
+    capture("search:query_submit", {
+      ...queryProperties(resulting),
+      source_id: source,
+      search_mode: "tag",
+      input_method: inputMethod,
+    });
+  };
+
+  // A search for a rating Safe mode never returns: the visitor asked for it, so it is counted even though it finds nothing.
+  const captureRatingBlock = (typed: Query) => {
+    const ratings = riskyRatings(typed);
+
+    if (preferences.safeMode && ratings.length > 0) {
+      capture("safety:rating_filter_block", {
+        source_id: source,
+        requested_rating: ratings.join(","),
+        via: "search_term",
+        is_account: isAccount,
+        safe_mode_locked: safeModeLocked,
+      });
+    }
+  };
+
+  const captureRemoval = (
+    term: Query["terms"][number],
+    remaining: number,
+    via: "chip" | "backspace" | "clear"
+  ) => {
+    capture("search:term_remove", {
+      source_id: source,
+      term_kind: termKind(term),
+      remaining_count: remaining,
+      via,
+    });
   };
 
   const commitText = (text: string) => {
@@ -135,12 +177,17 @@ export function SearchBox({
     setBlocked(refused);
     setClosed(refused);
 
+    if (refused) {
+      capture("search:tag_limit_block", { source_id: source, surface: "grid" });
+    }
+
     if (next === query) {
       return;
     }
 
     go(next);
-    captureSearch(typed.terms.length, "tag");
+    captureSearch(next, "typed");
+    captureRatingBlock(typed);
     setDraft("");
     setActive(-1);
   };
@@ -149,14 +196,17 @@ export function SearchBox({
     const term = tagTerm(tag.name, wanted?.mode ?? "and");
 
     if (!canAdd(query, term, source, hasKey)) {
+      capture("search:tag_limit_block", { source_id: source, surface: "grid" });
       setBlocked(true);
       setClosed(true);
       return;
     }
 
     queryClient.setQueryData(tagQuery(source, tag.name).queryKey, tag);
-    go(addTerm(query, term));
-    captureSearch(1, "tag");
+    const next = addTerm(query, term);
+
+    go(next);
+    captureSearch(next, "autocomplete");
     setDraft("");
     setActive(-1);
   };
@@ -167,7 +217,16 @@ export function SearchBox({
         type="button"
         aria-label={m.browse_search_clear()}
         title={m.browse_search_clear()}
-        onClick={() => void navigate(browseHref({ source, raw }))}
+        data-attr="search-clear"
+        onClick={() => {
+          const [first] = query.terms;
+
+          if (first) {
+            captureRemoval(first, 0, "clear");
+          }
+
+          void navigate(browseHref({ source, raw }));
+        }}
         className={cn(ROUND_BUTTON, "-mr-1.5")}
       >
         <LuX />
@@ -189,7 +248,13 @@ export function SearchBox({
 
             void navigate(browseHref({ source, q: queryText, raw: true }));
             if (queryText) {
-              captureSearch(1, "raw");
+              capture("search:query_submit", {
+                ...queryTextProperties(queryText, true),
+                source_id: source,
+                search_mode: "raw",
+                input_method: "typed",
+              });
+              captureRatingBlock(parse(queryText).query);
             }
           }}
         >
@@ -208,6 +273,7 @@ export function SearchBox({
               ref={inputRef}
               type="search"
               name="q"
+              data-attr="search-input"
               defaultValue={q}
               aria-label={m.search_label_raw()}
               placeholder={m.search_placeholder_raw()}
@@ -276,6 +342,7 @@ export function SearchBox({
                   go(replaceTermAt(query, index, cycleMode(term)));
                 }}
                 onRemove={() => {
+                  captureRemoval(term, query.terms.length - 1, "chip");
                   go(removeTermAt(query, index));
                 }}
               />
@@ -283,6 +350,7 @@ export function SearchBox({
           </ul>
           <InputGroupInput
             ref={inputRef}
+            data-attr="search-input"
             role="combobox"
             aria-label={m.browse_search_label()}
             aria-autocomplete="list"
@@ -315,6 +383,12 @@ export function SearchBox({
             onKeyDown={(event) => {
               if (event.key === "Backspace" && draft === "" && query.terms.length > 0) {
                 event.preventDefault();
+                const last = query.terms.at(-1);
+
+                if (last) {
+                  captureRemoval(last, query.terms.length - 1, "backspace");
+                }
+
                 go(removeTermAt(query, query.terms.length - 1));
               } else if (event.key === "ArrowDown" && options.length > 0) {
                 event.preventDefault();
@@ -424,6 +498,7 @@ function RawToggle({ pressed, onToggle }: { pressed: boolean; onToggle: () => vo
   return (
     <button
       type="button"
+      data-attr="search-raw-toggle"
       aria-pressed={pressed}
       title={m.search_raw_hint()}
       onClick={onToggle}

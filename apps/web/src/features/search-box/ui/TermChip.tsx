@@ -66,6 +66,7 @@ export function TermChip({
     >
       <button
         type="button"
+        data-attr="search-chip"
         disabled={!cycles}
         onClick={onCycle}
         aria-label={
@@ -101,6 +102,7 @@ export function TermChip({
       </button>
       <button
         type="button"
+        data-attr="search-chip-remove"
         onClick={onRemove}
         aria-label={m.search_chip_remove({ term: label })}
         className="flex h-full w-6 items-center justify-center rounded-r-xs text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"

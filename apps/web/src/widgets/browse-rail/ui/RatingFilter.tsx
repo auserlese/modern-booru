@@ -58,6 +58,7 @@ export function RatingFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        data-attr="rating-filter"
         openOnHover
         className="flex w-full items-center gap-2 px-3 py-3 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted data-popup-open:bg-muted"
       >

@@ -8,7 +8,7 @@ export { authLink } from "./ui/auth-styles";
 export { Emphasis } from "./ui/Emphasis";
 export { FormError } from "./ui/FormError";
 export { StrengthMeter } from "./ui/StrengthMeter";
-export { describeAuthError, isUnverified } from "./model/describe-auth-error";
+export { authErrorReason, describeAuthError, isUnverified } from "./model/describe-auth-error";
 export { maskEmail } from "./model/mask-email";
 export { MIN_PASSWORD_LENGTH } from "./model/password-strength";
 export {

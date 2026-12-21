@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { LuSlidersHorizontal } from "react-icons/lu";
 
 import { usePreferences } from "~/entities/account";
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import type { BrowseParams } from "~/shared/lib/routes";
 import { browseHref } from "~/shared/lib/routes";
@@ -35,13 +36,18 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
   const [blocked, setBlocked] = useState(false);
   const query = readQuery(search.q);
   const count = menuFilterCount(query);
-  const go = (q: string) => void navigate(browseHref({ source: search.source, q }));
+  const capture = useCapture();
+  const go = (q: string, filter: "rating" | "score" | "reset", value: string) => {
+    capture("search:filter_update", { source_id: search.source, filter, value });
+    void navigate(browseHref({ source: search.source, q }));
+  };
 
   return (
     <Popover modal={false}>
       <Tip label={m.filters_menu_label()}>
         <PopoverTrigger
           aria-label={m.filters_menu_label()}
+          data-attr="filters-menu"
           className="relative flex size-[34px] shrink-0 items-center justify-center rounded-lg border bg-card p-0 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-muted data-popup-open:text-foreground"
         >
           <LuSlidersHorizontal size={16} />
@@ -66,8 +72,9 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
             <button
               type="button"
               onClick={() => {
-                go(withoutMenuFilters(query));
+                go(withoutMenuFilters(query), "reset", "all");
               }}
+              data-attr="filters-reset"
               className="rounded-sm text-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               {m.filters_menu_reset()}
@@ -77,7 +84,7 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
         <ScoreFilter
           bounds={scoreBounds(query)}
           onChange={(bounds) => {
-            go(withScoreBounds(query, bounds));
+            go(withScoreBounds(query, bounds), "score", `${bounds.min ?? ""}..${bounds.max ?? ""}`);
           }}
         />
         <RatingFilter
@@ -86,7 +93,7 @@ export function FiltersMenu({ search }: { search: BrowseParams }) {
           locked={restricted}
           onChange={(level) => {
             setBlocked(false);
-            go(withRating(query, level));
+            go(withRating(query, level), "rating", level);
           }}
           onBlocked={() => {
             setBlocked(true);

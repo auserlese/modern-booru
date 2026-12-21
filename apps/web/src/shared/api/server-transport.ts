@@ -1,5 +1,10 @@
 /** What the server knows of the visitor whose request is being answered; it travels to the API with every call. */
-export type ServerRequestContext = { cookie: string | null; forwardedFor: string | null };
+export type ServerRequestContext = {
+  cookie: string | null;
+  forwardedFor: string | null;
+  /** The browser's PostHog ids, when its cookie carries them, so an error the API raises for this visitor joins their session. */
+  posthog: { distinctId: string; sessionId: string | null } | null;
+};
 
 let context: (() => ServerRequestContext | undefined) | undefined;
 
@@ -32,6 +37,14 @@ export const apiFetch = (input: string, init: RequestInit = {}): Promise<Respons
 
   if (request?.forwardedFor) {
     headers.set("x-forwarded-for", request.forwardedFor);
+  }
+
+  if (request?.posthog) {
+    headers.set("x-posthog-distinct-id", request.posthog.distinctId);
+
+    if (request.posthog.sessionId) {
+      headers.set("x-posthog-session-id", request.posthog.sessionId);
+    }
   }
 
   return fetch(`${base}${input.slice(API_PREFIX.length)}`, { ...init, headers });

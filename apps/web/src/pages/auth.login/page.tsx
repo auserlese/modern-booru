@@ -8,11 +8,13 @@ import { useAccount, useAuthActions } from "~/entities/account";
 import {
   AuthIntro,
   FormError,
+  authErrorReason,
   authLink,
   describeAuthError,
   identifierField,
   isUnverified,
 } from "~/features/auth-forms";
+import { useCapture } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { AppLink } from "~/shared/ui/components/app-link";
 import { ValidatedCheckbox } from "~/shared/ui/components/ValidatedCheckbox";
@@ -32,6 +34,7 @@ type Values = z.infer<typeof schema>;
 function LoginForm({ verified }: { verified: boolean }) {
   const { logIn } = useAuthActions();
   const navigate = useNavigate();
+  const capture = useCapture();
   const [error, setError] = useState<string>();
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -47,6 +50,8 @@ function LoginForm({ verified }: { verified: boolean }) {
       await logIn(identifier, password, remember);
       await navigate("/");
     } catch (failure: unknown) {
+      capture("auth:session_start_fail", { reason: authErrorReason(failure) });
+
       if (isUnverified(failure) && identifier.includes("@")) {
         await navigate(`/auth/verify?email=${identifier}`);
       } else {
@@ -100,14 +105,14 @@ function LoginForm({ verified }: { verified: boolean }) {
           </AppLink>
         }
       />
-
+      
       <ValidatedCheckbox
         form={form}
         name="remember"
       >
         {m.auth_remember_label()}
       </ValidatedCheckbox>
-      
+
       <Button
         type="submit"
         size="lg"

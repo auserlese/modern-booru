@@ -6,11 +6,16 @@ import { SESSION_REPLAY_KEY } from "~/shared/storage";
 import { analyticsBootstrapScript, analyticsConfig } from "./bootstrap";
 
 /** Runs the script in a page-like sandbox with the given `localStorage`, then `after`, and returns what `after` evaluates to as text. */
-function inPage(script: string, after: string, stored: Record<string, string> = {}): string {
+function inPage(
+  script: string,
+  after: string,
+  stored: Record<string, string> = {},
+  location = { hostname: "booru.test", href: "https://booru.test/danbooru", pathname: "/danbooru" }
+): string {
   const loaded: string[] = [];
   const sandbox = {
     loaded,
-    location: { hostname: "booru.test" },
+    location,
     localStorage: { getItem: (key: string) => stored[key] ?? null },
     requestIdleCallback: (callback: () => void) => callback(),
     document: {
@@ -21,6 +26,34 @@ function inPage(script: string, after: string, stored: Record<string, string> = 
   };
 
   return String(runInNewContext(`window = globalThis; ${script}; ${after}`, sandbox));
+}
+
+/** The calls the stub queued, from the page's `JSON.stringify(posthog)`. */
+function queueOf(json: string): unknown[][] {
+  const parsed: unknown = JSON.parse(json);
+  const queue: unknown[] = Array.isArray(parsed) ? parsed : [];
+
+  return queue.map((call): unknown[] => (Array.isArray(call) ? call : []));
+}
+
+/** The `timestamp` option of a queued capture, as the JSON the stub's `Date` became. */
+function timestampOf(call: unknown[] | undefined): string {
+  const options = call?.[3];
+
+  return typeof options === "object" && options !== null && "timestamp" in options
+    ? String(options.timestamp)
+    : "";
+}
+
+/** What the stub queued after the landing page's own `$pageview`, once `work` has run in a post page. */
+function queuedAfter(work: string): unknown[][] {
+  const landing = {
+    hostname: "booru.test",
+    href: "https://booru.test/e621/posts/7",
+    pathname: "/e621/posts/7",
+  };
+
+  return queueOf(inPage(script, `${work}; JSON.stringify(posthog)`, {}, landing)).slice(1);
 }
 
 /** Calls the init options' `loaded` hook with a browser in the given `$user_state`, and counts the resets that also drop the device id. */
@@ -44,9 +77,64 @@ describe("analyticsConfig", () => {
 
 describe("analyticsBootstrapScript", () => {
   it("queues calls made before the SDK exists", () => {
-    expect(inPage(script, `posthog.capture("post_viewed", { id: 1 }); JSON.stringify(posthog)`)).toBe(
-      '[["capture","post_viewed",{"id":1}]]'
-    );
+    expect(
+      inPage(script, `posthog.register({ app_locale: "en" }); JSON.stringify(posthog.slice(1))`)
+    ).toBe('[["register",{"app_locale":"en"}]]');
+  });
+
+  describe("queued captures", () => {
+    it("keep the address they happened on, not the one the SDK sees when it replays them", () => {
+      const [event] = queuedAfter(
+        `posthog.capture("post:post_view", { source_id: "e621" }); location.href = "https://booru.test/e621"; location.pathname = "/e621"`
+      );
+
+      expect(event?.slice(0, 3)).toEqual([
+        "capture",
+        "post:post_view",
+        {
+          $current_url: "https://booru.test/e621/posts/7",
+          $pathname: "/e621/posts/7",
+          source_id: "e621",
+        },
+      ]);
+    });
+
+    it("keep the time they happened, handed to the SDK as the capture's timestamp option", () => {
+      const before = Date.now();
+      const [event] = queuedAfter(`posthog.capture("a:b_click")`);
+      const stamped = new Date(timestampOf(event)).getTime();
+
+      expect(stamped).toBeGreaterThanOrEqual(before);
+      expect(stamped).toBeLessThanOrEqual(Date.now());
+    });
+
+    it("let a caller's own properties and timestamp win", () => {
+      const [event] = queuedAfter(
+        `posthog.capture("a:b_click", { $pathname: "/x" }, { timestamp: new Date(0) })`
+      );
+
+      expect(event?.[2]).toEqual({
+        $current_url: "https://booru.test/e621/posts/7",
+        $pathname: "/x",
+      });
+      expect(timestampOf(event)).toBe("1970-01-01T00:00:00.000Z");
+    });
+  });
+
+  it("queues the landing page's $pageview at once, on the address it was served from", () => {
+    const [pageview] = queueOf(inPage(script, "JSON.stringify(posthog)"));
+
+    expect(pageview?.slice(0, 3)).toEqual([
+      "capture",
+      "$pageview",
+      { $current_url: "https://booru.test/danbooru", $pathname: "/danbooru" },
+    ]);
+    expect(timestampOf(pageview)).not.toBe("");
+  });
+
+  it("leaves the SDK's own $pageview off, since the stub and the app queue theirs", () => {
+    expect(inPage(script, "String(posthog._i[0][1].capture_pageview)")).toBe("false");
+    expect(inPage(script, "String(posthog._i[0][1].capture_pageleave)")).toBe("true");
   });
 
   it("loads the SDK from the app's own origin", () => {
@@ -66,11 +154,19 @@ describe("analyticsBootstrapScript", () => {
 
   it("records text, attributes and inputs, masking only passwords and emails", () => {
     expect(inPage(script, "String(posthog._i[0][1].mask_all_text)")).toBe("undefined");
-    expect(inPage(script, "String(posthog._i[0][1].mask_all_element_attributes)")).toBe("undefined");
-    expect(inPage(script, "String(posthog._i[0][1].session_recording.maskTextSelector)")).toBe("undefined");
+    expect(inPage(script, "String(posthog._i[0][1].mask_all_element_attributes)")).toBe(
+      "undefined"
+    );
+    expect(inPage(script, "String(posthog._i[0][1].session_recording.maskTextSelector)")).toBe(
+      "undefined"
+    );
     expect(inPage(script, "posthog._i[0][1].session_recording.maskAllInputs")).toBe("false");
-    expect(inPage(script, "posthog._i[0][1].session_recording.maskInputOptions.password")).toBe("true");
-    expect(inPage(script, "posthog._i[0][1].session_recording.maskInputOptions.email")).toBe("true");
+    expect(inPage(script, "posthog._i[0][1].session_recording.maskInputOptions.password")).toBe(
+      "true"
+    );
+    expect(inPage(script, "posthog._i[0][1].session_recording.maskInputOptions.email")).toBe(
+      "true"
+    );
   });
 
   it("blocks media unless it is rated general", () => {
@@ -93,6 +189,8 @@ describe("analyticsBootstrapScript", () => {
   });
 
   it("keeps a token with markup from closing the script", () => {
-    expect(analyticsBootstrapScript({ token: "</script>", uiHost: "x" })).not.toContain("</script>");
+    expect(analyticsBootstrapScript({ token: "</script>", uiHost: "x" })).not.toContain(
+      "</script>"
+    );
   });
 });

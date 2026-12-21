@@ -1,5 +1,6 @@
 import { LuCircleAlert, LuRefreshCw } from "react-icons/lu";
 
+import { useErrorStateView, useRetryClick } from "~/shared/analytics";
 import { m } from "~/shared/i18n";
 import { cn } from "~/shared/lib/cn";
 import { Button } from "~/shared/ui/primitives/button";
@@ -29,6 +30,9 @@ export function ErrorState({
   message?: string;
   className?: string;
 }) {
+  useErrorStateView(error);
+  const trackRetry = useRetryClick(error);
+
   return (
     <Empty
       role="alert"
@@ -49,7 +53,11 @@ export function ErrorState({
         <EmptyContent>
           <Button
             variant="outline"
-            onClick={onRetry}
+            data-attr="error-retry"
+            onClick={() => {
+              trackRetry();
+              onRetry();
+            }}
             className="pointer-coarse:h-11 pointer-coarse:px-4"
           >
             <LuRefreshCw

@@ -52,6 +52,7 @@ function Tool({
   onClick,
   onPointerEnter,
   onFocus,
+  onBlocked,
   children,
 }: {
   label: string;
@@ -62,6 +63,8 @@ function Tool({
   /** The reader points at or tabs to the control: a chance to start what pressing it will need. */
   onPointerEnter?: () => void;
   onFocus?: () => void;
+  /** Called when a click is swallowed because `why` says the control cannot act. */
+  onBlocked?: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -80,6 +83,8 @@ function Tool({
         onClick={() => {
           if (why === undefined) {
             onClick?.();
+          } else {
+            onBlocked?.();
           }
         }}
       >
@@ -211,6 +216,13 @@ export function PostActions({
             why={guest ? m.favorite_need_login() : undefined}
             pressed={guest ? undefined : favorited}
             onClick={() => void favorites.toggle(post.id)}
+            onBlocked={() => {
+              capture("post:action_block", {
+                source_id: post.source,
+                action: "favorite",
+                reason: "need_login",
+              });
+            }}
           >
             <LuHeart fill={favorited ? "currentColor" : "none"} />
           </Tool>
@@ -252,6 +264,13 @@ export function PostActions({
               pressed={canVote ? current === value : undefined}
               onClick={() => {
                 cast(value);
+              }}
+              onBlocked={() => {
+                capture("post:action_block", {
+                  source_id: post.source,
+                  action: "vote",
+                  reason: supported.includes("vote") ? "need_login" : "unsupported_source",
+                });
               }}
             >
               {value === -1 ? <LuThumbsDown /> : <LuThumbsUp />}
@@ -334,6 +353,15 @@ export function PostActions({
             why={blacklistWhy}
             end
             onClick={() => void blacklistArtist()}
+            onBlocked={() => {
+              if (guest) {
+                capture("post:action_block", {
+                  source_id: post.source,
+                  action: "blacklist",
+                  reason: "need_login",
+                });
+              }
+            }}
           >
             <LuBan />
           </Tool>

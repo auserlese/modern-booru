@@ -25,6 +25,7 @@ import {
 import { redirectWwwToApex } from "./canonical-host.server";
 import { useNonce } from "./nonce";
 import { posthogConfig } from "./lib/posthog-config.server";
+import { AnalyticsContext } from "./AnalyticsContext";
 import { withRequestContext } from "./request-context.server";
 import { dehydratedOf, getQueryClient, mergeDehydrated, prefetch } from "~/shared/api";
 import { meQuery, usePreferences, usePreferencesSync } from "~/entities/account";
@@ -276,6 +277,7 @@ export default function Root() {
         <TooltipProvider delay={250}>
           <HydrateLoaderData>
             <PreferencesSync />
+            <AnalyticsContext />
             <NavigationProgress />
             <LiveUpdates />
             <ImportLocalDialog />

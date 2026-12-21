@@ -5,6 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite-plus";
 
+import pkg from "./package.json" with { type: "json" };
+
 // One .env at the repo root feeds the API and the web app.
 const envDir = new URL("../..", import.meta.url).pathname;
 
@@ -22,8 +24,12 @@ export default defineConfig(({ mode }) => {
       : configuredPosthogHost;
   const posthogAssetsHost = posthogHost.replace(".i.posthog.com", "-assets.i.posthog.com");
 
+  // The build the visitor runs, sent with every analytics event: the commit Coolify builds from, else the package version.
+  const appVersion = process.env.SOURCE_COMMIT?.slice(0, 7) ?? pkg.version;
+
   return {
     envDir,
+    define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion) },
     plugins: [
       paraglideVitePlugin({
         project: "./project.inlang",

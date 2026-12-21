@@ -1,13 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { LuShieldCheck } from "react-icons/lu";
 import { z } from "zod";
 
 import { useAccount, usePreferences, useSignUp } from "~/entities/account";
 import {
   StrengthMeter,
+  authErrorReason,
   describeAuthError,
   emailField,
   newPasswordSchema,
@@ -21,6 +22,7 @@ import { ValidatedInput } from "~/shared/ui/components/ValidatedInput";
 import { Button } from "~/shared/ui/primitives/button";
 import { Spinner } from "~/shared/ui/primitives/spinner";
 import { pageMeta } from "~/shared/lib/page-meta";
+import { readReturnTo } from "~/shared/lib/return-to";
 
 const schema = z
   .object({
@@ -32,9 +34,27 @@ const schema = z
 
 type Values = z.input<typeof schema>;
 
+/** Where the visitor was when something sent them to sign up: a post (a vote or a follow gate), the settings, or nowhere in particular. */
+function signupEntry(from: string): string {
+  if (from === "/") {
+    return "direct";
+  }
+
+  if (from.includes("/posts/")) {
+    return "gate_post";
+  }
+
+  if (from.startsWith("/settings")) {
+    return "gate_settings";
+  }
+
+  return from.startsWith("/following") || from.includes("/for-you") ? "gate_feed" : "gate_other";
+}
+
 function RegisterForm() {
   const navigate = useNavigate();
   const capture = useCapture();
+  const { search } = useLocation();
   const [error, setError] = useState<string>();
   const signUp = useSignUp();
   const { safeModeEnforced } = usePreferences();
@@ -46,6 +66,13 @@ function RegisterForm() {
   const { isSubmitting } = form.formState;
   const typed = useWatch({ control, name: "password" });
 
+  // The step before the form: where the visitor came from says which gate (a vote, a follow) sent them here.
+  useEffect(() => {
+    capture("auth:account_create_start", { entry: signupEntry(readReturnTo(search)) });
+    // Once per visit to the form: a later change to the address is not another start.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [capture]);
+
   const submit = handleSubmit(async ({ username, email, password }) => {
     setError(undefined);
 
@@ -54,6 +81,7 @@ function RegisterForm() {
       capture("auth:account_create", { signup_method: "email" });
       await navigate(`/auth/verify?email=${email}&username=${username}`);
     } catch (failure: unknown) {
+      capture("auth:account_create_fail", { reason: authErrorReason(failure) });
       setError(describeAuthError(failure));
     }
   });

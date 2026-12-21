@@ -14,31 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: ./.github/actions/setup
-
-      - run: pnpm --filter @unibooru/web generate
-
-      # Lint and type check across the repo (lint.options.typeCheck).
-      - run: pnpm exec vp check --no-fmt
-
-      - run: node scripts/contrast-check.mjs
-
-      # Only the files this push or PR changed: much of the repo predates the formatter and is not reformatted in bulk.
-      - name: Changed files are formatted
-        # A PR checks out a merge commit whose first parent is the base branch as it is now.
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-        run: git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
-
-  test:
+  ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The API's queue tests run BullMQ against a real Redis (apps/api/test/test-redis.ts).
@@ -49,12 +25,52 @@ jobs:
           - 6380:6379
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - uses: ./.github/actions/setup
+      - uses: pnpm/action-setup@v4
 
-      - run: pnpm --filter @unibooru/web exec playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
 
-      - run: pnpm --filter '!@unibooru/api' test
+      - run: pnpm install --frozen-lockfile
 
-      # The *.e2e.test.ts suites need Postgres and are left out for now.
-      - run: pnpm --filter @unibooru/api exec vp test run --exclude '**/*.e2e.test.ts'
+      # Once, before both sides read the generated files. The web package's own `test` script would generate again.
+      - run: pnpm --filter @unibooru/web generate
+
+      - name: Check and test in parallel
+        env:
+          # A PR checks out a merge commit whose first parent is the base branch as it is now.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          check() (
+            set -e
+            pnpm exec vp check --no-fmt
+            node scripts/contrast-check.mjs
+            # Only the changed files: much of the repo predates the formatter and is not reformatted in bulk.
+            git diff --name-only --diff-filter=d "$BASE" HEAD | xargs -r pnpm exec vp fmt --check --no-error-on-unmatched-pattern
+          )
+          tests() (
+            set -e
+            pnpm --filter @unibooru/web exec playwright install --with-deps chromium
+            pnpm --filter './packages/*' test
+            pnpm --filter @unibooru/web exec vp test run
+            pnpm --filter @unibooru/web exec vp test run --config vitest.browser.config.ts
+            # The *.e2e.test.ts suites need Postgres and are left out for now.
+            pnpm --filter @unibooru/api exec vp test run --exclude '**/*.e2e.test.ts'
+          )
+
+          check > "$RUNNER_TEMP/check.log" 2>&1 & check_pid=$!
+          tests > "$RUNNER_TEMP/tests.log" 2>&1 & tests_pid=$!
+          wait "$check_pid" && check_status=0 || check_status=$?
+          wait "$tests_pid" && tests_status=0 || tests_status=$?
+
+          for name in check tests; do
+            echo "::group::$name"
+            cat "$RUNNER_TEMP/$name.log"
+            echo "::endgroup::"
+          done
+          echo "check exited $check_status, tests exited $tests_status"
+          [ "$check_status" -eq 0 ] && [ "$tests_status" -eq 0 ]
